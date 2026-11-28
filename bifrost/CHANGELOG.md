@@ -2,6 +2,14 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.22.0] – 2026-11-28
+
+### Added
+- **Third operating mode "Bifrost learns"** for all other modes of a house (party, cleaning, cinema, home office …): no fixed rule – it never blocks and never confirms "empty". Bifrost learns from hindsight whether it speaks for home, away or nothing, and the result shows in "How Bifrost calculates". For select helpers every option is its own signal ("House mode = Party"). Setup suggests helpers named "mode"/"Modus" (never included automatically).
+
+### Changed
+- The three mode categories are now called **Operating mode: someone home**, **Operating mode: away** and **Operating mode: Bifrost learns**.
+
 ## [0.21.0] – 2026-11-28
 
 ### Added

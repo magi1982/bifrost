@@ -23,7 +23,7 @@ SCHEDULED = "scheduled"  # learned: same time every day without context
 SENSOR = "sensor"  # sensors report, nobody "switched" them
 
 # categories in which a change is an action (somebody or something switched it)
-ACTION_CATEGORIES = {"manual", "media", "energy", "mode_home", "mode_away"}
+ACTION_CATEGORIES = {"manual", "media", "energy", "mode_home", "mode_away", "mode_learn"}
 
 SCHEDULE_WINDOW_MIN = 5
 SCHEDULE_MIN_DAYS = 5

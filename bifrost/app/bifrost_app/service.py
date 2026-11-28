@@ -126,7 +126,7 @@ def catalog_kind(info: EntityInfo, category: str | None, source_type: str | None
         return "power"
     if d == "calendar":
         return "calendars"
-    if category in ("mode_home", "mode_away"):
+    if category in ("mode_home", "mode_away", "mode_learn"):
         return "modes"
     return None
 
@@ -1597,7 +1597,7 @@ class BifrostService:
         for e in self.store.events_since(now - timedelta(minutes=30), limit=500):
             eid = e["entity_id"]
             ent = inc.get(eid)
-            if ent is None or eid in seen or ent.category not in ("motion", "openings", "manual", "media", "devices", "energy", "climate", "mode_home", "mode_away", "access"):
+            if ent is None or eid in seen or ent.category not in ("motion", "openings", "manual", "media", "devices", "energy", "climate", "mode_home", "mode_away", "mode_learn", "access"):
                 continue
             seen[eid] = {"entity_id": eid, "name": names.get(eid, eid), "category": ent.category, "ts": e["ts"], "state": e["state"]}
         return {"items": list(seen.values())[:12], "said": self.snap.decision.state if self.snap.decision else None}
@@ -1677,7 +1677,7 @@ class BifrostService:
                 self.duplicates.feed(e)
                 self.stream["events"] += 1
             scheduled = False
-            if origin == "device" and any(e.kind == "on" for e in edges) and cat in ("manual", "media", "energy", "mode_home", "mode_away"):
+            if origin == "device" and any(e.kind == "on" for e in edges) and cat in ("manual", "media", "energy", "mode_home", "mode_away", "mode_learn"):
                 scheduled = self.origins.scheduled(entity_id, ts)
                 self.origins.record(entity_id, ts)
                 self.store.set_value("origins", json.dumps(self.origins.dump()))

@@ -12,8 +12,9 @@ CATEGORIES: dict[str, dict[str, str]] = {
     "climate": {"name": "Air & climate", "icon": "🌡️", "desc": "CO₂, humidity, temperature"},
     "energy": {"name": "Energy", "icon": "⚡", "desc": "Base load, appliances, water"},
     "vehicles": {"name": "Vehicles & tags", "icon": "🚗", "desc": "Car beacon, tags, robots, pets"},
-    "mode_home": {"name": "Mode: someone home", "icon": "🛋️", "desc": "Guest, sleep or night mode – “empty” is impossible while it is on"},
-    "mode_away": {"name": "Mode: away", "icon": "🧳", "desc": "Holiday or away mode – a clue that nobody is home"},
+    "mode_home": {"name": "Operating mode: someone home", "icon": "🛋️", "desc": "Guest, sleep or night mode – “empty” is impossible while it is on"},
+    "mode_away": {"name": "Operating mode: away", "icon": "🧳", "desc": "Holiday or away mode – a clue that nobody is home"},
+    "mode_learn": {"name": "Operating mode: Bifrost learns", "icon": "🎛️", "desc": "Party, cleaning, cinema, home office … – no fixed rule; Bifrost learns whether it speaks for home or away"},
     "calendar": {"name": "Time & calendar", "icon": "📅", "desc": "Calendars, alarm clocks, weather, zones"},
     "security": {"name": "Security", "icon": "🔒", "desc": "Alarm state, locks – confirms afterwards whether the house was empty"},
     "access": {"name": "Access", "icon": "🔑", "desc": "Keypads, NFC, fingerprint, “last user” – who unlocked"},
@@ -56,6 +57,7 @@ ROLE_BY_CATEGORY = {
     "access": "Identity",
     "mode_home": "Blocker",
     "mode_away": "Context",
+    "mode_learn": "Context",
     "calendar": "Context",
 }
 

@@ -267,7 +267,7 @@ class Brain:
                     recent[r["entity_id"]] = r["_t"]
             trackers = {s: (states.get(s) or {}).get("state") for s, w in (self.evidence.get("weights") or {}).items() if "home" in w}
             trackers = {s: ("home" if v == "home" else "away" if v not in (None, "", "unavailable", "unknown") else None) for s, v in trackers.items()}
-            pr = evidence.predict(self.evidence, recent, trackers, now, self.corrections_effective(now)["culprits"])
+            pr = evidence.predict(self.evidence, recent, trackers, now, self.corrections_effective(now)["culprits"], evidence.mode_states(self.evidence, states))
             p_home, parts, source = pr["p_home"], pr["parts"], "evidence"
         else:
             c = d.confidence / 100
