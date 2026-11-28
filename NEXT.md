@@ -842,3 +842,87 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - a family device shows the person's name;
 - the full name wraps into two lines;
 - GUI check light/dark/390 px with both switch positions, no overlapping labels in the demo house.
+
+### Operating modes: someone home, away, "Bifrost learns" (28.11.) – built in 0.22.0 (all three renamed to "Operating mode"; every select option is its own signal; promotion by a question not built yet)
+**Today**:
+- **Mode: someone home** (guest, sleep, night) blocks "empty".
+- **Mode: away** (holiday, away) is a hint for "empty".
+- Other modes of a house (party, cleaning, cinema, work from home, school holidays …) fit neither and end up ignored.
+
+**New category** `mode_learn` – "Mode: other (Bifrost learns)":
+- **Role "Context"**: no fixed rule, it never blocks and never confirms "empty".
+- **Learning only**:
+  - when the mode switches on, hindsight and the evidence balance learn whether it speaks for home, away or nothing – like motion or media signals today;
+  - the learned weight shows at the entity ("speaks for home 70 %");
+  - patterns can use it as a step ("cleaning mode on → cleaner comes").
+- **Kinds of entities**:
+  - `input_boolean`, `switch`, `input_select` (every option is its own signal: "House mode = Party");
+  - a template `binary_sensor` with "mode" in its name.
+- **Setup**:
+  - Setup suggests the category for helpers whose name contains "mode"/"Modus" but not guest/sleep/away (status *suggested*, never included automatically);
+  - in the category picker below *Mode: someone home* and *Mode: away*.
+
+**Limits**: learning needs a few weeks with hindsight hours; a mode that is almost always on teaches nothing; Bifrost never acts on it by rule.
+**Open questions**:
+- the name "Mode: other" or "Mode: learning"?
+- one signal per `input_select` option – yes?
+- may a learned mode later be promoted by a question ("Cinema mode means someone is home – treat it as *Mode: someone home*?")?
+
+**Tests**:
+- the category exists with role Context;
+- `engine` ignores it;
+- `evidence` learns a positive or negative weight from synthetic hindsight;
+- the classifier suggests "Partymodus", not "Gästemodus"/"Ferienmodus";
+- `input_select` options as separate signals;
+- the GUI picker in DE/EN, light/dark/390 px.
+
+### Idea · Pets (28.11.) – waiting for the maintainer's choice
+**What Bifrost does today**:
+- **Learns by itself**: the evidence balance gives a motion sensor that fires as often when the house is certainly empty (hindsight) a weight ≤ 0 – it no longer counts.
+- *Known disturbances*: a motion without a door and without a neighbour while nobody is home is counted. After 3 times Bifrost asks once ("disturbance?") and then ignores such single triggers of that sensor.
+- **One-tap "That's wrong"** without a reason: the blame is shared by the signals that pushed the wrong way and fades.
+
+**The gap**: a dog or cat walks through several rooms, so neighbouring sensors fire one after another and it looks like a person. Pets only cause a wrong "home", never a wrong "empty" – safe, but the alarm is not armed and the user has to tap "That's wrong".
+
+**Proposal**:
+1. **Setting "Pets in the house"** (none / cat / dog / other), with a description.
+   - When set, motion alone (without a door, phone, manual action, media or access) can at most give **Unclear**, never a sure *Home* for "after everyone left";
+   - a person sign is needed for *Home*.
+2. **Per motion sensor "pets reach it"** (on by default when pets are set; off for sensors high up or in rooms the pet cannot enter). Only these sensors are treated as in 1.
+3. **Pet tag** (BLE collar, Tractive): a device with the pet symbol masks motion in the room where the tag is – "that was the cat".
+4. **"That's wrong" stays one tap**. Afterwards a small optional chip "🐾 Pet" shows for 10 s. Tapping it marks the signals of that moment as pet-triggered – they learn faster and the sensor is proposed for "pets reach it". No tap means the same as today.
+
+**Open questions**: which of 1–4? Is 4 a good compromise ("no reason, but a quick button")?
+**Tests**:
+- a synthetic dog walking through 3 rooms while empty gives Unclear with pets set, Home without;
+- a person sign (door, phone) still gives Home;
+- the pet tag masks its room;
+- the chip only adds, a plain tap stays as before.
+
+### Echo guard – Bifrost must never learn from its own result (28.11.) – built in 0.22.0 (warning, echo detection, alarm proof only by a person, release gate line)
+**Danger** (maintainer, 28.11.):
+- Bifrost reports "empty confirmed" → Loxone sets *operating mode away* and arms the alarm.
+- If that mode or that alarm state is fed back into Bifrost, Bifrost confirms itself:
+  - the mode pushes the evidence balance towards "empty";
+  - hindsight takes *armed away* as certain empty (today regardless of who armed it).
+- That breaks the rule "all learning uses hindsight, never the live decision". The same holds for pattern entities that Bifrost publishes and another system turns into modes.
+- Bifrost's own entities (`*.bifrost_*`, its MQTT entities) are already excluded; signals that *follow* Bifrost through another system are not.
+
+**Proposal**:
+1. **Warning in the UI** when a signal is set to one of the three operating modes or to *Security*:
+   - "Only use a mode that a person sets, or one that does not depend on Bifrost. A mode or alarm that an automation sets from Bifrost's result (e.g. Loxone 'away' when Bifrost reports 'empty') would make Bifrost confirm itself – Bifrost detects this and then ignores it."
+   - The same note goes into DOCS (EN/DE).
+2. **Echo detection** per mode and security signal:
+   - Bifrost counts how often a change of the signal follows its own published change (`house_empty` / `empty_confirmed` on or off) within 5 minutes.
+   - At ≥ 3 times and ≥ 70 % the signal is marked **"follows Bifrost"**: it is no longer used for learning (evidence, hindsight, patterns) or for the decision.
+   - Bifrost shows it at the entity and asks once in the inbox. The user can override only with "it is set by a person, not by Bifrost".
+3. **Alarm as truth only when a person armed it**: *armed away* within 5 minutes after Bifrost's "empty confirmed" is **not** certain empty in hindsight. Armed by a person (code/NFC user, HA user) or long before Bifrost's signal still is.
+4. **Shadow-mode check**: while Bifrost is in shadow mode, an echo cannot happen yet. The release gate (*Balance*) gets a line "No signal follows Bifrost".
+
+**Limits**: an echo that takes longer than 5 minutes or comes only rarely may slip through – hence the warning (1) as well.
+**Tests**:
+- a synthetic Loxone mode that switches 1 minute after `empty_confirmed` is marked "follows Bifrost" and is no longer learned;
+- *armed away* after Bifrost's signal is not certain empty, armed by a code user it is;
+- a mode set by a person at random times stays;
+- the warning text in DE/EN;
+- a GUI check.

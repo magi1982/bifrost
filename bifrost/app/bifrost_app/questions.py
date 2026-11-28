@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 KIND_Q, KIND_DEV, KIND_EXC, KIND_LABEL = "question", "deviation", "exception", "label"
 ANSWERS = ("yes", "no", "maybe", "dontknow")
 DEV_KINDS = ("expected_missing", "unexplained", "rare", "contradiction")
-Q_TYPES = ("suspicious_entry", "duplicate", "door_role", "disturbance", "sensor_problem", "deviation")
+Q_TYPES = ("suspicious_entry", "duplicate", "door_role", "disturbance", "sensor_problem", "deviation", "echo")
 SUGGESTION_TYPES = ("duplicate", "door_role", "disturbance", "sensor_problem")
 DAILY_BUDGET = {"question": 3, "suggestion": 5}
 EXPIRE = timedelta(days=7)

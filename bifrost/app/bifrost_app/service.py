@@ -126,7 +126,7 @@ def catalog_kind(info: EntityInfo, category: str | None, source_type: str | None
         return "power"
     if d == "calendar":
         return "calendars"
-    if category in ("mode_home", "mode_away"):
+    if category in ("mode_home", "mode_away", "mode_learn"):
         return "modes"
     return None
 
@@ -390,7 +390,7 @@ class BifrostService:
         for e in ents:
             st = states.get(e.info.entity_id)
             e.state = st.get("state") if st else None
-            if e.status != STATUS_INCLUDED or not e.category or not e.role:
+            if e.status != STATUS_INCLUDED or not e.category or not e.role or e.info.entity_id in self.brain.echo_ids:
                 continue
             if not st or not isinstance(st.get("state"), str):
                 # Entity vanished or returned garbage: treat as unavailable so data health drops (fail closed)
@@ -796,7 +796,11 @@ class BifrostService:
         with self._lock:
             floors = dict(self.floors)
             vals = self.brain.value or {}
-            ents = [{**e.to_dict(), "floor": (floors.get(e.info.area) or {}).get("floor") if e.info.area else None, "value": vals.get(e.info.entity_id)} for e in self.snap.entities.values()]
+            echo_ids = set(self.brain.echo_ids)
+            ents = [
+                {**e.to_dict(), "floor": (floors.get(e.info.area) or {}).get("floor") if e.info.area else None, "value": vals.get(e.info.entity_id), "echo": e.info.entity_id in echo_ids}
+                for e in self.snap.entities.values()
+            ]
             at = self.snap.scanned_at
         status = Counter(e["status"] for e in ents)
         by_domain: dict[str, list[int]] = {}
@@ -1597,7 +1601,7 @@ class BifrostService:
         for e in self.store.events_since(now - timedelta(minutes=30), limit=500):
             eid = e["entity_id"]
             ent = inc.get(eid)
-            if ent is None or eid in seen or ent.category not in ("motion", "openings", "manual", "media", "devices", "energy", "climate", "mode_home", "mode_away", "access"):
+            if ent is None or eid in seen or ent.category not in ("motion", "openings", "manual", "media", "devices", "energy", "climate", "mode_home", "mode_away", "mode_learn", "access"):
                 continue
             seen[eid] = {"entity_id": eid, "name": names.get(eid, eid), "category": ent.category, "ts": e["ts"], "state": e["state"]}
         return {"items": list(seen.values())[:12], "said": self.snap.decision.state if self.snap.decision else None}
@@ -1677,7 +1681,7 @@ class BifrostService:
                 self.duplicates.feed(e)
                 self.stream["events"] += 1
             scheduled = False
-            if origin == "device" and any(e.kind == "on" for e in edges) and cat in ("manual", "media", "energy", "mode_home", "mode_away"):
+            if origin == "device" and any(e.kind == "on" for e in edges) and cat in ("manual", "media", "energy", "mode_home", "mode_away", "mode_learn"):
                 scheduled = self.origins.scheduled(entity_id, ts)
                 self.origins.record(entity_id, ts)
                 self.store.set_value("origins", json.dumps(self.origins.dump()))

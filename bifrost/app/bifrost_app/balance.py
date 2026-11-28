@@ -41,7 +41,7 @@ def kpis(labels: list[dict], decisions: list[dict], suspicions: list[dict], now:
     }
 
 
-def gate(first_day: datetime | None, departures: int, k: dict, health: int, now: datetime, household: int = 1) -> dict:
+def gate(first_day: datetime | None, departures: int, k: dict, health: int, now: datetime, household: int = 1, echo_open: int = 0) -> dict:
     checks = [
         {"id": "shadow_days", "ok": bool(first_day) and (now - first_day).days >= GATE_DAYS, "value": (now - first_day).days if first_day else 0, "need": GATE_DAYS},
         {"id": "departures", "ok": departures >= GATE_DEPARTURES, "value": departures, "need": GATE_DEPARTURES},
@@ -49,6 +49,8 @@ def gate(first_day: datetime | None, departures: int, k: dict, health: int, now:
         {"id": "health", "ok": health >= GATE_HEALTH, "value": health, "need": GATE_HEALTH},
         # without the household Bifrost cannot know who might still be inside (children without phones)
         {"id": "household", "ok": household >= 1, "value": household, "need": 1},
+        # echo guard: every signal that follows Bifrost's own result is confirmed by the owner (and never learned)
+        {"id": "echo", "ok": echo_open == 0, "value": echo_open, "need": 0},
     ]
     return {"passed": all(c["ok"] for c in checks), "checks": checks}
 

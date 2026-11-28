@@ -70,6 +70,7 @@ KW_SLEEP = _kw("sleep", "schlaf", "night", r"(?<!weih)nacht(?!tisch)", "tiefschl
 KW_AWAY = _kw("away", "abwesend", "vacation", "holiday", "urlaub", "ferien")
 KW_GUEST = _kw("guest", "gast", "gäste", "gaste", "gaeste")
 KW_ROOM_NOT_MODE = _kw(r"\bwc\b", "_wc", "toilet", "zimmer", "room", "bad")
+KW_OPMODE = re.compile(r"mode|modus", re.I)
 KW_MODE = _kw("mode", "modus", "aktiv", "active", r"\bon\b")
 KW_KIDS = _kw("kid", "kids", "kinder", "child")
 TESLA_BLE = re.compile(r"(^|[._ ])s[0-9a-f]{16}c([._ ]|$)", re.I)  # Teslas advertise "S" + 16 hex + "C" via Bluetooth
@@ -270,6 +271,8 @@ def classify(e: EntityInfo) -> Classification:  # noqa: C901 – a flat rule lis
     # --- clearly irrelevant ---------------------------------------------------
     if d in {"sensor", "input_text", "text", "event"} and KW_IDENTITY.search(t) and dc not in {"timestamp", "battery", "signal_strength"}:
         return c("access", "Identity", 0.75, "Name says it reports who unlocked (keypad, NFC, fingerprint)", "Assign the reported users to people in Setup")
+    if d == "input_select" and KW_OPMODE.search(t):
+        return c("mode_learn", "Context", 0.65, "Operating mode – no fixed rule, Bifrost learns what it means")
     if d in IRRELEVANT_DOMAINS:
         return c(None, None, 0.0, f"Domain “{d}” says nothing about presence", relevant=False)
     if d == "sensor" and KW_SYSTEM.search(t) and dc not in {"carbon_dioxide", "humidity"}:
@@ -333,6 +336,8 @@ def classify(e: EntityInfo) -> Classification:  # noqa: C901 – a flat rule lis
             return c("mode_home", "Blocker", 0.9, "Sleep or night mode – people are home")
         if KW_AWAY.search(t):
             return c("mode_away", "Context", 0.85, "Away / holiday mode – long absence expected")
+        if KW_OPMODE.search(t):
+            return c("mode_learn", "Context", 0.65, "Operating mode – no fixed rule, Bifrost learns what it means")
         if KW_BIGLOAD.search(t) or KW_ROBOT.search(t):
             return c("energy", "Noise", 0.6, "Large automatic load – runs without people")
         if KW_APPLIANCE.search(t):

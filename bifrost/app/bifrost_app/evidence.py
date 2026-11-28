@@ -60,6 +60,45 @@ def _trackers(events: list[dict]) -> dict[str, tuple[list[datetime], list[str]]]
     return out
 
 
+def _modes(events: list[dict], meta: dict[str, dict]) -> dict[str, tuple[list[datetime], list[bool]]]:
+    """Operating modes Bifrost learns (category mode_learn) as states over time: an on/off helper is one signal,
+    every option of a select is its own signal ("input_select.house_mode=Party")."""
+    raw: dict[str, list[tuple[datetime, str]]] = {}
+    for e in sorted(events, key=lambda e: str(e["ts"])):
+        if (meta.get(e["entity_id"]) or {}).get("category") != "mode_learn":
+            continue
+        k = e.get("kind")
+        if k in ("on", "off"):
+            raw.setdefault(e["entity_id"], []).append((_t(e["ts"]), k))
+        elif k == "change" and e.get("state"):
+            raw.setdefault(e["entity_id"], []).append((_t(e["ts"]), "=" + str(e["state"])[:64]))
+        elif k == "gap":
+            raw.setdefault(e["entity_id"], []).append((_t(e["ts"]), ""))
+    out: dict[str, tuple[list[datetime], list[bool]]] = {}
+    for eid, seq in raw.items():
+        options = {v[1:] for _, v in seq if v.startswith("=")}
+        if not options:
+            out[eid] = ([t for t, _ in seq], [v == "on" for _, v in seq])
+        for opt in sorted(options)[:20]:
+            out[f"{eid}={opt}"] = ([t for t, _ in seq], [v == "=" + opt for _, v in seq])
+    return out
+
+
+def mode_states(model: dict, states: dict[str, dict]) -> dict[str, bool | None]:
+    """Current value of every learned operating mode signal (None = unknown or unavailable)."""
+    out: dict[str, bool | None] = {}
+    for key, w in (model.get("weights") or {}).items():
+        if "on" not in w:
+            continue
+        eid, _, opt = key.partition("=")
+        st = str((states.get(eid) or {}).get("state") or "")
+        if st.lower() in ("", "unknown", "unavailable"):
+            out[key] = None
+        else:
+            out[key] = st == opt if opt else st.lower() == "on"
+    return out
+
+
 def _active(times: list[datetime], t: datetime) -> bool:
     i = bisect_left(times, t - WINDOW)
     return i < len(times) and times[i] <= t
@@ -74,6 +113,8 @@ def learn(events: list[dict], hind: dict, meta: dict[str, dict]) -> dict:
     """Learn weights from the hindsight segments. Pure."""
     act = _activity(events, meta)
     trk = _trackers(events)
+    mds = _modes(events, meta)
+    md: dict[str, dict[str, int]] = {s: {"on_" + HOME: 0, "on_" + EMPTY: 0, "off_" + HOME: 0, "off_" + EMPTY: 0} for s in mds}
     n = {HOME: 0, EMPTY: 0}
     a: dict[str, dict[str, int]] = {s: {HOME: 0, EMPTY: 0} for s in act}
     tr: dict[str, dict[str, int]] = {s: {"home_" + HOME: 0, "home_" + EMPTY: 0, "away_" + HOME: 0, "away_" + EMPTY: 0} for s in trk}
@@ -98,6 +139,10 @@ def learn(events: list[dict], hind: dict, meta: dict[str, dict]) -> dict:
                 st = _tracker_at(v, t)
                 if st:
                     tr[s][st + "_" + lab] += 1
+            for s, v in mds.items():
+                i = bisect_left(v[0], t)
+                if i:
+                    md[s][("on_" if v[1][i - 1] else "off_") + lab] += 1
             t += STEP
     weights: dict[str, dict] = {}
     for s, c in a.items():
@@ -110,6 +155,14 @@ def learn(events: list[dict], hind: dict, meta: dict[str, dict]) -> dict:
         w_home = math.log(((c["home_" + HOME] + 1) / (h_home + 2)) / ((c["home_" + EMPTY] + 1) / (h_empty + 2)))
         w_away = math.log(((c["away_" + HOME] + 1) / (h_home + 2)) / ((c["away_" + EMPTY] + 1) / (h_empty + 2)))
         weights[s] = {"home": round(_clip(w_home), 3), "away": round(_clip(w_away), 3), "seen_home": h_home, "seen_empty": h_empty}
+    for s, c in md.items():
+        h_home = c["on_" + HOME] + c["off_" + HOME]
+        h_empty = c["on_" + EMPTY] + c["off_" + EMPTY]
+        if not (c["on_" + HOME] + c["on_" + EMPTY]):
+            continue  # never on while labelled – nothing to learn yet
+        w_on = math.log(((c["on_" + HOME] + 1) / (h_home + 2)) / ((c["on_" + EMPTY] + 1) / (h_empty + 2)))
+        w_off = math.log(((c["off_" + HOME] + 1) / (h_home + 2)) / ((c["off_" + EMPTY] + 1) / (h_empty + 2)))
+        weights[s] = {"on": round(_clip(w_on), 3), "off": round(_clip(w_off), 3), "seen_home": c["on_" + HOME], "seen_empty": c["on_" + EMPTY]}
     prior = _clip(math.log((n[HOME] + 1) / (n[EMPTY] + 1)), PRIOR_CAP)
     return {"prior": round(prior, 3), "samples": n, "weights": weights, "ready": n[HOME] >= MIN_SAMPLES and n[EMPTY] >= MIN_SAMPLES}
 
@@ -119,8 +172,9 @@ def unreliable(model: dict) -> set[str]:
     return {s for s, w in (model.get("weights") or {}).items() if "active" in w and w["seen_empty"] >= 3 and w["active"] <= 0}
 
 
-def predict(model: dict, recent: dict[str, datetime], trackers: dict[str, str | None], now: datetime, culprits: dict[str, int] | None = None) -> dict:
-    """P(somebody home) now. recent: signal → last time it fired; trackers: entity → "home"/"away"/None."""
+def predict(model: dict, recent: dict[str, datetime], trackers: dict[str, str | None], now: datetime, culprits: dict[str, int] | None = None, modes: dict[str, bool | None] | None = None) -> dict:
+    """P(somebody home) now. recent: signal → last time it fired; trackers: entity → "home"/"away"/None;
+    modes: learned operating mode signal → on/off/None."""
     culprits = culprits or {}
     w = model.get("weights") or {}
     total = float(model.get("prior") or 0.0)
@@ -140,6 +194,14 @@ def predict(model: dict, recent: dict[str, datetime], trackers: dict[str, str | 
         x = ws[st] - (CULPRIT_PENALTY * culprits.get(s, 0) if st == "home" else 0)
         total += x
         parts.append({"entity_id": s, "weight": round(x, 2), "why": st})
+    for s, on in (modes or {}).items():
+        ws = w.get(s)
+        if on is None or not ws or "on" not in ws:
+            continue
+        x = ws["on" if on else "off"]
+        if abs(x) >= 0.05:
+            total += x
+            parts.append({"entity_id": s.partition("=")[0], "weight": round(x, 2), "why": "mode_on" if on else "mode_off", **({"option": s.partition("=")[2]} if "=" in s else {})})
     p = 1 / (1 + math.exp(-max(-30.0, min(30.0, total))))
     parts.sort(key=lambda x: -abs(x["weight"]))
     return {"p_home": round(p, 4), "logit": round(total, 3), "parts": parts[:8], "ready": bool(model.get("ready"))}

@@ -22,6 +22,8 @@ from __future__ import annotations
 from bisect import bisect_left, bisect_right
 from datetime import datetime, timedelta
 
+from . import echo as _echo
+
 HOME, EMPTY, UNCLEAR = "home", "empty", "unclear"
 STRONG, MEDIUM = "strong", "medium"
 GAP = timedelta(minutes=20)  # quiet longer than this is a stretch worth labelling
@@ -53,6 +55,7 @@ def label(  # noqa: C901
     sides: dict[str, dict] | None = None,
     exceptions: set[str] | None = None,
     owner_labels: list[dict] | None = None,
+    confirmed: list[datetime] | None = None,
 ) -> dict:
     """Label the history. events: store rows (ts, entity_id, kind, state); meta: entity → {category, ...}."""
     sides = sides or {}
@@ -174,6 +177,8 @@ def label(  # noqa: C901
     # alarm panel armed away: certain
     for i, e in enumerate(ev):
         if str(e["entity_id"]).startswith("alarm_control_panel.") and e.get("state") == "armed_away":
+            if confirmed and _echo.armed_by_bifrost(e["_t"], confirmed, ev):
+                continue  # armed by an automation on Bifrost's own signal – no proof (echo guard)
             end = next((x["_t"] for x in ev[i + 1 :] if x["entity_id"] == e["entity_id"]), None)
             if end:
                 segments = _override(segments, e["_t"], end, EMPTY, STRONG, "alarm_armed_away")
