@@ -17,6 +17,7 @@ from . import everyday as _everyday
 from . import house as _house
 from . import housemap as _housemap
 from . import mapversions as _mv
+from . import people as _people
 from .balance import signal as _signal
 from .blehub import BleHub, mac_match
 from .brain import Brain
@@ -290,8 +291,12 @@ class BifrostService:
                 known[eid] = {"first": now, "ack": first}
                 if not first and not e.info.disabled and e.status != STATUS_IGNORED:
                     fresh.append(e)
-            e.new = not known[eid].get("ack", True)
+            # only what is worth a look counts as new – the same rule as the notification (not disabled, not ignored)
+            e.new = not known[eid].get("ack", True) and not e.info.disabled and e.status != STATUS_IGNORED
         self.store.put_obj("entities", "seen", {"first_scan": seen.get("first_scan") or now, "ids": known})
+        new_ids = sorted(eid for eid, e in result.items() if e.new)
+        if new_ids:
+            LOG.info("New entities waiting for a look in Setup: %s", ", ".join(new_ids[:20]) + (f" (+{len(new_ids) - 20})" if len(new_ids) > 20 else ""))
         if fresh:
             names = ", ".join((e.info.name or e.info.entity_id) for e in fresh[:5]) + (f" (+{len(fresh) - 5})" if len(fresh) > 5 else "")
             self.send_notification(self._new_text(len(fresh), names))
@@ -943,7 +948,13 @@ class BifrostService:
 
     def set_owner(self, entity_id: object, owner: object) -> dict:
         """Assign a source to a person (or the household) – assigning means using it, so it is switched on."""
-        res = self.brain.people.set_owner(entity_id, owner)
+        with self._lock:
+            ent = self.snap.entities.get(entity_id) if isinstance(entity_id, str) else None
+        # a phone, watch or room sensor says home and away; any other signal (a sleep mode, a bed, a room light) is
+        # only a hint: on = home, off = nothing (it must never make a person "away")
+        room = ent is not None and _people.is_room_source(str(entity_id), {"integration": ent.info.integration, "name": ent.info.name, "unit": ent.info.unit})
+        tracker = isinstance(entity_id, str) and (entity_id.startswith(("device_tracker.", "person.", "calendar.")) or room or (ent is not None and (ent.category or ent.guess.category) == "devices"))
+        res = self.brain.people.set_owner(entity_id, owner, hint=not tracker)
         if owner:
             with self._lock:
                 e = self.snap.entities.get(entity_id)

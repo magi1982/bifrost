@@ -99,6 +99,9 @@ class Person:
     trackers: list[str] = field(default_factory=list)
     calendars: list[str] = field(default_factory=list)
     tags: list[str] = field(default_factory=list)
+    # 0.22: other signals of this person (a sleep mode, a bed sensor, the light in their room): "on" says the person is
+    # home, "off" says nothing – never "away"
+    hints: list[str] = field(default_factory=list)
     nfc_user: str = ""  # legacy (≤ 0.4.2): single access user, migrated into access_users
     irk: str = ""  # legacy (≤ 0.4.2): migrated into IRK objects (Setup)
     access_users: list[str] = field(default_factory=list)
@@ -156,6 +159,10 @@ def validate(body: dict, existing: Person | None = None) -> Person:
         nfc_user=nfc.strip(),
         irk="",  # 0.7: keys live in Home Assistant (Private BLE Device), never in Bifrost
     )
+
+
+# signals that may belong to a person as a hint (on = home)
+HINT_DOMAINS = ("input_boolean.", "switch.", "binary_sensor.", "sensor.", "light.", "media_player.", "input_select.", "device_tracker.", "person.")
 
 
 def from_dict(d: dict) -> Person:
@@ -239,14 +246,14 @@ class PeopleStore:
     # --- owners: Setup decides who a source belongs to ---
     def owner_of(self, entity_id: str) -> str:
         for p in self.all():
-            if entity_id in p.trackers or entity_id in p.calendars or entity_id in p.tags:
+            if entity_id in p.trackers or entity_id in p.calendars or entity_id in p.tags or entity_id in p.hints:
                 return p.id
         return "household" if entity_id in self.household_calendars() else ""
 
     def owners(self) -> dict[str, str]:
         out = {e: "household" for e in self.household_calendars()}
         for p in self.all():
-            for e in p.trackers + p.calendars + p.tags:
+            for e in p.trackers + p.calendars + p.tags + p.hints:
                 out[e] = p.id
         return out
 
@@ -257,8 +264,9 @@ class PeopleStore:
             return []
         return [x for x in v if isinstance(x, str)] if isinstance(v, list) else []
 
-    def set_owner(self, entity_id: object, owner: object) -> dict:
-        """Assign a tracker or calendar to a person, to the household (calendars only) or to nobody ("")."""
+    def set_owner(self, entity_id: object, owner: object, hint: bool = False) -> dict:
+        """Assign a tracker or calendar to a person, to the household (calendars only) or to nobody ("").
+        hint=True: any other signal of the person (mode, bed, room light) – "on" means home, "off" means nothing."""
         if not isinstance(entity_id, str) or not ENTITY_RE.match(entity_id):
             raise ValueError("invalid entity_id")
         if not isinstance(owner, str) or (owner not in ("", "household") and self.get(owner) is None):
@@ -266,17 +274,22 @@ class PeopleStore:
         is_cal = entity_id.startswith("calendar.")
         if owner == "household" and not is_cal:
             raise ValueError("only calendars can belong to the whole household")
-        if not is_cal and not entity_id.startswith(("device_tracker.", "person.", "binary_sensor.", "sensor.")):
+        if is_cal:
+            hint = False
+        elif hint:
+            if not entity_id.startswith(HINT_DOMAINS):
+                raise ValueError("this entity cannot belong to a person")
+        elif not entity_id.startswith(("device_tracker.", "person.", "binary_sensor.", "sensor.")):
             raise ValueError("this entity cannot belong to a person")
         for p in self.all():
             changed = False
-            for k in ("trackers", "calendars", "tags"):
+            for k in ("trackers", "calendars", "tags", "hints"):
                 lst = getattr(p, k)
                 if entity_id in lst:
                     setattr(p, k, [x for x in lst if x != entity_id])
                     changed = True
             if p.id == owner:
-                key = "calendars" if is_cal else "trackers"
+                key = "calendars" if is_cal else "hints" if hint else "trackers"
                 if len(getattr(p, key)) >= MAX_LINKS:
                     raise ValueError(f"at most {MAX_LINKS} per person")
                 setattr(p, key, [*getattr(p, key), entity_id])
@@ -451,6 +464,7 @@ def ledger(persons: list[Person], states: dict[str, str | None], strengths: dict
         srcs = p.sources
         vals = {e: _src_state(states.get(e)) for e in srcs}
         homes = [e for e, v in vals.items() if v == HOME]
+        homes += [e for e in p.hints if _src_state(states.get(e)) == HOME]  # a hint that is on: home; off says nothing
         if homes:
             best = max((strengths.get(e, WEAK) for e in homes), key=lambda s: {STRONG: 3, MEDIUM: 2, WEAK: 1}[s])
             rows.append({"id": p.id, "name": p.name, "kind": p.kind, "state": HOME, "strength": best, "reason": "source_home", "source": homes[0]})

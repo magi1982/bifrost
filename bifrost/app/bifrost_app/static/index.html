@@ -1432,6 +1432,7 @@ function bindPeople(){
   document.querySelectorAll("[data-pdev]").forEach(function(b){b.onclick=function(){V4.pdev=V4.pdev===b.dataset.pdev?null:b.dataset.pdev;V4.pdevQ="";render();
     if(V4.pdev&&!V4.src)api("api/sources").then(function(d){V4.src=d;render();}).catch(function(){});
     if(V4.pdev&&!S.ents)api("api/entities").then(function(d){S.ents=d;render();}).catch(function(){});};});
+  var pa=document.getElementById("pdevAll");if(pa)pa.onchange=function(){V4.pdevAll=pa.checked;render();};
   var pq=document.getElementById("pdevQ");if(pq)pq.oninput=function(){V4.pdevQ=pq.value;var pos=pq.selectionStart;render();var n=document.getElementById("pdevQ");if(n){n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}}};
   document.querySelectorAll("[data-pdevown]").forEach(function(cb){cb.onchange=function(){cb.disabled=true;var eid=cb.dataset.pdevown;
     api("api/owner",{entity_id:eid,owner:cb.checked?cb.dataset.pid:""}).then(function(r){toast(r.switched_on?t("owner_on"):t("saved_ok"));return Promise.all([api("api/sources"),api("api/entities"),api("api/people")]);})
@@ -1796,14 +1797,18 @@ function bindOpt(){
 var OWNER_DOMAINS=["device_tracker","person","calendar"];
 function ownerSel(eid,isCal){var d=V4.src;if(!d)return "";var cur=(d.owners||{})[eid]||"";
   return '<select data-owner="'+esc(eid)+'"><option value="">'+t("owner_none")+'</option>'+d.people.map(function(p){return '<option value="'+esc(p.id)+'"'+(cur===p.id?" selected":"")+'>'+esc(p.name)+'</option>';}).join("")+(isCal?'<option value="household"'+(cur==="household"?" selected":"")+'>'+t("whole_family")+'</option>':"")+'</select>';}
-function ownable(e){return (OWNER_DOMAINS.indexOf(e.domain)>=0||e.category==="devices"&&e.domain!=="sensor"||e.integration==="bermuda"&&e.domain==="sensor")&&e.category!=="vehicles";}
+function ownable(e){return (OWNER_DOMAINS.indexOf(e.domain)>=0||e.category==="devices"&&e.domain!=="sensor"||e.integration==="bermuda"&&e.domain==="sensor"||(e.category==="mode_home"||e.category==="mode_learn")&&HINT_DOMAINS.indexOf(e.domain)>=0)&&e.category!=="vehicles";}
+/* with "show all signals" any of these can belong to a person as a hint: on = home, off = nothing */
+var HINT_DOMAINS=["input_boolean","switch","binary_sensor","sensor","light","media_player","input_select","device_tracker","person"];
+function ownableAll(e){return ownable(e)||HINT_DOMAINS.indexOf(e.domain)>=0;}
 /* People → "Assign devices": the same assignment as in Setup, seen from the person */
 function personDevPanel(p){var d=V4.src,E=S.ents;if(!d||!E)return '<div class="meta">…</div>';var own=d.owners||{},q=(V4.pdevQ||"").toLowerCase();
   var names={};(d.people||[]).forEach(function(x){names[x.id]=x.name;});names.household=t("whole_family");
-  var L=E.entities.filter(function(e){return ownable(e)&&!e.disabled&&(!q||(e.name+" "+e.entity_id).toLowerCase().indexOf(q)>=0);});
+  var L=E.entities.filter(function(e){return (V4.pdevAll?ownableAll(e):ownable(e)||own[e.entity_id]===p.id)&&!e.disabled&&(!q||(e.name+" "+e.entity_id).toLowerCase().indexOf(q)>=0);});
   L.sort(function(a,b){var ma=own[a.entity_id]===p.id?0:own[a.entity_id]?2:1,mb=own[b.entity_id]===p.id?0:own[b.entity_id]?2:1;return ma-mb||a.name.localeCompare(b.name);});
   var mine=L.filter(function(e){return own[e.entity_id]===p.id;}).length;
   return '<div class="pdev"><b>'+fmtK("pdev_title",{n:esc(p.name)})+'</b><div class="meta">'+fmtK("pdev_hint",{n:esc(p.name)})+'</div><input class="inp" type="search" id="pdevQ" placeholder="'+esc(t("search"))+'" aria-label="'+esc(t("search"))+'" value="'+esc(V4.pdevQ||"")+'">'+
+    '<label class="check" style="margin:6px 0"><input type="checkbox" id="pdevAll"'+(V4.pdevAll?" checked":"")+'><div class="grow"><div>'+t("pdev_all")+'</div><div class="meta">'+t("pdev_all_hint")+'</div></div></label>'+
     '<div class="meta" style="margin:4px 0">'+fmtK("pdev_count",{n:mine})+'</div><div class="pdevlist">'+L.slice(0,150).map(function(e){var o=own[e.entity_id],me=o===p.id;
       return '<label class="check pdevrow"><input type="checkbox" data-pdevown="'+esc(e.entity_id)+'" data-pid="'+esc(p.id)+'"'+(me?" checked":"")+'><div class="grow"><div>'+esc(e.name)+'</div><div class="meta"><code>'+esc(e.entity_id)+'</code>'+(o&&!me?' · '+fmtK("pdev_other",{n:esc(names[o]||o)}):"")+(e.status!=="included"?' · '+t("pdev_off"):"")+'</div></div></label>';}).join("")+
     (L.length?"":'<div class="meta">'+t("nothing")+'</div>')+'</div></div>';}
@@ -2022,9 +2027,9 @@ Object.assign(TX.en,{corr_title:"How often Bifrost was wrong",corr_total:"Correc
   corr_none:"No correction yet. If Bifrost is wrong, tap \u201cThat's wrong\u201d at the result and pick what is true.",
   corr_said:"Said: {a} – was: {b}",corr_why:"Reason according to Bifrost",corr_weight:"still counts {p} %",corr_faded:"no longer counts – Bifrost's own patterns apply",
   corr_signals:"Signals that fooled Bifrost most",corr_times:"involved {n}×",corr_score:"still weighs {s}"});
-Object.assign(TX.de,{pdev_title:"Geräte von {n}",pdev_open:"Geräte zuordnen",pdev_close:"Schliessen",pdev_hint:"Handys, Tracker, Kalender und Bluetooth-Geräte, die zu {n} gehören. Dieselbe Zuordnung wie im Setup – ändern geht an beiden Stellen.",
+Object.assign(TX.de,{pdev_title:"Geräte von {n}",pdev_open:"Geräte zuordnen",pdev_close:"Schliessen",pdev_hint:"Handys, Tracker, Kalender und Bluetooth-Geräte, die zu {n} gehören. Dieselbe Zuordnung wie im Setup – ändern geht an beiden Stellen.",pdev_all:"Alle Signale zeigen",pdev_all_hint:"Auch Betriebsmodi, Bettsensoren, Licht im Zimmer … Sie sind nur ein Hinweis: an = daheim, aus sagt nichts (nie „weg“).",
   pdev_count:"{n} zugeordnet",pdev_other:"gehört zu {n}",pdev_off:"noch nicht genutzt – wird beim Zuordnen eingeschaltet"});
-Object.assign(TX.en,{pdev_title:"Devices of {n}",pdev_open:"Assign devices",pdev_close:"Close",pdev_hint:"Phones, trackers, calendars and Bluetooth devices that belong to {n}. The same assignment as in Setup – change it in either place.",
+Object.assign(TX.en,{pdev_title:"Devices of {n}",pdev_open:"Assign devices",pdev_close:"Close",pdev_hint:"Phones, trackers, calendars and Bluetooth devices that belong to {n}. The same assignment as in Setup – change it in either place.",pdev_all:"Show all signals",pdev_all_hint:"Also operating modes, bed sensors, the light in their room … They are only a hint: on = home, off says nothing (never “away”).",
   pdev_count:"{n} assigned",pdev_other:"belongs to {n}",pdev_off:"not used yet – switched on when assigned"});
 Object.assign(TX.de,{ble_calm:"Ruhe",ble_calm_calm:"Ruhig",ble_calm_normal:"Normal",ble_calm_fast:"Schnell",
   ble_calm_hint_calm:"Punkte bewegen sich erst bei deutlicher Änderung und gemächlich – am ruhigsten auf der Karte, Bereiche wechseln etwas später.",

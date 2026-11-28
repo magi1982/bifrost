@@ -2,6 +2,16 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.22.1] – 2026-11-28
+
+### Added
+- **Any signal can belong to a person** (user feedback): *Assign devices* at a person has a switch **Show all signals** – operating modes ("sleep mode of …"), bed sensors, the light in their room and more. Such a signal is only a **hint**: on = the person is home, off says nothing (never "away"). Phones and trackers keep home/away as before. In Setup, *Belongs to* also shows for operating modes.
+
+### Fixed
+- Moving a sleep mode to a person failed with "this entity cannot belong to a person".
+- "n new sensors found" counted ignored or disabled entities that the list then did not show; it now counts only what is worth a look, and the log names the new entities.
+- Deselecting a filter in Setup → Signals no longer empties the list (same cause as the empty list fixed in 0.22.0).
+
 ## [0.22.0] – 2026-11-28
 
 ### Added
