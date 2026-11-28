@@ -50,6 +50,10 @@ class BleHub:
         self.cal = bt.Calibration(self.tracker)
         self.zones = bt.Hysteresis(20, 60)
         self.smooth = bt.Smoother()
+        self.rooms = bt.RoomKeeper()
+        self.ha_names: dict[str, str] = {}  # address → name from HA's device registry
+        self._off_key: tuple | None = None
+        self._offsets: dict[str, float] = {}
         self.status = {"connected": False, "supported": None, "error": None, "since": None}
         self._lock = threading.Lock()
         self.hidden: set[str] = set(self._load("ble_hidden", []))
@@ -78,7 +82,8 @@ class BleHub:
                 continue
             d = bt.Device(addr, float(r.get("last", 0)))
             d.first = float(r.get("first", d.last))
-            d.label, d.kind, d.guess, d.name = r.get("label", "Bluetooth"), r.get("kind", "device"), bool(r.get("guess", True)), r.get("name", "")
+            d.label, d.kind, d.guess, d.name = r.get("label", "Bluetooth"), r.get("kind", "device"), bool(r.get("guess", True)), bt.clean_name(r.get("name", ""))
+            d.beacon = r.get("beacon") if isinstance(r.get("beacon"), str) else None
             if d.label == "Find My" or d.rotating:
                 continue  # saved by older versions although the address changes – not worth keeping
             self.tracker.devices[addr] = d
@@ -90,7 +95,7 @@ class BleHub:
         self._saved = now
         self.tracker.prune(now, keep=(keep or set()) | self.hidden)
         fixed = {
-            d.address: {"label": d.label, "kind": d.kind, "guess": d.guess, "name": d.name, "first": round(d.first), "last": round(d.last)}
+            d.address: {"label": d.label, "kind": d.kind, "guess": d.guess, "name": d.name, "first": round(d.first), "last": round(d.last), **({"beacon": d.beacon} if d.beacon else {})}
             for d in list(self.tracker.devices.values())
             if not d.rotating
         }
@@ -138,6 +143,28 @@ class BleHub:
                         out[s] = pos
         return out
 
+    def set_ha_names(self, devices: list[dict]) -> int:
+        """Names of Bluetooth devices that HA knows (device registry, connection bluetooth/mac): the user's name first."""
+        names = {}
+        for d in devices:
+            name = bt.clean_name(d.get("name_by_user") or d.get("name") or "")
+            if not name:
+                continue
+            for c in d.get("connections") or []:
+                if isinstance(c, (list, tuple)) and len(c) == 2 and c[0] in ("bluetooth", "mac"):
+                    addr = str(c[1]).upper()
+                    if bt.ADDR.match(addr):
+                        names[addr] = name
+        self.ha_names = names
+        return len(names)
+
+    def offsets(self, scanners: dict[str, dict]) -> dict[str, float]:
+        """Gateway dB corrections from the calibration points (recomputed only when points or gateways change)."""
+        key = (len(self.samples), tuple(sorted((s, p["floor"], p["x"], p["y"]) for s, p in scanners.items())))
+        if key != self._off_key:
+            self._off_key, self._offsets = key, bt.gateway_offsets(self.samples, scanners)
+        return self._offsets
+
     @staticmethod
     def irk_addresses(states: dict[str, dict]) -> dict[str, dict]:
         """Current address of each phone resolved by HA's Private BLE Device (tracker attribute current_address)."""
@@ -156,34 +183,44 @@ class BleHub:
         """Every present device with label, kind and – when gateways are placed – position, floor and room."""
         now = time.time() if now is None else now
         scanners = self.scanner_positions(maps, candidates)
+        offsets = self.offsets(scanners)
         irk = self.irk_addresses(states)
         rows = []
-        for d in self.tracker.present(now):
-            vec = self.tracker.vector(d, now)
-            best = max(vec.items(), key=lambda kv: kv[1]) if vec else (None, None)
+        done: set[str] = set()
+        # newest first: when an address changed (IRK phone, iBeacon) only the current one is shown and located
+        for d in sorted(self.tracker.present(now), key=lambda x: -x.last):
             info = irk.get(d.address)
-            key = info["entity_id"] if info else d.address  # an IRK phone keeps its calm position across address changes
+            key = info["entity_id"] if info else f"beacon:{d.beacon}" if d.beacon else d.address  # calm across address changes
+            if key in done:
+                continue
+            done.add(key)
+            vec = self.tracker.vector(d, now)
+            fresh = self.tracker.fresh(d, now)
+            live = {s: r for s, r in vec.items() if s in fresh}
+            best = max((live or vec).items(), key=lambda kv: kv[1]) if vec else (None, None)
             cur = self.smooth.state.get(key, {}).get("floor")
             heard = cur is None or any(scanners.get(s, {}).get("floor") == cur for s, r in vec.items() if r > bt.MIN_RSSI + 5)
-            pos = self.smooth.update(key, bt.locate(vec, scanners, self.samples) if vec else None, now, self.settings.get("calm", "normal"), heard)
+            pos = self.smooth.update(key, bt.locate(vec, scanners, self.samples, offsets, fresh) if vec else None, now, self.settings.get("calm", "normal"), heard)
             person = person_of.get(info["entity_id"]) if info else None
-            room = None
+            room, why = None, None
             if pos and pos["floor"] in maps:
-                room = room_at(maps[pos["floor"]], pos["x"], pos["y"])
-                if room is None:
-                    for r in maps[pos["floor"]].get("rooms", []):
-                        if r.get("outside") and bt.in_rects(r["rects"], pos["x"], pos["y"]):
-                            room = r["area"]
-                            break
+                fm = maps[pos["floor"]]
+                raw = room_at(fm, pos["x"], pos["y"])
+                if raw is None:
+                    raw = next((r["area"] for r in fm.get("rooms", []) if r.get("outside") and bt.in_rects(r["rects"], pos["x"], pos["y"])), None)
+                depth = max((bt.rect_depth(r["rects"], pos["x"], pos["y"]) for r in fm.get("rooms", []) if r["area"] == raw), default=0.0)
+                room, why = self.rooms.update(key, raw, depth, now)
             house = not d.rotating and d.kind in HOUSE_KINDS and now - d.first > 12 * 3600
+            ha = self.ha_names.get(d.address)
             rows.append(
                 {
                     "address": d.address,
                     "key": key,
                     "short": d.address[-5:],
-                    "label": info["name"] if info else d.label,
+                    "label": info["name"] if info else ha or d.label,
                     "kind": "phone" if info else d.kind,
-                    "guess": False if info else d.guess,
+                    "guess": False if (info or ha) else d.guess,
+                    "beacon": bool(d.beacon),
                     "fixed": not d.rotating,
                     "irk": bool(info),
                     "person": person,
@@ -196,6 +233,7 @@ class BleHub:
                     "seen": [{"name": self.tracker.sources.get(s, {}).get("name", s), "rssi": round(r)} for s, r in sorted(vec.items(), key=lambda kv: -kv[1])],
                     "pos": pos,
                     "room": room,
+                    "room_why": why,
                 }
             )
         rows.sort(key=lambda r: (not r["irk"], r["hidden"], -(r["rssi"] or -100)))
@@ -341,7 +379,8 @@ class BleHub:
         now = time.time() if now is None else now
         hide_house = bool(self.settings.get("hide_house"))
         rows = [{**r, "hidden": r["address"] in self.hidden or (r["house"] and hide_house)} for r in rows]  # switches apply at once
-        srcs = [{"source": s, "name": v.get("name", s), "recent": now - v.get("last", 0) < 120, "placed": s in scanners} for s, v in sorted(self.tracker.sources.items())]
+        off = self.offsets(scanners)
+        srcs = [{"source": s, "name": v.get("name", s), "recent": now - v.get("last", 0) < 120, "placed": s in scanners, "offset": off.get(s)} for s, v in sorted(self.tracker.sources.items())]
         return {
             "status": self.status,
             "settings": self.settings,

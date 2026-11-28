@@ -772,3 +772,42 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - undo/redo across nudges;
 - the GUI check in light/dark/390 px with zoom 2×; full-screen enter/leave;
 - no JS errors.
+
+### Version 0.21 · Better Bluetooth names and calmer locating – lessons from Bermuda (28.11.) – built in 0.21.0 (company list from Nordic's BSD-3 database; three wrong company ids fixed)
+**Source**: the code of the HA integration *Bermuda BLE Trilateration* was read (not run) and compared with Bifrost.
+**Not taken over**:
+- Bermuda's own IRK decryption: Bifrost leaves that to HA's *Private BLE Device*.
+- Its address-type test: it treats random static addresses as rotating; Bifrost's test is right.
+- Nearest-scanner rooms: Bifrost locates on the floor plan with calibration points.
+
+**Names**
+1. **HA names first**: a Bluetooth device that is in HA's device registry (connection `bluetooth`/`mac`) shows its HA name (*name_by_user* before *name*).
+2. **Company list**:
+   - **Nordic Semiconductor's *bluetooth-numbers-database*** (BSD-3 licence, about 4000 company ids, service UUIDs) is bundled as `bifrost_app/data/ble_ids.json`, made by `tools/update_ble_ids.py`;
+   - the app never downloads anything; the licence text goes along;
+   - Bifrost's own short labels stay first; a specific brand beats generic ones (Apple, Google, Microsoft, chip makers such as Nordic/Espressif/Realtek).
+3. **The longest name wins**: shortened adverts no longer overwrite the full name; control characters are removed.
+4. **iBeacon**: Apple type 0x02 is decoded (UUID, major, minor); the beacon id is a stable identity, so a position stays calm when the address changes; label "iBeacon".
+
+**Locating**
+5. **Asymmetric filter**: a stronger signal (closer) is taken fast, a weaker one (further away) slowly – noise nearly always makes a device look further away.
+6. **Jump gate**: a single reading that would mean moving away faster than 3 m/s from a gateway is limited to that speed before the median.
+7. **Gateway offset**:
+   - each gateway gets a dB correction, learned from the calibration points (a path-loss fit over the known distances);
+   - used where distances matter (the centre estimate without enough calibration points);
+   - shown in the gateway list.
+8. **Room change with hysteresis and a reason**: a device changes room only after ≥ 2 fixes in the new room, or once its position is ≥ 0.5 m inside it; the reason is shown at the device ("in the kitchen since 21:40 · 3 fixes, 1.2 m inside").
+9. **Stale gateways do not decide**: a gateway not heard for more than 10 s may no longer pick the floor or the strongest gateway (it still fades out in the fingerprint as before).
+
+**Limits**: names from the company list are a guess (≈); an iBeacon whose id changes on purpose cannot be followed; the gateway offset needs ≥ 3 calibration points that the gateway hears.
+**Tests**:
+- the HA name wins;
+- the company list gives a name, and a specific brand beats a generic one;
+- a short name does not overwrite a long one; control characters are removed;
+- an iBeacon is decoded and two addresses with one beacon id give one row and one calm position;
+- the asymmetric filter: up fast, down slow;
+- the jump gate;
+- the offset fit with synthetic data (a known +6 dB is found);
+- the room hysteresis with a reason;
+- a stale gateway does not pick the floor;
+- `tools/update_ble_ids.py` output is valid; the licence is present.

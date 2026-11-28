@@ -2,6 +2,25 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.21.0] – 2026-11-28
+
+### Added
+- **Better Bluetooth names** (ideas from reading the code of the HA integration *Bermuda*):
+  - a device that Home Assistant knows (device registry) shows its HA name, your own name first;
+  - **company list** with about 4000 manufacturers from Nordic Semiconductor's *bluetooth-numbers-database* (BSD-3 licence, bundled – Bifrost never downloads anything); a specific brand beats generic ones (Apple, Google, chip makers); `tools/update_ble_ids.py` refreshes it;
+  - the **longest name wins** – shortened adverts no longer overwrite the full name; control characters are removed;
+  - **iBeacons** are recognised; their id stays the same when the address changes, so a beacon keeps one row and one calm position.
+- **Room with a reason**: a device changes room only after 2 fixes in the new room or once it is 0.5 m inside it; the opened device shows why ("In Kitchen since 21:40 · 2 fixes there").
+- **Gateway offset**: each gateway gets a dB correction learned from the calibration points (shown in the gateway list); it evens out loud and quiet Shellys where Bifrost estimates without enough calibration points.
+
+### Changed
+- **Calmer and quicker signal filter**: a device coming closer is followed at once, one moving away slowly (noise nearly always makes a device look further away); a single reading that would mean moving away faster than 3 m/s is limited.
+- A gateway not heard for more than 10 s no longer picks the floor or the strongest gateway.
+- When a phone (IRK) or iBeacon changed its address, only the current one is listed – no double rows for two minutes.
+
+### Fixed
+- Three company ids were wrong, so these devices were never recognised by brand: Bose (0x009E), JBL/Harman (0x0057) and Tesla (0x022B).
+
 ## [0.20.0] – 2026-11-28
 
 ### Changed
