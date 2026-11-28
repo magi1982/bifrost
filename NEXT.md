@@ -811,3 +811,34 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - the room hysteresis with a reason;
 - a stale gateway does not pick the floor;
 - `tools/update_ble_ids.py` output is valid; the licence is present.
+
+### Idea · Device symbols and short names on the live map (28.11.) – waiting for "mach es"
+**Mock-up**: artifact "Bifrost Gerätesymbole" – 100 symbols in 8 groups.
+**Style**: the "Voll" style of the house map – a coloured disc with a white glyph, one colour per group:
+- personal & computer violet, entertainment magenta, tags cyan, sensors lime, household orange, health red, mobility yellow;
+- teal stays for family and blue for gateways;
+- only unknown devices stay white discs.
+
+**Family**: the glyph follows the device (iPhone, watch, earbuds, ring …), the disc stays teal and the text is always the person's name.
+**Switch above the live map**: *Short name* / *Full name*, remembered per browser.
+- **Short name** (≤ 12 characters), the first that applies:
+  1. the person;
+  2. a short model name ("Flip 6", "Mi Band 8");
+  3. brand + type word ("Sony TV");
+  4. the type alone;
+  5. "·2" for the same name in one room.
+- **Full name**: the HA name or the advertised name, in at most two lines of 13 characters.
+
+**Detection** per symbol: company id (checked against the bundled list), Bluetooth service, Apple message type, words in the advertised name – a table in `bluetooth.py`, tested per symbol.
+**Open questions**:
+- a third step "no names"?
+- one colour per group (proposed), or one colour for all?
+- change the CLAUDE.md rule "advertising Bluetooth devices = white circles" to "recognised devices in colour (Voll), unknown white"?
+- are any types missing or not needed?
+
+**Tests**:
+- each of the 100 types is recognised from a sample advert;
+- the short-name rules;
+- a family device shows the person's name;
+- the full name wraps into two lines;
+- GUI check light/dark/390 px with both switch positions, no overlapping labels in the demo house.
