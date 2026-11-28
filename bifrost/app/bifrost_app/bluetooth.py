@@ -16,12 +16,17 @@ the address, the scanner (``source``), signal strength, name, manufacturer data 
 
 from __future__ import annotations
 
+import functools
+import json
 import math
 import re
 import statistics
 import threading
 import time
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from . import bleicons
 
 ADDR = re.compile(r"^[0-9A-F]{2}(:[0-9A-F]{2}){5}$")
 PRESENT_S = 120  # seen within the last 2 minutes = present
@@ -35,6 +40,23 @@ CAL_SECONDS = 20
 MAX_DEVICES = 1500
 TRANSIENT = timedelta(hours=1)  # a "fixed" address seen for less than this and gone for this long was just passing by
 MAX_SAMPLES = 400
+STALE_S = 10.0  # a gateway not heard for longer may no longer pick the floor or the strongest gateway
+MAX_SPEED = 3.0  # m/s – a reading that means moving away faster than this from a gateway is limited (jump gate)
+REF_RSSI, PATH_N = -59.0, 2.5  # rough path loss: rssi at 1 m, exponent (only for the jump gate)
+UP_ALPHA, DOWN_ALPHA = 0.7, 0.25  # asymmetric filter: a stronger signal (closer) fast, a weaker one slowly
+ROOM_FIXES, ROOM_DEPTH = 2, 0.5  # a room change needs 2 fixes in the new room or a position 0.5 m inside it
+# company ids that say little about the device (phone makers, chip makers) – a specific brand wins over them
+GENERIC = {0x004C, 0x00E0, 0x0006, 0x0059, 0x02E5, 0x005D, 0x000D, 0x000A, 0x001D, 0x000F, 0x02FF, 0x0211}
+BRAND = {0x0BA9: "Shelly", 0x0075: "Samsung", 0x038F: "Xiaomi", 0x0157: "Xiaomi"}
+PLACES = set("shanghai shenzhen beijing guangzhou hangzhou anhui zhuhai suzhou xiamen dongguan ningbo chengdu wuhan nanjing qingdao tianjin foshan jiangsu zhejiang guangdong fujian hong kong".split())
+FILLER = re.compile(
+    r"^(inc|incorporated|ltd|limited|llc|gmbh|ag|sa|sas|srl|bv|nv|ab|as|asa|oy|kg|co|corp|corporation|company|plc|pty|pte|kk|"
+    r"technology|technologies|tech|systems|electronics?|semiconductors?|innovations?|international|services|industries|industry|"
+    r"information|design|solutions|group|holdings?|labs?|laboratories|intelligent|smart|digital|trading|manufacturing|electric|"
+    r"science|sciences|communications?|networks?|devices|products|enterprises?|ventures|global|europe|usa|america|china|japan|"
+    r"netherlands|germany|&|and|of|the|-|–)$",
+    re.I,
+)
 
 APPLE = 0x004C
 COMPANIES = {
@@ -47,10 +69,10 @@ COMPANIES = {
     0x02E5: ("Espressif", "sensor"),
     0x0499: ("Ruuvi", "sensor"),
     0x0059: ("Nordic", "tag"),
-    0x00D2: ("Bose", "audio"),
+    0x009E: ("Bose", "audio"),
     0x012D: ("Sony", "audio"),
-    0x0310: ("JBL", "audio"),
-    0x0822: ("Tesla", "car"),
+    0x0057: ("JBL", "audio"),
+    0x022B: ("Tesla", "car"),
 }
 SERVICES = {
     "fe2c": ("Android", "android"),
@@ -72,6 +94,47 @@ APPLE_TYPES = {
     0x05: ("AirDrop", "phone", True),
     0x16: ("Apple", "phone", True),
 }
+
+
+@functools.cache
+def _ids() -> dict:
+    """Company ids and service UUIDs (Nordic's bluetooth-numbers-database, BSD-3, bundled – never downloaded)."""
+    try:
+        d = json.loads((Path(__file__).parent / "data" / "ble_ids.json").read_text(encoding="utf-8"))
+        return {"companies": {int(k): str(v) for k, v in d.get("companies", {}).items()}, "services": {str(k): str(v) for k, v in d.get("services", {}).items()}}
+    except (OSError, ValueError, AttributeError):
+        return {"companies": {}, "services": {}}
+
+
+def company_name(cid: int) -> str:
+    """Short brand from the company list: "Espressif Systems (Shanghai) Co., Ltd." → "Espressif"."""
+    if cid in BRAND:
+        return BRAND[cid]
+    words = re.sub(r"\([^)]*\)|[,.](?=\s|$)", " ", _ids()["companies"].get(cid, "")).split()
+    while len(words) > 1 and words[0].lower() in PLACES:
+        words = words[1:]
+    keep = []
+    for w in words:
+        if keep and FILLER.match(w.strip(".,")):
+            break
+        keep.append(w)
+    return " ".join(keep)[:24]
+
+
+def clean_name(name: object) -> str:
+    """Advertised names may contain NUL, line breaks or other control characters: cut at NUL, drop the rest."""
+    s = str(name or "").split("\x00", 1)[0]
+    return re.sub(r"[\x00-\x1f\x7f]", "", s).strip()[:40]
+
+
+def ibeacon(md: dict) -> str | None:
+    """Apple iBeacon (type 0x02, length 0x15): uuid-major-minor, a stable identity while the address changes."""
+    v = str((md or {}).get(APPLE) or (md or {}).get(str(APPLE)) or "").lower()
+    if not re.fullmatch(r"0215[0-9a-f]{40}[0-9a-f]{0,2}", v):
+        return None
+    u = v[4:36]
+    major, minor = int(v[36:40], 16), int(v[40:44], 16)
+    return f"{u[:8]}-{u[8:12]}-{u[12:16]}-{u[16:20]}-{u[20:]}-{major}-{minor}"
 
 
 def is_rotating(address: str) -> bool:
@@ -103,6 +166,8 @@ def classify(adv: dict) -> tuple[str, str, bool]:
             first = int(ids[APPLE][:2], 16)
         except ValueError:
             first = -1
+        if first == 0x02 and ibeacon(md):
+            return "iBeacon", "tag", False
         label, kind, guess = APPLE_TYPES.get(first, ("Apple", "phone", True))
         if re.search(r"watch", name, re.I):
             return "Watch", "watch", False
@@ -111,8 +176,10 @@ def classify(adv: dict) -> tuple[str, str, bool]:
         hit = SERVICES.get(_uuid16(u))
         if hit:
             return (name[:24] or hit[0]), hit[1], not name
+    listed = [c for c in ids if company_name(c)]
+    brand = next((c for c in listed if c not in GENERIC), None) or (listed[0] if listed else None)
     for cid, (label, kind) in COMPANIES.items():
-        if cid in ids:
+        if cid in ids and not (cid in GENERIC and brand is not None and brand not in GENERIC):
             if name:
                 if re.search(r"\btv\b|\[tv\]", name, re.I):
                     return f"{label} TV", "tv", False
@@ -132,7 +199,46 @@ def classify(adv: dict) -> tuple[str, str, bool]:
             else "device"
         )
         return _short(name), kind, False
+    if brand is not None:
+        return company_name(brand), "device", True
+    for u in adv.get("service_uuids") or []:
+        svc = _ids()["services"].get(_uuid16(u))
+        if svc:
+            return svc[:24], "device", True
     return "Bluetooth", "device", True
+
+
+def describe(adv: dict, name: str) -> tuple[str, str | None]:
+    """(symbol, brand) – the symbol from bleicons, the brand only when it says something (not Apple, Google, chips)."""
+    ids: set[int] = set()
+    for k in (adv.get("manufacturer_data") or {}).keys():
+        try:
+            ids.add(int(k))
+        except (TypeError, ValueError):
+            continue
+    svcs = {_uuid16(u) for u in adv.get("service_uuids") or []}
+    apple = None
+    if APPLE in ids:
+        try:
+            apple = int(str((adv.get("manufacturer_data") or {}).get(APPLE) or (adv.get("manufacturer_data") or {}).get(str(APPLE)) or "")[:2], 16)
+        except ValueError:
+            apple = None
+    specific = [c for c in ids if c not in GENERIC and (c in COMPANIES or company_name(c))]
+    brand = (COMPANIES[specific[0]][0] if specific[0] in COMPANIES else company_name(specific[0])) if specific else None
+    if brand == "Windows PC":
+        brand = None
+    return bleicons.icon_for(name, ids, svcs, apple, known_brand=bool(brand) or any(company_name(c) for c in ids)), brand
+
+
+def model_name(name: str, brand: str | None) -> str | None:
+    """A short model name from the advertised name for the map ("JBL Flip 6" → "Flip 6"), or None when it is too
+    long or looks like an address or serial number ("ATC_8F12C4")."""
+    n = clean_name(name)
+    if brand and n.lower().startswith(brand.lower() + " "):
+        n = n[len(brand) + 1 :]
+    if not n or "_" in n or re.search(r"[0-9A-Fa-f]{5,}", n) or re.fullmatch(r"[0-9A-Fa-f:\-]+", n):
+        return None
+    return n if len(n) <= 10 else None
 
 
 def _short(name: str) -> str:
@@ -142,7 +248,7 @@ def _short(name: str) -> str:
 
 
 class Device:
-    __slots__ = ("address", "label", "kind", "guess", "name", "rotating", "first", "last", "rssi", "seen", "hidden", "irk", "win")
+    __slots__ = ("address", "label", "kind", "guess", "name", "rotating", "first", "last", "rssi", "seen", "hidden", "irk", "win", "beacon", "icon", "brand")
 
     def __init__(self, address: str, now: float) -> None:
         self.address, self.first, self.last = address, now, now
@@ -153,6 +259,9 @@ class Device:
         self.win: dict[str, list[tuple[float, float]]] = {}  # source → raw readings of the last WINDOW_S seconds
         self.hidden = False
         self.irk: str | None = None  # tracker entity id when resolved by Private BLE Device
+        self.beacon: str | None = None  # iBeacon uuid-major-minor
+        self.icon = "bt"  # symbol on the map (bleicons)
+        self.brand: str | None = None
 
 
 class Tracker:
@@ -185,13 +294,21 @@ class Tracker:
                         self._evict()
                     d = self.devices[addr] = Device(addr, now)
                 d.last = now
-                label, kind, guess = classify(a)
+                name = clean_name(a.get("name"))
+                if len(name) > len(d.name):
+                    d.name = name  # the longest name wins – shortened adverts do not overwrite the full one
+                label, kind, guess = classify({**a, "name": d.name})
                 if not (d.name and label == "Bluetooth"):
                     d.label, d.kind, d.guess = label, kind, guess
                 if label == "Find My":
                     d.rotating = True  # Find My tags change their (random static) address every ~15 min
-                if a.get("name"):
-                    d.name = str(a["name"])[:40]
+                if label == "iBeacon":
+                    d.beacon = ibeacon(a.get("manufacturer_data") or {})
+                icon, brand = describe(a, d.name)
+                if icon not in ("bt", "brand") or d.icon == "bt" or (icon == "brand" and d.icon == "brand"):
+                    d.icon = icon  # a vague advert never replaces a known symbol
+                if brand:
+                    d.brand = brand
                 d.rssi[src] = _filtered(d, src, rssi, now)
                 d.seen[src] = now
                 n += 1
@@ -229,6 +346,12 @@ class Tracker:
         with self._lock:
             return [d for d in self.devices.values() if now - d.last <= PRESENT_S]
 
+    @staticmethod
+    def fresh(d: Device, now: float | None = None) -> set[str]:
+        """Gateways that heard the device within STALE_S – only these may pick the floor or the strongest gateway."""
+        now = time.time() if now is None else now
+        return {s for s, t in d.seen.items() if now - t <= STALE_S}
+
     def vector(self, d: Device, now: float | None = None) -> dict[str, float]:
         """Current signal strength per scanner. A scanner that stops hearing the device fades towards −100 dBm
         over FADE_S seconds instead of dropping out at once (a missed advert must not move the dot)."""
@@ -243,17 +366,33 @@ class Tracker:
         return out
 
 
+def rssi_to_m(rssi: float) -> float:
+    return 10 ** ((REF_RSSI - rssi) / (10 * PATH_N))
+
+
+def m_to_rssi(m: float) -> float:
+    return REF_RSSI - 10 * PATH_N * math.log10(max(m, 0.1))
+
+
 def _filtered(d: Device, src: str, rssi: float, now: float) -> float:
-    """Median of the last WINDOW_S seconds (single outliers – a body between phone and Shelly – do not count),
-    then a light exponential filter. After a long silence the filter starts fresh."""
+    """1. Jump gate: a reading that would mean moving away from this gateway faster than MAX_SPEED is limited.
+    2. Median of the last WINDOW_S seconds (single outliers – a body between phone and Shelly – do not count).
+    3. Asymmetric: the median of the last three readings counts when it is stronger, then a filter where a stronger signal (closer) is taken fast and a weaker one slowly – noise almost
+       always makes a device look further away. After a long silence the filter starts fresh."""
+    prev = d.rssi.get(src)
+    fresh = prev is None or now - d.seen.get(src, 0) > HOLD_S + FADE_S
+    if not fresh and rssi < prev:
+        dt = max(0.5, now - d.seen.get(src, now))
+        rssi = max(rssi, m_to_rssi(rssi_to_m(prev) + MAX_SPEED * dt))
     win = [(t, v) for t, v in d.win.get(src, []) if now - t <= WINDOW_S]
     win.append((now, rssi))
     d.win[src] = win[-20:]
     med = statistics.median(v for _, v in d.win[src])
-    prev = d.rssi.get(src)
-    if prev is None or now - d.seen.get(src, 0) > HOLD_S + FADE_S:
+    if len(d.win[src]) >= 3:  # closer at once: 2 of the last 3 readings stronger is enough (one reflection is not)
+        med = max(med, statistics.median(v for _, v in d.win[src][-3:]))
+    if fresh:
         return med
-    return prev + 0.4 * (med - prev)
+    return prev + (UP_ALPHA if med > prev else DOWN_ALPHA) * (med - prev)
 
 
 # --- positions -------------------------------------------------------------------------------
@@ -261,17 +400,20 @@ def _w(rssi: float) -> float:
     return 10 ** ((rssi + 100) / 20)
 
 
-def centroid(vec: dict[str, float], scanners: dict[str, dict]) -> dict | None:
-    """Weighted centre of the strongest placed scanners on the floor of the strongest one."""
-    placed = sorted(((r, scanners[s]) for s, r in vec.items() if s in scanners), key=lambda x: -x[0])
+def centroid(vec: dict[str, float], scanners: dict[str, dict], offsets: dict[str, float] | None = None, fresh: set[str] | None = None) -> dict | None:
+    """Weighted centre of the strongest placed scanners on the floor of the strongest one. Gateway offsets (learned
+    from calibration points) even out loud and quiet gateways; only a fresh gateway may pick the floor."""
+    off = offsets or {}
+    placed = sorted(((r - off.get(s, 0.0), scanners[s], s) for s, r in vec.items() if s in scanners), key=lambda x: -x[0])
     if not placed:
         return None
-    floor = placed[0][1]["floor"]
+    lead = next((p for p in placed if fresh is None or p[2] in fresh), placed[0])
+    floor = lead[1]["floor"]
     top = [p for p in placed if p[1]["floor"] == floor][:3]
-    tw = sum(_w(r) for r, _ in top)
-    x = sum(_w(r) * s["x"] for r, s in top) / tw
-    y = sum(_w(r) * s["y"] for r, s in top) / tw
-    err = 4.0 if len(top) == 1 else 3.0 if len(top) == 2 else 2.5
+    tw = sum(_w(r) for r, _, _ in top)
+    x = sum(_w(r) * s["x"] for r, s, _ in top) / tw
+    y = sum(_w(r) * s["y"] for r, s, _ in top) / tw
+    err = 2.0 if len(top) == 1 else 1.5 if len(top) == 2 else 1.2
     return {"floor": floor, "x": round(x, 1), "y": round(y, 1), "err": err, "method": "centre"}
 
 
@@ -303,14 +445,73 @@ def knn(vec: dict[str, float], samples: list[dict], k: int | None = None) -> dic
         "floor": floor,
         "x": round(x, 2),
         "y": round(y, 2),
-        "err": round(max(1.0, 1.5 * spread), 1),
+        "err": round(max(0.5, spread), 1),  # spread of the matching points – the measured accuracy is usually this good
         "method": "fingerprint",
         "floor_sure": score[floor] >= 0.75 * sum(score.values()),
     }
 
 
-def locate(vec: dict[str, float], scanners: dict[str, dict], samples: list[dict]) -> dict | None:
-    return knn(vec, samples) or centroid(vec, scanners)
+def locate(vec: dict[str, float], scanners: dict[str, dict], samples: list[dict], offsets: dict[str, float] | None = None, fresh: set[str] | None = None) -> dict | None:
+    return knn(vec, samples) or centroid(vec, scanners, offsets, fresh)
+
+
+def gateway_offsets(samples: list[dict], scanners: dict[str, dict]) -> dict[str, float]:
+    """dB correction per gateway from the calibration points: fit rssi = A − 10·n·log10(distance) over all
+    (point, gateway) pairs on the same floor, then each gateway's median deviation from that line (≥ 3 points)."""
+    pairs = []
+    for s in samples:
+        for src, r in (s.get("vec") or {}).items():
+            g = scanners.get(src)
+            if g and g["floor"] == s.get("floor") and r > MIN_RSSI + 5:
+                pairs.append((src, math.log10(max(0.5, math.hypot(g["x"] - s["x"], g["y"] - s["y"]))), r))
+    if len(pairs) < 6 or len({p[0] for p in pairs}) < 2:
+        return {}
+    mx = statistics.fmean(p[1] for p in pairs)
+    my = statistics.fmean(p[2] for p in pairs)
+    sxx = sum((p[1] - mx) ** 2 for p in pairs)
+    slope = sum((p[1] - mx) * (p[2] - my) for p in pairs) / sxx if sxx > 1e-9 else -25.0
+    slope = max(-40.0, min(-15.0, slope))  # path-loss exponent 1.5 … 4
+    a = my - slope * mx
+    res: dict[str, list[float]] = {}
+    for src, lx, r in pairs:
+        res.setdefault(src, []).append(r - (a + slope * lx))
+    return {src: round(max(-15.0, min(15.0, statistics.median(v))), 1) for src, v in res.items() if len(v) >= 3}
+
+
+def rect_depth(rects: list, x: float, y: float) -> float:
+    """How far (m) a point lies inside a room: the largest distance to the edge over the rectangles holding it."""
+    best = -1.0
+    for q in rects:
+        x0, y0, w, h = q
+        if x0 <= x <= x0 + w and y0 <= y <= y0 + h:
+            best = max(best, min(x - x0, x0 + w - x, y - y0, y0 + h - y))
+    return best
+
+
+class RoomKeeper:
+    """A device changes room only after ROOM_FIXES fixes in the new room or once it is ROOM_DEPTH m inside it;
+    every decision keeps its reason (shown at the device)."""
+
+    def __init__(self) -> None:
+        self.state: dict[str, dict] = {}
+
+    def update(self, key: str, room: str | None, depth: float, now: float) -> tuple[str | None, dict]:
+        st = self.state.get(key)
+        if st is None or now - st["t"] > 300:
+            st = self.state[key] = {"room": room, "since": now, "why": "first", "fixes": 1, "depth": round(max(depth, 0.0), 1), "cand": None, "n": 0, "t": now}
+        st["t"] = now
+        if room == st["room"]:
+            st["cand"], st["n"] = None, 0
+        else:
+            if st["cand"] != room:
+                st["cand"], st["n"] = room, 0
+            st["n"] += 1
+            if room is None or st["n"] >= ROOM_FIXES or depth >= ROOM_DEPTH:
+                why = "fixes" if st["n"] >= ROOM_FIXES else "depth"
+                st.update(room=room, since=now, why=why, fixes=st["n"], depth=round(max(depth, 0.0), 1), cand=None, n=0)
+        for k in [k for k, v in self.state.items() if now - v["t"] > 600]:
+            del self.state[k]
+        return st["room"], {"since": datetime.fromtimestamp(st["since"], UTC).isoformat(timespec="seconds"), "why": st["why"], "fixes": st["fixes"], "depth": st["depth"]}
 
 
 def accuracy(samples: list[dict]) -> dict[str, dict]:

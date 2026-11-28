@@ -717,3 +717,128 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 **Includes** (already proposed): floor plan *Measure* line, map ± per side.
 **Open questions**: which variant? Pinch-zoom/pan on the phone needed from the start? Keep "Cancel" or only undo + Done?
 **Tests**: every current tool reachable (no lost function), add device per kind and one by one, inspector shows name/area/state and turn/delete, wizard ticks, undo/redo across all actions, GUI check light/dark/390 px incl. sheets above the tool bar, no overlap of icons and labels.
+
+### Idea · A Bluetooth device moves inside while Bifrost says "all away" (28.11., simplified) – waiting for "mach es"
+**Three cases**:
+1. **The device lies still** (a forgotten phone, a TV, a sensor): it does not count. After 24 h at one spot Bifrost asks "fixed device?" and recommends hiding it on the live map (can be undone in the device list).
+2. **A known device moves** (household or named visitor): someone is home. It counts like a motion sensor:
+   - no "empty", and *empty confirmed* is withdrawn;
+   - the patterns learn from it (like an automatic "That's wrong" for the away decision);
+   - a push only for household devices: "Phone of X moves in the house although everyone is away".
+3. **An unknown device moves inside**: a suspicion. `binary_sensor.bifrost_suspicious_entry` goes on (attribute `source: bluetooth`), with a push.
+
+**"Moves"** means:
+- the room changes, confirmed over ≥ 30 s;
+- ≥ 2 inside gateways hear it;
+- a floor change alone never counts (wooden ceilings);
+- without a motion sensor nearby, info only.
+
+**Setting**: "React to Bluetooth moves while away" – off / info / normal (default normal), with a description.
+**Never**: Bifrost never disarms or arms anything.
+**Limits**: rotating addresses (iPhones without IRK) start without history, so they count as unknown only after a confirmed move; without inside gateways this does nothing.
+
+**Tests**:
+- A still device or a jittering TV raises nothing.
+- One question after 24 h; "yes" hides the device.
+- A known device moving gives no "empty", withdraws *empty confirmed* and sends one push for household devices (not for visitors, not one per fix).
+- An unknown device moving switches the entity on.
+- A floor change alone does nothing.
+- One gateway does nothing.
+- No motion sensor nearby gives info only.
+- The setting "off" turns everything off.
+
+### Version 0.20.1 · Zoom, full screen and nudging in the plan editor (28.11., taken from the closed PR #17) – waiting for "mach es"
+**Why**: PR #17 (another session, based on an old main) is closed; most of it is already in 0.19/0.20. Three parts are still missing in the new editor.
+**Scope**
+- **Zoom and pan**:
+  - two fingers zoom and pan the map while editing (pinch); on a computer, the mouse wheel with Ctrl;
+  - buttons **+ / − / Fit** in the top bar's overflow or as small floating buttons at the map's corner;
+  - the zoom is kept per floor while editing and reset by *Fit*;
+  - snapping and the 0.25 m grid stay exact at every zoom;
+  - targets stay ≥ 44 px on screen.
+- **Full screen**:
+  - a button ⛶ in the top bar makes the editor use the whole screen (top bar, map, tool bar, sheet);
+  - ✕ / Esc / *Save* leave full screen;
+  - falls back to a CSS full-page view where the browser refuses the Fullscreen API (HA app on iOS).
+- **Nudge arrows** in the inspector for a selected room, door/window or device:
+  - ← ↑ → ↓ move it by 0.25 m (0.05 m with the grid off);
+  - each step is one undo step, merged when tapped quickly;
+  - doors and windows stay on their wall: arrows along the wall move them, arrows across it do nothing.
+
+**Limits**: one-finger drag keeps moving the selected item (pan only with two fingers or on empty map space after a long press); no rotation gesture.
+**Tests**:
+- the zoom keeps the grid exact (a screen-to-metre round trip at several zoom levels);
+- nudging a door along its wall changes x or y only along the wall; across the wall nothing changes;
+- undo/redo across nudges;
+- the GUI check in light/dark/390 px with zoom 2×; full-screen enter/leave;
+- no JS errors.
+
+### Version 0.21 · Better Bluetooth names and calmer locating – lessons from Bermuda (28.11.) – built in 0.21.0 (company list from Nordic's BSD-3 database; three wrong company ids fixed)
+**Source**: the code of the HA integration *Bermuda BLE Trilateration* was read (not run) and compared with Bifrost.
+**Not taken over**:
+- Bermuda's own IRK decryption: Bifrost leaves that to HA's *Private BLE Device*.
+- Its address-type test: it treats random static addresses as rotating; Bifrost's test is right.
+- Nearest-scanner rooms: Bifrost locates on the floor plan with calibration points.
+
+**Names**
+1. **HA names first**: a Bluetooth device that is in HA's device registry (connection `bluetooth`/`mac`) shows its HA name (*name_by_user* before *name*).
+2. **Company list**:
+   - **Nordic Semiconductor's *bluetooth-numbers-database*** (BSD-3 licence, about 4000 company ids, service UUIDs) is bundled as `bifrost_app/data/ble_ids.json`, made by `tools/update_ble_ids.py`;
+   - the app never downloads anything; the licence text goes along;
+   - Bifrost's own short labels stay first; a specific brand beats generic ones (Apple, Google, Microsoft, chip makers such as Nordic/Espressif/Realtek).
+3. **The longest name wins**: shortened adverts no longer overwrite the full name; control characters are removed.
+4. **iBeacon**: Apple type 0x02 is decoded (UUID, major, minor); the beacon id is a stable identity, so a position stays calm when the address changes; label "iBeacon".
+
+**Locating**
+5. **Asymmetric filter**: a stronger signal (closer) is taken fast, a weaker one (further away) slowly – noise nearly always makes a device look further away.
+6. **Jump gate**: a single reading that would mean moving away faster than 3 m/s from a gateway is limited to that speed before the median.
+7. **Gateway offset**:
+   - each gateway gets a dB correction, learned from the calibration points (a path-loss fit over the known distances);
+   - used where distances matter (the centre estimate without enough calibration points);
+   - shown in the gateway list.
+8. **Room change with hysteresis and a reason**: a device changes room only after ≥ 2 fixes in the new room, or once its position is ≥ 0.5 m inside it; the reason is shown at the device ("in the kitchen since 21:40 · 3 fixes, 1.2 m inside").
+9. **Stale gateways do not decide**: a gateway not heard for more than 10 s may no longer pick the floor or the strongest gateway (it still fades out in the fingerprint as before).
+
+**Limits**: names from the company list are a guess (≈); an iBeacon whose id changes on purpose cannot be followed; the gateway offset needs ≥ 3 calibration points that the gateway hears.
+**Tests**:
+- the HA name wins;
+- the company list gives a name, and a specific brand beats a generic one;
+- a short name does not overwrite a long one; control characters are removed;
+- an iBeacon is decoded and two addresses with one beacon id give one row and one calm position;
+- the asymmetric filter: up fast, down slow;
+- the jump gate;
+- the offset fit with synthetic data (a known +6 dB is found);
+- the room hysteresis with a reason;
+- a stale gateway does not pick the floor;
+- `tools/update_ble_ids.py` output is valid; the licence is present.
+
+### Device symbols and short names on the live map (28.11.) – built in 0.21.0 (two switch positions, no "no names" step; one colour per group; CLAUDE.md rule updated)
+**Mock-up**: artifact "Bifrost Gerätesymbole" – 100 symbols in 8 groups.
+**Style**: the "Voll" style of the house map – a coloured disc with a white glyph, one colour per group:
+- personal & computer violet, entertainment magenta, tags cyan, sensors lime, household orange, health red, mobility yellow;
+- teal stays for family and blue for gateways;
+- only unknown devices stay white discs.
+
+**Family**: the glyph follows the device (iPhone, watch, earbuds, ring …), the disc stays teal and the text is always the person's name.
+**Switch above the live map**: *Short name* / *Full name*, remembered per browser.
+- **Short name** (≤ 12 characters), the first that applies:
+  1. the person;
+  2. a short model name ("Flip 6", "Mi Band 8");
+  3. brand + type word ("Sony TV");
+  4. the type alone;
+  5. "·2" for the same name in one room.
+- **Full name**: the HA name or the advertised name, in at most two lines of 13 characters.
+
+**Detection** per symbol: company id (checked against the bundled list), Bluetooth service, Apple message type, words in the advertised name – a table in `bluetooth.py`, tested per symbol.
+**Open questions**:
+- a third step "no names"?
+- one colour per group (proposed), or one colour for all?
+- change the CLAUDE.md rule "advertising Bluetooth devices = white circles" to "recognised devices in colour (Voll), unknown white"?
+- are any types missing or not needed?
+
+**Tests**:
+- each of the 100 types is recognised from a sample advert;
+- the short-name rules;
+- a family device shows the person's name;
+- the full name wraps into two lines;
+- GUI check light/dark/390 px with both switch positions, no overlapping labels in the demo house.

@@ -252,6 +252,7 @@ class BifrostService:
             self.snap.scanned_at = datetime.now(UTC)
             self.floors = area_floor
             self.scanners = scanners
+            self.ble.set_ha_names([d for d in devices.values() if not d.get("disabled_by")])
             self.source_types = {k: (v.get("attributes") or {}).get("source_type") for k, v in states.items() if k.startswith("device_tracker.")}
         self.brain.set_meta(
             {

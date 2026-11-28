@@ -2,6 +2,30 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.21.0] – 2026-11-28
+
+### Added
+- **Better Bluetooth names** (ideas from reading the code of the HA integration *Bermuda*):
+  - a device that Home Assistant knows (device registry) shows its HA name, your own name first;
+  - **company list** with about 4000 manufacturers from Nordic Semiconductor's *bluetooth-numbers-database* (BSD-3 licence, bundled – Bifrost never downloads anything); a specific brand beats generic ones (Apple, Google, chip makers); `tools/update_ble_ids.py` refreshes it;
+  - the **longest name wins** – shortened adverts no longer overwrite the full name; control characters are removed;
+  - **iBeacons** are recognised; their id stays the same when the address changes, so a beacon keeps one row and one calm position.
+- **100 device symbols** on the live map and in the Bluetooth list, in the map's "Voll" style: a coloured disc with a white glyph, one colour per group (personal & computer, entertainment, tags & keys, sensors, household, health, mobility); unknown devices stay white circles. Bifrost picks the symbol from the Apple message type, words in the name, the Bluetooth service and the company id.
+- **Short or full names** on the live map – a switch above the map (remembered in the browser). Short: the person, the HA name, a short model ("Flip 6", "AirPods"), brand + type ("Samsung TV") or the type; the same name twice in a room gets "·2". Full: the HA or advertised name in two lines.
+- **Family devices** keep the teal disc but show the symbol of their device (iPhone, watch, earbuds …) with the person's name.
+- **Room with a reason**: a device changes room only after 2 fixes in the new room or once it is 0.5 m inside it; the opened device shows why ("In Kitchen since 21:40 · 2 fixes there").
+- **Gateway offset**: each gateway gets a dB correction learned from the calibration points (shown in the gateway list); it evens out loud and quiet Shellys where Bifrost estimates without enough calibration points.
+
+### Changed
+- **Calmer and quicker signal filter**: a device coming closer is followed at once, one moving away slowly (noise nearly always makes a device look further away); a single reading that would mean moving away faster than 3 m/s is limited.
+- A gateway not heard for more than 10 s no longer picks the floor or the strongest gateway.
+- When a phone (IRK) or iBeacon changed its address, only the current one is listed – no double rows for two minutes.
+- **Smaller accuracy circles**: the circle now shows the spread of the matching calibration points (at least 0.5 m) instead of 1.5 times it; without calibration it is 1.2–2 m instead of 2.5–4 m (user feedback: locating is better than the circle said).
+- A phone known by its IRK but not assigned to a person is shown on the live map as a **phone with its name**, no longer as a white dot (user feedback).
+
+### Fixed
+- Three company ids were wrong, so these devices were never recognised by brand: Bose (0x009E), JBL/Harman (0x0057) and Tesla (0x022B).
+
 ## [0.20.0] – 2026-11-28
 
 ### Changed

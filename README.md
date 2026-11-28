@@ -170,3 +170,5 @@ Backtests und Freigabe auf echten Daten, dann das Signal an die Alarmanlage (1.0
 
 ---
 MIT License
+
+Bundled data / Mitgelieferte Daten: the Bluetooth company list comes from Nordic Semiconductor's [bluetooth-numbers-database](https://github.com/NordicSemiconductor/bluetooth-numbers-database) (BSD-3-Clause, see `bifrost/app/bifrost_app/data/LICENSE.ble_ids.txt`) / die Bluetooth-Herstellerliste stammt aus dieser Datenbank (BSD-3-Clause).
