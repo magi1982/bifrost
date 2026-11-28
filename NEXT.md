@@ -842,3 +842,36 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - a family device shows the person's name;
 - the full name wraps into two lines;
 - GUI check light/dark/390 px with both switch positions, no overlapping labels in the demo house.
+
+### Idea · A third mode category "Mode: other – Bifrost learns" (28.11.) – waiting for "mach es"
+**Today**:
+- **Mode: someone home** (guest, sleep, night) blocks "empty".
+- **Mode: away** (holiday, away) is a hint for "empty".
+- Other modes of a house (party, cleaning, cinema, work from home, school holidays …) fit neither and end up ignored.
+
+**New category** `mode_learn` – "Mode: other (Bifrost learns)":
+- **Role "Context"**: no fixed rule, it never blocks and never confirms "empty".
+- **Learning only**:
+  - when the mode switches on, hindsight and the evidence balance learn whether it speaks for home, away or nothing – like motion or media signals today;
+  - the learned weight shows at the entity ("speaks for home 70 %");
+  - patterns can use it as a step ("cleaning mode on → cleaner comes").
+- **Kinds of entities**:
+  - `input_boolean`, `switch`, `input_select` (every option is its own signal: "House mode = Party");
+  - a template `binary_sensor` with "mode" in its name.
+- **Setup**:
+  - Setup suggests the category for helpers whose name contains "mode"/"Modus" but not guest/sleep/away (status *suggested*, never included automatically);
+  - in the category picker below *Mode: someone home* and *Mode: away*.
+
+**Limits**: learning needs a few weeks with hindsight hours; a mode that is almost always on teaches nothing; Bifrost never acts on it by rule.
+**Open questions**:
+- the name "Mode: other" or "Mode: learning"?
+- one signal per `input_select` option – yes?
+- may a learned mode later be promoted by a question ("Cinema mode means someone is home – treat it as *Mode: someone home*?")?
+
+**Tests**:
+- the category exists with role Context;
+- `engine` ignores it;
+- `evidence` learns a positive or negative weight from synthetic hindsight;
+- the classifier suggests "Partymodus", not "Gästemodus"/"Ferienmodus";
+- `input_select` options as separate signals;
+- the GUI picker in DE/EN, light/dark/390 px.
