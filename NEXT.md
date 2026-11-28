@@ -718,58 +718,33 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 **Open questions**: which variant? Pinch-zoom/pan on the phone needed from the start? Keep "Cancel" or only undo + Done?
 **Tests**: every current tool reachable (no lost function), add device per kind and one by one, inspector shows name/area/state and turn/delete, wizard ticks, undo/redo across all actions, GUI check light/dark/390 px incl. sheets above the tool bar, no overlap of icons and labels.
 
-### Idea · A Bluetooth device moves inside while Bifrost says "all away" (28.11.) – waiting for "mach es"
-**Question**: Bifrost says the house is empty, and a Bluetooth device moves on the house map. What should happen?
-**Four cases**, decided per device:
-- **(a) Fixed device with a noisy signal** (TV, sensor, speaker; fixed address, heard for days at the same spot): the position jitters but does not really move → **ignore**. After 24 h at one spot Bifrost **asks** in the inbox: "*Device* seems to stay in *room* – is it a fixed device?" with the recommendation **hide it on the live map**. *Yes* marks it as fixed and hides it from the live map (can be undone in the device list); *No* keeps it as a moving device. A fixed device never raises anything, even if its position jumps. Until the answer, a device that sat still for 24 h counts at most as info.
-- **(b) A household device moves** (phone or watch resolved by IRK or a fixed address, bound to a person):
-  - With good patterns this should not happen: "all away" was then simply wrong (someone is home without being seen) – or someone carries the device who should not.
-  - The live state becomes **Unclear right away** (no second confirmation), so `binary_sensor.bifrost_house_empty` turns off and *empty confirmed* is withdrawn.
-  - It counts like an automatic **"That's wrong"** for the away decision: the evidence parts that pushed towards "away" share the blame and fade as usual, so the patterns learn from it.
-  - If at the same time intrusion signs appear (entry without code or known phone, unknown device inside, case c) the device move joins that incident chain and raises its level instead of being explained as "someone is home".
-  - Push: "Phone of X moves in the house although everyone is away".
-- **(c) An unknown device with a fixed address appears inside, first heard outside, then inside**:
-  - An incident chain **approach (outside gateway) → inside (inside gateway)**, high level, with a push.
-  - It switches on `binary_sensor.bifrost_suspicious_entry`, with the attribute `source: bluetooth` (see the open questions).
-  - Rotating addresses (iPhones without an IRK, Find My) cannot be followed: they count only as "unknown device inside", at a low level, as info only.
-- **(d) A named visitor** (for example the cleaner with a known tag or watch, or a calendar entry): an **expected visit**, info only, no push unless "push for named visitors" is on.
+### Idea · A Bluetooth device moves inside while Bifrost says "all away" (28.11., simplified) – waiting for "mach es"
+**Three cases**:
+1. **The device lies still** (a forgotten phone, a TV, a sensor): it does not count. After 24 h at one spot Bifrost asks "fixed device?" and recommends hiding it on the live map (can be undone in the device list).
+2. **A known device moves** (household or named visitor): someone is home. It counts like a motion sensor:
+   - no "empty", and *empty confirmed* is withdrawn;
+   - the patterns learn from it (like an automatic "That's wrong" for the away decision);
+   - a push only for household devices: "Phone of X moves in the house although everyone is away".
+3. **An unknown device moves inside**: a suspicion. `binary_sensor.bifrost_suspicious_entry` goes on (attribute `source: bluetooth`), with a push.
 
-**Protection against false alarms** – a move counts only if all of these hold:
-- the room changes over **≥ 2 position fixes and ≥ 30 s** (with the Calmness smoother, not raw values);
-- an **inside gateway holds most of the signal** (more than half of the weighted RSSI), so a phone passing on the street does not count;
-- the device was heard by **≥ 2 gateways**, so one Shelly at the edge is not enough;
-- a **cross-check with motion sensors**:
-  - motion in the same or a neighbouring room within ±60 s raises the level;
-  - no motion lowers case (b) to "possibly forgotten" and case (c) to a medium level;
-  - an area without motion sensors (for example a child's room) keeps the level but says "no motion sensor here".
-- A **known disturbance** (rats in the hall) matters only for motion, not for Bluetooth; it is never used as a reason to drop a Bluetooth move.
+**"Moves"** means:
+- the room changes, confirmed over ≥ 30 s;
+- ≥ 2 inside gateways hear it;
+- a floor change alone never counts (wooden ceilings);
+- without a motion sensor nearby, info only.
 
-**Never**: Bifrost never disarms anything, never arms anything itself and never switches the alarm. It only withdraws *empty confirmed* or reports a suspicion.
-
-**Entities / UI**:
-- the attribute `moving_devices` on the state;
-- incident cards "Bluetooth device moved while away" with a path on the map (room → room, times);
-- the setting "React to Bluetooth moves while away": off / info / normal (default normal), with a description.
-
-**Limits**:
-- Wooden ceilings separate floors badly, so a floor change alone never counts as a move.
-- Without placed inside gateways, this does nothing.
-- A device seen only for a few minutes (a visitor at the door) does not start case (c) until it is heard inside.
-
-**Decided (28.11.)**: existing `binary_sensor.bifrost_suspicious_entry`; case (b) Unclear right away, counts as an automatic "That's wrong", joins an intrusion chain when there are signs; case (d) info only, no push; fixed devices by a question with the recommendation to hide them on the live map.
-**Open questions**: none – waiting for "mach es".
+**Setting**: "React to Bluetooth moves while away" – off / info / normal (default normal), with a description.
+**Never**: Bifrost never disarms or arms anything.
+**Limits**: rotating addresses (iPhones without IRK) start without history, so they count as unknown only after a confirmed move; without inside gateways this does nothing.
 
 **Tests**:
-- A jittering TV never raises anything.
-- An IRK phone that changes room twice in 40 s makes the state Unclear and sends one push, not one per fix; the away evidence gets blame.
-- The same phone move together with an entry without code raises the intrusion chain.
-- A device still for 24 h creates one question; "yes" hides it on the live map and it never raises anything.
-- An unknown fixed address heard outside → inside, with motion, gives a high level and switches the entity on.
-- The same without an outside first gives a medium level.
-- A rotating address gives info only.
-- A named visitor gives info only.
+- A still device or a jittering TV raises nothing.
+- One question after 24 h; "yes" hides the device.
+- A known device moving gives no "empty", withdraws *empty confirmed* and sends one push for household devices (not for visitors, not one per fix).
+- An unknown device moving switches the entity on.
 - A floor change alone does nothing.
-- Only one gateway does nothing.
+- One gateway does nothing.
+- No motion sensor nearby gives info only.
 - The setting "off" turns everything off.
 
 ### Version 0.20.1 · Zoom, full screen and nudging in the plan editor (28.11., taken from the closed PR #17) – waiting for "mach es"
