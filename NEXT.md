@@ -899,7 +899,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - the pet tag masks its room;
 - the chip only adds, a plain tap stays as before.
 
-### Idea · Echo guard – Bifrost must never learn from its own result (28.11.) – waiting for "mach es"
+### Echo guard – Bifrost must never learn from its own result (28.11.) – built in 0.22.0 (warning, echo detection, alarm proof only by a person, release gate line)
 **Danger** (maintainer, 28.11.):
 - Bifrost reports "empty confirmed" → Loxone sets *operating mode away* and arms the alarm.
 - If that mode or that alarm state is fed back into Bifrost, Bifrost confirms itself:

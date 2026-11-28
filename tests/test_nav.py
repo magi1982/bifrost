@@ -49,3 +49,9 @@ def test_markers_exist_for_every_sub_tab():
             continue
         for sub, _view in subs:
             assert sub in marked, sub
+
+
+def test_menu_area_does_not_overwrite_the_area_filter_of_the_signal_list():
+    html = HTML if "HTML" in globals() else open(__import__("pathlib").Path(__file__).resolve().parent.parent / "bifrost/app/bifrost_app/static/index.html", encoding="utf-8").read()
+    assert "S.area=T[0]" not in html and "S.nav=T[0]" in html  # 0.15–0.21: the signal list in Setup stayed empty
+    assert 'indexOf(S.area)>=0)S.area=""' in html  # a wrongly saved filter is cleaned up

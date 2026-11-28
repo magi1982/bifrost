@@ -6,9 +6,19 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 
 ### Added
 - **Third operating mode "Bifrost learns"** for all other modes of a house (party, cleaning, cinema, home office …): no fixed rule – it never blocks and never confirms "empty". Bifrost learns from hindsight whether it speaks for home, away or nothing, and the result shows in "How Bifrost calculates". For select helpers every option is its own signal ("House mode = Party"). Setup suggests helpers named "mode"/"Modus" (never included automatically).
+- **Echo guard – Bifrost never learns from its own result**:
+  - Bifrost remembers every change of its own binary entities. A mode or security signal that changes within 5 minutes after them (≥ 3 times, ≥ 70 % of its changes) "follows Bifrost" – for example a Loxone operating mode set from `empty_confirmed`.
+  - Such a signal is never learned from (evidence, hindsight, patterns) and not used for the decision.
+  - The entity shows "Follows Bifrost – not learned", and Bifrost asks once ("No – a person sets it" lets it be learned again).
+  - An alarm armed away within 5 minutes after Bifrost's "empty confirmed" is no proof of "empty" in hindsight, unless a person used a code or NFC just before.
+  - The release gate waits until every such signal is confirmed.
+  - Operating modes and *Security* show a warning to use only states that a person sets.
 
 ### Changed
 - The three mode categories are now called **Operating mode: someone home**, **Operating mode: away** and **Operating mode: Bifrost learns**.
+
+### Fixed
+- **Setup → Signals stayed empty** since 0.15: the menu kept its area in the same place as the area filter of the list ("0 of 20 entities"). A filter saved that way is cleaned up.
 
 ## [0.21.0] – 2026-11-28
 

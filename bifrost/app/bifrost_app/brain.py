@@ -18,7 +18,7 @@ from collections import deque
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from . import balance, baseline, blocks, calwords, corrections, evidence, guard, hindsight, house, timing, value
+from . import balance, baseline, blocks, calwords, corrections, echo, evidence, guard, hindsight, house, timing, value
 from . import routines as rt
 from .engine import ASLEEP, AWAY, HOME, LEAVING, UNKNOWN, Decision, parse_time
 from .floorplan import validate_floorplan
@@ -51,6 +51,8 @@ class Brain:
         self.people = PeopleStore(store)
         self.people.migrate()
         self.inbox = Inbox(store)
+        self.echo: dict[str, dict] = {}  # echo guard: signals that follow Bifrost's own entities
+        self.echo_ids: set[str] = set()
         self.detector = blocks.Detector()
         self.gs = guard.GuardState.from_dict(store.get_obj("guard", "state"))
         self.started_at = datetime.now(UTC)
@@ -399,10 +401,17 @@ class Brain:
         since = now - timedelta(days=LEARN_DAYS)
         events = list(reversed(self.store.events_since(since, limit=300000)))
         decisions = self.store.decisions_since(since)
+        # 0.22 echo guard: signals that follow Bifrost's own entities (another system acting on Bifrost) are never learned
+        own = echo.load(self.store)
+        self.echo = echo.detect(events, own, self.meta, echo.whitelist(self.store))
+        self.echo_ids = {e for e, v in self.echo.items() if v["follows"]}
+        for eid in sorted(self.echo_ids):
+            self.inbox.ask("echo", eid, {"entity_id": eid, "count": self.echo[eid]["echo"], "share": self.echo[eid]["share"]}, now, priority=3, safety=True)
+        events = [e for e in events if e["entity_id"] not in self.echo_ids]
         # 0.8: the truth comes from hindsight facts and the owner – never from the live decision
         prev_sides = (self.detector.model or {}).get("sides", {})
         exceptions = {x["sensor"] for x in self.inbox.exceptions()}
-        hind = hindsight.label(events, self.meta, prev_sides, exceptions, self.corrections_effective(now)["labels"])
+        hind = hindsight.label(events, self.meta, prev_sides, exceptions, self.corrections_effective(now)["labels"], echo.confirmed_on(own))
         pseudo = hindsight.to_decisions(hind)
         model = blocks.learn(events, self.meta, pseudo)
         days = max(0.0, (now - _p(events[0]["ts"])).total_seconds() / 86400) if events else 0.0
@@ -498,6 +507,8 @@ class Brain:
         if answer == "yes":
             if t == "duplicate":
                 set_override(f["b"], "ignored", None, None)
+            elif t == "echo":
+                echo.set_person_made(self.store, f["entity_id"], False)  # yes, it follows Bifrost – stays ignored
             elif t == "disturbance":
                 self.inbox.add_exception(f["sensor"], label or "disturbance")
                 self.inbox.explain_deviations(f["sensor"], label)
@@ -512,6 +523,10 @@ class Brain:
                     self.inbox.set_label("unexplained", f.get("door", ""), label)
             elif t == "door_role":
                 self.store.put_obj("door_role", f["door"], {"door": f["door"], "role": f.get("role")})
+        elif answer == "no" and t == "echo":
+            # "no – a person sets it": it may be learned again (the owner takes responsibility)
+            echo.set_person_made(self.store, f["entity_id"], True)
+            self.echo_ids.discard(f["entity_id"])
         return q
 
     def correct(
@@ -713,7 +728,8 @@ class Brain:
         k["wrong_empty"] += k["wrong_empty_hindsight"]
         first = self.store.get_value("first_decision")
         household = sum(1 for p in self.people.all() if p.kind == "household")
-        g = balance.gate(_p(first) if first else None, departures, k, health, now, household)
+        echo_open = sum(1 for q in self.inbox.open_items() if q["type"] == "echo")
+        g = balance.gate(_p(first) if first else None, departures, k, health, now, household, echo_open)
         return {
             "kpis": k,
             "gate": g,

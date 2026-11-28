@@ -21,6 +21,8 @@ import re
 import threading
 from datetime import UTC, datetime, timedelta
 
+from . import echo as _echo
+
 LOG = logging.getLogger(__name__)
 
 SAFETY = ("binary_sensor.bifrost_empty_confirmed", "binary_sensor.bifrost_house_empty")
@@ -137,7 +139,13 @@ class Outlet:
         now = datetime.now(UTC)
         attrs = {**attributes, "updated_at": now.isoformat(timespec="seconds"), "valid_until": (now + self.valid).isoformat(timespec="seconds")}
         with self._lock:
+            prev = (self.entities.get(entity_id) or {}).get("state")
             self.entities[entity_id] = {"state": str(state), "attrs": attrs, "at": now, "kind": kind_of(entity_id)}
+        if prev is not None and prev != str(state) and entity_id.startswith("binary_sensor.bifrost_"):
+            try:
+                _echo.record(self.store, entity_id, str(state), now)
+            except Exception:  # noqa: BLE001 – the record is for learning only, publishing must go on
+                LOG.exception("Recording an own change failed")
         if entity_id in self.off:
             return
         if entity_id in SAFETY and self.failed_safe and str(state) == "on":
