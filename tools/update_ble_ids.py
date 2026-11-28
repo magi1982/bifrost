@@ -44,6 +44,8 @@ def build(companies: list, services: list) -> dict:
 def main(argv: list[str]) -> int:
     src = argv[1] if len(argv) > 1 else None
     data = build(json.loads(_get("companies", src)), json.loads(_get("services", src)))
+    if len(data["companies"]) < 3000 or len(data["services"]) < 40:
+        raise SystemExit(f"suspiciously short list ({len(data['companies'])} companies, {len(data['services'])} services) – not written")
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "ble_ids.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8")
     (OUT / "LICENSE.ble_ids.txt").write_text(_get("license", src), encoding="utf-8")

@@ -11,6 +11,7 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
   - the **longest name wins** – shortened adverts no longer overwrite the full name; control characters are removed;
   - **iBeacons** are recognised; their id stays the same when the address changes, so a beacon keeps one row and one calm position.
 - **Room with a reason**: a device changes room only after 2 fixes in the new room or once it is 0.5 m inside it; the opened device shows why ("In Kitchen since 21:40 · 2 fixes there").
+- **Weekly refresh of the company list**: a GitHub workflow downloads the list every Monday, runs all checks and opens a pull request when it changed; the app itself still never downloads anything.
 - **Gateway offset**: each gateway gets a dB correction learned from the calibration points (shown in the gateway list); it evens out loud and quiet Shellys where Bifrost estimates without enough calibration points.
 
 ### Changed

@@ -1,0 +1,68 @@
+name: Bluetooth company list
+
+# Once a week: refresh bifrost/app/bifrost_app/data/ble_ids.json from Nordic Semiconductor's
+# bluetooth-numbers-database (BSD-3). If it changed, a pull request "ble_ids" is opened or updated.
+# The app itself never downloads anything – the new list ships with the next release after merging.
+on:
+  schedule:
+    - cron: "17 3 * * 1" # Mondays 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ble-ids
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Refresh company list
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      BRANCH: bot/ble-ids
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Download and build the list
+        run: python3 tools/update_ble_ids.py
+      - name: Anything new?
+        id: diff
+        run: |
+          if git diff --quiet -- bifrost/app/bifrost_app/data; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No change in the company list."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --stat -- bifrost/app/bifrost_app/data
+          fi
+      # a pull request opened with GITHUB_TOKEN does not start the CI workflow, so the checks run here
+      - name: Checks
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          pip install pytest ruff bandit
+          ruff check .
+          ruff format --check .
+          pytest -q
+          bandit -q -r bifrost/app -c pyproject.toml
+      - name: Open or update the pull request
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add bifrost/app/bifrost_app/data
+          git commit -m "Bluetooth company list: weekly refresh from bluetooth-numbers-database"
+          git push --force origin "$BRANCH"
+          if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --head "$BRANCH" --base main \
+              --title "Bluetooth company list: weekly refresh" \
+              --body "Automatic weekly refresh of \`bifrost/app/bifrost_app/data/ble_ids.json\` from Nordic Semiconductor's bluetooth-numbers-database (BSD-3). Ruff, tests and bandit ran in this workflow. Merge it and the new list ships with the next release; no version bump needed for the data alone."
+          fi
