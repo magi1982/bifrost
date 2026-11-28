@@ -9,7 +9,7 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 
 ### Fixed
 - Moving a sleep mode to a person failed with "this entity cannot belong to a person".
-- "n new sensors found" counted ignored or disabled entities that the list then did not show; it now counts only what is worth a look, and the log names the new entities.
+- "n new sensors found" counted ignored or disabled entities (hidden in the list) – user feedback: "11 new" but the filter showed none. It now counts only what is worth a look, *Have a look* clears the search and other filters so every new one shows, and the log names the new entities.
 - Deselecting a filter in Setup → Signals no longer empties the list (same cause as the empty list fixed in 0.22.0).
 
 ## [0.22.0] – 2026-11-28
