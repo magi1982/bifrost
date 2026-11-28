@@ -951,3 +951,35 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - the robot plus a door opening counts as home;
 - a mode set by an automation is not learned, set from the app it is;
 - "away" pressed by a person starts an empty stretch in hindsight.
+
+### Idea · Special categories "Noise sources" and "Proofs", coloured apart (28.11., maintainer) – waiting for "mach es"
+**Noise sources** (new category, e.g. robot vacuum, mower, pool robot):
+- Never activity.
+- While a noise source is on, Bifrost learns which motion sensors it triggers (co-occurrence) and does not react to them then – the **robot mask** from above, learned instead of fixed.
+- Robots move here from *Vehicles & tags*.
+
+**Proofs** (replaces today's *Security*; alarm panel, lock locked from outside, a Loxone "away" mode):
+- Per entity a meaning per state, e.g. alarm `armed_away` = proof of **away**, `disarmed` = nothing.
+- **Never learned as a signal** – a proof is not weighed in the evidence balance.
+- In hindsight a proof counts only when **a person** set it (code, NFC, app, wall button).
+- **Echo**: an entity that follows Bifrost (echo guard) is suggested for *Proofs*. There it is only shown ("Loxone took over: armed since 08:01"), never used as truth or for the decision.
+
+**Colours**:
+- the special categories get their own colour in Setup (chip, row edge, category picker):
+  - operating modes violet;
+  - proofs lime;
+  - noise sources orange;
+  - access cyan;
+- the normal signals stay neutral.
+
+**Open questions**:
+- Is *Proofs* the renamed *Security*?
+- Proofs only by a person as truth – yes?
+- Are the colours right (mock-up first)?
+
+**Tests**:
+- a robot on → the motion sensors it triggers are ignored, others not;
+- armed away by a code is truth, by an automation it is not;
+- an echo entity is suggested for Proofs;
+- a proof never gets an evidence weight;
+- colours in light/dark.
