@@ -17,6 +17,8 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 - **Calmer and quicker signal filter**: a device coming closer is followed at once, one moving away slowly (noise nearly always makes a device look further away); a single reading that would mean moving away faster than 3 m/s is limited.
 - A gateway not heard for more than 10 s no longer picks the floor or the strongest gateway.
 - When a phone (IRK) or iBeacon changed its address, only the current one is listed – no double rows for two minutes.
+- **Smaller accuracy circles**: the circle now shows the spread of the matching calibration points (at least 0.5 m) instead of 1.5 times it; without calibration it is 1.2–2 m instead of 2.5–4 m (user feedback: locating is better than the circle said).
+- A phone known by its IRK but not assigned to a person is shown on the live map as a **phone with its name**, no longer as a white dot (user feedback).
 
 ### Fixed
 - Three company ids were wrong, so these devices were never recognised by brand: Bose (0x009E), JBL/Harman (0x0057) and Tesla (0x022B).

@@ -371,7 +371,7 @@ def centroid(vec: dict[str, float], scanners: dict[str, dict], offsets: dict[str
     tw = sum(_w(r) for r, _, _ in top)
     x = sum(_w(r) * s["x"] for r, s, _ in top) / tw
     y = sum(_w(r) * s["y"] for r, s, _ in top) / tw
-    err = 4.0 if len(top) == 1 else 3.0 if len(top) == 2 else 2.5
+    err = 2.0 if len(top) == 1 else 1.5 if len(top) == 2 else 1.2
     return {"floor": floor, "x": round(x, 1), "y": round(y, 1), "err": err, "method": "centre"}
 
 
@@ -403,7 +403,7 @@ def knn(vec: dict[str, float], samples: list[dict], k: int | None = None) -> dic
         "floor": floor,
         "x": round(x, 2),
         "y": round(y, 2),
-        "err": round(max(1.0, 1.5 * spread), 1),
+        "err": round(max(0.5, spread), 1),  # spread of the matching points – the measured accuracy is usually this good
         "method": "fingerprint",
         "floor_sure": score[floor] >= 0.75 * sum(score.values()),
     }

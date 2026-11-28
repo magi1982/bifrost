@@ -151,3 +151,11 @@ def test_room_changes_only_with_reason():
 def test_rotating_test_is_right_for_static_addresses():
     assert not bt.is_rotating("C1:22:33:44:55:66")  # random static – Bermuda gets this one wrong
     assert bt.is_rotating("41:22:33:44:55:66") and bt.is_rotating("11:22:33:44:55:66")
+
+
+def test_accuracy_circle_is_not_bigger_than_the_matching_points():
+    samples = [{"floor": "F", "x": x, "y": y, "vec": {"G1": -50 - 3 * x, "G2": -50 - 3 * y}} for x in range(0, 6, 2) for y in range(0, 6, 2)]
+    p = bt.knn({"G1": -56.0, "G2": -56.0}, samples)
+    assert p["err"] <= 2.0 and p["err"] >= 0.5
+    c = bt.centroid({"G1": -50.0, "G2": -60.0, "G3": -70.0}, {g: {"floor": "F", "x": i, "y": 0} for i, g in enumerate(("G1", "G2", "G3"))})
+    assert c["err"] <= 1.5

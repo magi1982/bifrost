@@ -875,6 +875,7 @@ function hmSvg(d,F,fl,m,mode,E,px){HM_SHOWNAMES=!!(E&&E.names);var k=HM_PX,W=m.w
   if(mode==="live"&&!E)(d.ble||[]).forEach(function(r){if(!r.pos||r.pos.floor!==(fl.name||""))return;
     var errc=r.pos.err?'<circle class="hmerr" r="'+Math.round(r.pos.err*k)+'"/>':"";
     if(r.irk&&r.person){placedIrk[r.person]=1;bles+=hmMov("p:"+r.person,r.pos.x*k,r.pos.y*k,errc+hmIcon("phone",0,0,{name:r.person}));}
+    else if(r.irk)bles+=hmMov("b:"+(r.key||r.address),r.pos.x*k,r.pos.y*k,errc+hmIcon("phone",0,0,{name:r.label}));
     else bles+=hmMov("b:"+(r.key||r.address),r.pos.x*k,r.pos.y*k,errc+'<g class="hmic" style="transform:scale(var(--u))"><title>'+esc(r.label)+'</title><circle r="7" class="hmble"/></g>');});
   if(mode==="live"&&!E){var byRoom={};av.forEach(function(v){if(v.place==="room"&&!placedIrk[v.name]&&!(d.ble||[]).some(function(r){return r.irk&&r.person===v.name&&r.pos;}))(byRoom[v.area]=byRoom[v.area]||[]).push(v);});
     m.rooms.forEach(function(r){var here=byRoom[r.area];if(!here||r.outside)return;var c=hmCenter(r.rects);here.forEach(function(v,i){people+=hmMov("p:"+v.name,c[0]+(i-(here.length-1)/2)*46,c[1]+30,hmIcon("phone",0,0,{name:v.name}));});});}
