@@ -956,9 +956,9 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 **Noise sources** (new category, e.g. robot vacuum, mower, pool robot):
 - Never activity.
 - While a noise source is on, Bifrost learns which motion sensors it triggers (co-occurrence) and does not react to them then – the **robot mask** from above, learned instead of fixed.
-- Robots move here from *Vehicles & tags*.
+- Robots move here from *Vehicles & tags*. **The scan puts them here directly** (maintainer, 28.11.): the domains `vacuum`/`lawn_mower` and clear words (robot vacuum, Roborock, Roomba, Deebot, mower …) – included automatically, no question.
 
-**Proofs** (replaces today's *Security*; alarm panel, lock locked from outside, a Loxone "away" mode):
+**Proofs** (replaces today's *Security*). **Not** the alarm "armed" – Bifrost will arm in future, so that would be an echo (maintainer, 28.11.). A proof is a state that a person sets and that says e.g. **absent** (a mode "away" pressed by a person, a lock locked from outside with a code):
 - Per entity a meaning per state, e.g. alarm `armed_away` = proof of **away**, `disarmed` = nothing.
 - **Never learned as a signal** – a proof is not weighed in the evidence balance.
 - In hindsight a proof counts only when **a person** set it (code, NFC, app, wall button).
