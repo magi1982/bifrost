@@ -84,6 +84,8 @@ class BleHub:
             d.first = float(r.get("first", d.last))
             d.label, d.kind, d.guess, d.name = r.get("label", "Bluetooth"), r.get("kind", "device"), bool(r.get("guess", True)), bt.clean_name(r.get("name", ""))
             d.beacon = r.get("beacon") if isinstance(r.get("beacon"), str) else None
+            d.icon = r.get("icon") if r.get("icon") in bt.bleicons.ICONS else "bt"
+            d.brand = bt.clean_name(r.get("brand")) or None
             if d.label == "Find My" or d.rotating:
                 continue  # saved by older versions although the address changes – not worth keeping
             self.tracker.devices[addr] = d
@@ -95,7 +97,17 @@ class BleHub:
         self._saved = now
         self.tracker.prune(now, keep=(keep or set()) | self.hidden)
         fixed = {
-            d.address: {"label": d.label, "kind": d.kind, "guess": d.guess, "name": d.name, "first": round(d.first), "last": round(d.last), **({"beacon": d.beacon} if d.beacon else {})}
+            d.address: {
+                "label": d.label,
+                "kind": d.kind,
+                "guess": d.guess,
+                "name": d.name,
+                "first": round(d.first),
+                "last": round(d.last),
+                "icon": d.icon,
+                **({"beacon": d.beacon} if d.beacon else {}),
+                **({"brand": d.brand} if d.brand else {}),
+            }
             for d in list(self.tracker.devices.values())
             if not d.rotating
         }
@@ -221,6 +233,13 @@ class BleHub:
                     "kind": "phone" if info else d.kind,
                     "guess": False if (info or ha) else d.guess,
                     "beacon": bool(d.beacon),
+                    # map symbol and names: a phone known by its IRK is a phone unless its adverts say more
+                    "icon": d.icon if (d.icon not in ("bt", "brand") or not info) else "iphone",
+                    "brand": d.brand,
+                    # a short model: from the advertised name, or a sure type label without one ("AirPods")
+                    "model": bt.model_name(d.name, d.brand) or (d.label if not d.name and not d.guess and len(d.label) <= 12 else None),
+                    "full": (info["name"] if info else ha or d.name or d.label)[:40],
+                    "ha": bool(ha),
                     "fixed": not d.rotating,
                     "irk": bool(info),
                     "person": person,

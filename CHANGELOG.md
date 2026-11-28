@@ -10,6 +10,9 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
   - **company list** with about 4000 manufacturers from Nordic Semiconductor's *bluetooth-numbers-database* (BSD-3 licence, bundled – Bifrost never downloads anything); a specific brand beats generic ones (Apple, Google, chip makers); `tools/update_ble_ids.py` refreshes it;
   - the **longest name wins** – shortened adverts no longer overwrite the full name; control characters are removed;
   - **iBeacons** are recognised; their id stays the same when the address changes, so a beacon keeps one row and one calm position.
+- **100 device symbols** on the live map and in the Bluetooth list, in the map's "Voll" style: a coloured disc with a white glyph, one colour per group (personal & computer, entertainment, tags & keys, sensors, household, health, mobility); unknown devices stay white circles. Bifrost picks the symbol from the Apple message type, words in the name, the Bluetooth service and the company id.
+- **Short or full names** on the live map – a switch above the map (remembered in the browser). Short: the person, the HA name, a short model ("Flip 6", "AirPods"), brand + type ("Samsung TV") or the type; the same name twice in a room gets "·2". Full: the HA or advertised name in two lines.
+- **Family devices** keep the teal disc but show the symbol of their device (iPhone, watch, earbuds …) with the person's name.
 - **Room with a reason**: a device changes room only after 2 fixes in the new room or once it is 0.5 m inside it; the opened device shows why ("In Kitchen since 21:40 · 2 fixes there").
 - **Gateway offset**: each gateway gets a dB correction learned from the calibration points (shown in the gateway list); it evens out loud and quiet Shellys where Bifrost estimates without enough calibration points.
 

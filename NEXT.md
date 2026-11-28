@@ -812,7 +812,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - a stale gateway does not pick the floor;
 - `tools/update_ble_ids.py` output is valid; the licence is present.
 
-### Idea · Device symbols and short names on the live map (28.11.) – waiting for "mach es"
+### Device symbols and short names on the live map (28.11.) – built in 0.21.0 (two switch positions, no "no names" step; one colour per group; CLAUDE.md rule updated)
 **Mock-up**: artifact "Bifrost Gerätesymbole" – 100 symbols in 8 groups.
 **Style**: the "Voll" style of the house map – a coloured disc with a white glyph, one colour per group:
 - personal & computer violet, entertainment magenta, tags cyan, sensors lime, household orange, health red, mobility yellow;

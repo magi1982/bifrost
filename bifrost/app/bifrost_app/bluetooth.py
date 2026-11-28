@@ -26,6 +26,8 @@ import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from . import bleicons
+
 ADDR = re.compile(r"^[0-9A-F]{2}(:[0-9A-F]{2}){5}$")
 PRESENT_S = 120  # seen within the last 2 minutes = present
 ROTATING_KEEP = timedelta(minutes=15)
@@ -206,6 +208,39 @@ def classify(adv: dict) -> tuple[str, str, bool]:
     return "Bluetooth", "device", True
 
 
+def describe(adv: dict, name: str) -> tuple[str, str | None]:
+    """(symbol, brand) – the symbol from bleicons, the brand only when it says something (not Apple, Google, chips)."""
+    ids: set[int] = set()
+    for k in (adv.get("manufacturer_data") or {}).keys():
+        try:
+            ids.add(int(k))
+        except (TypeError, ValueError):
+            continue
+    svcs = {_uuid16(u) for u in adv.get("service_uuids") or []}
+    apple = None
+    if APPLE in ids:
+        try:
+            apple = int(str((adv.get("manufacturer_data") or {}).get(APPLE) or (adv.get("manufacturer_data") or {}).get(str(APPLE)) or "")[:2], 16)
+        except ValueError:
+            apple = None
+    specific = [c for c in ids if c not in GENERIC and (c in COMPANIES or company_name(c))]
+    brand = (COMPANIES[specific[0]][0] if specific[0] in COMPANIES else company_name(specific[0])) if specific else None
+    if brand == "Windows PC":
+        brand = None
+    return bleicons.icon_for(name, ids, svcs, apple, known_brand=bool(brand) or any(company_name(c) for c in ids)), brand
+
+
+def model_name(name: str, brand: str | None) -> str | None:
+    """A short model name from the advertised name for the map ("JBL Flip 6" → "Flip 6"), or None when it is too
+    long or looks like an address or serial number ("ATC_8F12C4")."""
+    n = clean_name(name)
+    if brand and n.lower().startswith(brand.lower() + " "):
+        n = n[len(brand) + 1 :]
+    if not n or "_" in n or re.search(r"[0-9A-Fa-f]{5,}", n) or re.fullmatch(r"[0-9A-Fa-f:\-]+", n):
+        return None
+    return n if len(n) <= 10 else None
+
+
 def _short(name: str) -> str:
     n = re.sub(r"[\[\]]", "", name).strip()
     n = re.sub(r"(?i)^samsung\s+", "", n)
@@ -213,7 +248,7 @@ def _short(name: str) -> str:
 
 
 class Device:
-    __slots__ = ("address", "label", "kind", "guess", "name", "rotating", "first", "last", "rssi", "seen", "hidden", "irk", "win", "beacon")
+    __slots__ = ("address", "label", "kind", "guess", "name", "rotating", "first", "last", "rssi", "seen", "hidden", "irk", "win", "beacon", "icon", "brand")
 
     def __init__(self, address: str, now: float) -> None:
         self.address, self.first, self.last = address, now, now
@@ -225,6 +260,8 @@ class Device:
         self.hidden = False
         self.irk: str | None = None  # tracker entity id when resolved by Private BLE Device
         self.beacon: str | None = None  # iBeacon uuid-major-minor
+        self.icon = "bt"  # symbol on the map (bleicons)
+        self.brand: str | None = None
 
 
 class Tracker:
@@ -267,6 +304,11 @@ class Tracker:
                     d.rotating = True  # Find My tags change their (random static) address every ~15 min
                 if label == "iBeacon":
                     d.beacon = ibeacon(a.get("manufacturer_data") or {})
+                icon, brand = describe(a, d.name)
+                if icon not in ("bt", "brand") or d.icon == "bt" or (icon == "brand" and d.icon == "brand"):
+                    d.icon = icon  # a vague advert never replaces a known symbol
+                if brand:
+                    d.brand = brand
                 d.rssi[src] = _filtered(d, src, rssi, now)
                 d.seen[src] = now
                 n += 1
