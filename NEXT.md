@@ -926,3 +926,28 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - a mode set by a person at random times stays;
 - the warning text in DE/EN;
 - a GUI check.
+
+### Idea · Robot mask and "who set the mode" (28.11.) – waiting for "mach es"
+**Robot (vacuum, mower)**:
+- *Today*:
+  - the robot entity itself is ignored (role Noise);
+  - motion sensors that fire while the house is certainly empty slowly lose their weight;
+  - up to 2 isolated motions keep an empty stretch empty.
+- *Gap*: a robot driving through several rooms makes neighbouring sensors fire like a person:
+  - live: "home" – safe, but no alarm;
+  - in hindsight the empty stretch is lost for learning.
+- *Proposal*: **robot mask** – while a vacuum/mower is `cleaning`/`returning` (+ 2 min), motion alone is not a person, and hindsight treats those motions as the robot. A door, phone, manual action, media or access still counts. If the integration reports the robot's room, only that room is masked.
+
+**Who set a mode**:
+- *Today*: HA tells for every change whether a person (app/dashboard), an automation or the device itself made it (`live.py` origin); Bifrost shows this but does not use it for modes.
+- *Proposal*:
+  1. An operating mode counts for learning and the decision only when **a person** set it (app, dashboard, wall button, code). A change made by an automation is ignored automatically – most modes will be automated in future. The echo guard stays for changes that come back through another system without an origin.
+  2. A **person** pressing "away / alarm on" is a strong "leaving" fact for hindsight, like an alarm armed with a code. "Someone sleeps" pressed by a person is a strong "home".
+  3. Wall buttons (Shelly/Loxone pushbuttons) that set a mode: the button press itself is the person sign – Setup suggests linking button → mode ("this button sets *away*").
+- *Limit*: Loxone changes via PyLoxone carry no origin in HA. Either the Loxone button is its own entity in HA (pushbutton), or the "last user" text sensor (already planned) says who it was; otherwise only the echo guard catches automated Loxone changes.
+
+**Tests**:
+- the robot drives through 3 rooms while empty: no "home", and the hindsight stretch stays empty;
+- the robot plus a door opening counts as home;
+- a mode set by an automation is not learned, set from the app it is;
+- "away" pressed by a person starts an empty stretch in hindsight.
