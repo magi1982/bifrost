@@ -898,3 +898,31 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - a person sign (door, phone) still gives Home;
 - the pet tag masks its room;
 - the chip only adds, a plain tap stays as before.
+
+### Idea · Echo guard – Bifrost must never learn from its own result (28.11.) – waiting for "mach es"
+**Danger** (maintainer, 28.11.):
+- Bifrost reports "empty confirmed" → Loxone sets *operating mode away* and arms the alarm.
+- If that mode or that alarm state is fed back into Bifrost, Bifrost confirms itself:
+  - the mode pushes the evidence balance towards "empty";
+  - hindsight takes *armed away* as certain empty (today regardless of who armed it).
+- That breaks the rule "all learning uses hindsight, never the live decision". The same holds for pattern entities that Bifrost publishes and another system turns into modes.
+- Bifrost's own entities (`*.bifrost_*`, its MQTT entities) are already excluded; signals that *follow* Bifrost through another system are not.
+
+**Proposal**:
+1. **Warning in the UI** when a signal is set to one of the three operating modes or to *Security*:
+   - "Only use a mode that a person sets, or one that does not depend on Bifrost. A mode or alarm that an automation sets from Bifrost's result (e.g. Loxone 'away' when Bifrost reports 'empty') would make Bifrost confirm itself – Bifrost detects this and then ignores it."
+   - The same note goes into DOCS (EN/DE).
+2. **Echo detection** per mode and security signal:
+   - Bifrost counts how often a change of the signal follows its own published change (`house_empty` / `empty_confirmed` on or off) within 5 minutes.
+   - At ≥ 3 times and ≥ 70 % the signal is marked **"follows Bifrost"**: it is no longer used for learning (evidence, hindsight, patterns) or for the decision.
+   - Bifrost shows it at the entity and asks once in the inbox. The user can override only with "it is set by a person, not by Bifrost".
+3. **Alarm as truth only when a person armed it**: *armed away* within 5 minutes after Bifrost's "empty confirmed" is **not** certain empty in hindsight. Armed by a person (code/NFC user, HA user) or long before Bifrost's signal still is.
+4. **Shadow-mode check**: while Bifrost is in shadow mode, an echo cannot happen yet. The release gate (*Balance*) gets a line "No signal follows Bifrost".
+
+**Limits**: an echo that takes longer than 5 minutes or comes only rarely may slip through – hence the warning (1) as well.
+**Tests**:
+- a synthetic Loxone mode that switches 1 minute after `empty_confirmed` is marked "follows Bifrost" and is no longer learned;
+- *armed away* after Bifrost's signal is not certain empty, armed by a code user it is;
+- a mode set by a person at random times stays;
+- the warning text in DE/EN;
+- a GUI check.
