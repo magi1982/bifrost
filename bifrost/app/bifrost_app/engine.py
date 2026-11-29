@@ -58,6 +58,9 @@ class Settings:
     use_learning: bool = True
     pets: str = "none"  # none / cat / dog / other (0.22.1)
     pet_free: frozenset = frozenset()  # motion sensors pets cannot reach (mounted high, closed rooms)
+    noise_active: bool = False  # 0.24: a noise source (robot) runs right now
+    noise_mask: frozenset = frozenset()  # motion sensors it is known to trigger (empty: not learned yet = all)
+    proof: dict | None = None  # {"name", "means", "since"} – an owner-defined proof that is in its proving state
 
 
 @dataclass
@@ -111,10 +114,17 @@ def decide(signals: list[Signal], settings: Settings, now: datetime, unreliable:
         reasons = [f"{b.name} is active" for b in blockers[:3]]
         return Decision(state, round(95 * cap), reasons, health, [], now)
 
+    # 1b. A proof set up by the owner (a mode "away" pressed by a person …): certain, but Heimdall still checks
+    pf = settings.proof
+    if pf and pf.get("means") == "home":
+        return Decision(HOME, round(95 * cap), [f"Proof: {pf['name']} says home"], health, [], now)
+
     # 2. People and their devices
     trackers = [s for s in available if s.category == "devices" and (s.entity_id.startswith("device_tracker.") or s.entity_id.startswith("person."))]
     home = [s for s in trackers if s.active]
     away = [s for s in trackers if not s.active]
+    if home and pf and pf.get("means") == "away":
+        return Decision(UNKNOWN, round(60 * cap), [f"Proof {pf['name']} says away – but a phone is home"], health, [s.name for s in home], now)
     if home:
         recent = [s for s in home if _minutes(now, s.last_changed) < 3]
         trig = [s for s in available if s.role == "Trigger" and _minutes(now, s.last_changed) < 3]
@@ -141,6 +151,16 @@ def decide(signals: list[Signal], settings: Settings, now: datetime, unreliable:
     # Motion and media say "somebody is here" while they are on. A light that is on or a blind that is open says
     # nothing by itself – it may have been left like that hours ago. Manual use only counts right after the change.
     active_now = [s for s in activity if s.active and (s.category in ("motion", "media") or (s.category == "manual" and _minutes(now, s.last_changed) < MANUAL_FRESH_MINUTES))]
+    if pf and pf.get("means") == "away":
+        since = pf.get("since")
+        after = [s for s in activity if since and s.last_changed > since and s.category in ("motion", "manual", "media")]
+        if active_now or after:
+            return Decision(UNKNOWN, round(55 * cap), [f"Proof {pf['name']} says away – but there was activity since"], health, [], last_act, ignored_unreliable=skipped)
+        return Decision(AWAY, round(95 * cap), [f"Proof: {pf['name']} says away"], health, [], last_act, ignored_unreliable=skipped)
+    if active_now and settings.noise_active and all(s.category == "motion" and (not settings.noise_mask or s.entity_id in settings.noise_mask) for s in active_now):
+        # a robot runs: motion only at the sensors it triggers is no proof of a person – unclear, never "empty"
+        names = ", ".join(s.name for s in active_now[:2])
+        return Decision(UNKNOWN, round(55 * cap), [f"Only motion while a noise source runs: {names} – robot or person?"], health, [], last_act, ignored_unreliable=skipped)
     if active_now and settings.pets != "none" and all(s.category == "motion" and s.entity_id not in settings.pet_free for s in active_now):
         # pets in the house: motion only where pets get could be a pet – unclear, never "empty" (fail closed)
         names = ", ".join(s.name for s in active_now[:2])
