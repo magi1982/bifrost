@@ -876,7 +876,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - `input_select` options as separate signals;
 - the GUI picker in DE/EN, light/dark/390 px.
 
-### Idea · Pets (28.11.) – waiting for the maintainer's choice
+### Pets (28.11.) – decided: build 1, 2 and 4 (setting, "pets reach it" per sensor, the 🐾 chip after "That's wrong"); 3 (pet tag) later
 **What Bifrost does today**:
 - **Learns by itself**: the evidence balance gives a motion sensor that fires as often when the house is certainly empty (hindsight) a weight ≤ 0 – it no longer counts.
 - *Known disturbances*: a motion without a door and without a neighbour while nobody is home is counted. After 3 times Bifrost asks once ("disturbance?") and then ignores such single triggers of that sensor.
@@ -987,7 +987,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - a proof never gets an evidence weight;
 - colours in light/dark.
 
-### Idea · Push for strange patterns (28.11., maintainer: "in future") – collect, not yet planned
+### Idea · Push for strange patterns (28.11.) – decided: a setting with a description, **on by default**; not yet planned
 - When something does not fit the learned everyday life (a deviation: unexplained entry, expected step missing, rare event, contradiction), a **push** goes through the chosen notify service. The texts come from the facts, like the questions ("Door opened at 03:12 – nobody expected, nobody home").
 - **Only when it matters**:
   - a level per kind (info / important / alarm);
