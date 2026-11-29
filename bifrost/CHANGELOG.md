@@ -12,6 +12,7 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 - A short break of the bridge stream no longer empties the device list.
 - One bad value no longer stops the bridge stream; Bifrost drops only that value.
 - An error while locating is now shown and logged as a warning, not hidden in the debug log.
+- **German on iPhone**: category names and the area and integration filters in Setup showed in English in the native picker. They are now translated when the page is built.
 
 ## [0.25.0] – 2026-11-29
 

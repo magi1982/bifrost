@@ -268,3 +268,10 @@ def test_bridge_diagnostics_count_messages_and_survive_bad_values(monkeypatch):
 
 def test_ui_shows_bridge_diagnostics():
     assert "function bridgeDiag" in HTML and "br_diag:" in HTML and "br_diag_pos:" in HTML
+
+
+def test_selects_are_translated_when_built_not_only_afterwards():
+    # iOS keeps the text of a native picker: category names and filter labels must be German when the HTML is built
+    assert "esc(trText(E.categories[k].name))" in HTML and 't("cat_pick")' in HTML
+    assert 't("f_allareas")' in HTML and 't("f_allint")' in HTML and ">All areas<" not in HTML
+    assert 'root.querySelectorAll("option")' in HTML
