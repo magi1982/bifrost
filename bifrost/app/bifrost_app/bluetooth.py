@@ -33,6 +33,7 @@ PRESENT_S = 120  # seen within the last 2 minutes = present
 ROTATING_KEEP = timedelta(minutes=15)
 FIXED_KEEP = timedelta(days=90)
 MIN_RSSI = -100.0
+DEVICE_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 ADVERT_MAX_AGE = 600.0  # an advert time further back (or ahead) than this is not trusted – our clock is used instead
 
 
@@ -283,6 +284,7 @@ class Tracker:
         self._lock = threading.Lock()
         self.listeners: list = []  # callables(address, source, rssi, t) – calibration
         self.gateways: list[str] = []
+        self.gateway_devices: dict[str, str] = {}  # 0.25.2: receiver → HA device ID, when the bridge knows it
         self.stream = {
             "msgs": 0,
             "rows": 0,
@@ -323,8 +325,8 @@ class Tracker:
                     d = self.devices[addr] = Device(addr, ts)
                 d.last = max(d.last, ts)
                 name = clean_name(a.get("name"))
-                if len(name) > len(d.name):
-                    d.name = name  # the longest name wins – shortened adverts do not overwrite the full one
+                if name and name != d.name and not d.name.startswith(name):
+                    d.name = name  # 0.25.2: a renamed device shows its new name; a shortened advert never replaces the full one
                 label, kind, guess = classify({**a, "name": d.name})
                 if not (d.name and label == "Bluetooth"):
                     d.label, d.kind, d.guess = label, kind, guess
@@ -369,6 +371,7 @@ class Tracker:
             rows = [r for r in scanners if isinstance(r, dict) and r.get("source")]
             self.set_source_names({str(r["source"]): str(r.get("name") or r["source"])[:64] for r in rows})
             self.gateways = sorted(str(r["source"]).upper() for r in rows)
+            self.gateway_devices = {str(r["source"]).upper(): str(r["device_id"]) for r in rows if isinstance(r.get("device_id"), str) and DEVICE_ID.fullmatch(r["device_id"])}
         now = time.time() if now is None else now
         adds = [a for a in msg.get("add") or [] if isinstance(a, dict)] if isinstance(msg.get("add"), list) else []
         st = self.stream

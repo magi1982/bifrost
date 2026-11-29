@@ -34,6 +34,7 @@ class Scanner:
     source: str
     name: str
     readings: dict[str, Reading] = field(default_factory=dict)  # address -> reading
+    device_id: str | None = None  # the HA device of this receiver, when HA gives it
 
 
 def wall_time(mono_ts: float, mono_now: float, wall_now: float) -> float:
@@ -81,7 +82,7 @@ class Differ:
         """One poll. Returns the change message, or None when nothing changed (the first call is the snapshot)."""
         snapshot = not self.started
         self.started = True
-        names = {s.source: s.name for s in scanners}
+        names = {s.source: (s.name, s.device_id) for s in scanners}  # a rename or a new device ID is sent at once
         now: dict[tuple[str, str], Reading] = {}
         for s in scanners:
             for addr, r in limit(s.readings).items():
@@ -99,7 +100,7 @@ class Differ:
             for s in scanners:
                 monos = [r.mono for r in s.readings.values()]
                 last[s.source] = wall_time(max(monos), mono_now, wall_now) if monos else None
-            msg["scanners"] = [{"source": src, "name": nm, "last": last.get(src)} for src, nm in sorted(names.items())]
+            msg["scanners"] = [{"source": src, "name": nm, "last": last.get(src), **({"device_id": did} if did else {})} for src, (nm, did) in sorted(names.items())]
         if add:
             msg["add"] = add
         if remove:

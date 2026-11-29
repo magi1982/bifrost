@@ -33,16 +33,36 @@ def _mac_int(mac: str) -> int | None:
         return None
 
 
-def mac_match(source: str, macs: list[str]) -> bool:
-    """A scanner's Bluetooth address is usually its Wi-Fi MAC or a few above (Shelly: +2)."""
+MAC_STEPS = 2  # Bluetooth MAC = Wi-Fi MAC + 2 on ESP32 Shellys; +0 and +1 also occur
+MAC_RANK = {2: 0, 0: 1, 1: 2}  # 0.25.2: when two devices are in reach, +2 wins, then +0, then +1
+
+
+def _mac_gap(source: str, macs: list[str]) -> int | None:
     s = _mac_int(source)
     if s is None:
-        return False
-    for m in macs:
-        v = _mac_int(m)
-        if v is not None and 0 <= s - v <= 3:
-            return True
-    return False
+        return None
+    gaps = [s - v for v in (_mac_int(m) for m in macs) if v is not None and 0 <= s - v <= MAC_STEPS]
+    return min(gaps, key=MAC_RANK.__getitem__) if gaps else None
+
+
+def mac_match(source: str, macs: list[str]) -> bool:
+    """A receiver's Bluetooth address is its Wi-Fi MAC or up to two above (Shelly: +2)."""
+    return _mac_gap(source, macs) is not None
+
+
+def match_source(source: str, candidates: list[dict], device_ids: dict[str, str] | None = None) -> dict | None:
+    """0.25.2: the HA device of a Bluetooth receiver – by the device ID HA gives, else by the closest MAC."""
+    did = (device_ids or {}).get(source)
+    if did:
+        hit = next((c for c in candidates if c.get("id") == f"dev:{did}"), None)
+        if hit:
+            return hit
+    best, gap = None, None
+    for c in candidates:
+        g = _mac_gap(source, c.get("macs") or [])
+        if g is not None and (gap is None or MAC_RANK[g] < MAC_RANK[gap]):
+            best, gap = c, g
+    return best
 
 
 class BleHub:
@@ -52,6 +72,7 @@ class BleHub:
         self.cal = bt.Calibration(self.tracker)
         self.zones = bt.Hysteresis(20, 60)
         self.smooth = bt.Smoother()
+        self.cands: list[dict] = []  # 0.25.2: the last HA gateway candidates, for names where no list is passed
         self.rooms = bt.RoomKeeper()
         self.ha_names: dict[str, str] = {}  # address → name from HA's device registry
         self._off_key: tuple | None = None
@@ -146,7 +167,7 @@ class BleHub:
     def scanner_positions(self, maps: dict[str, dict], candidates: list[dict]) -> dict[str, dict]:
         """source address → {floor, x, y, id} for every placed scanner."""
         out = {}
-        sources = list(self.tracker.sources)
+        owner = self.owners(candidates)
         for floor, m in maps.items():
             for dev in m.get("devices", []):
                 if dev.get("kind") != "scanner":
@@ -155,10 +176,29 @@ class BleHub:
                 if dev["id"].startswith("ble:"):
                     out[dev["id"][4:]] = pos
                     continue
-                cand = next((c for c in candidates if c["id"] == dev["id"]), None)
-                for s in sources:
-                    if cand and mac_match(s, cand.get("macs") or []):
-                        out[s] = pos
+                for s, c in owner.items():
+                    if c["id"] == dev["id"]:
+                        out.setdefault(s, pos)  # a receiver placed under its own ble: ID keeps that place
+        return out
+
+    def owners(self, candidates: list[dict]) -> dict[str, dict]:
+        """0.25.2: receiver source → its HA device (only receivers that match one)."""
+        ids = getattr(self.tracker, "gateway_devices", {})
+        out = {}
+        for s in list(self.tracker.sources):
+            c = match_source(s, candidates, ids)
+            if c:
+                out[s] = c
+        return out
+
+    def labels(self, candidates: list[dict]) -> dict[str, dict]:
+        """0.25.2: name and area per receiver – the HA device name and area, else the name the receiver reports."""
+        self.cands = candidates
+        owner = self.owners(candidates)
+        out = {}
+        for s, v in list(self.tracker.sources.items()):
+            c = owner.get(s)
+            out[s] = {"name": c["name"], "area": c.get("area"), "ha": True} if c else {"name": v.get("name") or s, "area": None, "ha": False}
         return out
 
     def set_ha_names(self, devices: list[dict]) -> int:
@@ -203,6 +243,7 @@ class BleHub:
         scanners = self.scanner_positions(maps, candidates)
         offsets = self.offsets(scanners)
         irk = self.irk_addresses(states)
+        lbl = self.labels(candidates)
         rows = []
         done: set[str] = set()
         # newest first: when an address changed (IRK phone, iBeacon) only the current one is shown and located
@@ -251,11 +292,11 @@ class BleHub:
                     "person": person,
                     "house": house,
                     "hidden": d.address in self.hidden or (house and self.settings.get("hide_house")),
-                    "best": self.tracker.sources.get(best[0], {}).get("name", best[0]) if best[0] else None,
+                    "best": lbl.get(best[0], {}).get("name", best[0]) if best[0] else None,
                     "rssi": round(best[1]) if best[1] is not None else None,
                     "scanners": len(vec),
                     # every gateway that hears this device right now, strongest first
-                    "seen": [{"name": self.tracker.sources.get(s, {}).get("name", s), "rssi": round(r)} for s, r in sorted(vec.items(), key=lambda kv: -kv[1])],
+                    "seen": [{"name": lbl.get(s, {}).get("name", s), "rssi": round(r)} for s, r in sorted(vec.items(), key=lambda kv: -kv[1])],
                     "pos": pos,
                     "room": room,
                     "room_why": why,
@@ -356,7 +397,7 @@ class BleHub:
                 del self.samples[: max(0, len(self.samples) - bt.MAX_SAMPLES)]
                 self._save("calib_samples", self.samples)
             s = {"running": False, "last": done}
-        names = {src: v.get("name", src) for src, v in self.tracker.sources.items()}
+        names = {src: v["name"] for src, v in self.labels(self.cands).items()}
         if s.get("live"):
             s["live"] = {names.get(k, k): v for k, v in s["live"].items()}
         return s
@@ -390,8 +431,9 @@ class BleHub:
     def missing(self, candidates: list[dict]) -> list[dict]:
         """Devices that could be gateways but send nothing – with the likely reason."""
         out = []
+        heard = {id(c) for c in self.owners(candidates).values()}
         for c in candidates:
-            if any(mac_match(s, c.get("macs") or []) for s in self.tracker.sources):
+            if id(c) in heard:
                 continue
             text = f"{c.get('model') or ''} {c.get('name') or ''}"
             esphome = "esp" in (c.get("manufacturer") or "").lower() or "esphome" in text.lower()
@@ -405,10 +447,13 @@ class BleHub:
         hide_house = bool(self.settings.get("hide_house"))
         rows = [{**r, "hidden": r["address"] in self.hidden or (r["house"] and hide_house)} for r in rows]  # switches apply at once
         off = self.offsets(scanners)
+        lbl = self.labels(candidates or [])
         srcs = [
             {
                 "source": s,
-                "name": v.get("name", s),
+                "name": lbl.get(s, {}).get("name") or v.get("name", s),  # 0.25.2: the HA device name when one matches
+                "area": lbl.get(s, {}).get("area"),
+                "ha": bool(lbl.get(s, {}).get("ha")),
                 "recent": now - v.get("last", 0) < 120,
                 "placed": s in scanners,
                 "offset": off.get(s),

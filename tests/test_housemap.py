@@ -70,11 +70,11 @@ def test_clean_drops_rooms_of_deleted_areas():
 
 def test_scanner_candidates():
     devs = [
-        {"id": "a1", "name": "Shelly Plus 1", "manufacturer": "Shelly", "area_id": "hall"},
-        {"id": "b2", "name": "Proxy", "manufacturer": "Espressif"},
-        {"id": "c3", "name": "Bridge", "manufacturer": "Signify"},
-        {"id": "d4", "name": "Some ESPHome", "manufacturer": "Other"},
-        {"id": "e5", "name": "Off", "manufacturer": "Shelly", "disabled_by": "user"},
+        {"id": "a1", "name": "Shelly Plus 1", "manufacturer": "Shelly", "area_id": "hall", "connections": [["mac", "aa:bb:cc:00:00:01"]]},
+        {"id": "b2", "name": "Proxy", "manufacturer": "Espressif", "connections": [["mac", "aa:bb:cc:00:00:02"]]},
+        {"id": "c3", "name": "Bridge", "manufacturer": "Signify", "connections": [["mac", "aa:bb:cc:00:00:03"]]},
+        {"id": "d4", "name": "Some ESPHome", "manufacturer": "Other", "connections": [["mac", "aa:bb:cc:00:00:04"]]},
+        {"id": "e5", "name": "Off", "manufacturer": "Shelly", "disabled_by": "user", "connections": [["mac", "aa:bb:cc:00:00:05"]]},
     ]
     out = hm.scanner_candidates(devs, {"d4": {"esphome"}}, {"hall": "Hall"})
     assert [x["id"] for x in out] == ["dev:a1", "dev:b2", "dev:d4"]

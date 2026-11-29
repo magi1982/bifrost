@@ -24,6 +24,9 @@ LOG = logging.getLogger(__name__)
 MAX_FRAME = 64 * 1024 * 1024  # registries of large installations are a few MB
 
 
+REGISTRY_EVENTS = ("device_registry_updated", "entity_registry_updated", "area_registry_updated")
+
+
 class HAError(RuntimeError):
     pass
 
@@ -154,7 +157,7 @@ class HAClient:
         finally:
             ws.close()
 
-    def stream_state_changes(self, on_change, stop, on_connected=None, idle_seconds: float = 30) -> None:  # noqa: ANN001
+    def stream_state_changes(self, on_change, stop, on_connected=None, idle_seconds: float = 30, on_registry=None) -> None:  # noqa: ANN001, C901
         """Subscribe to state_changed and call on_change(entity_id, state, ts) until stop is set.
 
         Returns when stop is set; raises HAError/OSError on connection problems (the caller reconnects).
@@ -173,14 +176,22 @@ class HAClient:
                 raise HAError("Subscribing to state changes failed")
             if on_connected:
                 on_connected()
-            ws.sock.settimeout(idle_seconds)
             next_id = 2
+            if on_registry:  # 0.25.2: a rename in HA (device, entity, area) reaches Bifrost without waiting for the daily scan
+                for ev in REGISTRY_EVENTS:
+                    ws.send_json({"id": next_id, "type": "subscribe_events", "event_type": ev})
+                    next_id += 1
+            ws.sock.settimeout(idle_seconds)
             while not stop.is_set():
                 try:
                     msg = ws.recv_json()
                 except TimeoutError:
                     ws.send_json({"id": next_id, "type": "ping"})  # keep the connection alive
                     next_id += 1
+                    continue
+                ev = msg.get("event") if msg.get("type") == "event" else None
+                if on_registry and isinstance(ev, dict) and ev.get("event_type") in REGISTRY_EVENTS:
+                    on_registry(ev["event_type"])
                     continue
                 change = parse_state_changed(msg)
                 if change:

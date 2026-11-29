@@ -23,7 +23,7 @@ from . import people as _people
 from . import special as _special
 from . import windowwatch as _ww
 from .balance import signal as _signal
-from .blehub import BleHub, mac_match
+from .blehub import BleHub
 from .brain import Brain
 from .categories import CATEGORIES, STATUS_IGNORED, STATUS_INCLUDED, derive_role
 from .classifier import Classification, EntityInfo, classify
@@ -43,6 +43,7 @@ from .store import Store
 
 LOG = logging.getLogger(__name__)
 POS_S = 2.0  # Bluetooth positions for the map are refreshed this often
+REGISTRY_WAIT_S = 10  # 0.25.2: scan again this long after the last rename in HA
 POS_FAST_S = 1.0  # 0.25: in "fast" the map follows within about 1–2 s
 STATE_LABEL = {"home": "Home", "asleep": "Asleep", "leaving": "Leaving", "away": "Away", "arriving": "Arriving", "unknown": "Unknown"}
 
@@ -187,6 +188,7 @@ class BifrostService:
         self.snap = Snapshot()
         self._lock = threading.Lock()
         self._scan_requested = threading.Event()
+        self._registry_timer: threading.Timer | None = None
         self._stop = threading.Event()
         # 0.4 live event stream
         self.edges = EdgeFilter()
@@ -1366,10 +1368,13 @@ class BifrostService:
             for eid, e in sorted(ents.items())
             if e.status == STATUS_INCLUDED and e.category in ("motion", "openings", "access") and eid.split(".", 1)[0] in ("binary_sensor", "lock", "event", "sensor", "cover")
         ]
-        placed_src = set()
-        for c in scanners:
-            placed_src.update(s for s in self.ble.tracker.sources if mac_match(s, c.get("macs") or []))
-        extra = [{"id": f"ble:{s}", "name": v.get("name") or s, "model": "Bluetooth", "area": None} for s, v in sorted(self.ble.tracker.sources.items()) if s not in placed_src]
+        # 0.25.2: one entry per real receiver – a receiver that matches an HA device is that device (alias: its ble: ID)
+        owner = self.ble.owners(scanners)
+        alias: dict[str, list[str]] = {}
+        for src, c in owner.items():
+            alias.setdefault(c["id"], []).append(f"ble:{src}")
+        scanners = [{**c, "alias": alias.get(c["id"], [])} for c in scanners]
+        extra = [{"id": f"ble:{s}", "name": v.get("name") or s, "model": "Bluetooth", "area": None} for s, v in sorted(self.ble.tracker.sources.items()) if s not in owner]
         ble = [{"id": f"ble:{r['address']}", "name": r["label"] + ("≈" if r["guess"] else ""), "model": r["short"], "area": r["room"]} for r in self._ble_rows if r["fixed"]]
         return {"scanners": scanners + extra, "sensors": sensors[:200], "ble": ble[:200]}
 
@@ -1594,6 +1599,7 @@ class BifrostService:
         with self._lock:
             ents = dict(self.snap.entities)
             scanners = {c["id"]: c for c in self.scanners}
+        gw_lbl = self.ble.labels(list(scanners.values()))
         out = {}
         placeable = [eid for eid, e in ents.items() if e.status == STATUS_INCLUDED and (e.category in ("motion", "openings", "manual", "access", "media", "climate") or e.info.domain == "cover")]
         on_maps = [i for m in self._maps().values() for i in [d["id"] for d in m.get("devices", [])] + [k["entity_id"] for k in m.get("marks", []) if k.get("entity_id")]]
@@ -1603,6 +1609,10 @@ class BifrostService:
             if eid in scanners:
                 c = scanners[eid]
                 out[eid] = {"name": c.get("name") or eid, "entity": eid, "area": c.get("area"), "kind": "gateway", "state": None, "since": None}
+                continue
+            if eid.startswith("ble:") and eid[4:] in gw_lbl:  # 0.25.2: a receiver placed under its ble: ID shows the HA name
+                g = gw_lbl[eid[4:]]
+                out[eid] = {"name": g["name"], "entity": eid, "area": g.get("area"), "kind": "gateway", "state": None, "since": None}
                 continue
             e = ents.get(eid)
             st = self._states.get(eid) or {}
@@ -1927,6 +1937,17 @@ class BifrostService:
         except Exception:  # noqa: BLE001 – recognition must never break the stream
             LOG.exception("Brain could not process an access event")
 
+    def registry_changed(self, event_type: str) -> None:
+        """0.25.2: HA renamed or moved a device, entity or area – scan again once things are quiet for REGISTRY_WAIT_S."""
+        LOG.debug("HA registry changed (%s) – new scan in %d s", event_type, REGISTRY_WAIT_S)
+        old = self._registry_timer
+        if old is not None:
+            old.cancel()  # a burst of changes (e.g. at an HA start) gives one scan
+        t = threading.Timer(REGISTRY_WAIT_S, self._scan_requested.set)
+        t.daemon = True
+        self._registry_timer = t
+        t.start()
+
     def on_state_changed(self, entity_id: str, state: str | None, ts: datetime, origin: str = "device", attrs: dict | None = None) -> None:
         ent = self._included().get(entity_id)
         if ent is None:
@@ -1973,7 +1994,7 @@ class BifrostService:
         backoff = 5
         while not self._stop.is_set():
             try:
-                self.client.stream_state_changes(self.on_state_changed, self._stop, on_connected=self._seed_edges)
+                self.client.stream_state_changes(self.on_state_changed, self._stop, on_connected=self._seed_edges, on_registry=self.registry_changed)
                 backoff = 5
             except Exception as err:  # noqa: BLE001 – reconnect on any connection problem
                 with self._stream_lock:
