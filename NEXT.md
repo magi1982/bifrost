@@ -1082,7 +1082,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 
 **Open questions**:
 1. Can the add-on's Supervisor token call a `require_admin` command? To be checked on the real install with `bifrost_bridge/info`. If not, the bridge allows the Supervisor user explicitly (still never a normal user).
-2. Poll interval 0.5 s by default (enough for 1–2 s with "fast"), or 0.25 s?
+2. ~~Poll interval~~ – decided (29.11.): 0.5 s by default, 0.25 s as an option.
 3. GitHub releases with tags for HACS – from now on with every version? Otherwise HACS shows commit hashes.
 
 **Tests**:

@@ -171,7 +171,7 @@ DE: dict[str, str] = {
     "Operating mode: someone home": "Betriebsmodus: jemand daheim",
     "Guest, sleep or night mode – “empty” is impossible while it is on": "Gäste-, Schlaf- oder Nachtmodus – solange an, ist „leer“ unmöglich",
     "Operating mode: away": "Betriebsmodus: abwesend",
-    "Operating mode: Bifrost learns": "Betriebsmodus: Bifrost lernt",
+    "Operating mode: other": "Betriebsmodus: Sonstige",
     "Noise sources": "Störquellen",
     "Robot vacuum, mower, pool robot – never a person; Bifrost learns which motion sensors they trigger": "Saugroboter, Mäher, Poolroboter – nie eine Person; Bifrost lernt, welche Bewegungsmelder sie auslösen",
     "Proofs": "Beweise",

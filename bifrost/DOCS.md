@@ -115,7 +115,7 @@ With the **Mosquitto broker** installed, Bifrost publishes its entities via MQTT
 ### Operating modes (0.22)
 - **Operating mode: someone home** (guest, sleep, night) – while on, “empty” is impossible.
 - **Operating mode: away** (holiday, away) – a hint that nobody is home.
-- **Operating mode: Bifrost learns** – every other mode (party, cleaning, cinema, home office …). No fixed rule: Bifrost learns from hindsight whether it speaks for home, away or nothing; for a select helper every option counts on its own. Setup suggests helpers with “mode” in their name.
+- **Operating mode: other** – every other mode (party, cleaning, cinema, home office …). No fixed rule: Bifrost learns from hindsight whether it speaks for home, away or nothing; for a select helper every option counts on its own. Setup suggests helpers with “mode” in their name.
 - **Echo guard**: never feed back what an automation sets from Bifrost's own result (e.g. Loxone “away” when Bifrost reports “empty”) – Bifrost would confirm itself. Bifrost detects such signals (they change within 5 minutes after its own entities), marks them “Follows Bifrost – not learned”, asks once and never learns from them; an alarm armed right after Bifrost's signal is no proof of “empty” unless a person used a code or NFC.
 
 ### Bluetooth, calibration and zones (0.13)
@@ -220,7 +220,7 @@ Mit dem **Mosquitto broker** veröffentlicht Bifrost seine Entitäten über MQTT
 ### Betriebsmodi (0.22)
 - **Betriebsmodus: jemand daheim** (Gäste, Schlaf, Nacht) – solange an, ist „leer“ unmöglich.
 - **Betriebsmodus: abwesend** (Ferien, weg) – ein Hinweis, dass niemand da ist.
-- **Betriebsmodus: Bifrost lernt** – alle anderen Modi (Party, Putzen, Kino, Homeoffice …). Keine feste Regel: Bifrost lernt aus dem Rückblick, ob er für daheim, weg oder nichts spricht; bei einem Auswahl-Helfer zählt jede Option einzeln. Das Setup schlägt Helfer mit „Modus“ im Namen vor.
+- **Betriebsmodus: Sonstige** – alle anderen Modi (Party, Putzen, Kino, Homeoffice …). Keine feste Regel: Bifrost lernt aus dem Rückblick, ob er für daheim, weg oder nichts spricht; bei einem Auswahl-Helfer zählt jede Option einzeln. Das Setup schlägt Helfer mit „Modus“ im Namen vor.
 - **Echo-Schutz**: Nie zurückgeben, was eine Automation aus Bifrosts eigenem Ergebnis setzt (z. B. Loxone „abwesend“, wenn Bifrost „leer“ meldet) – Bifrost würde sich selbst bestätigen. Bifrost erkennt solche Signale (sie ändern sich innert 5 Minuten nach seinen eigenen Entitäten), markiert sie „Folgt Bifrost – nicht gelernt“, fragt einmal und lernt nie daraus; ein Alarm, der direkt nach Bifrosts Meldung scharf geht, beweist „leer“ nur, wenn kurz davor ein Mensch Code oder NFC benutzt hat.
 
 ### Bluetooth, Einmessen und Bereiche (0.13)
