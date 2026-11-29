@@ -83,8 +83,10 @@ class Snapshot:
     decision: Decision | None = None
     decided_at: datetime | None = None
     error: str | None = None
+    error_since: datetime | None = None  # 0.24: Home Assistant not reachable since (e.g. while it restarts)
 
 
+RETRY_S = 10  # seconds between tries while Home Assistant does not answer
 CATALOG_KINDS = ("motion", "openings", "access", "phones", "bluetooth", "light", "media", "air_water", "power", "calendars", "modes", "alarm", "cameras", "robots_cars")
 _CAR_WORDS = ("car", "auto", "tesla", "vehicle", "fahrzeug")
 
@@ -424,7 +426,7 @@ class BifrostService:
             self._record_polled(signals, now)
         with self._lock:
             changed = not self.snap.decision or self.snap.decision.state != d.state
-            self.snap.decision, self.snap.decided_at, self.snap.error = d, now, None
+            self.snap.decision, self.snap.decided_at, self.snap.error, self.snap.error_since = d, now, None, None
         if changed or now.minute % 15 == 0:
             self.store.add_decision(now, d.state, d.confidence, d.reasons)
         if self.options.get("publish_entities", True):
@@ -851,8 +853,9 @@ class BifrostService:
     # --- views for the web UI ------------------------------------------------------
     def status_view(self) -> dict:
         with self._lock:
-            d, at, err = self.snap.decision, self.snap.decided_at, self.snap.error
+            d, at, err, err_since = self.snap.decision, self.snap.decided_at, self.snap.error, self.snap.error_since
         return {
+            "error_since": err_since.isoformat() if err_since else None,
             "version": __version__,
             "language": self.language,
             "shadow_mode": bool(self.options.get("shadow_mode", True)),
@@ -2062,11 +2065,13 @@ class BifrostService:
                 LOG.error("Home Assistant not reachable: %s", err)
                 with self._lock:
                     self.snap.error = str(err)
+                    self.snap.error_since = self.snap.error_since or datetime.now(UTC)
                 self.out.fail_safe("Home Assistant not reachable")
             except Exception:  # noqa: BLE001 – keep the loop alive, log the details
                 LOG.exception("Unexpected error in main loop")
                 self.out.fail_safe("error in the evaluation")
-            self._scan_requested.wait(timeout=interval)
+            # while Home Assistant does not answer (it restarts, its integrations still load) try again every 10 s
+            self._scan_requested.wait(timeout=RETRY_S if self.snap.error else interval)
 
     def stop(self) -> None:
         self._stop.set()
