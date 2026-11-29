@@ -1029,7 +1029,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - asleep + quiet → window, nothing after: important, no alarm;
 - the same while awake: nothing.
 
-### Version 0.25.2 · Gateways: one entry per real receiver, with the HA name (29.11., maintainer) – waiting for "mach es"
+### Version 0.25.2 · Gateways: one entry per real receiver, with the HA name (29.11., maintainer) – built in 0.25.2 (MAC rank +2, +0, +1; renames rescan)
 **Today (found in the code)**:
 - `housemap.scanner_candidates` takes every device by Shelly/ESPHome, also sub-devices (`via_device_id`, e.g. the 3 phases of a Pro 3EM) and devices without a MAC.
 - `service._placeable` adds every Bluetooth source that no candidate matches as an extra `ble:` entry. A receiver that only the MAC check misses shows twice.

@@ -925,8 +925,11 @@ function hmPanel(d,F,E){var P=d.placeable||{},tab=E.tab||"scanners",list=P[tab]|
   Object.keys(d.layouts||{}).forEach(function(fn){((d.layouts[fn].map||{}).devices||[]).forEach(function(v){other[v.id]=fn;});});
   E.m.devices.forEach(function(v){here[v.id]=1;});
   var tabs=[["scanners",t("hm_tab_scanners")],["sensors",t("hm_tab_sensors")],["ble",t("hm_tab_ble")]].map(function(x){return '<button type="button" class="ch'+(tab===x[0]?" on":"")+'" data-hmtab="'+x[0]+'">'+x[1]+' '+(P[x[0]]||[]).length+'</button>';}).join("");
-  var unplaced=(P.scanners||[]).filter(function(x){return !here[x.id]&&!other[x.id];}).length;
-  var rows=list.length?list.map(function(x){var stt=here[x.id]?'<span class="pill" style="--c:var(--n-lime)">'+t("hm_placed")+'</span>':other[x.id]&&other[x.id]!==(E.floor||"")?'<span class="pill" style="--c:var(--sec)">'+esc(other[x.id])+'</span>':"";
+  /* 0.25.2: a gateway placed under its ble: ID (alias) counts as placed */
+  function onHere(x){return [x.id].concat(x.alias||[]).some(function(i){return here[i];});}
+  function onOther(x){var ids=[x.id].concat(x.alias||[]);for(var i=0;i<ids.length;i++)if(other[ids[i]])return other[ids[i]];return "";}
+  var unplaced=(P.scanners||[]).filter(function(x){return !onHere(x)&&!onOther(x);}).length;
+  var rows=list.length?list.map(function(x){var oth=onOther(x),stt=onHere(x)?'<span class="pill" style="--c:var(--n-lime)">'+t("hm_placed")+'</span>':oth&&oth!==(E.floor||"")?'<span class="pill" style="--c:var(--sec)">'+esc(oth)+'</span>':"";
     return '<button type="button" class="hmitem'+(E.dev===x.id?" on":"")+'" data-hmdev="'+esc(x.id)+'"><span class="grow"><b>'+esc(x.name)+'</b><span class="meta">'+esc([x.model,x.area].filter(Boolean).join(" · ")||x.id)+'</span></span>'+stt+'</button>';}).join(""):'<div class="meta">'+t(tab==="ble"?"hm_ble_soon":"hm_none_"+tab)+'</div>';
   return '<div class="hmpanel"><div class="frow">'+tabs+'</div>'+(unplaced?'<div class="meta" style="color:var(--n-orange)">'+fmtK("hm_unplaced",{n:unplaced})+'</div>':"")+'<div class="hmlist">'+rows+'</div></div>';}
 /* ---------- 0.18: Bifrost's suggestion never breaks anything; one button per kind of device ---------- */

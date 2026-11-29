@@ -208,8 +208,12 @@ def scanner_candidates(devices: list[dict], entity_platforms: dict[str, set[str]
             continue
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", did):
             continue
+        if d.get("via_device_id"):
+            continue  # 0.25.2: a sub-device (e.g. a phase of a Pro 3EM) is not a receiver of its own
         name = d.get("name_by_user") or d.get("name") or did
         macs = [str(c[1]) for c in d.get("connections") or [] if isinstance(c, (list, tuple)) and len(c) == 2 and c[0] in ("mac", "bluetooth")]
+        if not macs:
+            continue  # 0.25.2: without its own MAC or Bluetooth address it cannot be matched to a receiver
         out.append({"id": f"dev:{did}", "name": name, "model": d.get("model") or "", "manufacturer": d.get("manufacturer") or "", "area": areas.get(d.get("area_id") or ""), "macs": macs})
     return sorted(out, key=lambda x: (x["area"] or "~", x["name"]))
 

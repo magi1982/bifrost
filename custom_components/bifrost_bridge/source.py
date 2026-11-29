@@ -7,13 +7,26 @@ If HA changes these names, read() raises ApiChanged and the bridge reports it in
 
 from __future__ import annotations
 
+import re
+
 from .diff import Reading, Scanner
 
 MAX_NAME = 64
+DEVICE_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
 class ApiChangedError(Exception):
     """Home Assistant's Bluetooth scanner objects no longer look as expected."""
+
+
+def _device_id(scanner) -> str | None:  # noqa: ANN001
+    """The HA device ID of a receiver, if this HA version keeps it on the scanner object."""
+    for obj in (scanner, getattr(scanner, "details", None)):
+        for attr in ("device_id", "source_device_id"):
+            v = getattr(obj, attr, None) if obj is not None else None
+            if isinstance(v, str) and DEVICE_ID.fullmatch(v):
+                return v
+    return None
 
 
 def _timestamps(scanner) -> dict:  # noqa: ANN001
@@ -55,7 +68,7 @@ def read(scanners, mono_now: float) -> list[Scanner]:  # noqa: ANN001
                 r = reading(adv, ts.get(addr, mono_now))
                 if r is not None:
                     rows[str(addr).upper()] = r
-            out.append(Scanner(source=source, name=str(getattr(sc, "name", "") or source)[:MAX_NAME], readings=rows))
+            out.append(Scanner(source=source, name=str(getattr(sc, "name", "") or source)[:MAX_NAME], readings=rows, device_id=_device_id(sc)))
     except (AttributeError, TypeError, IndexError, KeyError) as err:
         raise ApiChangedError(str(err)) from err
     return out

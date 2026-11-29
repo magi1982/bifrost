@@ -2,6 +2,22 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.25.2] – 2026-11-29
+
+### Changed
+- **One gateway entry per real receiver**:
+  - Only devices with their own MAC or Bluetooth address and without a parent device are gateway candidates. The three phases of a Pro 3EM no longer show as three gateways.
+  - A receiver goes to its HA device by the device ID (when HA gives it), else by the MAC: +2 first (ESP32 Shellys), then +0, then +1. +3 is no longer a match.
+  - A matched receiver is not offered again as its own entry.
+- **HA names for gateways**: the gateway list, the map and the device rows show the HA device name and area. The name the receiver reports shows only when no HA device matches.
+- A gateway placed under either ID counts as placed and is no longer listed under "not placed yet". A gateway already placed keeps its place.
+
+### Fixed
+- **Renames reach Bifrost**:
+  - A rename in HA (device, entity or area) starts a new scan 10 s later, not only once a day.
+  - A gateway renamed in HA arrives through the bridge at once.
+  - A Bluetooth device that sends a new name shows it. A shortened advert still never replaces the full name.
+
 ## [0.25.1] – 2026-11-29
 
 ### Added

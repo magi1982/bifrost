@@ -58,7 +58,7 @@ def test_stream_loop_reconnects_and_stops(tmp_path):
     svc, client = make(tmp_path)
     calls = []
 
-    def fake_stream(on_change, stop, on_connected=None):
+    def fake_stream(on_change, stop, on_connected=None, on_registry=None):
         calls.append(1)
         if len(calls) == 1:
             raise OSError("connection refused")
