@@ -1059,6 +1059,12 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 2. Per floor: `align` = `{turn: 0|90|180|270, dx, dy}` (metres) relative to the house frame, so every floor lines up (e.g. the terrace above the garage). Editor: tab "Stockwerke" with turn, arrows, reset and a dashed preview of the floor below.
 3. Setup: optional protection entity (e.g. `alarm_control_panel`; states `armed_night` → shell, `armed_away` → armed) and alarm sensors by device class (smoke, moisture, gas, carbon_monoxide, tamper). Bifrost only reads them and never arms or disarms anything.
 4. Card config: `rotate: 90`, layer `floors` (rail on/off).
+5. **Open walls (maintainer, 29.11.: "open kitchen = 2 HA areas, but 1 real room")**: per floor `open` = list of wall pieces `[x1, y1, x2, y2]` that are not drawn.
+   - Editor: mode "Wände bearbeiten" shows every interior wall cut into 0.5 m pieces; tap or drag over pieces toggles open/closed; "Alle Wände zeigen" resets. Only interior walls; the outer wall stays.
+   - Map: no wall line there; optional layer `areaLines` draws a faint dotted area border. Rooms, room infos and sensors stay per HA area.
+   - Server check (`housemap.validate_map`): at most ~200 pieces, axis-parallel, length 0.1–20 m, inside the floor, on an edge between two inside rooms; drop pieces that no longer touch a room edge after the plan changes.
+   - Logic: two areas joined by an open wall are neighbours without a door (`blocks.py`); movement between them is normal and must not look like a jump. Bluetooth room changes across an open wall need less hysteresis. Light/motion in one area can be seen from the other (one real room) – check before using it for "where is someone".
+   - Proposal in the artifact: test house "Haus mit grossem Garten", EG: kitchen and living room are open by default.
 
 ### Analysis · Which sensors help the decision, which help patterns (29.11., maintainer) – answer prepared, concrete list needs the real entities
 **What the code does today, per category** (checked in `engine.py`, `live.py`, `preprocess.py`, `everyday.py`, `routines.py`):
