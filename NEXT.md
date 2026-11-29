@@ -1063,6 +1063,14 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
   - **Only good references count**: fixed address, heard by ≥ 2 gateways, in its HA room for ≥ 1 day. A device whose values differ strongly from the other devices in the same room is left out automatically (metal fridge, TV behind a wall, wrong HA area). It shows "not used as a reference" with the reason.
   - A switch per device: "use as a reference" (on by default for fixed HA devices with an area).
   - Rooms without a fixed device get no fingerprint – manual calibration points are still needed there.
+- **Place fixed devices on the map = living calibration points** (maintainer, 29.11.):
+  - Today the plan editor already has a "Bluetooth" tab with fixed devices to place (kind `ble`). Placing one only draws a symbol; locating does not use it. The empty text still says "comes with the next stage".
+  - New: a placed fixed device is a **calibration point at its exact spot**. Bifrost stores its gateway values like a manual point, but keeps them fresh: one point per device, the median of the last 6 hours, renewed every 15 min.
+  - It counts in the fingerprint and in the gateway offsets like a manual point. Only devices that pass the reference checks above count (fixed address, ≥ 2 gateways, no outlier).
+  - Check per device: the measured position next to the placed one, e.g. "measured 1.8 m away". Above the list: "placed devices: median error 1.2 m".
+  - A device moved in real life: the error grows suddenly → Bifrost asks "was the device moved?" (move it on the map, or stop using it as a reference).
+  - Order of trust: manual points and placed devices (exact spot) > HA room only (room fingerprint) > centre calculation.
+  - The editor's Bluetooth tab lists fixed devices with their HA name and HA room first, sorted by room; a device with an HA area suggests that room when placing.
   - A moving device (phone, watch, tag) keeps the measured room; its HA area (often the owner's room) does not count.
 
 **Limits**: only what the map shows (devices with a position on this floor), plus fixed HA devices in their HA room. Devices without a position stay in House → Bluetooth.
@@ -1071,7 +1079,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 1. Group by room (proposed) or sort by name?
 2. Also list the placed sensors (doors, motion) with their state, or only moving things?
 
-**Tests**: room fingerprint from fixed HA devices (median, 7 days); outlier device left out with a reason; nearest-room second opinion; drift hint; weak weight in the offsets; rows match the dots of the floor; grouping by room; hidden devices left out; tap row ↔ dot; HA area stored and used for fixed devices only; "measured elsewhere" after 10 min; check value; texts DE/EN; 390 px without overflow.
+**Tests**: placed fixed device = living calibration point (median 6 h, renewed); measured-vs-placed error; "moved?" question on a jump; room fingerprint from fixed HA devices (median, 7 days); outlier device left out with a reason; nearest-room second opinion; drift hint; weak weight in the offsets; rows match the dots of the floor; grouping by room; hidden devices left out; tap row ↔ dot; HA area stored and used for fixed devices only; "measured elsewhere" after 10 min; check value; texts DE/EN; 390 px without overflow.
 
 ### Version 0.25.3 · Gateways at the same place count as one place (29.11., maintainer) – built in 0.25.3
 **Why**: two Shellys in the same box took 2 of the 3 places of the centre calculation. A third direction was lost, the dot moved towards that box, and the shown accuracy was too good.
