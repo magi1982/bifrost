@@ -282,7 +282,17 @@ class Tracker:
         self.sources: dict[str, dict] = {}  # scanner source → {"name", "last", "count"}
         self._lock = threading.Lock()
         self.listeners: list = []  # callables(address, source, rssi, t) – calibration
-        self.gateways: list[str] = []  # 0.25: the gateway list the bridge reports (also gateways that hear nothing)
+        self.gateways: list[str] = []
+        self.stream = {
+            "msgs": 0,
+            "rows": 0,
+            "kept": 0,
+            "bad": 0,
+            "removed": 0,
+            "last": None,
+            "age": None,
+            "err": None,
+        }  # 0.25.1: bridge diagnostics  # 0.25: the gateway list the bridge reports (also gateways that hear nothing)
 
     def ingest(self, adverts: list[dict], now: float | None = None) -> int:
         now = time.time() if now is None else now
@@ -359,11 +369,29 @@ class Tracker:
             rows = [r for r in scanners if isinstance(r, dict) and r.get("source")]
             self.set_source_names({str(r["source"]): str(r.get("name") or r["source"])[:64] for r in rows})
             self.gateways = sorted(str(r["source"]).upper() for r in rows)
-        adds = msg.get("add")
-        n = self.ingest([a for a in adds if isinstance(a, dict)], now) if isinstance(adds, list) else 0
+        now = time.time() if now is None else now
+        adds = [a for a in msg.get("add") or [] if isinstance(a, dict)] if isinstance(msg.get("add"), list) else []
+        st = self.stream
+        st["msgs"] += 1
+        st["rows"] += len(adds)
+        st["last"] = now
+        try:
+            n = self.ingest(adds, now)
+        except Exception as err:  # noqa: BLE001 – one bad value must not stop the stream: take them one by one
+            n = 0
+            st["err"] = f"{type(err).__name__}: {err}"[:120]
+            for a in adds:
+                try:
+                    n += self.ingest([a], now)
+                except Exception:  # noqa: BLE001
+                    st["bad"] += 1
+        st["kept"] += n
+        ages = sorted(now - a["time"] for a in adds if isinstance(a.get("time"), int | float) and not isinstance(a.get("time"), bool))
+        if ages:
+            st["age"] = round(ages[len(ages) // 2], 1)  # median advert age: shows a clock or time problem
         rem = msg.get("remove")
         if isinstance(rem, list):
-            self.remove([r for r in rem if isinstance(r, dict)])
+            st["removed"] += self.remove([r for r in rem if isinstance(r, dict)])
         return n
 
     def set_source_names(self, names: dict[str, str]) -> None:

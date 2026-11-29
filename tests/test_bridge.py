@@ -229,3 +229,49 @@ def test_gateway_count_comes_from_the_bridge(tmp_path):
 def test_ui_has_bridge_card_and_hints():
     for needle in ("function bridgeCard", "bridgeBanner(st.bridge)", "bridgeBanner((S.status||{}).bridge)", 'id="bridgeCheck"', "api/bluetooth/bridge/check", "br_s5:"):
         assert needle in HTML
+
+
+def _png_size(path):
+    import struct
+
+    head = path.read_bytes()[:24]
+    assert head[:8] == b"\x89PNG\r\n\x1a\n"
+    return struct.unpack(">II", head[16:24])
+
+
+def test_bridge_brings_its_own_logo():
+    brand = CC / "brand"
+    for name, size in (("icon.png", (256, 256)), ("icon@2x.png", (512, 512))):
+        assert _png_size(brand / name) == size
+    for name in ("logo.png", "logo@2x.png", "dark_logo.png", "dark_logo@2x.png"):
+        w, h = _png_size(brand / name)
+        assert w > h and 128 <= h <= 256  # landscape, shortest side 128–256 px
+
+
+def test_bridge_diagnostics_count_messages_and_survive_bad_values(monkeypatch):
+    t = Tracker()
+    now = 20_000.0
+    t.apply_bridge({"add": [{"source": "GW1", "address": "AA:BB:CC:DD:EE:02", "rssi": -61, "time": now - 2}]}, now=now)
+    assert t.stream["msgs"] == 1 and t.stream["kept"] == 1 and t.stream["age"] == 2.0
+    real = t.ingest
+
+    def picky(rows, now=None):
+        if len(rows) > 1 or rows[0]["address"].endswith("FF"):
+            raise ValueError("bad advert")
+        return real(rows, now)
+
+    monkeypatch.setattr(t, "ingest", picky)
+    rows = [{"source": "GW1", "address": "AA:BB:CC:DD:EE:03", "rssi": -60, "time": now}, {"source": "GW1", "address": "AA:BB:CC:DD:EE:FF", "rssi": -60, "time": now}]
+    assert t.apply_bridge({"add": rows}, now=now) == 1  # the good one still arrives
+    assert t.stream["bad"] == 1 and "bad advert" in t.stream["err"]
+
+
+def test_ui_shows_bridge_diagnostics():
+    assert "function bridgeDiag" in HTML and "br_diag:" in HTML and "br_diag_pos:" in HTML
+
+
+def test_selects_are_translated_when_built_not_only_afterwards():
+    # iOS keeps the text of a native picker: category names and filter labels must be German when the HTML is built
+    assert "esc(trText(E.categories[k].name))" in HTML and 't("cat_pick")' in HTML
+    assert 't("f_allareas")' in HTML and 't("f_allint")' in HTML and ">All areas<" not in HTML
+    assert 'root.querySelectorAll("option")' in HTML

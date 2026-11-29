@@ -1029,6 +1029,46 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - asleep + quiet → window, nothing after: important, no alarm;
 - the same while awake: nothing.
 
+### Version 0.26 · Entities through the Bifrost Bridge instead of MQTT (29.11., maintainer) – waiting for "mach es"
+**Why**:
+- Today Bifrost publishes its entities through MQTT Discovery (needs the Mosquitto broker) or, without a broker, through `/api/states`.
+- `/api/states` entities have no unique ID, no device, and they disappear after an HA restart. MQTT fixes this, but needs a broker.
+- The bridge is now required for Bluetooth anyway. It can create real entities itself, so the broker is no longer needed.
+
+**Bridge**:
+- New WebSocket command `bifrost_bridge/publish` (`require_admin`). The app sends `{entities: [{entity_id, domain, name, state, attrs, device_class, icon, unit}]}`. Only changes go out, as today with MQTT.
+- The bridge creates the entities on the device **Bifrost**, with a unique ID per entity. Domains: `binary_sensor`, `sensor`, `select` (as used today).
+- `bifrost_bridge/remove` removes an entity (today's "Remove" button in Setup).
+- **Safety (replaces the MQTT Last Will)**:
+  - The app holds one WebSocket connection open. If it closes, every Bifrost entity becomes *unavailable* at once.
+  - If no update arrives for 2 × the update interval, the entities become *unavailable* too.
+  - `binary_sensor.bifrost_empty_confirmed` is never restored as *on* after an HA restart. It stays *unavailable* until the app sends it.
+- Validation: allowed domains only, entity IDs only `bifrost_*`, size limits on names and attributes.
+
+**App**:
+- Order: bridge connected → entities through the bridge; else MQTT, if a broker exists; else `/api/states`. MQTT stays as a fallback for one or two versions, then we decide whether to remove it.
+- Setup → *Bifrost entities* shows which way is in use.
+
+**Migration** (the hard part):
+- Goal: the entity IDs stay the same, so automations and dashboards keep working.
+- Steps: the app removes its MQTT Discovery configs (empty retained messages), waits until HA has removed the entities, then the bridge creates them with the same object IDs.
+- Risk: if HA keeps an old registry entry, the new entity gets `_2`. The app checks this and offers to fix it in Setup.
+
+**Limits**:
+- The bridge becomes required for clean entities, not only for Bluetooth.
+- Without the bridge and without a broker, only the old `/api/states` way remains.
+
+**Open questions**:
+1. Remove MQTT completely later, or keep it as a fallback?
+2. Migrate automatically on the first start with the bridge, or only after a button in Setup?
+
+**Tests**:
+- publish/remove validation, change-only sending;
+- unavailable on a closed connection and on timeout;
+- `empty_confirmed` never restored as *on*;
+- migration keeps the entity IDs; the `_2` case is detected;
+- fallback order bridge → MQTT → REST.
+
 ### Version 0.25 · Bluetooth through a HACS integration "Bifrost Bridge" (29.11., maintainer) – built in 0.25.0 (open: question 1 on the real install, question 3)
 **Why**:
 - `bluetooth/subscribe_advertisements` forwards an advert only when its content changed, and per device only from the best receiver. Unchanged adverts only update HA's internal history.

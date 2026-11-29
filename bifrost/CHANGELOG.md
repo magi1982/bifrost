@@ -2,6 +2,18 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.25.1] – 2026-11-29
+
+### Added
+- **Bifrost Bridge logo**: the integration brings its own icon and logo (light and dark) in `brand/`. Home Assistant 2026.3 or newer shows them; older versions show the placeholder.
+- **Bridge diagnostics** in House → Bluetooth: messages and values received, values taken, age of the values, reconnects and the last error.
+
+### Fixed
+- A short break of the bridge stream no longer empties the device list.
+- One bad value no longer stops the bridge stream; Bifrost drops only that value.
+- An error while locating is now shown and logged as a warning, not hidden in the debug log.
+- **German on iPhone**: category names and the area and integration filters in Setup showed in English in the native picker. They are now translated when the page is built.
+
 ## [0.25.0] – 2026-11-29
 
 ### Added
