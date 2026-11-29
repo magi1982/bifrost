@@ -5,6 +5,7 @@ Used by integration tests and by tools/demo_server.py for screenshots and GUI ch
 
 from __future__ import annotations
 
+import os
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -62,6 +63,16 @@ class DemoClient:
         self.states.append({"entity_id": "input_boolean.night_mode", "state": "off", "last_changed": now.isoformat(), "attributes": {"friendly_name": "Night mode"}})
         for eid, name, st, attrs in EXTRA:
             self.states.append({"entity_id": eid, "state": st, "last_changed": (now - timedelta(hours=2)).isoformat(), "attributes": {"friendly_name": name, **attrs}})
+
+    def bridge_info(self):
+        """0.25: the demo has a connected Bifrost Bridge; BIFROST_DEMO_BRIDGE=missing shows the card without it."""
+        if os.environ.get("BIFROST_DEMO_BRIDGE") == "missing":
+            from bifrost_app.ha_client import HAError
+
+            raise HAError("unknown_command")
+        from bifrost_app import __version__
+
+        return {"version": __version__, "protocol": 1, "ha_version": "2026.11.3", "scanners": 3, "interval": 0.5, "error": None}
 
     def get_config(self):
         return {"language": "de"}
@@ -238,4 +249,4 @@ def demo_bluetooth(svc):
     svc.client.mqtt_service = lambda: None
     svc.ble.tracker.ingest(demo_adverts())
     svc.ble.tracker.set_source_names({BLE_SOURCES["hall"]: "Shelly Plus 1 Hall", BLE_SOURCES["living"]: "Shelly Plus 2PM Living", BLE_SOURCES["office"]: "BT proxy office"})
-    svc.ble.status.update(connected=True, supported=True)
+    svc.ble.status.update(connected=True, bridge={"state": "ok", "version": "0.25.0", "ha_version": "2026.11.3", "scanners": 3, "need": "0.25.0"})

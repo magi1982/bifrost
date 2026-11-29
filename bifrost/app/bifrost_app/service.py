@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 
 from . import __version__, calwords, guard, i18n
 from . import blemoves as _blemoves
+from . import bridge as _bridge
 from . import everyday as _everyday
 from . import house as _house
 from . import housemap as _housemap
@@ -42,6 +43,7 @@ from .store import Store
 
 LOG = logging.getLogger(__name__)
 POS_S = 2.0  # Bluetooth positions for the map are refreshed this often
+POS_FAST_S = 1.0  # 0.25: in "fast" the map follows within about 1–2 s
 STATE_LABEL = {"home": "Home", "asleep": "Asleep", "leaving": "Leaving", "away": "Away", "arriving": "Arriving", "unknown": "Unknown"}
 
 
@@ -161,6 +163,7 @@ class BifrostService:
         self.windows = _ww.WindowWatch()
         self.moves = _blemoves.MoveWatch()
         self.ble_move_log: list[dict] = []
+        self._bridge_kick = threading.Event()
         self._ble_home_until: dict[str, datetime] = {}
         self._polled: dict[str, str] = {}  # last polled state per signal – events while the live stream is down
         self._last_learn: datetime | None = None
@@ -956,6 +959,7 @@ class BifrostService:
             d, at, err, err_since = self.snap.decision, self.snap.decided_at, self.snap.error, self.snap.error_since
         return {
             "error_since": err_since.isoformat() if err_since else None,
+            "bridge": self._bridge_state(),
             "version": __version__,
             "language": self.language,
             "shadow_mode": bool(self.options.get("shadow_mode", True)),
@@ -1992,7 +1996,7 @@ class BifrostService:
         return {eid: p.name for p in self.brain.people.all() for eid in p.sources}
 
     def _ble_tick(self, states: dict) -> None:
-        if not self.ble.settings.get("on", True):
+        if not self.ble.settings.get("on", True) or not self.ble.status.get("connected"):  # 0.25: no bridge, no Bluetooth
             self._ble_rows = []
             return
         maps = self._maps()
@@ -2015,27 +2019,58 @@ class BifrostService:
             self.out.set_state(f"sensor.bifrost_{loc['slug']}_location", loc["where"], {**common, "friendly_name": f"Bifrost {name} location", "icon": "mdi:map-marker-account", "floor": loc["floor"]})
         self.ble.persist(keep={v["id"][4:] for m in maps.values() for v in m.get("devices", []) if v["id"].startswith("ble:")})
 
+    def _bridge_state(self) -> str | None:
+        """For the hints in Overview and Setup: the bridge state while Bluetooth is on, else None."""
+        if not self.options.get("bluetooth", True) or not self.ble.settings.get("on", True):
+            return None
+        return (self.ble.status.get("bridge") or {}).get("state")
+
+    def bridge_check(self) -> dict:
+        """0.25: ask the Bifrost Bridge for its version. Bluetooth runs only while the answer is "ok"."""
+        try:
+            st = _bridge.from_info(self.client.bridge_info())
+        except HAError as err:
+            st = _bridge.from_error(str(err))
+        except Exception as err:  # noqa: BLE001 – HA not reachable: say so, try again later
+            st = _bridge.from_error(type(err).__name__)
+        st["checked"] = datetime.now(UTC).isoformat(timespec="seconds")
+        self.ble.status["bridge"] = st
+        if st["state"] != _bridge.OK:
+            self.ble.status.update(connected=False)
+        return st
+
+    def bridge_recheck(self, _body: object = None) -> dict:
+        """The "Check again" button: check now and wake the Bluetooth loop."""
+        st = self.bridge_check()
+        self._bridge_kick.set()
+        return st
+
     def _ble_loop(self) -> None:
         backoff = 5
         while not self._stop.is_set():
             if not self.ble.settings.get("on", True):
                 self._stop.wait(30)
                 continue
+            if self.bridge_check()["state"] != _bridge.OK:
+                self._bridge_kick.clear()
+                for _ in range(_bridge.CHECK_S // 5):  # "Check again" wakes it at once
+                    if self._bridge_kick.wait(5) or self._stop.is_set():
+                        break
+                continue
             try:
-                self.client.stream_bluetooth(self.ble.tracker.ingest, self._stop, on_connected=self._ble_connected, on_scanners=self.ble.tracker.set_source_names)
+                self.client.stream_bridge(self.ble.tracker.apply_bridge, self._stop, on_connected=self._ble_connected)
                 backoff = 5
             except Exception as err:  # noqa: BLE001 – reconnect on any problem
                 msg = str(err)[:200]
-                self.ble.status.update(connected=False, error=msg, supported=False if msg == "not supported" else self.ble.status.get("supported"))
-                wait = 3600 if msg == "not supported" else backoff
-                LOG.warning("Bluetooth stream: %s – retry in %d s", msg, wait)
-                self._stop.wait(wait)
+                self.ble.status.update(connected=False, error=msg)
+                LOG.warning("Bluetooth bridge stream: %s – retry in %d s", msg, backoff)
+                self._stop.wait(backoff)
                 backoff = min(backoff * 2, 300)
         self.ble.status["connected"] = False
 
     def _ble_pos_loop(self) -> None:
         """Positions every POS_S seconds (the decision runs only every update_interval) – small steps for the map."""
-        while not self._stop.wait(POS_S):
+        while not self._stop.wait(POS_FAST_S if self.ble.settings.get("calm") == "fast" else POS_S):
             if not self.ble.settings.get("on", True) or not self.ble.status.get("connected"):
                 continue
             try:
@@ -2076,10 +2111,10 @@ class BifrostService:
             self.brain.inbox.ask("ble_fixed", r["address"], {"address": r["address"], "detail": r.get("label"), "count": 24}, now)
 
     def _ble_connected(self) -> None:
-        self.ble.status.update(connected=True, supported=True, error=None, since=datetime.now(UTC).isoformat(timespec="seconds"))
+        self.ble.status.update(connected=True, error=None, since=datetime.now(UTC).isoformat(timespec="seconds"))
 
     def start_ble(self) -> None:
-        if self.options.get("bluetooth", True) and hasattr(self.client, "stream_bluetooth"):
+        if self.options.get("bluetooth", True) and hasattr(self.client, "stream_bridge"):
             threading.Thread(target=self._ble_loop, name="bifrost-ble", daemon=True).start()
             threading.Thread(target=self._ble_pos_loop, name="bifrost-ble-pos", daemon=True).start()
 
@@ -2134,6 +2169,8 @@ class BifrostService:
     def calib_start(self, body: object) -> dict:
         if not isinstance(body, dict):
             raise ValueError("invalid body")
+        if not self.ble.status.get("connected"):
+            raise ValueError("Bluetooth needs the Bifrost Bridge")
         return self.ble.cal_start(body, self._maps(), getattr(self, "_states", {}))
 
     def calib_delete(self, body: object) -> dict:

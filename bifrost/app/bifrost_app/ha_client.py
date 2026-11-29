@@ -188,11 +188,7 @@ class HAClient:
         finally:
             ws.close()
 
-    def stream_bluetooth(self, on_adverts, stop, on_connected=None, on_scanners=None, idle_seconds: float = 30) -> None:  # noqa: ANN001, C901
-        """Subscribe to HA's Bluetooth advertisements (and scanner names) until stop is set.
-
-        Raises HAError("not supported") when this Home Assistant has no advertisement subscription.
-        """
+    def _ws_open(self) -> _SimpleWebSocket:
         ws = _SimpleWebSocket(self._ws_url(), self.timeout)
         try:
             if ws.recv_json().get("type") != "auth_required":
@@ -200,10 +196,32 @@ class HAClient:
             ws.send_json({"type": "auth", "access_token": self._token})
             if ws.recv_json().get("type") != "auth_ok":
                 raise HAError("WebSocket authentication failed")
-            ws.send_json({"id": 1, "type": "bluetooth/subscribe_advertisements"})
-            ws.send_json({"id": 2, "type": "bluetooth/subscribe_scanner_details"})
+        except BaseException:
+            ws.close()
+            raise
+        return ws
+
+    def bridge_info(self) -> dict:
+        """0.25: ask the Bifrost Bridge integration for its version. Raises HAError(<HA error code>) when it fails,
+        e.g. "unknown_command" (not installed), "not_loaded" (installed, not set up) or "unauthorized"."""
+        ws = self._ws_open()
+        try:
+            ws.send_json({"id": 1, "type": "bifrost_bridge/info"})
+            msg = ws.recv_json()
+            if not msg.get("success"):
+                raise HAError(str((msg.get("error") or {}).get("code") or "failed")[:40])
+            res = msg.get("result")
+            return res if isinstance(res, dict) else {}
+        finally:
+            ws.close()
+
+    def stream_bridge(self, on_message, stop, on_connected=None, idle_seconds: float = 30) -> None:  # noqa: ANN001
+        """0.25: the Bifrost Bridge stream – a snapshot, then changes {scanners?, add?, remove?} – until stop is set."""
+        ws = self._ws_open()
+        try:
+            ws.send_json({"id": 1, "type": "bifrost_bridge/subscribe"})
             ws.sock.settimeout(idle_seconds)
-            next_id, ok = 3, False
+            next_id = 2
             while not stop.is_set():
                 try:
                     msg = ws.recv_json()
@@ -211,26 +229,17 @@ class HAClient:
                     ws.send_json({"id": next_id, "type": "ping"})
                     next_id += 1
                     continue
-                mid = msg.get("id")
+                if msg.get("id") != 1:
+                    continue
                 if msg.get("type") == "result":
-                    if mid == 1 and not msg.get("success"):
-                        raise HAError("not supported")
-                    if mid == 1 and not ok:
-                        ok = True
-                        if on_connected:
-                            on_connected()
+                    if not msg.get("success"):
+                        raise HAError(str((msg.get("error") or {}).get("code") or "failed")[:40])
+                    if on_connected:
+                        on_connected()
                     continue
                 ev = msg.get("event") if msg.get("type") == "event" else None
-                if not isinstance(ev, dict):
-                    continue
-                if mid == 1:
-                    adds = ev.get("add") or []
-                    if isinstance(adds, list):
-                        on_adverts(adds)
-                elif mid == 2 and on_scanners:
-                    rows = ev.get("add") or ev.get("scanners") or []
-                    if isinstance(rows, list):
-                        on_scanners({str(r.get("source", "")): str(r.get("name", "")) for r in rows if isinstance(r, dict) and r.get("source")})
+                if isinstance(ev, dict):
+                    on_message(ev)
         finally:
             ws.close()
 

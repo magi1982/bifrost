@@ -37,6 +37,7 @@ The sections below describe the content; their old tab names map to the areas ab
 Keypad, NFC, fingerprint or smart lock: give the entity that reports who unlocked the category **Access** in Setup (smart locks are read automatically). The reported users appear right under the entity; assign each to a person, mark it as **household code**, ignore it – or leave it unassigned (still counts as “someone authorised”). “Denied” never explains an entry.
 
 ### Bluetooth with Shelly (optional)
+Bluetooth needs the **Bifrost Bridge** since 0.25 (see below).
 Shellys with Bluetooth hear phones, but they do not create entities for them – in Home Assistant they are **Bluetooth proxies**. Home Assistant turns what they hear into entities, and Bifrost reads those:
 1. In the Shelly integration switch on the **Bluetooth scanner** of each Shelly (passive is enough) and assign every Shelly to an **area**.
 2. **iPhone:** add the Home Assistant integration **Private BLE Device** and enter the iPhone's IRK (Identity Resolving Key). It creates a tracker with `source_type: bluetooth_le`. The key stays in Home Assistant – Bifrost no longer stores keys.
@@ -96,6 +97,16 @@ Entities created by an app through the REST API disappear after a Home Assistant
 With the **Mosquitto broker** installed, Bifrost publishes its entities via MQTT Discovery under the device **Bifrost** (nothing to configure). Without a broker it falls back to `/api/states`.
 - `binary_sensor.bifrost_empty_confirmed` is never left on by accident: it is written *off* on start, stop and errors; on a crash every Bifrost entity becomes *unavailable*. For an alarm system: arm only while it is **on** (unavailable counts as not empty). In the fallback mode also check the attribute `valid_until`.
 - **After the update to 0.12 – check in HA:** Settings → Devices → *Bifrost* shows all entities; old Bifrost states are removed automatically, leftovers are listed in Setup → *Bifrost entities* with a remove button; dashboards that used old entities may need the entity picked again.
+
+### Bifrost Bridge (0.25, needed for Bluetooth)
+Home Assistant gives an app only the values of the strongest gateway. The **Bifrost Bridge** integration gives Bifrost the values of all gateways.
+1. Open **HACS → ⋮ → Custom repositories**.
+2. Add `https://github.com/magi1982/bifrost`, type **Integration**.
+3. Install **Bifrost Bridge**.
+4. Restart Home Assistant.
+5. Open **Settings → Devices & services → Add integration → Bifrost Bridge**.
+
+The bridge reads only and creates no entities. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
 ### Noise sources, proofs, moves while away (0.24)
 - **Noise sources** (orange): robot vacuums and mowers – never a person. Bifrost learns which motion sensors a running robot triggers; motion only there is *Unclear*, never *empty*.
@@ -160,6 +171,7 @@ Die Abschnitte unten beschreiben die Inhalte; ihre alten Tab-Namen entsprechen d
 Code-Tastatur, NFC, Fingerabdruck oder smartes Schloss: Gib der Entität, die meldet, wer aufgeschlossen hat, im Setup die Kategorie **Zutritt** (smarte Schlösser liest Bifrost automatisch). Die gemeldeten Benutzer erscheinen direkt darunter; ordne jeden einer Person zu, markiere ihn als **Familien-Code**, ignoriere ihn – oder lass ihn offen (zählt trotzdem als „jemand mit Berechtigung“). „Verweigert“ erklärt nie einen Eintritt.
 
 ### Bluetooth mit Shelly (optional)
+Bluetooth braucht seit 0.25 die **Bifrost Bridge** (siehe unten).
 Shellys mit Bluetooth hören Handys, legen dafür aber keine Entitäten an – in Home Assistant sind sie **Bluetooth-Proxys**. Home Assistant macht aus dem Gehörten Entitäten, und die liest Bifrost:
 1. In der Shelly-Integration bei jedem Shelly den **Bluetooth-Scanner** einschalten (passiv reicht) und jeden Shelly einem **Bereich** zuordnen.
 2. **iPhone:** in Home Assistant die Integration **Private BLE Device** hinzufügen und den IRK (Identity Resolving Key) des iPhones eintragen. Sie legt einen Tracker mit `source_type: bluetooth_le` an. Der Schlüssel bleibt in Home Assistant – Bifrost speichert keine Schlüssel mehr.
@@ -201,6 +213,16 @@ Bifrost lernt nur aus dem, was im Nachhinein sicher ist – nie aus der eigenen 
 Mit dem **Mosquitto broker** veröffentlicht Bifrost seine Entitäten über MQTT Discovery unter dem Gerät **Bifrost** (nichts einzustellen). Ohne Broker schreibt es wie bisher über `/api/states`.
 - `binary_sensor.bifrost_empty_confirmed` bleibt nie versehentlich an: beim Start, Stopp und bei Fehlern wird es *aus* geschrieben; bei einem Absturz werden alle Bifrost-Entitäten *nicht verfügbar*. Für eine Alarmanlage: nur scharf schalten, solange es **an** ist (nicht verfügbar zählt als nicht leer). Im Rückfall-Modus zusätzlich das Attribut `valid_until` prüfen.
 - **Nach dem Update auf 0.12 – in HA prüfen:** Einstellungen → Geräte → *Bifrost* zeigt alle Entitäten; alte Bifrost-Zustände entfernt Bifrost selbst, Reste stehen im Setup unter *Bifrost-Entitäten* mit „Entfernen“; Dashboards mit alten Entitäten brauchen evtl. eine neue Auswahl.
+
+### Bifrost Bridge (0.25, nötig für Bluetooth)
+Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integration **Bifrost Bridge** gibt Bifrost die Werte aller Gateways.
+1. Öffne **HACS → ⋮ → Benutzerdefinierte Repositories**.
+2. Füge `https://github.com/magi1982/bifrost` hinzu, Typ **Integration**.
+3. Installiere **Bifrost Bridge**.
+4. Starte Home Assistant neu.
+5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
+
+Die Bridge liest nur und legt keine Entitäten an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
 
 ### Störquellen, Beweise, Bewegung bei Abwesenheit (0.24)
 - **Störquellen** (orange): Saug- und Mähroboter – nie eine Person. Bifrost lernt, welche Bewegungsmelder ein laufender Roboter auslöst; Bewegung nur dort ist *Unklar*, nie *leer*.
