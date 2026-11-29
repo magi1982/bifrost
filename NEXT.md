@@ -718,7 +718,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 **Open questions**: which variant? Pinch-zoom/pan on the phone needed from the start? Keep "Cancel" or only undo + Done?
 **Tests**: every current tool reachable (no lost function), add device per kind and one by one, inspector shows name/area/state and turn/delete, wizard ticks, undo/redo across all actions, GUI check light/dark/390 px incl. sheets above the tool bar, no overlap of icons and labels.
 
-### Idea · A Bluetooth device moves inside while Bifrost says "all away" (28.11., simplified) – waiting for "mach es"
+### A Bluetooth device moves inside while Bifrost says "all away" (28.11., simplified) – built in 0.24.0 (not yet: a move as an automatic "That's wrong" for learning)
 **Three cases**:
 1. **The device lies still** (a forgotten phone, a TV, a sensor): it does not count. After 24 h at one spot Bifrost asks "fixed device?" and recommends hiding it on the live map (can be undone in the device list).
 2. **A known device moves** (household or named visitor): someone is home. It counts like a motion sensor:
@@ -747,7 +747,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - No motion sensor nearby gives info only.
 - The setting "off" turns everything off.
 
-### Version 0.20.1 · Zoom, full screen and nudging in the plan editor (28.11., taken from the closed PR #17) – waiting for "mach es"
+### Zoom, full screen and nudging in the plan editor (28.11., taken from the closed PR #17) – built in 0.24.0
 **Why**: PR #17 (another session, based on an old main) is closed; most of it is already in 0.19/0.20. Three parts are still missing in the new editor.
 **Scope**
 - **Zoom and pan**:
@@ -927,7 +927,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - the warning text in DE/EN;
 - a GUI check.
 
-### Idea · Robot mask and "who set the mode" (28.11.) – waiting for "mach es"
+### Robot mask and "who set the mode" (28.11.) – built in 0.24.0 (mask learned per noise source; automated changes marked "auto"; wall-button linking not built)
 **Robot (vacuum, mower)**:
 - *Today*:
   - the robot entity itself is ignored (role Noise);
@@ -952,7 +952,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - a mode set by an automation is not learned, set from the app it is;
 - "away" pressed by a person starts an empty stretch in hindsight.
 
-### Idea · Special categories "Noise sources" and "Proofs", coloured apart (28.11., maintainer) – waiting for "mach es"
+### Special categories "Noise sources" and "Proofs", coloured apart (28.11., maintainer) – built in 0.24.0
 **Noise sources** (new category, e.g. robot vacuum, mower, pool robot):
 - Never activity.
 - While a noise source is on, Bifrost learns which motion sensors it triggers (co-occurrence) and does not react to them then – the **robot mask** from above, learned instead of fixed.
@@ -987,7 +987,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - a proof never gets an evidence weight;
 - colours in light/dark.
 
-### Idea · Push for strange patterns (28.11.) – decided: a setting with a description, **on by default**; not yet planned
+### Push for strange patterns (28.11.) – built in 0.24.0 (on by default, at most 5 a day, rare/missing not at night)
 - When something does not fit the learned everyday life (a deviation: unexplained entry, expected step missing, rare event, contradiction), a **push** goes through the chosen notify service. The texts come from the facts, like the questions ("Door opened at 03:12 – nobody expected, nobody home").
 - **Only when it matters**:
   - a level per kind (info / important / alarm);

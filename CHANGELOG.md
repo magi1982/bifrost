@@ -2,6 +2,39 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.24.0] – 2026-11-29
+
+### Added
+- **Noise sources** – a new special category (orange):
+  - Robot vacuums and mowers go there straight from the scan.
+  - While one runs, Bifrost learns which motion sensors it triggers. Motion only there is *Unclear*, never "home" for sure and never "empty".
+  - Hindsight leaves those motions out, so a cleaning robot no longer breaks an empty stretch.
+  - Before anything is learned, any motion-only moment while it runs is *Unclear*.
+- **Proofs** – a new special category (lime), set only by you:
+  - You choose which state proves *away* or *home*, e.g. a mode "away" pressed when leaving.
+  - Never weighed in the evidence balance; certain in hindsight.
+  - Live, Heimdall still checks: activity after the proof or a phone at home makes it *Unclear*.
+  - A proof that follows Bifrost (echo) does not count.
+- **Special categories in colour**: operating modes violet, proofs lime, noise sources orange, access cyan – row edge and filter chips in Setup.
+- **Bluetooth moves while everyone is away**:
+  - a known device (bound to a person) moving from room to room means somebody is home – no "empty", and one push for family devices;
+  - an unknown device with a fixed address moving inside raises *suspicious entry* (source bluetooth) with a push.
+  - Only with ≥ 2 gateways, the old room held ≥ 30 s and a motion sensor nearby; otherwise info. A rotating address is info only.
+  - A device still for 24 h triggers one question: "fixed device? hide it on the live map".
+  - Setting *Moves while away*: off / info only / normal.
+- **Push for strange patterns** (Setup → Notifications, on by default):
+  - a short message for an unexplained entry, a contradiction, a rare time or a missing routine;
+  - rare/missing not between 22 and 7 h, at most 5 a day.
+- **Gateway diagnostics**: every gateway shows "last heard" and adverts per minute; a warning names gateways silent for 10 minutes and says where to check in HA. The "types" line shows device types instead of long names.
+- **Plan editor**:
+  - zoom buttons and two-finger zoom/pan;
+  - full screen (Esc or ⛶ to leave);
+  - arrows to nudge a selected room rectangle, device or door/window – doors and windows only along their wall.
+
+### Changed
+- **Who set it**: a change made by an automation or a timer is marked, also for select helpers. Operating modes changed that way are never learned from; only a person's change counts.
+- **When Home Assistant does not answer** (e.g. while it restarts): a clear message with the time since then, a new try every 10 s instead of every update interval, and the last result is shown greyed out as *Out of date*. Bifrost never says "empty" meanwhile.
+
 ## [0.23.0] – 2026-11-29
 
 ### Added

@@ -97,6 +97,14 @@ With the **Mosquitto broker** installed, Bifrost publishes its entities via MQTT
 - `binary_sensor.bifrost_empty_confirmed` is never left on by accident: it is written *off* on start, stop and errors; on a crash every Bifrost entity becomes *unavailable*. For an alarm system: arm only while it is **on** (unavailable counts as not empty). In the fallback mode also check the attribute `valid_until`.
 - **After the update to 0.12 – check in HA:** Settings → Devices → *Bifrost* shows all entities; old Bifrost states are removed automatically, leftovers are listed in Setup → *Bifrost entities* with a remove button; dashboards that used old entities may need the entity picked again.
 
+### Noise sources, proofs, moves while away (0.24)
+- **Noise sources** (orange): robot vacuums and mowers – never a person. Bifrost learns which motion sensors a running robot triggers; motion only there is *Unclear*, never *empty*.
+- **Proofs** (lime): only you make a signal a proof and choose which state proves *away* or *home* (e.g. a mode "away" pressed when leaving). Never learned, certain in hindsight; live, Heimdall still checks. Not the alarm "armed" – Bifrost will arm it itself in future.
+- **Bluetooth moves while away** (House → Bluetooth, *Moves while away*): a known device moving inside means somebody is home; an unknown device moving inside is a suspected entry. A device still for 24 h: Bifrost asks whether to hide it.
+- **Push for strange patterns** (Setup → Notifications, on by default, at most 5 a day).
+- **Gateways**: "last heard" and adverts per minute per gateway; a warning names silent gateways.
+- **Plan editor**: zoom (buttons or two fingers), full screen ⛶, arrows to nudge the selection.
+
 ### Window while everybody sleeps (0.23)
 - Motion inside first, then a window opens: fine. A quiet house, a window opens, then motion inside: **alarm** – a push and `binary_sensor.bifrost_window_entry` on for 30 minutes. A window in a quiet house with nothing after it: a push only. Windows and doors that are no entrance; Bifrost only reports.
 - Every everyday pattern (*Patterns → Everyday*) has the switch *Create entity*: on while the pattern is happening.
@@ -193,6 +201,14 @@ Bifrost lernt nur aus dem, was im Nachhinein sicher ist – nie aus der eigenen 
 Mit dem **Mosquitto broker** veröffentlicht Bifrost seine Entitäten über MQTT Discovery unter dem Gerät **Bifrost** (nichts einzustellen). Ohne Broker schreibt es wie bisher über `/api/states`.
 - `binary_sensor.bifrost_empty_confirmed` bleibt nie versehentlich an: beim Start, Stopp und bei Fehlern wird es *aus* geschrieben; bei einem Absturz werden alle Bifrost-Entitäten *nicht verfügbar*. Für eine Alarmanlage: nur scharf schalten, solange es **an** ist (nicht verfügbar zählt als nicht leer). Im Rückfall-Modus zusätzlich das Attribut `valid_until` prüfen.
 - **Nach dem Update auf 0.12 – in HA prüfen:** Einstellungen → Geräte → *Bifrost* zeigt alle Entitäten; alte Bifrost-Zustände entfernt Bifrost selbst, Reste stehen im Setup unter *Bifrost-Entitäten* mit „Entfernen“; Dashboards mit alten Entitäten brauchen evtl. eine neue Auswahl.
+
+### Störquellen, Beweise, Bewegung bei Abwesenheit (0.24)
+- **Störquellen** (orange): Saug- und Mähroboter – nie eine Person. Bifrost lernt, welche Bewegungsmelder ein laufender Roboter auslöst; Bewegung nur dort ist *Unklar*, nie *leer*.
+- **Beweise** (lime): Nur du machst ein Signal zum Beweis und wählst, welcher Zustand *weg* oder *daheim* beweist (z. B. Modus „abwesend“ beim Gehen gedrückt). Nie gelernt, im Rückblick sicher; live prüft Heimdall weiter. Nicht der Alarm „scharf“ – den schaltet künftig Bifrost.
+- **Bluetooth-Bewegung bei Abwesenheit** (Haus → Bluetooth, *Bewegung bei Abwesenheit*): Ein bekanntes Gerät bewegt sich im Haus → jemand ist daheim; ein unbekanntes → Verdacht auf Einbruch. Steht ein Gerät 24 h still, fragt Bifrost, ob es ausgeblendet werden soll.
+- **Push bei ungewöhnlichen Mustern** (Setup → Benachrichtigungen, standardmässig an, höchstens 5 pro Tag).
+- **Gateways**: pro Gateway „zuletzt gehört“ und Meldungen pro Minute; eine Warnung nennt stille Gateways.
+- **Plan-Editor**: Zoom (Knöpfe oder zwei Finger), Vollbild ⛶, Pfeile zum Feinschieben der Auswahl.
 
 ### Fenster, während alle schlafen (0.23)
 - Zuerst Bewegung im Haus, dann geht ein Fenster auf: in Ordnung. Haus ruhig, Fenster geht auf, danach Bewegung im Haus: **Alarm** – eine Push-Nachricht und `binary_sensor.bifrost_window_entry` 30 Minuten an. Fenster im ruhigen Haus und danach nichts: nur eine Push-Nachricht. Fenster und Türen, die kein Eingang sind; Bifrost meldet nur.
