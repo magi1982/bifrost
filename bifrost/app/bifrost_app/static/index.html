@@ -1641,10 +1641,13 @@ function edSection(){var e=V4.ed;if(!e)return "";var names=e.names||{},showH=V4.
   ED_KINDS.forEach(function(k){var g=(e.patterns||[]).filter(function(p){return p.kind===k[0]&&(showH||!p.hidden);});if(!g.length)return;
     h+='<div class="card"><h3 style="color:'+k[2]+'">'+ic(k[1])+' '+t("ed_k_"+k[0])+' · '+g.length+'</h3><div class="hint">'+t("ed_kh_"+k[0])+'</div>'+g.map(function(p){var nmx=p.name||edAuto(p,names),edit=V4.edEdit===p.id;
       return '<div class="edrow'+(p.hidden?" hid":"")+'" style="--c:'+k[2]+'"><div class="grow">'+(edit?'<div class="frow"><input class="inp" id="edName" maxlength="60" value="'+esc(p.name||"")+'" placeholder="'+esc(edAuto(p,names))+'" aria-label="'+esc(t("ed_rename"))+'">'+btn(t("save"),'data-edsave="'+p.id+'"','sm p','check')+btn(t("hg_cancel"),'data-edcancel="1"','sm ghost')+'</div>':'<b>'+esc(nmx)+'</b>'+(p.name?' <span class="meta">('+esc(edAuto(p,names))+')</span>':""))+
-        edFacts(p,names)+'</div><div class="edbtns">'+(edit?"":'<button type="button" class="ch sm" data-edren="'+p.id+'">'+t("ed_rename")+'</button>')+'<button type="button" class="ch sm" data-edhide="'+p.id+'" data-h="'+(p.hidden?0:1)+'">'+t(p.hidden?"ble_show":"ble_hide")+'</button></div></div>';}).join("")+'</div>';});
+        edFacts(p,names)+edEntRow(p)+'</div><div class="edbtns">'+(edit?"":'<button type="button" class="ch sm" data-edren="'+p.id+'">'+t("ed_rename")+'</button>')+'<button type="button" class="ch sm" data-edhide="'+p.id+'" data-h="'+(p.hidden?0:1)+'">'+t(p.hidden?"ble_show":"ble_hide")+'</button></div></div>';}).join("")+'</div>';});
   if(!(e.patterns||[]).length&&e.days>=e.min_days)h+='<div class="card empty2">'+t("ed_none")+'</div>';
   if(hidden)h+='<div class="frow">'+btn(fmtK(showH?"ed_hide_hidden":"ed_show_hidden",{n:hidden}),'id="edShowH"','sm ghost')+'</div>';
   return h;}
+/* 0.23: every everyday pattern can become an entity – the same switch as for routines */
+function edEntRow(p){var slug=((V4.ed||{}).entities||{})[p.id],on=!!slug;
+  return '<div class="perow"><label class="pesw"><input type="checkbox" data-pent="'+esc(p.id)+'"'+(on?" checked":"")+'> <b>'+t("pe_title")+'</b></label>'+(on?'<code>binary_sensor.bifrost_'+esc(slug)+'</code>':"")+'</div>';}
 function edReload(){return api("api/everyday").then(function(x){V4.ed=x;render();});}
 function bindEd(){
   if(!V4.ed&&!V4.edLoading){V4.edLoading=true;api("api/everyday").then(function(x){V4.ed=x;V4.edLoading=false;render();}).catch(function(){V4.edLoading=false;});}
@@ -1665,7 +1668,7 @@ function bindRecog(){bindEd();
   document.querySelectorAll("[data-all]").forEach(function(b){b.onclick=function(){var id=V4.path[V4.path.length-1];expandAll(V4.byId[id],id,b.dataset.all==="1",1);render();};});
   bindMode("tech",function(on){V4.tech=on;});
   if(V4.path.length)requestAnimationFrame(drawChains);
-  document.querySelectorAll("[data-pent]").forEach(function(b){b.onchange=function(){b.disabled=true;api("api/pattern_entity",{id:b.dataset.pent,on:b.checked}).then(function(r){toast(r.on?r.entity_id:t("saved_ok"));return api("api/recognition");}).then(function(d){V4.recog=d;render();}).catch(function(e){toast("✗ "+trText(e.message),true);b.disabled=false;b.checked=!b.checked;});};});
+  document.querySelectorAll("[data-pent]").forEach(function(b){b.onchange=function(){b.disabled=true;api("api/pattern_entity",{id:b.dataset.pent,on:b.checked}).then(function(r){toast(r.on?r.entity_id:t("saved_ok"));return Promise.all([api("api/recognition"),api("api/everyday")]);}).then(function(d){V4.recog=d[0];V4.ed=d[1];render();}).catch(function(e){toast("✗ "+trText(e.message),true);b.disabled=false;b.checked=!b.checked;});};});
   var ln=document.getElementById("learnNow");if(ln)ln.onclick=function(){ln.disabled=true;api("api/learn",{}).then(function(){return api("api/recognition");}).then(function(d){V4.recog=d;render();toast("✓");}).catch(function(){ln.disabled=false;});};
   var bs=document.getElementById("blSel");if(bs)bs.onchange=function(){V4.bsel=bs.value;render();};
   var l=document.getElementById("learn2");if(l)l.onclick=function(){l.disabled=true;api("api/learn",{}).then(function(){return api("api/recognition");}).then(function(d){V4.recog=d;render();});};

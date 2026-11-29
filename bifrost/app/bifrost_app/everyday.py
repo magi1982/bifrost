@@ -323,3 +323,30 @@ def breaks(model: dict, today_events: list[dict], states: dict[str, dict], area_
         if mins > max(30, 3 * p90):
             out.append({"id": _id("long", eid), "kind": "long_on", "entity_id": eid, "minutes": int(mins), "usual": p90})
     return out
+
+
+def active_now(p: dict, now: datetime, today_events: list[dict]) -> tuple[bool, dict]:
+    """Is this everyday pattern happening right now? For its entity (0.23): (on, attributes)."""
+    now = now.astimezone()
+    minute = now.hour * 60 + now.minute
+    kind = p.get("kind")
+    attrs: dict = {"kind": kind, "days": p.get("days")}
+    if kind in ("phase", "weekly"):
+        wds = GROUPS.get(p.get("group", "")) or ((int(p["group"]),) if str(p.get("group", "")).isdigit() else ())
+        attrs.update(area=p.get("area"), from_hour=p.get("from"), to_hour=p.get("to"))
+        return now.weekday() in wds and p.get("from", 0) <= now.hour < p.get("to", 0), attrs
+    if kind in ("sequence", "machine"):
+        at, spread = int(p.get("at", 0)), int(p.get("spread", 0))
+        wds = p.get("weekdays")
+        attrs.update(at=f"{at // 60:02d}:{at % 60:02d}", spread_min=spread, **({"rooms": p.get("rooms")} if kind == "sequence" else {"entity_id": p.get("entity_id")}))
+        day_ok = not wds or now.weekday() in wds
+        return day_ok and abs(minute - at) <= max(15 if kind == "sequence" else 5, spread), attrs
+    if kind == "coupling":
+        a, b, delay = p.get("a"), p.get("b"), int(p.get("delay", 0))
+        attrs.update(a=a, b=b, delay_min=delay)
+        last_a = max((_t(e["ts"]) for e in today_events if e.get("entity_id") == a and e.get("kind") in ("on", "auto", "event")), default=None)
+        if last_a is None or now - last_a > timedelta(minutes=delay + 30):
+            return False, attrs
+        b_after = any(e.get("entity_id") == b and _t(e["ts"]) > last_a for e in today_events)
+        return not b_after, attrs  # waiting for B after A
+    return False, attrs

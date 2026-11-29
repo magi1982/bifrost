@@ -30,7 +30,7 @@ PREFIX = "bifrost"
 AVAIL = f"{PREFIX}/status"
 OWN_ID = re.compile(r"^(sensor|binary_sensor)\.bifrost_[a-z0-9_]{1,80}$")
 KINDS = ("safety", "status", "people", "patterns", "zones", "visitors")
-STATUS_IDS = {"home_status", "confidence", "reason", "data_health", "expected_return", "anomaly", "guest_mode", "open_questions", "unknown_people", "suspicious_entry"}
+STATUS_IDS = {"home_status", "confidence", "reason", "data_health", "expected_return", "anomaly", "guest_mode", "open_questions", "unknown_people", "suspicious_entry", "window_entry"}
 
 
 def kind_of(entity_id: str) -> str:

@@ -2,6 +2,16 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.23.0] – 2026-11-29
+
+### Added
+- **Window while everybody sleeps – the order decides** (user feedback):
+  - motion inside first, then a window opens → fine (somebody inside opened it);
+  - the house was quiet, a window opens, then motion inside → **alarm**: a push, an entry in *Incidents* and `binary_sensor.bifrost_window_entry` on for 30 minutes;
+  - a window opens in a quiet house and nothing follows → a push, no alarm.
+  - Applies to windows and to doors that are no entrance. With pets, motion before the window at sensors pets reach does not count as a person; motion after it still raises the alarm. Bifrost only reports – the siren is up to an automation.
+- **Every everyday pattern can become an entity**: sequences, phases, weekly rhythms, couplings and timers get the same switch *Create entity* as routines (`binary_sensor.bifrost_everyday_…`). The entity is on while the pattern is happening – a phase in its hours, a sequence or a timer around its usual time, a coupling while B is expected after A. The attributes hold area, times and days.
+
 ## [0.22.1] – 2026-11-28
 
 ### Added

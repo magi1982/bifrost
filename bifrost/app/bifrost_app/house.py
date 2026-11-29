@@ -207,7 +207,7 @@ def validate_pattern_entity(body: object, known_ids: set[str], taken: dict[str, 
 
 
 def default_slug(item: dict) -> str:
-    base = {"routine": "routine", "block": "block", "person": "person"}.get(item.get("type", ""), "pattern")
+    base = {"routine": "routine", "block": "block", "person": "person", "everyday": "everyday"}.get(item.get("type", ""), "pattern")
     txt = item.get("title") or item.get("goal") or item.get("id", "")
     s = re.sub(r"[^a-z0-9]+", "_", txt.lower()).strip("_")[:28]
     return f"{base}_{s}"[:40].strip("_") or f"{base}_{item.get('id', 'x')}"
