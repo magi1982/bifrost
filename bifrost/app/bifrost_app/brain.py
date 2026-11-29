@@ -109,6 +109,13 @@ class Brain:
         trk = {p.id: list(p.trackers) for p in self.people.all()}
         labels = [lab if not lab.get("person") or lab.get("trackers") else {**lab, "trackers": trk.get(lab["person"], [])} for lab in self.labels()]
         eff = corrections.effective(labels, now, self.corrections_half_life(), _p)
+        for pb in self.store.list_objs("pet_blame"):  # 🐾 after "That's wrong": the pet's sensors share the blame
+            try:
+                w = corrections.fade(_p(pb["ts"]), now, self.corrections_half_life())
+            except (KeyError, ValueError, TypeError):
+                continue
+            for s in pb.get("sensors") or []:
+                eff["culprits"][s] = round(eff["culprits"].get(s, 0.0) + w, 3)
         self._corr_cache = (key, eff)
         return eff
 
@@ -591,6 +598,18 @@ class Brain:
 
     def labels(self) -> list[dict]:
         return [x for x in self.store.list_objs("label") if "said" in x]
+
+    def mark_pet(self, sensors: list[str], now: datetime) -> dict:
+        """After "That's wrong": it was a pet. The last house correction of the last 10 minutes gets the pet's motion
+        sensors as blame (they fade like any correction); nothing happens without such a correction."""
+        recent = [lab for lab in self.store.list_objs("label") if "said" in lab and not lab.get("person") and now - _p(lab["ts"]) <= timedelta(minutes=10)]
+        if not recent or not sensors:
+            return {"marked": False}
+        lab = max(recent, key=lambda x: x["ts"])
+        # kept apart from the correction itself (the correction is counted once); fades like it
+        self.store.put_obj("pet_blame", lab["ts"], {"ts": lab["ts"], "sensors": sensors})
+        self._corr_cache = (None, None)
+        return {"marked": True}
 
     # --- views -----------------------------------------------------------------------------
     def house_view(self, names: dict[str, str]) -> dict:

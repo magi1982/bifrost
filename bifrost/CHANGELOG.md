@@ -2,6 +2,21 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.22.1] – 2026-11-28
+
+### Added
+- **Saving a map cuts away the empty margin** (user feedback): only rooms, outside areas, zones, stairs, doors/windows and devices stay, up to the edge (0.25 m grid). Everything moves along – plan pictures and this floor's Bluetooth calibration points too; *Versions* brings back the old size.
+- **Pets** (user feedback):
+  - *Setup → Language & maintenance → Pets in the house* (none / cat / dog / other). With pets, motion alone at sensors that pets reach is **Unclear** instead of *Home* – never *empty*.
+  - Every motion sensor gets **Pets reach it** in Setup → Signals; switch it off for sensors mounted high or in closed rooms.
+  - After *That's wrong* (it was empty), a chip **🐾 Pet** shows for 10 s. One tap gives the motion sensors of the last 15 minutes the blame (they learn faster, fading like every correction) and a pet mark; no tap changes nothing.
+- **Any signal can belong to a person** (user feedback): *Assign devices* at a person has a switch **Show all signals** – operating modes ("sleep mode of …"), bed sensors, the light in their room and more. Such a signal is only a **hint**: on = the person is home, off says nothing (never "away"). Phones and trackers keep home/away as before. In Setup, *Belongs to* also shows for operating modes.
+
+### Fixed
+- Moving a sleep mode to a person failed with "this entity cannot belong to a person".
+- "n new sensors found" counted ignored or disabled entities (hidden in the list) – user feedback: "11 new" but the filter showed none. It now counts only what is worth a look, *Have a look* clears the search and other filters so every new one shows, and the log names the new entities.
+- Deselecting a filter in Setup → Signals no longer empties the list (same cause as the empty list fixed in 0.22.0).
+
 ## [0.22.0] – 2026-11-28
 
 ### Added

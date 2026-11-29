@@ -17,6 +17,7 @@ from . import everyday as _everyday
 from . import house as _house
 from . import housemap as _housemap
 from . import mapversions as _mv
+from . import people as _people
 from .balance import signal as _signal
 from .blehub import BleHub, mac_match
 from .brain import Brain
@@ -148,6 +149,7 @@ class BifrostService:
             guest_mode=store.get_value("guest_mode") == "on",
             use_learning=bool(options.get("use_learning", True)),
         )
+        self._load_pets()
         self._polled: dict[str, str] = {}  # last polled state per signal – events while the live stream is down
         self._last_learn: datetime | None = None
         self.language = self._initial_language()
@@ -290,8 +292,12 @@ class BifrostService:
                 known[eid] = {"first": now, "ack": first}
                 if not first and not e.info.disabled and e.status != STATUS_IGNORED:
                     fresh.append(e)
-            e.new = not known[eid].get("ack", True)
+            # only what is worth a look counts as new – the same rule as the notification (not disabled, not ignored)
+            e.new = not known[eid].get("ack", True) and not e.info.disabled and e.status != STATUS_IGNORED
         self.store.put_obj("entities", "seen", {"first_scan": seen.get("first_scan") or now, "ids": known})
+        new_ids = sorted(eid for eid, e in result.items() if e.new)
+        if new_ids:
+            LOG.info("New entities waiting for a look in Setup: %s", ", ".join(new_ids[:20]) + (f" (+{len(new_ids) - 20})" if len(new_ids) > 20 else ""))
         if fresh:
             names = ", ".join((e.info.name or e.info.entity_id) for e in fresh[:5]) + (f" (+{len(fresh) - 5})" if len(fresh) > 5 else "")
             self.send_notification(self._new_text(len(fresh), names))
@@ -711,6 +717,60 @@ class BifrostService:
     def tr(self, text: str) -> str:
         return i18n.tr(text, self.language)
 
+    PETS = ("none", "cat", "dog", "other")
+
+    def _load_pets(self) -> None:
+        try:
+            v = json.loads(self.store.get_value("pets") or "{}")
+        except ValueError:
+            v = {}
+        kind = v.get("kind") if isinstance(v, dict) and v.get("kind") in self.PETS else "none"
+        free = [x for x in (v.get("pet_free") or []) if isinstance(x, str)] if isinstance(v, dict) else []
+        self.settings.pets, self.settings.pet_free = kind, frozenset(free[:500])
+
+    def pets_view(self) -> dict:
+        marks = self.store.get_obj("pets", "marks") or {}
+        return {"kind": self.settings.pets, "pet_free": sorted(self.settings.pet_free), "marks": marks}
+
+    def set_pets(self, body: object) -> dict:
+        """{kind} and/or {entity_id, reach: true/false} – whether pets reach a motion sensor."""
+        if not isinstance(body, dict):
+            raise ValueError("expected an object")
+        free = set(self.settings.pet_free)
+        kind = self.settings.pets
+        if "kind" in body:
+            if body["kind"] not in self.PETS:
+                raise ValueError("kind: none, cat, dog or other")
+            kind = body["kind"]
+        if "entity_id" in body:
+            eid = body.get("entity_id")
+            if not isinstance(eid, str) or not re.match(r"^binary_sensor\.[a-z0-9_]{1,200}$", eid) or not isinstance(body.get("reach"), bool):
+                raise ValueError("expected {entity_id: binary_sensor…, reach: true/false}")
+            (free.discard if body["reach"] else free.add)(eid)
+        self.store.set_value("pets", json.dumps({"kind": kind, "pet_free": sorted(free)[:500]}))
+        self._load_pets()
+        return self.pets_view()
+
+    def mark_pet(self) -> dict:
+        """The 🐾 after "That's wrong": the motion that fooled Bifrost was a pet – the motion sensors of the last
+        15 minutes get the blame of the last correction (they learn faster) and a pet mark."""
+        now = datetime.now(UTC)
+        since = now - timedelta(minutes=15)
+        sensors = sorted(
+            {
+                e["entity_id"]
+                for e in self.store.events_since(since, limit=2000)
+                if e.get("kind") == "on" and (self.brain.meta.get(e["entity_id"]) or {}).get("category") == "motion" and e["entity_id"] not in self.settings.pet_free
+            }
+        )[:10]
+        res = self.brain.mark_pet(sensors, now)
+        if res.get("marked"):
+            marks = self.store.get_obj("pets", "marks") or {}
+            for s in sensors:
+                marks[s] = int(marks.get(s, 0)) + 1
+            self.store.put_obj("pets", "marks", marks)
+        return {**res, "sensors": sensors}
+
     def set_guest_mode(self, on: bool) -> dict:
         self.store.set_value("guest_mode", "on" if on else "off")
         self.settings.guest_mode = on
@@ -943,7 +1003,13 @@ class BifrostService:
 
     def set_owner(self, entity_id: object, owner: object) -> dict:
         """Assign a source to a person (or the household) – assigning means using it, so it is switched on."""
-        res = self.brain.people.set_owner(entity_id, owner)
+        with self._lock:
+            ent = self.snap.entities.get(entity_id) if isinstance(entity_id, str) else None
+        # a phone, watch or room sensor says home and away; any other signal (a sleep mode, a bed, a room light) is
+        # only a hint: on = home, off = nothing (it must never make a person "away")
+        room = ent is not None and _people.is_room_source(str(entity_id), {"integration": ent.info.integration, "name": ent.info.name, "unit": ent.info.unit})
+        tracker = isinstance(entity_id, str) and (entity_id.startswith(("device_tracker.", "person.", "calendar.")) or room or (ent is not None and (ent.category or ent.guess.category) == "devices"))
+        res = self.brain.people.set_owner(entity_id, owner, hint=not tracker)
         if owner:
             with self._lock:
                 e = self.snap.entities.get(entity_id)

@@ -56,6 +56,8 @@ class Settings:
     no_motion_minutes: int = 15
     guest_mode: bool = False
     use_learning: bool = True
+    pets: str = "none"  # none / cat / dog / other (0.22.1)
+    pet_free: frozenset = frozenset()  # motion sensors pets cannot reach (mounted high, closed rooms)
 
 
 @dataclass
@@ -139,6 +141,10 @@ def decide(signals: list[Signal], settings: Settings, now: datetime, unreliable:
     # Motion and media say "somebody is here" while they are on. A light that is on or a blind that is open says
     # nothing by itself – it may have been left like that hours ago. Manual use only counts right after the change.
     active_now = [s for s in activity if s.active and (s.category in ("motion", "media") or (s.category == "manual" and _minutes(now, s.last_changed) < MANUAL_FRESH_MINUTES))]
+    if active_now and settings.pets != "none" and all(s.category == "motion" and s.entity_id not in settings.pet_free for s in active_now):
+        # pets in the house: motion only where pets get could be a pet – unclear, never "empty" (fail closed)
+        names = ", ".join(s.name for s in active_now[:2])
+        return Decision(UNKNOWN, round(55 * cap), [f"Only motion where pets get: {names} – a pet or a person?"], health, [], last_act, ignored_unreliable=skipped)
     if active_now:
         names = ", ".join(s.name for s in active_now[:2])
         reason = [f"Activity right now: {names}"]

@@ -55,3 +55,9 @@ def test_menu_area_does_not_overwrite_the_area_filter_of_the_signal_list():
     html = HTML if "HTML" in globals() else open(__import__("pathlib").Path(__file__).resolve().parent.parent / "bifrost/app/bifrost_app/static/index.html", encoding="utf-8").read()
     assert "S.area=T[0]" not in html and "S.nav=T[0]" in html  # 0.15–0.21: the signal list in Setup stayed empty
     assert 'indexOf(S.area)>=0)S.area=""' in html  # a wrongly saved filter is cleaned up
+
+
+def test_saving_a_map_cuts_away_the_empty_margin():
+    html = open(__import__("pathlib").Path(__file__).resolve().parent.parent / "bifrost/app/bifrost_app/static/index.html", encoding="utf-8").read()
+    assert "function cropToContent()" in html and "var cropped=cropToContent();" in html
+    assert "E.shift.dx=r1(E.shift.dx+dx)" in html  # calibration points move along with the crop

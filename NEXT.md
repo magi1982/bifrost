@@ -876,7 +876,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - `input_select` options as separate signals;
 - the GUI picker in DE/EN, light/dark/390 px.
 
-### Idea · Pets (28.11.) – waiting for the maintainer's choice
+### Pets (28.11.) – built in 0.22.1: 1, 2 and 4 (setting, "pets reach it" per sensor, the 🐾 chip after "That's wrong"); 3 (pet tag) later
 **What Bifrost does today**:
 - **Learns by itself**: the evidence balance gives a motion sensor that fires as often when the house is certainly empty (hindsight) a weight ≤ 0 – it no longer counts.
 - *Known disturbances*: a motion without a door and without a neighbour while nobody is home is counted. After 3 times Bifrost asks once ("disturbance?") and then ignores such single triggers of that sensor.
@@ -926,3 +926,105 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - a mode set by a person at random times stays;
 - the warning text in DE/EN;
 - a GUI check.
+
+### Idea · Robot mask and "who set the mode" (28.11.) – waiting for "mach es"
+**Robot (vacuum, mower)**:
+- *Today*:
+  - the robot entity itself is ignored (role Noise);
+  - motion sensors that fire while the house is certainly empty slowly lose their weight;
+  - up to 2 isolated motions keep an empty stretch empty.
+- *Gap*: a robot driving through several rooms makes neighbouring sensors fire like a person:
+  - live: "home" – safe, but no alarm;
+  - in hindsight the empty stretch is lost for learning.
+- *Proposal*: **robot mask** – while a vacuum/mower is `cleaning`/`returning` (+ 2 min), motion alone is not a person, and hindsight treats those motions as the robot. A door, phone, manual action, media or access still counts. If the integration reports the robot's room, only that room is masked.
+
+**Who set a mode**:
+- *Today*: HA tells for every change whether a person (app/dashboard), an automation or the device itself made it (`live.py` origin); Bifrost shows this but does not use it for modes.
+- *Proposal*:
+  1. An operating mode counts for learning and the decision only when **a person** set it (app, dashboard, wall button, code). A change made by an automation is ignored automatically – most modes will be automated in future. The echo guard stays for changes that come back through another system without an origin.
+  2. A **person** pressing "away / alarm on" is a strong "leaving" fact for hindsight, like an alarm armed with a code. "Someone sleeps" pressed by a person is a strong "home".
+  3. Wall buttons (Shelly/Loxone pushbuttons) that set a mode: the button press itself is the person sign – Setup suggests linking button → mode ("this button sets *away*").
+- *Limit*: Loxone changes via PyLoxone carry no origin in HA. Either the Loxone button is its own entity in HA (pushbutton), or the "last user" text sensor (already planned) says who it was; otherwise only the echo guard catches automated Loxone changes.
+
+**Tests**:
+- the robot drives through 3 rooms while empty: no "home", and the hindsight stretch stays empty;
+- the robot plus a door opening counts as home;
+- a mode set by an automation is not learned, set from the app it is;
+- "away" pressed by a person starts an empty stretch in hindsight.
+
+### Idea · Special categories "Noise sources" and "Proofs", coloured apart (28.11., maintainer) – waiting for "mach es"
+**Noise sources** (new category, e.g. robot vacuum, mower, pool robot):
+- Never activity.
+- While a noise source is on, Bifrost learns which motion sensors it triggers (co-occurrence) and does not react to them then – the **robot mask** from above, learned instead of fixed.
+- **Outside** (lawn mower): the mask is learned per sensor, so it covers outside motion sensors, approach chains and suspicious-entry checks as well – while the mower runs, the garden sensors it triggers are no approach.
+- Robots move here from *Vehicles & tags*. **The scan puts them here directly** (maintainer, 28.11.): the domains `vacuum`/`lawn_mower` and clear words (robot vacuum, Roborock, Roomba, Deebot, mower …) – included automatically, no question.
+
+**Proofs** (a **new** category – *Security* stays as it is, maintainer 28.11.). **Not** the alarm "armed" – Bifrost will arm in future, so that would be an echo (maintainer, 28.11.). A proof is a state that a person sets and that says e.g. **absent** (a mode "away" pressed by a person, a lock locked from outside with a code):
+- Per entity a meaning per state, e.g. alarm `armed_away` = proof of **away**, `disarmed` = nothing.
+- **Never learned as a signal** – a proof is not weighed in the evidence balance.
+- **Only the owner makes a signal a proof** – by choosing the category *Proofs* in Setup, never the scan. That is the human statement "when this is set, a person set it" (Bifrost cannot see who pressed a Loxone button). With the category the owner picks the state and what it proves, e.g. `on` / option "Away" = **away**.
+- A proof counts as certain (100 %) for hindsight and is never weighed. Live, Heimdall still checks: motion inside after the proof makes it *Unclear*, never "empty" (children without phones).
+- The echo guard stays the safety net: a proof whose changes follow Bifrost's own result is no longer truth, and Bifrost asks.
+- **Echo**: an entity that follows Bifrost (echo guard) is suggested for *Proofs*. There it is only shown ("Loxone took over: armed since 08:01"), never used as truth or for the decision.
+
+**Colours**:
+- the special categories get their own colour in Setup (chip, row edge, category picker):
+  - operating modes violet;
+  - proofs lime;
+  - noise sources orange;
+  - access cyan;
+- the normal signals stay neutral.
+
+**Open questions**:
+- Is *Proofs* the renamed *Security*?
+- Proofs only by a person as truth – yes?
+- Are the colours right (mock-up first)?
+
+**Tests**:
+- a robot on → the motion sensors it triggers are ignored, others not;
+- armed away by a code is truth, by an automation it is not;
+- an echo entity is suggested for Proofs;
+- a proof never gets an evidence weight;
+- colours in light/dark.
+
+### Idea · Push for strange patterns (28.11.) – decided: a setting with a description, **on by default**; not yet planned
+- When something does not fit the learned everyday life (a deviation: unexplained entry, expected step missing, rare event, contradiction), a **push** goes through the chosen notify service. The texts come from the facts, like the questions ("Door opened at 03:12 – nobody expected, nobody home").
+- **Only when it matters**:
+  - a level per kind (info / important / alarm);
+  - quiet hours;
+  - at most n per day;
+  - a "That's fine" in the push teaches Bifrost (the same as answering a deviation).
+- **Never** a push for things that follow Bifrost itself (echo), robots (noise sources) or proofs set by a person.
+- Link to the existing pieces: `questions.py` deviations, `notify_target`, the guard's suspicious entry, patterns as entities.
+
+### Idea · Every pattern can become an entity; window entry while asleep (29.11., maintainer) – waiting for "mach es"
+**Patterns as entities, any kind**:
+- *Today*: only the recognition patterns (Patterns → routines, detectors) have the switch "Create entity".
+- *New*: the same switch on **every everyday pattern** (sequence, phase, weekly rhythm, coupling, timer) and on every pattern kind added later.
+- The state is "running / due / idle", depending on the kind:
+  - sequence: the steps are running;
+  - phase: the time window is active;
+  - weekly: today is the day;
+  - coupling: waiting for B after A;
+  - timer: due now.
+- The attributes hold the next expected time, the last time and the steps.
+- The echo guard keeps Bifrost from learning from what other systems do with these entities.
+
+**Window while asleep – the order decides** (replaces the simple "window alarm"):
+- Bifrost says *asleep*. It applies to every window and to doors that are no entrance.
+- **Inside first, then the window**: motion inside (walking to the window), then the window opens → **fine** (somebody inside opened it, e.g. to smoke) – info only.
+- **Window first, inside quiet before, then motion inside** → **alarm**:
+  - an incident chain "window → inside", high level;
+  - a push;
+  - `binary_sensor.bifrost_window_entry` on.
+- **Window opens, no motion before or after** → *important*, no alarm: a push "window opened at 03:12 while everyone sleeps", no siren entity.
+- Windows: the same entry/exit logic as for doors (`blocks.classify_opening`): "quiet before" = no inside motion for ≥ 2 min before; "motion after" = within 2 min.
+- Pets: pet-reachable motion before the window does not count as "a person walked there"; after the window it still raises the alarm (safety first).
+- Bifrost only reports; the siren is up to an automation.
+
+**Tests**:
+- every everyday pattern kind gets the switch and an entity;
+- asleep + motion → window: info;
+- asleep + quiet → window → motion: alarm and entity on;
+- asleep + quiet → window, nothing after: important, no alarm;
+- the same while awake: nothing.
