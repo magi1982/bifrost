@@ -32,6 +32,7 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
   - arrows to nudge a selected room rectangle, device or door/window – doors and windows only along their wall.
 
 ### Changed
+- **Simple language**: long hints are short sentences now, English hints use active voice, and Bluetooth receivers are called *gateways* everywhere. A new `GLOSSARY.md` lists one word per thing.
 - **Operating mode: other** is the new name of *Operating mode: Bifrost learns* (user feedback) – it is for every other mode; what it does stays the same.
 - **Who set it**: a change made by an automation or a timer is marked, also for select helpers. Operating modes changed that way are never learned from; only a person's change counts.
 - **When Home Assistant does not answer** (e.g. while it restarts): a clear message with the time since then, a new try every 10 s instead of every update interval, and the last result is shown greyed out as *Out of date*. Bifrost never says "empty" meanwhile.
