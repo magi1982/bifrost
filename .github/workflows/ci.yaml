@@ -61,7 +61,8 @@ jobs:
       - uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
         with:
           category: integration
-          ignore: brands
+          # brands, topics and description are needed only for the default HACS store, not for a custom repository
+          ignore: brands topics description
 
   secrets:
     name: Secret scan
