@@ -1028,3 +1028,76 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - asleep + quiet → window → motion: alarm and entity on;
 - asleep + quiet → window, nothing after: important, no alarm;
 - the same while awake: nothing.
+
+### Version 0.25 · Bluetooth through a HACS integration "Bifrost Bridge" (29.11., maintainer) – waiting for "mach es"
+**Why**:
+- `bluetooth/subscribe_advertisements` forwards an advert only when its content changed, and per device only from the best receiver. Unchanged adverts only update HA's internal history.
+- Bifrost also ignores `remove` and the advert `time`. So only the strongest gateway delivers fresh values, the others fade after ~40 s, and triangulation degrades to "nearest gateway".
+- The per-receiver values exist only inside HA (per scanner: device, RSSI, time). An app cannot reach them through the API; an integration can, as Bermuda does.
+
+**Decided by the maintainer**:
+- The integration `bifrost_bridge` lives in the **same repo**: `hacs.json` at the root plus `custom_components/bifrost_bridge/`; `repository.yaml` and `bifrost/` stay as they are.
+- **Required for Bluetooth** – without it the app says so clearly, no half data.
+- No write access to the HA config, no install button, no Shelly scripts.
+- Target: ~1–2 s to the map in "fast".
+
+**Bridge**:
+- `manifest.json`: `dependencies: ["bluetooth"]`, `iot_class: local_push`, `config_flow: true`, version = app version.
+  - Single instance, no entities, read only.
+- **Data source**:
+  - `bluetooth.async_current_scanners(hass)` (public API); per scanner `discovered_devices_and_advertisement_data` and `discovered_device_timestamps`, as Bermuda does. All of it is wrapped in one module, `source.py`.
+  - If HA changes something, the bridge reports it via `info` (`error: "ha_api_changed"`) and does not crash.
+- **Times**: HA keeps per-scanner timestamps on `time.monotonic()`. The bridge converts them to wall time (UTC) as `wall_now − (mono_now − ts)`, so the app can use the real advert age.
+- **Every 0.5 s** (0.25 s as an option) it reads and sends **only changes**:
+  - new device per scanner;
+  - RSSI or time changed;
+  - gone.
+  - Name, manufacturer/service data and UUIDs only when they change (smaller messages).
+  - A full snapshot on subscribe.
+- **WebSocket** (`require_admin`):
+  - `bifrost_bridge/info` → version, HA version, scanners, error;
+  - `bifrost_bridge/subscribe` → snapshot, then changes `{scanners:[{source,name,last}], add:[{source,address,rssi,time,name?,mfr?,svc?,uuids?}], remove:[{source,address}]}`.
+- **Limits**:
+  - ≤ 2000 devices per scanner and ≤ 64 KB per message (split otherwise);
+  - clean unload (stop the timer, close subscriptions);
+  - nothing leaves HA.
+- **Pure logic** (the diff, time conversion, limits, serialisation) lives in `diff.py`, testable without HA.
+- `hacs.json` (`name`, `homeassistant` minimum, `render_readme`); README section. The workflow runs `hassfest` and the HACS validation (with `ignore: brands` until the brand is registered).
+
+**App**:
+- `bifrost_bridge/info` is checked at start and every 5 min, plus by "Check again". Status: not installed / wrong version / error / connected.
+- **Without the bridge**:
+  - House → Bluetooth shows a clear card "Bluetooth needs the Bifrost Bridge", with one sentence why and the steps: HACS → Custom repositories (repo URL, type Integration) → install *Bifrost Bridge* → restart HA → *Add integration*.
+  - A "Check again" button.
+  - A short hint in Setup and Overview while Bluetooth is on.
+  - Bluetooth locating, calibration and Bluetooth signals for the decision stay **off**. Calibration points and placements already saved stay stored.
+- **Wrong version**: "Update the bridge in HACS and restart HA", with both versions.
+- **With the bridge**:
+  - the stream comes from `bifrost_bridge/subscribe`;
+  - RSSI per gateway with the bridge's `time` (not our clock);
+  - a device is present until the bridge says "gone" or it was not heard for longer;
+  - gateway count from the scanner list, so "present" and "gateways hearing" match HA;
+  - "fast" tuned to ~1–2 s, "calm"/"normal" stay smoother.
+- All texts via `t()`/`i18n.py`, DE and EN, HA look, light/dark, 390 px.
+
+**Open questions**:
+1. Can the add-on's Supervisor token call a `require_admin` command? To be checked on the real install with `bifrost_bridge/info`. If not, the bridge allows the Supervisor user explicitly (still never a normal user).
+2. Poll interval 0.5 s by default (enough for 1–2 s with "fast"), or 0.25 s?
+3. GitHub releases with tags for HACS – from now on with every version? Otherwise HACS shows commit hashes.
+
+**Tests**:
+- **Bridge**:
+  - diff (new/changed/gone), snapshot;
+  - monotonic → wall time;
+  - limits and splitting;
+  - serialisation;
+  - the admin requirement;
+  - `source.py` against a fake scanner.
+- **App**:
+  - statuses not installed / wrong version / error / connected; the card and "Check again";
+  - locating uses all gateways;
+  - a device stays until "gone";
+  - `time` instead of our clock;
+  - the gateway count;
+  - no Bluetooth without the bridge.
+- GUI check light/dark/390 px including the card.
