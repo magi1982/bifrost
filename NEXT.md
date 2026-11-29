@@ -1029,7 +1029,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - asleep + quiet → window, nothing after: important, no alarm;
 - the same while awake: nothing.
 
-### Version 0.25.4 · List of the devices on the live map (29.11., maintainer) – waiting for "mach es"
+### Version 0.25.4 · List of the devices on the live map (29.11., maintainer) – built in 0.25.4 (outliers judged from 3 devices in a room on)
 **Why**: the live map shows Bluetooth devices and people, but there is no list. A small dot is hard to tap on a phone, and the details are hidden.
 
 **Scope** (House → Live map, below the map, for the floor shown):

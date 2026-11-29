@@ -2,6 +2,24 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.25.4] – 2026-11-29
+
+### Added
+- **List below the live map**: everything the map shows, grouped by floor and room – people, Bluetooth devices and the placed sensors with their state.
+  - A row opens with details: why this room, accuracy and method, strongest gateway, number of gateways, last heard, HA room.
+  - Filters: All · People · Fixed · Changing · Sensors.
+  - A tap on a row makes its dot pulse on the map; a tap on a dot opens its row.
+- **Room from HA**: Bifrost now stores the HA area of Bluetooth devices, not only the name. A fixed device with an HA area shows in that room; the measured room shows as a check. If both differ for 10 min, the row says so in orange.
+- **Fixed devices as a reference**:
+  - **Placed on the map** (plan editor, tab Bluetooth): the device becomes a calibration point at its exact spot. Bifrost keeps it fresh (median of the last 6 h) and uses it like a manual point. The row shows how far from its spot it is measured; if that jumps for an hour, Bifrost asks "Was this device moved?".
+  - **HA area only**: a room fingerprint per room (median per gateway over 7 days). It is a second opinion for the room of moving devices, a drift check per gateway, and fills gaps in the gateway offsets.
+  - Only good references count: fixed address, ≥ 2 gateways, known for a day, not switched off. From three devices in a room on, a device far off the room's median is left out, with the reason.
+  - A switch per device: "Use as a reference".
+- **Check values** above the list: "7 of 9 fixed devices in their room" and the median error of placed devices.
+
+### Changed
+- The plan editor's Bluetooth tab lists fixed devices with their HA room first, sorted by room.
+
 ## [0.25.3] – 2026-11-29
 
 ### Changed

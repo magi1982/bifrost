@@ -110,6 +110,13 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads only and creates no entities. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### Live list and fixed devices as a reference (0.25.4)
+- **Below the live map** a list shows everything the map shows, by floor and room: people, Bluetooth devices and placed sensors with their state. Open a row for the details. Tap a row: its dot pulses. Tap a dot: its row opens.
+- **Room from HA**: a fixed Bluetooth device with an HA area shows in that room. The measured room is a check; if both differ for 10 min, the row turns orange.
+- **Place fixed devices on the map** (plan editor → Bluetooth): each one becomes a calibration point that Bifrost keeps fresh. The more fixed devices you place (TV, thermometer, speaker), the better phones and watches are located.
+- **Room fingerprint**: fixed devices with only an HA area tell Bifrost what the gateways see in that room. Bifrost uses it as a second opinion for the room and to spot a moved gateway.
+- Switch off "Use as a reference" for a device that is not reliable. Bifrost leaves out clear outliers itself.
+
 ### Noise sources, proofs, moves while away (0.24)
 - **Noise sources** (orange): robot vacuums and mowers – never a person. Bifrost learns which motion sensors a running robot triggers; motion only there is *Unclear*, never *empty*.
 - **Proofs** (lime): only you make a signal a proof and choose which state proves *away* or *home* (e.g. a mode "away" pressed when leaving). Never learned, certain in hindsight; live, Heimdall still checks. Not the alarm "armed" – Bifrost will arm it itself in future.
@@ -227,6 +234,13 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest nur und legt keine Entitäten an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Live-Liste und feste Geräte als Referenz (0.25.4)
+- **Unter der Live-Karte** zeigt eine Liste alles, was die Karte zeigt, nach Stockwerk und Raum: Personen, Bluetooth-Geräte und gesetzte Sensoren mit Zustand. Öffne eine Zeile für die Details. Tippst du auf eine Zeile, pulsiert ihr Punkt. Tippst du auf einen Punkt, öffnet sich seine Zeile.
+- **Raum aus HA**: Ein festes Bluetooth-Gerät mit HA-Bereich erscheint in diesem Raum. Der gemessene Raum dient als Kontrolle; weichen beide 10 min ab, wird die Zeile orange.
+- **Feste Geräte auf die Karte setzen** (Plan-Editor → Bluetooth): Jedes wird ein Messpunkt, den Bifrost selbst aktuell hält. Je mehr feste Geräte du setzt (TV, Thermometer, Lautsprecher), desto besser ortet Bifrost Handys und Uhren.
+- **Raum-Fingerabdruck**: Feste Geräte mit nur einem HA-Bereich zeigen Bifrost, was die Gateways in diesem Raum sehen. Bifrost nutzt das als zweite Meinung für den Raum und um ein verschobenes Gateway zu erkennen.
+- Schalte „Als Referenz nutzen“ bei einem unzuverlässigen Gerät aus. Klare Ausreisser lässt Bifrost selbst weg.
 
 ### Störquellen, Beweise, Bewegung bei Abwesenheit (0.24)
 - **Störquellen** (orange): Saug- und Mähroboter – nie eine Person. Bifrost lernt, welche Bewegungsmelder ein laufender Roboter auslöst; Bewegung nur dort ist *Unklar*, nie *leer*.
