@@ -1075,9 +1075,9 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 
 **Limits**: only what the map shows (devices with a position on this floor), plus fixed HA devices in their HA room. Devices without a position stay in House → Bluetooth.
 
-**Open questions**:
-1. Group by room (proposed) or sort by name?
-2. Also list the placed sensors (doors, motion) with their state, or only moving things?
+**Decided (29.11., maintainer)**:
+1. Grouped by room.
+2. The placed sensors (doors, windows, motion) of this floor are listed too, with their state, e.g. "open for 3 min".
 
 **Tests**: placed fixed device = living calibration point (median 6 h, renewed); measured-vs-placed error; "moved?" question on a jump; room fingerprint from fixed HA devices (median, 7 days); outlier device left out with a reason; nearest-room second opinion; drift hint; weak weight in the offsets; rows match the dots of the floor; grouping by room; hidden devices left out; tap row ↔ dot; HA area stored and used for fixed devices only; "measured elsewhere" after 10 min; check value; texts DE/EN; 390 px without overflow.
 
