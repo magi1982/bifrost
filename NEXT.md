@@ -1053,7 +1053,16 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
   - A fixed device with an HA area is placed in that room: the row and the map use the HA room, not the measured one. The measured room shows as a check.
   - If both differ for longer than 10 min, the row shows "measured in Living, HA says Kitchen" (orange). For a fixed device this means: the locating or a gateway place is off.
   - Check value: per floor, how many fixed HA devices are measured in their HA room (e.g. "7 of 9 right"). Shown above the list.
-  - Not used: the HA area as an exact calibration point (only the room is known, not the spot).
+  - Not used as an exact calibration point: HA knows the room, not the spot.
+- **Fixed HA devices as a room reference ("room fingerprint")** (maintainer, 29.11.):
+  - A fixed device in a known HA room sends all day. The gateways measure it all day. That gives, per room, what the gateways "see" in this room – a room fingerprint, without walking around.
+  - Per room: the median RSSI per gateway over the last 7 days, from all fixed HA devices in that room.
+  - **Use 1 – room for moving devices**: the room whose fingerprint is nearest to a phone's values is a second opinion next to the position. If both agree, the room is sure; if not, the row says so. Manual calibration points still win for the exact spot.
+  - **Use 2 – drift check**: if a room fingerprint changes a lot within a day (a gateway moved, firmware, a new cupboard), Bifrost shows a hint at that gateway.
+  - **Use 3 – gateway offsets, weak**: with the room centre as a rough place (error = room size), the gateway offsets get more data. Weight far below manual points.
+  - **Only good references count**: fixed address, heard by ≥ 2 gateways, in its HA room for ≥ 1 day. A device whose values differ strongly from the other devices in the same room is left out automatically (metal fridge, TV behind a wall, wrong HA area). It shows "not used as a reference" with the reason.
+  - A switch per device: "use as a reference" (on by default for fixed HA devices with an area).
+  - Rooms without a fixed device get no fingerprint – manual calibration points are still needed there.
   - A moving device (phone, watch, tag) keeps the measured room; its HA area (often the owner's room) does not count.
 
 **Limits**: only what the map shows (devices with a position on this floor), plus fixed HA devices in their HA room. Devices without a position stay in House → Bluetooth.
@@ -1062,7 +1071,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 1. Group by room (proposed) or sort by name?
 2. Also list the placed sensors (doors, motion) with their state, or only moving things?
 
-**Tests**: rows match the dots of the floor; grouping by room; hidden devices left out; tap row ↔ dot; HA area stored and used for fixed devices only; "measured elsewhere" after 10 min; check value; texts DE/EN; 390 px without overflow.
+**Tests**: room fingerprint from fixed HA devices (median, 7 days); outlier device left out with a reason; nearest-room second opinion; drift hint; weak weight in the offsets; rows match the dots of the floor; grouping by room; hidden devices left out; tap row ↔ dot; HA area stored and used for fixed devices only; "measured elsewhere" after 10 min; check value; texts DE/EN; 390 px without overflow.
 
 ### Version 0.25.3 · Gateways at the same place count as one place (29.11., maintainer) – built in 0.25.3
 **Why**: two Shellys in the same box took 2 of the 3 places of the centre calculation. A third direction was lost, the dot moved towards that box, and the shown accuracy was too good.
