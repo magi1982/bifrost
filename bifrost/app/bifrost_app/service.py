@@ -86,6 +86,8 @@ class Snapshot:
     error_since: datetime | None = None  # 0.24: Home Assistant not reachable since (e.g. while it restarts)
 
 
+DEV_PUSH_KINDS = ("unexplained", "contradiction", "rare", "expected_missing")
+DEV_PUSH_MAX = 5  # pushes for strange moments per day
 RETRY_S = 10  # seconds between tries while Home Assistant does not answer
 CATALOG_KINDS = ("motion", "openings", "access", "phones", "bluetooth", "light", "media", "air_water", "power", "calendars", "modes", "alarm", "cameras", "robots_cars")
 _CAR_WORDS = ("car", "auto", "tesla", "vehicle", "fahrzeug")
@@ -183,6 +185,7 @@ class BifrostService:
         self.stream = {"connected": False, "events": 0, "since": None, "error": None}
         self._stream_lock = threading.Lock()
         self.brain = Brain(store, options)
+        self.brain.inbox.on_new_deviation = self._dev_push  # 0.24: push for strange moments
         self.extra: dict = {}
 
     # --- scanning --------------------------------------------------------------
@@ -333,7 +336,46 @@ class BifrostService:
             targets = self.client.notify_services()
         except Exception:  # noqa: BLE001 – no notify services is fine
             targets = []
-        return {"targets": targets, "current": self.store.get_value("notify_target") or ""}
+        return {"targets": targets, "current": self.store.get_value("notify_target") or "", "deviations": self.store.get_value("dev_push") != "off", "dev_max": DEV_PUSH_MAX}
+
+    def set_dev_push(self, on: object) -> dict:
+        """Push for strange moments (deviations) – a setting, on by default."""
+        if not isinstance(on, bool):
+            raise ValueError("on: true/false")
+        self.store.set_value("dev_push", "on" if on else "off")
+        return {"deviations": on}
+
+    def _dev_push(self, d: dict) -> None:
+        """A new deviation that nobody explained yet: a short push. Important kinds always, the others not at night;
+        at most DEV_PUSH_MAX a day. Never for what Bifrost itself caused (echo) – those are not deviations."""
+        if self.store.get_value("dev_push") == "off" or d.get("kind") not in DEV_PUSH_KINDS:
+            return
+        now = datetime.now(UTC)
+        local = now.astimezone()
+        if d["kind"] in ("rare", "expected_missing") and (local.hour >= 22 or local.hour < 7):
+            return  # not important enough to wake anybody
+        day = local.date().isoformat()
+        cnt = self.store.get_obj("dev_push", day) or {"n": 0}
+        if cnt["n"] >= DEV_PUSH_MAX:
+            return
+        f = d.get("facts") or {}
+        names = self._names()
+        what = names.get(f.get("sensor") or f.get("door") or f.get("routine") or "", f.get("sensor") or f.get("door") or "")
+        at = local.strftime("%H:%M")
+        de = {
+            "unexplained": f"Ungewöhnlich: {what} um {at} – das passt zu keinem bekannten Muster.",
+            "contradiction": f"Widerspruch: Bewegung bei {what} um {at}, obwohl alle weg sind und niemand hereinkam.",
+            "rare": f"Selten: {what} um {at} – zu dieser Zeit sonst fast nie.",
+            "expected_missing": f"Heute fehlt etwas, das sonst um diese Zeit passiert ({what}).",
+        }
+        en = {
+            "unexplained": f"Unusual: {what} at {at} – it fits no known pattern.",
+            "contradiction": f"Contradiction: motion at {what} at {at} although everyone is away and nobody came in.",
+            "rare": f"Rare: {what} at {at} – hardly ever at this time.",
+            "expected_missing": f"Something that usually happens at this time is missing today ({what}).",
+        }
+        if self.send_notification((de if self.language == "de" else en)[d["kind"]]):
+            self.store.put_obj("dev_push", day, {"n": cnt["n"] + 1})
 
     def set_notify(self, target: object) -> dict:
         if target in ("", None):
