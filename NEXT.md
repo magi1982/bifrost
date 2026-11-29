@@ -1029,6 +1029,33 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - asleep + quiet → window, nothing after: important, no alarm;
 - the same while awake: nothing.
 
+### Version 0.25.4 · List of the devices on the live map (29.11., maintainer) – waiting for "mach es"
+**Why**: the live map shows Bluetooth devices and people, but there is no list. A small dot is hard to tap on a phone, and the details are hidden.
+
+**Scope** (House → Live map, below the map, for the floor shown):
+- One row per thing the map shows on this floor:
+  - **people** (family, teal): name, device symbol, room;
+  - **Bluetooth devices** (group colour, symbol from `bleicons.py`): name (short or full, as the map switch), room.
+- Grouped by **room**, rooms in map order; then "on this floor, no room"; hidden devices are not listed.
+- Each row shows:
+  - symbol and name;
+  - room and *why this room* (`room_why`, e.g. "in Kitchen for 4 min · 12 fixes");
+  - accuracy ±m and method (fingerprint / centre);
+  - strongest gateway with its RSSI, and how many gateways hear it;
+  - last heard (s/min ago);
+  - for a person: the device that locates them (IRK phone).
+- Tap a row → the map highlights that dot (pulse). Tap a dot → the row opens.
+- A count in the title: "8 devices on this floor"; a filter chip row: All · People · Fixed · Changing.
+- Folded by default on a phone? Open by default, as the device list in the editor.
+
+**Limits**: only what the map shows (devices with a position on this floor). Devices without a position stay in House → Bluetooth.
+
+**Open questions**:
+1. Group by room (proposed) or sort by name?
+2. Also list the placed sensors (doors, motion) with their state, or only moving things?
+
+**Tests**: rows match the dots of the floor; grouping by room; hidden devices left out; tap row ↔ dot; texts DE/EN; 390 px without overflow.
+
 ### Version 0.25.3 · Gateways at the same place count as one place (29.11., maintainer) – built in 0.25.3
 **Why**: two Shellys in the same box took 2 of the 3 places of the centre calculation. A third direction was lost, the dot moved towards that box, and the shown accuracy was too good.
 
