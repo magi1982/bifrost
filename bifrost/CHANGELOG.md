@@ -5,6 +5,7 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 ## [0.22.1] – 2026-11-28
 
 ### Added
+- **Saving a map cuts away the empty margin** (user feedback): only rooms, outside areas, zones, stairs, doors/windows and devices stay, up to the edge (0.25 m grid). Everything moves along – plan pictures and this floor's Bluetooth calibration points too; *Versions* brings back the old size.
 - **Pets** (user feedback):
   - *Setup → Language & maintenance → Pets in the house* (none / cat / dog / other). With pets, motion alone at sensors that pets reach is **Unclear** instead of *Home* – never *empty*.
   - Every motion sensor gets **Pets reach it** in Setup → Signals; switch it off for sensors mounted high or in closed rooms.
