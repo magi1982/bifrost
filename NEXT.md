@@ -1029,6 +1029,78 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - asleep + quiet → window, nothing after: important, no alarm;
 - the same while awake: nothing.
 
+### Version 0.27 · House map: design proposals "Kartenstudio" (29.11., maintainer) – waiting for the choice of styles
+**Result of three rounds** (artifact "Bifrost Kartenstudio", example data):
+- **One map engine, ten styles.** Every style can show every layer, so every card works with every design.
+  - Round 2: Aurora (light in the dark), Studio (soft tiles), Blueprint (exact plan), Modell (2.5D with walls), Puls (where life is).
+  - Round 3: Glas (floating glass rooms), Sonnenlauf (daylight through the windows from `sun.sun`), Matrix (LED dot grid), Stockwerke (all floors stacked), Rückblick (timeline to rewind, ghost trails, event marks).
+- **Dashboard card with a gear**: style, light/dark/auto, 15 layers (people, devices, gateways, light, motion & presence, windows & doors, covers, TV & music, climate colour, energy, robot, room infos, grid, sunlight, alarms). The card shows its config live (`type: custom:bifrost-floor-card`, `style`, `color`, `hide: [...]`).
+- **Visual language per sensor**: light = a pool in the lamp's real colour, only in its room, size by brightness; motion = ripples from the sensor and fading footsteps; presence (mmWave) = radar fan with targets (people without a phone); TV = flicker light and level bars, speakers = sound arcs; window open = orange with airflow strokes, tilted yellow, closed cyan; door = leaf swings, lock badge; energy = particles flowing to the meter; cover = shadow with slats; robot = cleaned area gets lighter, grey dashed ripples; alarm = room pulses red; room info = glass chip (people, °C, light %, open windows, TV/music).
+- Sizes: tablet, half dashboard, phone – the room infos shrink on small cards.
+
+**Open**:
+1. Which 3–4 styles go into the real card first? (Proposal: Aurora, Glas, Blueprint, Rückblick.)
+2. Modell: room infos may cover people – push them aside.
+3. Puls: show only the most frequent paths.
+4. Built together with 0.26 (app → bridge channel); the editor grid wish (10 cm, magnet, close gaps) stays in 0.25.5.
+
+### Analysis · Which sensors help the decision, which help patterns (29.11., maintainer) – answer prepared, concrete list needs the real entities
+**What the code does today, per category** (checked in `engine.py`, `live.py`, `preprocess.py`, `everyday.py`, `routines.py`):
+
+| Category | Live decision ("empty?") | Patterns (everyday, routines) |
+|---|---|---|
+| motion / presence | strong: on = someone is here | sequences, phases, routines |
+| openings (doors, windows) | entry/exit, last one out | sequences (front door → hall), routines |
+| access, lock | who came or left | arrival/departure routines |
+| people, trackers, Bluetooth | strong | companions in routines |
+| manual (lights, buttons) | only for 5 min after a person's change | very useful: sequences, bedtime |
+| media (playing) | on = someone is here | phases (TV in the evening) |
+| energy (power) | **not used live** (not in `ACTIVITY_CATEGORIES`) | power_spike events: couplings (cooking → dishwasher), weekly (washing on Saturday); big loads = noise/timer |
+| energy counters (kWh) | **not used** | **not used**: no event, no edge (see 0.26.x below) |
+| climate: temperature | not used | not used |
+| climate: CO₂, humidity | not used live | jump events: sequences (shower) |
+| water flow | not used live | flow events: sequences |
+| network (UniFi data_rate) | **ignored** (`relevant=False`) | ignored |
+| calendar | – | conditions (holidays, school days) |
+| operating modes, proofs | modes and proofs as rules | modes set by automations never count |
+
+- The concrete list per entity (which of *your* sensors help) needs the real data. Bifrost already computes it: Setup → each signal has a *value* verdict (valuable / little / nothing / slow, `value.py`), learned from hindsight. Plan: export that list (Setup) or check it together once Bifrost has ≥ 14 days of data.
+
+**"Everyday" and sequences**: yes – the Patterns tab "Everyday" contains sequences (chains in minutes, ≥ 3 devices in ≥ 2 rooms or ≥ 4 steps, seen on ≥ 5 of the last 28 days), phases, weekly blocks, couplings and timers. "Routines" (same tab) are the arrival/departure/bedtime plans. With a few days of data, the list is still empty: sequences need 5 days; the progress bar runs to 14 days. With only summarised Loxone zones (few separate sensors), chains of ≥ 3 devices are rare – single motion sensors per room would help a lot.
+
+### Version 0.26.x · Numbers relative to their own normal (data rate, power, CO₂, humidity, water) (29.11., maintainer) – concept, waiting for "mach es"
+**Checked in the code (0.25.4)** – the starting point is right, with three corrections:
+1. Data rate is ignored: `data_rate` falls to the last line of `classifier.py` ("Sensor without a known link to presence", `relevant=False`). ✔
+2. Fixed jumps (`live.py`, `THRESHOLDS`), but **different windows per kind**: humidity +8 % in 10 min, CO₂ +150 ppm in 20 min, power +300 W in 60 min, water +0.5 in 5 min; base = minimum in the window; kW is converted to W. ✔ (correction: not 60 min for all)
+3. **Numbers never reach the live decision today.** `preprocess.py` drops numeric values (no edges), `engine.py` uses only motion, openings, manual and media for activity. Numeric jumps only become history events (`power_spike` …) for patterns and evidence. So "deutlich über Normal" first helps patterns and hindsight; using it live is a separate, explicit step (below).
+4. kWh counters: category `energy`, but `_kind()` does not know them → no event, no edge, not used anywhere – they only cost a slot. ✔
+5. A trap for later: `Signal.active` says "active" for **any number > 0**. Harmless today (energy is not an activity category), but a counter or a 2 W standby would always count as "on" if numbers were ever added to the live rules. The new design must not use `active` for numbers.
+
+**What I take over**: a learned normal per sensor, "above normal for a while and not at the usual timer time", per-kind defaults, a learning phase, the timer filter, RX+TX as one signal, a setting with a description, Technik view of normal/threshold/value, the "used" event in the live board, and trust adjustment from "That's wrong".
+
+**What I would do differently, and why**:
+- **Buckets**: hour-of-week over 14 days gives only 2 values per bucket – too few. Use 8 buckets (4 day-parts × weekday/weekend) plus one overall fallback. Store a compact histogram per bucket (log bins) in SQLite, not raw values: small, fast, survives restarts.
+- **Normal = robust**: median and P90 of 1-minute means; "above normal" = > P90 **and** > median + kind minimum (data: 1 Mbit/s, power: max(30 W, 3 × standby), CO₂: +100 ppm, humidity: +6 %, water: > 0.2 l/min) for ≥ 2 min (water: 30 s).
+- **Device roles decide what "in use" means** (not one rule for all):
+  - TV, console, receiver, speaker, Toniebox → *media in use* = like `media_player playing`.
+  - Laptop, Mac, iPad → *device in use* = medium evidence.
+  - Printer → a print job is started by a person = evidence.
+  - NAS, server → background only, **never** a person (backups); excluded by default.
+  - Phone, watch → traffic mostly background sync; counts only well above normal and not at night; the tracker stays the main signal (no double counting).
+- **Events instead of numbers**: a sensor that goes above its normal creates a synthetic edge `in_use` on/off. That reuses everything that already exists: the timer detection (5 of 14 days ±5 min → "scheduled"), "who set it", everyday sequences, couplings and hindsight. No new path in the engine.
+- **Live use only behind a switch** ("Number signals in the live decision", default off for the first version): when on, an `in_use` edge of a media/device role counts like media. Fail-safe: it can only keep Bifrost from saying "empty", never cause "empty".
+- **Counters (kWh, Wh, m³)**: convert to a rate (Δ per 5 min → W, l/min) when the device has no power sensor of its own; otherwise exclude the counter. Shown as such in Setup.
+- **Wallbox, pool, heat pump**: stay *Noise* for the decision, but their `in_use` start becomes a pattern token. A coupling "wallbox starts 0–10 min after the garage door / an arrival" is then learned like any other coupling – nothing hard-coded.
+- **Learning phase**: < 3 days of data → the signal creates events for history only (weight 0); Setup shows "Learning normal – x days left".
+
+**Open questions**:
+1. Phones and watches: count their traffic at all, or leave them to the trackers?
+2. Live use of numbers: build the switch now (default off), or patterns/hindsight only in the first step?
+3. How often does UniFi update `data_rate` in your HA (30 s, 60 s)? This sets the minimum duration.
+4. Sensitivity setting per kind (low/normal/high) – enough, or also a per-signal override in the first version?
+
+**Tests** (example names only: "TV Living", "Phone A", "Pool pump", "Oven"): TV streams in the evening → `in_use` on/off; phone backup at 03:00 → scheduled, never a person; pool timer → scheduled; oven → above normal for 20 min; RX+TX merged; counter → rate; learning phase; NAS excluded; live switch off → decision unchanged; switch on → media-like, never "empty"; GUI light/dark/390 px.
+
 ### Version 0.25.5 · Bigger maps on a tablet, a finer grid, full screen for the live map (29.11., maintainer) – design proposals first (maintainer: "the best map of all, really good on a tablet"; editor grid finer, rooms are not all exact)
 **Today (found in the code)**:
 - The page is at most 1150 px wide (`main{max-width:1150px}`), a map at most 900 px.
