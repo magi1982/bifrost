@@ -1048,13 +1048,21 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - A count in the title: "8 devices on this floor"; a filter chip row: All · People · Fixed · Changing.
 - Folded by default on a phone? Open by default, as the device list in the editor.
 
-**Limits**: only what the map shows (devices with a position on this floor). Devices without a position stay in House → Bluetooth.
+- **Room from HA** (maintainer, 29.11.): a Bluetooth device that HA knows (device registry, `bluetooth`/`mac` connection) often has an HA area. Today Bifrost takes only its name from HA (`blehub.set_ha_names`), not its area.
+  - Store the HA area as well and show it in the row: "Room (HA): Kitchen".
+  - A fixed device with an HA area is placed in that room: the row and the map use the HA room, not the measured one. The measured room shows as a check.
+  - If both differ for longer than 10 min, the row shows "measured in Living, HA says Kitchen" (orange). For a fixed device this means: the locating or a gateway place is off.
+  - Check value: per floor, how many fixed HA devices are measured in their HA room (e.g. "7 of 9 right"). Shown above the list.
+  - Not used: the HA area as an exact calibration point (only the room is known, not the spot).
+  - A moving device (phone, watch, tag) keeps the measured room; its HA area (often the owner's room) does not count.
+
+**Limits**: only what the map shows (devices with a position on this floor), plus fixed HA devices in their HA room. Devices without a position stay in House → Bluetooth.
 
 **Open questions**:
 1. Group by room (proposed) or sort by name?
 2. Also list the placed sensors (doors, motion) with their state, or only moving things?
 
-**Tests**: rows match the dots of the floor; grouping by room; hidden devices left out; tap row ↔ dot; texts DE/EN; 390 px without overflow.
+**Tests**: rows match the dots of the floor; grouping by room; hidden devices left out; tap row ↔ dot; HA area stored and used for fixed devices only; "measured elsewhere" after 10 min; check value; texts DE/EN; 390 px without overflow.
 
 ### Version 0.25.3 · Gateways at the same place count as one place (29.11., maintainer) – built in 0.25.3
 **Why**: two Shellys in the same box took 2 of the 3 places of the centre calculation. A third direction was lost, the dot moved towards that box, and the shown accuracy was too good.
