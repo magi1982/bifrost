@@ -1029,7 +1029,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - asleep + quiet → window, nothing after: important, no alarm;
 - the same while awake: nothing.
 
-### Version 0.25.5 · Bigger maps on a tablet, a finer grid, full screen for the live map (29.11., maintainer) – waiting for "mach es"
+### Version 0.25.5 · Bigger maps on a tablet, a finer grid, full screen for the live map (29.11., maintainer) – design proposals first (maintainer: "the best map of all, really good on a tablet"; editor grid finer, rooms are not all exact)
 **Today (found in the code)**:
 - The page is at most 1150 px wide (`main{max-width:1150px}`), a map at most 900 px.
 - From 1082 px on, Bifrost puts two floors side by side (`hmCols`: ≥ 534 px per floor). On a tablet each floor is then only about 500 px wide.
@@ -1048,9 +1048,13 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
   - the list below the map is hidden in full screen; a tap on a dot shows its details in a small card;
   - the screen stays on while full screen is open (wake lock where the browser allows it).
 
+**Design proposals (29.11.)**: canvas "Bifrost Hauskarte Tablet" – A Leuchtplan (side list, lights glow in their colour inside the room), B Bauplan (walls, dimensions, state badges per room, room bar below), C Ebenen 2.5D (tilted view in full screen, floor stack), the editor with a 10 cm grid, a magnet and "close small gaps", and the dashboard card.
+**Editor grid (maintainer wish)**: grid steps 10 cm / 25 cm / 50 cm / free; a magnet snaps an edge to a wall within 15 cm; arrows nudge by 1 cm (10 cm with a key held); Bifrost finds gaps under 15 cm between rooms and offers to close them.
+
 **Tests**: column rule (phone 1, tablet 1, "side by side" 2); grid lines count for a 10 × 8 m floor; full screen on/off; floor switch in full screen; 390 px unchanged; 1024 px without overflow; light/dark.
 
-### Version 0.27 · Floor maps as a Home Assistant dashboard (29.11., maintainer) – waiting for a decision
+### Version 0.27 · Floor maps as a Home Assistant dashboard (29.11., maintainer) – decided: option B, built together with 0.26; waiting for "mach es"
+**Decided (29.11.)**: option B (card from the bridge); the card shows everything live – who moves where, windows open/closed, motion per room, lights and the like; a tap shows details; built together with 0.26 (one app → bridge channel for entities and map).
 **Wish**: each floor map as its own dashboard in HA (e.g. a wall tablet).
 
 **Options**:
