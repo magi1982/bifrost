@@ -5,6 +5,10 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 ## [0.22.1] – 2026-11-28
 
 ### Added
+- **Pets** (user feedback):
+  - *Setup → Language & maintenance → Pets in the house* (none / cat / dog / other). With pets, motion alone at sensors that pets reach is **Unclear** instead of *Home* – never *empty*.
+  - Every motion sensor gets **Pets reach it** in Setup → Signals; switch it off for sensors mounted high or in closed rooms.
+  - After *That's wrong* (it was empty), a chip **🐾 Pet** shows for 10 s. One tap gives the motion sensors of the last 15 minutes the blame (they learn faster, fading like every correction) and a pet mark; no tap changes nothing.
 - **Any signal can belong to a person** (user feedback): *Assign devices* at a person has a switch **Show all signals** – operating modes ("sleep mode of …"), bed sensors, the light in their room and more. Such a signal is only a **hint**: on = the person is home, off says nothing (never "away"). Phones and trackers keep home/away as before. In Setup, *Belongs to* also shows for operating modes.
 
 ### Fixed

@@ -97,6 +97,9 @@ With the **Mosquitto broker** installed, Bifrost publishes its entities via MQTT
 - `binary_sensor.bifrost_empty_confirmed` is never left on by accident: it is written *off* on start, stop and errors; on a crash every Bifrost entity becomes *unavailable*. For an alarm system: arm only while it is **on** (unavailable counts as not empty). In the fallback mode also check the attribute `valid_until`.
 - **After the update to 0.12 – check in HA:** Settings → Devices → *Bifrost* shows all entities; old Bifrost states are removed automatically, leftovers are listed in Setup → *Bifrost entities* with a remove button; dashboards that used old entities may need the entity picked again.
 
+### Pets (0.22.1)
+- *Setup → Language & maintenance → Pets in the house*: with pets, motion alone at sensors pets reach is *Unclear*, never *empty*. Per motion sensor *Pets reach it* (off for sensors mounted high). After *That's wrong* a chip *🐾 Pet* lets the motion of that moment learn faster.
+
 ### Operating modes (0.22)
 - **Operating mode: someone home** (guest, sleep, night) – while on, “empty” is impossible.
 - **Operating mode: away** (holiday, away) – a hint that nobody is home.
@@ -186,6 +189,9 @@ Bifrost lernt nur aus dem, was im Nachhinein sicher ist – nie aus der eigenen 
 Mit dem **Mosquitto broker** veröffentlicht Bifrost seine Entitäten über MQTT Discovery unter dem Gerät **Bifrost** (nichts einzustellen). Ohne Broker schreibt es wie bisher über `/api/states`.
 - `binary_sensor.bifrost_empty_confirmed` bleibt nie versehentlich an: beim Start, Stopp und bei Fehlern wird es *aus* geschrieben; bei einem Absturz werden alle Bifrost-Entitäten *nicht verfügbar*. Für eine Alarmanlage: nur scharf schalten, solange es **an** ist (nicht verfügbar zählt als nicht leer). Im Rückfall-Modus zusätzlich das Attribut `valid_until` prüfen.
 - **Nach dem Update auf 0.12 – in HA prüfen:** Einstellungen → Geräte → *Bifrost* zeigt alle Entitäten; alte Bifrost-Zustände entfernt Bifrost selbst, Reste stehen im Setup unter *Bifrost-Entitäten* mit „Entfernen“; Dashboards mit alten Entitäten brauchen evtl. eine neue Auswahl.
+
+### Haustiere (0.22.1)
+- *Setup → Sprache & Wartung → Haustiere im Haus*: Mit Haustieren ist Bewegung allein bei Meldern, die Tiere erreichen, *Unklar*, nie *leer*. Pro Bewegungsmelder *Tiere erreichen ihn* (aus bei hoch montierten Meldern). Nach *Stimmt nicht* lässt der Knopf *🐾 Tier* die Bewegung dieses Moments schneller lernen.
 
 ### Betriebsmodi (0.22)
 - **Betriebsmodus: jemand daheim** (Gäste, Schlaf, Nacht) – solange an, ist „leer“ unmöglich.

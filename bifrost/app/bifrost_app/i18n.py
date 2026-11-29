@@ -215,6 +215,7 @@ DE: dict[str, str] = {
     "{} was used": "{} wurde benutzt",
     "{} is home": "{} ist daheim",
     "Activity right now: {}": "Gerade Aktivität: {}",
+    "Only motion where pets get: {} – a pet or a person?": "Nur Bewegung, wo Haustiere hinkommen: {} – Tier oder Mensch?",
     "No known phone is home – maybe a person without a tracked device": "Kein bekanntes Handy daheim – vielleicht eine Person ohne erfasstes Gerät",
     "Only {}% of signals are available – too little data to decide": "Nur {} % der Signale verfügbar – zu wenig Daten für eine Entscheidung",
     "No motion, door or manual-use signals selected – Bifrost cannot see activity": "Keine Bewegungs-, Tür- oder Bedien-Signale ausgewählt – Bifrost sieht keine Aktivität",

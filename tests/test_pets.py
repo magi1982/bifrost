@@ -1,0 +1,70 @@
+"""0.22.1 pets: motion only where pets get is "unclear" (never empty), per sensor "pets reach it", the 🐾 chip."""
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from bifrost_app.engine import HOME, UNKNOWN, Settings, Signal, decide
+
+NOW = datetime(2026, 11, 2, 12, tzinfo=UTC)
+
+
+def _sig(eid, cat, state, role="Evidence", ago=0.5):
+    return Signal(eid, eid, cat, role, state, NOW - timedelta(minutes=ago))
+
+
+def _signals(motion="binary_sensor.hall"):
+    return [
+        _sig(motion, "motion", "on"),
+        _sig("device_tracker.phone_a", "devices", "not_home", ago=120),
+        _sig("binary_sensor.door", "openings", "off", role="Trigger", ago=200),
+    ]
+
+
+def test_motion_where_pets_get_is_unclear_never_empty():
+    plain = decide(_signals(), Settings(), NOW)
+    assert plain.state == HOME
+    pets = decide(_signals(), Settings(pets="cat"), NOW)
+    assert pets.state == UNKNOWN and "pets" in pets.reasons[0]
+    # a sensor pets do not reach (mounted high) is still a person
+    assert decide(_signals(), Settings(pets="cat", pet_free=frozenset({"binary_sensor.hall"})), NOW).state == HOME
+    # manual use next to the motion is a person sign
+    sigs = [*_signals(), _sig("light.kitchen", "manual", "on", ago=0.2)]
+    assert decide(sigs, Settings(pets="dog"), NOW).state == HOME
+
+
+def test_pet_settings_are_validated_and_stored(tmp_path):
+    from demo import build
+
+    svc = build(str(tmp_path / "p.db"))
+    assert svc.pets_view()["kind"] == "none"
+    v = svc.set_pets({"kind": "dog"})
+    assert v["kind"] == "dog" and svc.settings.pets == "dog"
+    v = svc.set_pets({"entity_id": "binary_sensor.motion_stairs", "reach": False})
+    assert "binary_sensor.motion_stairs" in v["pet_free"] and "binary_sensor.motion_stairs" in svc.settings.pet_free
+    svc.set_pets({"entity_id": "binary_sensor.motion_stairs", "reach": True})
+    assert svc.settings.pet_free == frozenset()
+    for bad in ({"kind": "horse"}, {"entity_id": "light.x", "reach": True}, {"entity_id": "binary_sensor.x", "reach": "yes"}, []):
+        with pytest.raises(ValueError):
+            svc.set_pets(bad)
+    svc._load_pets()
+    assert svc.settings.pets == "dog"  # kept in the store
+
+
+def test_pet_chip_blames_the_motion_sensors_of_the_last_correction(tmp_path):
+    from demo import build
+
+    svc = build(str(tmp_path / "c.db"))
+    svc.set_pets({"kind": "cat"})
+    now = datetime.now(UTC)
+    motion = next(eid for eid, m in svc.brain.meta.items() if m.get("category") == "motion")
+    svc.store.add_event(now - timedelta(minutes=3), motion, motion, "motion", "Evidence", "on", "on")
+    # without a correction nothing is marked
+    assert svc.mark_pet()["marked"] is False
+    svc.brain.correct("home", "away", now, parts=[], changed=[])
+    before = svc.brain.corrections_effective(now + timedelta(minutes=2))["culprits"].get(motion, 0.0)
+    res = svc.mark_pet()
+    assert res["marked"] and motion in res["sensors"]
+    after = svc.brain.corrections_effective(now + timedelta(minutes=3))["culprits"].get(motion, 0.0)
+    assert after > before
+    assert svc.pets_view()["marks"][motion] == 1

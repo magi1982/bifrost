@@ -149,6 +149,7 @@ class BifrostService:
             guest_mode=store.get_value("guest_mode") == "on",
             use_learning=bool(options.get("use_learning", True)),
         )
+        self._load_pets()
         self._polled: dict[str, str] = {}  # last polled state per signal – events while the live stream is down
         self._last_learn: datetime | None = None
         self.language = self._initial_language()
@@ -715,6 +716,60 @@ class BifrostService:
 
     def tr(self, text: str) -> str:
         return i18n.tr(text, self.language)
+
+    PETS = ("none", "cat", "dog", "other")
+
+    def _load_pets(self) -> None:
+        try:
+            v = json.loads(self.store.get_value("pets") or "{}")
+        except ValueError:
+            v = {}
+        kind = v.get("kind") if isinstance(v, dict) and v.get("kind") in self.PETS else "none"
+        free = [x for x in (v.get("pet_free") or []) if isinstance(x, str)] if isinstance(v, dict) else []
+        self.settings.pets, self.settings.pet_free = kind, frozenset(free[:500])
+
+    def pets_view(self) -> dict:
+        marks = self.store.get_obj("pets", "marks") or {}
+        return {"kind": self.settings.pets, "pet_free": sorted(self.settings.pet_free), "marks": marks}
+
+    def set_pets(self, body: object) -> dict:
+        """{kind} and/or {entity_id, reach: true/false} – whether pets reach a motion sensor."""
+        if not isinstance(body, dict):
+            raise ValueError("expected an object")
+        free = set(self.settings.pet_free)
+        kind = self.settings.pets
+        if "kind" in body:
+            if body["kind"] not in self.PETS:
+                raise ValueError("kind: none, cat, dog or other")
+            kind = body["kind"]
+        if "entity_id" in body:
+            eid = body.get("entity_id")
+            if not isinstance(eid, str) or not re.match(r"^binary_sensor\.[a-z0-9_]{1,200}$", eid) or not isinstance(body.get("reach"), bool):
+                raise ValueError("expected {entity_id: binary_sensor…, reach: true/false}")
+            (free.discard if body["reach"] else free.add)(eid)
+        self.store.set_value("pets", json.dumps({"kind": kind, "pet_free": sorted(free)[:500]}))
+        self._load_pets()
+        return self.pets_view()
+
+    def mark_pet(self) -> dict:
+        """The 🐾 after "That's wrong": the motion that fooled Bifrost was a pet – the motion sensors of the last
+        15 minutes get the blame of the last correction (they learn faster) and a pet mark."""
+        now = datetime.now(UTC)
+        since = now - timedelta(minutes=15)
+        sensors = sorted(
+            {
+                e["entity_id"]
+                for e in self.store.events_since(since, limit=2000)
+                if e.get("kind") == "on" and (self.brain.meta.get(e["entity_id"]) or {}).get("category") == "motion" and e["entity_id"] not in self.settings.pet_free
+            }
+        )[:10]
+        res = self.brain.mark_pet(sensors, now)
+        if res.get("marked"):
+            marks = self.store.get_obj("pets", "marks") or {}
+            for s in sensors:
+                marks[s] = int(marks.get(s, 0)) + 1
+            self.store.put_obj("pets", "marks", marks)
+        return {**res, "sensors": sensors}
 
     def set_guest_mode(self, on: bool) -> dict:
         self.store.set_value("guest_mode", "on" if on else "off")

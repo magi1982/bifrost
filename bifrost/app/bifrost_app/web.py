@@ -98,6 +98,7 @@ VIEWS = {
     "/api/calib": "calib_view",
     "/api/incidents": "incidents_view",
     "/api/corrections": "corrections_view",
+    "/api/pets": "pets_view",
 }
 
 ACTIONS = {
@@ -136,6 +137,8 @@ ACTIONS = {
     "/api/entities/seen": lambda svc, b: svc.mark_seen(b.get("entity_id")),
     "/api/notify": lambda svc, b: svc.set_notify(b.get("target")),
     "/api/notify/test": lambda svc, b: svc.test_notification(),
+    "/api/pets": lambda svc, b: svc.set_pets(b),
+    "/api/pets/mark": lambda svc, b: svc.mark_pet(),
 }
 
 

@@ -876,7 +876,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - `input_select` options as separate signals;
 - the GUI picker in DE/EN, light/dark/390 px.
 
-### Pets (28.11.) – decided: build 1, 2 and 4 (setting, "pets reach it" per sensor, the 🐾 chip after "That's wrong"); 3 (pet tag) later
+### Pets (28.11.) – built in 0.22.1: 1, 2 and 4 (setting, "pets reach it" per sensor, the 🐾 chip after "That's wrong"); 3 (pet tag) later
 **What Bifrost does today**:
 - **Learns by itself**: the evidence balance gives a motion sensor that fires as often when the house is certainly empty (hindsight) a weight ≤ 0 – it no longer counts.
 - *Known disturbances*: a motion without a door and without a neighbour while nobody is home is counted. After 3 times Bifrost asks once ("disturbance?") and then ignores such single triggers of that sensor.
