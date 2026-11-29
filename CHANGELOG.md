@@ -2,6 +2,22 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.25.0] – 2026-11-29
+
+### Added
+- **Bifrost Bridge** – a new Home Assistant integration in the same repository (HACS → Custom repositories, type Integration):
+  - It reads the Bluetooth values of every gateway, not only of the strongest one.
+  - It sends a snapshot, then only the changes, every 0.5 s (0.25 s as an option).
+  - It sends the real advert time, so Bifrost knows how old each value is.
+  - It reads only, creates no entities and sends nothing out of Home Assistant. Its WebSocket commands need an admin user.
+- **Bridge state** in House → Bluetooth: missing, not set up, old version, error or connected, with the steps and a *Check again* button. Overview and Setup show a short hint while Bluetooth is on and the bridge is not connected.
+
+### Changed
+- **Bluetooth needs the Bifrost Bridge.** Without it, locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored.
+- A value disappears at once when the bridge says the gateway no longer has the device.
+- The gateway count comes from the bridge's gateway list, as in Home Assistant.
+- In *fast*, the map follows within about 1–2 s.
+
 ## [0.24.0] – 2026-11-29
 
 ### Added

@@ -440,6 +440,7 @@ table.dtt{border-collapse:collapse;font-size:13px;width:100%}table.dtt th{text-a
 .tabs button[data-area].active,.subtabs button.on{border-color:var(--nc);color:var(--nc);background:color-mix(in srgb,var(--nc) 14%,var(--card));box-shadow:0 0 8px color-mix(in srgb,var(--nc) 30%,transparent);font-weight:600}
 .hmtabs{display:none}
 [hidden]{display:none!important}
+.brsteps{margin:8px 0;padding-left:22px;line-height:1.6}.brsteps li{margin:2px 0}.brurl{display:block;margin-top:4px;word-break:break-all;color:var(--n-cyan)}.brbanner .brgo{color:var(--n-cyan);font-weight:600;margin-left:6px}
 </style>
 </head>
 <body>
@@ -461,6 +462,7 @@ function catOf(id){var c=S.ents&&S.ents.categories[id];return c||{name:"No categ
 function viewStatus(){
   var st=S.status;if(!st)return '<div class="empty">Loading…</div>';
   var h=st.shadow_mode?'<div class="banner">🕶️ Shadow mode – Bifrost only observes and learns. Nothing is triggered.</div>':'';
+  h+=bridgeBanner(st.bridge);
   if(st.error)h+='<div class="banner err">⏳ '+esc(fmtK("ha_waiting",{t:st.error_since?new Date(st.error_since).toLocaleTimeString(LANG==="de"?"de-CH":"en-GB",{hour:"2-digit",minute:"2-digit"}):"–"}))+'<div class="meta">'+esc(st.error)+'</div></div>';
   var d=st.decision;if(!d)return h+'<div class="card empty">Waiting for the first decision…</div>';
   var s=STATE[d.state]||STATE.unknown,C=2*Math.PI*64,off=C*(1-d.confidence/100);
@@ -1404,8 +1406,19 @@ function bindOwn(){if(S.view!=="setup")return;
 
 /* ---------- 0.11c Bluetooth nearby (Setup) ---------- */
 var BLE_KIND={phone:"phone",watch:"dev",audio:"dev",tv:"dev",sensor:"dev",tag:"key",pc:"dev",car:"car",android:"phone",band:"dev",device:"dev",samsung:"dev"};
+var BRIDGE_REPO="https://github.com/magi1982/bifrost";
+/* 0.25: without the Bifrost Bridge there is no Bluetooth – one card with the reason and the steps */
+function bridgeCard(st){var br=st.bridge||{},s=br.state||"unknown";if(s==="ok")return "";
+  var why=s==="not_set_up"?t("br_not_set_up"):s==="old"?fmtK("br_old",{v:br.version||"–",need:br.need||"–"}):s==="error"?(br.error==="ha_api_changed"?t("br_api"):fmtK("br_error",{e:br.error||"–"})):"";
+  var steps=["br_s1","br_s2","br_s3","br_s4","br_s5"].map(function(k,i){return '<li>'+t(k)+(i===1?' <code class="brurl">'+esc(BRIDGE_REPO)+'</code>':"")+'</li>';}).join("");
+  return '<div class="card brcard" id="bridgeCard"><h2>'+ic("wifi")+' '+t("br_title")+'</h2><div class="hint">'+t("br_why")+'</div>'+
+    (why?'<div class="banner warn">'+esc(why)+'</div>':"")+'<ol class="brsteps">'+steps+'</ol><div class="meta">'+t("br_off")+'</div>'+
+    '<div class="frow"><label class="ch hmsnap"><input type="checkbox" id="bleOn" checked> '+t("ble_rec")+'</label>'+btn(V4.brChecking?t("br_checking"):t("br_check"),'id="bridgeCheck"'+(V4.brChecking?" disabled":""),'sm p')+(br.checked?'<span class="meta">'+esc(fmtK("br_checked",{t:new Date(br.checked).toLocaleTimeString(LANG==="de"?"de-CH":"en-GB",{hour:"2-digit",minute:"2-digit"})}))+'</span>':"")+'</div></div>';}
+function bridgeBanner(state){if(!state||state==="ok"||state==="unknown")return "";
+  return '<div class="banner warn brbanner">'+esc(t("br_banner"))+' <a href="#house/ble" class="brgo">'+t("br_go")+'</a></div>';}
 function bleCard(){var b=V4.ble;if(!b)return "";var st=b.status||{},c=b.counts||{},f=V4.blef||"all";
-  var stat=!b.settings.on?['var(--sec)',t("ble_off")]:st.connected?['var(--n-lime)',fmtK("ble_on",{n:(b.scanners||[]).filter(function(s){return s.recent;}).length})]:st.supported===false?['var(--n-red)',t("ble_unsupported")]:['var(--n-orange)',t("ble_waiting")+(st.error?" ("+st.error+")":"")];
+  if(b.settings.on&&(st.bridge||{}).state!=="ok")return bridgeCard(st);
+  var stat=!b.settings.on?['var(--sec)',t("ble_off")]:st.connected?['var(--n-lime)',fmtK("ble_on",{n:(b.scanners||[]).filter(function(s){return s.recent;}).length})+" · "+fmtK("br_ok",{v:(st.bridge||{}).version||""})]:['var(--n-orange)',t("ble_waiting")+(st.error?" ("+st.error+")":"")];
   var rows=(b.devices||[]).filter(function(r){return f==="all"?!r.hidden:f==="hidden"?r.hidden:f==="irk"?r.irk:f==="fixed"?r.fixed&&!r.hidden:!r.fixed&&!r.hidden;});
   var h='<div class="card" id="bleCard"><h2>'+ic("wifi")+' '+t("ble_title")+'</h2><div class="hint">'+t("ble_hint")+'</div>'+
     '<div class="check"><span class="dot" style="--c:'+stat[0]+'"></span><div class="grow"><div>'+esc(stat[1])+'</div></div></div>'+
@@ -1413,7 +1426,7 @@ function bleCard(){var b=V4.ble;if(!b)return "";var st=b.status||{},c=b.counts||
     '<div class="frow"><span class="lab">'+t("ble_calm")+'</span>'+["calm","normal","fast"].map(function(x){return '<button type="button" class="ch'+((b.settings.calm||"normal")===x?" on":"")+'" data-blecalm="'+x+'">'+t("ble_calm_"+x)+'</button>';}).join("")+'</div><div class="meta">'+t("ble_calm_hint_"+(b.settings.calm||"normal"))+'</div>'+
     '<div class="frow"><span class="lab">'+t("mv_title")+'</span>'+["off","info","normal"].map(function(x){return '<button type="button" class="ch'+((b.settings.moves||"normal")===x?" on":"")+'" data-blemoves="'+x+'">'+t("mv_"+x)+'</button>';}).join("")+'</div><div class="meta">'+t("mv_hint")+'</div>'+
     ((b.moves||[]).length?'<details class="phow"><summary>'+fmtK("mv_recent",{n:b.moves.length})+'</summary>'+b.moves.map(function(m){return '<div class="meta">'+esc(new Date(m.ts).toLocaleTimeString(LANG==="de"?"de-CH":"en-GB",{hour:"2-digit",minute:"2-digit"}))+' · '+esc(m.name||"")+' · '+esc((m.from||"–")+" → "+(m.to||"–"))+' · '+t("mv_k_"+m.kind)+'</div>';}).join("")+'</details>':"")+
-    '<div class="kpis" style="margin:8px 0">'+[[t("ble_k_present"),c.present||0],[t("ble_k_irk"),c.irk||0],[t("ble_k_fixed"),c.fixed||0],[t("ble_k_rot"),c.rotating||0],[t("ble_k_scanners"),(b.scanners||[]).length]].map(function(k){return '<div class="kpi"><div class="l">'+k[0]+'</div><div class="v">'+k[1]+'</div></div>';}).join("")+'</div>';
+    '<div class="kpis" style="margin:8px 0">'+[[t("ble_k_present"),c.present||0],[t("ble_k_irk"),c.irk||0],[t("ble_k_fixed"),c.fixed||0],[t("ble_k_rot"),c.rotating||0],[t("ble_k_scanners"),c.gateways!=null?c.gateways:(b.scanners||[]).length]].map(function(k){return '<div class="kpi"><div class="l">'+k[0]+'</div><div class="v">'+k[1]+'</div></div>';}).join("")+'</div>';
   if((b.silent||[]).length)h+='<div class="banner gwsilent">⚠️ '+esc(fmtK("gw_silent",{n:b.silent.length,m:Math.max.apply(null,b.silent.map(function(x){return x.minutes;})),names:b.silent.slice(0,4).map(function(x){return x.name;}).join(", ")+(b.silent.length>4?" …":"")}))+'</div>';
   if((b.scanners||[]).length)h+='<details class="phow"><summary>'+t("ble_scanners")+'</summary>'+b.scanners.map(function(s){return '<div class="check"><span class="dot" style="--c:'+(s.recent?"var(--n-blue)":"var(--sec)")+'"></span><div class="grow"><div>'+esc(s.name)+'</div><div class="meta"><code>'+esc(s.source)+'</code> · '+t(s.placed?"ble_placed":"ble_unplaced")+(s.ago!=null?' · '+esc(fmtK("gw_ago",{t:s.ago<90?s.ago+" s":Math.round(s.ago/60)+" min"})):"")+(s.rate!=null?' · '+esc(fmtK("gw_rate",{n:fmtNum(s.rate)})):"")+(s.offset!=null&&s.offset!==0?' · '+esc(fmtK("ble_offset",{o:(s.offset>0?"+":"")+fmtNum(s.offset)})):"")+'</div></div></div>';}).join("")+'</details>';
   if((b.missing||[]).length)h+='<details class="phow"'+(V4.bleMissOpen?" open":"")+' id="bleMiss"><summary style="color:var(--n-orange)">'+fmtK("ble_missing",{n:b.missing.length})+'</summary><div class="hint">'+t("ble_missing_hint")+'</div>'+b.missing.map(function(x){return '<div class="check"><span class="dot" style="--c:'+(x.reason==="no_ble"?"var(--sec)":"var(--n-orange)")+'"></span><div class="grow"><div>'+esc(x.name)+(x.model?' <span class="meta">'+esc(x.model)+'</span>':"")+'</div><div class="meta">'+t("ble_why_"+x.reason)+'</div></div></div>';}).join("")+'</details>';
@@ -1433,6 +1446,7 @@ function bleCard(){var b=V4.ble;if(!b)return "";var st=b.status||{},c=b.counts||
   return h+'</div>';}
 function bleReload(){return api("api/bluetooth").then(function(d){V4.ble=d;render();});}
 function bindBle(){if(S.view!=="house")return;
+  var bc=document.getElementById("bridgeCheck");if(bc)bc.onclick=function(){V4.brChecking=true;render();api("api/bluetooth/bridge/check",{}).then(function(){V4.brChecking=false;return bleReload();}).catch(function(e){V4.brChecking=false;render();toast("✗ "+trText(e.message),true);});};
   document.querySelectorAll("[data-blef]").forEach(function(b){b.onclick=function(){V4.blef=b.dataset.blef;render();};});
   document.querySelectorAll("[data-blegrp]").forEach(function(b){b.onclick=function(){V4.bleOpen=V4.bleOpen||{};V4.bleOpen[b.dataset.blegrp]=!V4.bleOpen[b.dataset.blegrp];render();};});
   var bm=document.getElementById("bleMiss");if(bm)bm.ontoggle=function(){V4.bleMissOpen=bm.open;};
@@ -2000,7 +2014,7 @@ function chipCount(lbl,n,on,attr,col){return '<button type="button" class="ch'+(
 function viewSetup(){
   var E=S.ents;if(!E)return '<div class="empty">Loading…</div>';
   var sm=E.summary,bs=sm.by_status;
-  var h='<div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div class="grow"><h2>Home Assistant scanner</h2><div class="hint" style="margin:0">Last scan: '+(E.scanned_at?new Date(E.scanned_at).toLocaleString():"never")+' · runs daily and on demand</div></div><button class="btn fill" id="scanBtn">🔍 Scan now</button></div></div>';
+  var h=bridgeBanner((S.status||{}).bridge)+'<div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div class="grow"><h2>Home Assistant scanner</h2><div class="hint" style="margin:0">Last scan: '+(E.scanned_at?new Date(E.scanned_at).toLocaleString():"never")+' · runs daily and on demand</div></div><button class="btn fill" id="scanBtn">🔍 Scan now</button></div></div>';
   var byS=filterEnts("status"),byC=filterEnts("cat");
   var stc=function(f){return f==="all"?byS.filter(function(e){return e.status!=="ignored";}).length:f==="problem"?byS.filter(eProblem).length:byS.filter(function(e){return e.status===f;}).length;};
   var catc={};byC.forEach(function(e){var k=e.category||"none";catc[k]=(catc[k]||0)+1;});
@@ -2145,6 +2159,8 @@ var NAV=[["status","--n-cyan",[["now","status"],["heimdall","status"],["bifrost"
 var LEGACY={dev:["safety","incidents"],questions:["safety","questions"],balance:["safety","balance"]};
 var NAVLAST={};try{NAVLAST=JSON.parse(localStorage.getItem("bifrost.nav")||"{}")||{};}catch(e){NAVLAST={};}
 S.nav=S.nav||"status";S.sub=S.sub||"now";
+Object.assign(TX.de,{br_title:"Bluetooth braucht die Bifrost Bridge",br_why:"Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Bridge gibt Bifrost die Werte aller Gateways.",br_s1:"Öffne HACS → ⋮ → Benutzerdefinierte Repositories.",br_s2:"Füge diese Adresse hinzu, Typ „Integration“:",br_s3:"Installiere „Bifrost Bridge“.",br_s4:"Starte Home Assistant neu.",br_s5:"Öffne Einstellungen → Geräte & Dienste → Integration hinzufügen → „Bifrost Bridge“.",br_not_set_up:"Die Bridge ist installiert, aber nicht eingerichtet. Mach Schritt 5.",br_old:"Aktualisiere die Bridge in HACS und starte Home Assistant neu. Installiert: {v}, nötig: {need}.",br_error:"Die Bridge meldet einen Fehler: {e}",br_api:"Home Assistant hat seine Bluetooth-Schnittstelle geändert. Aktualisiere die Bridge in HACS.",br_check:"Erneut prüfen",br_ok:"Bridge {v}",br_off:"Ohne Bridge sind Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Punkte und Platzierungen bleiben.",br_banner:"Bluetooth ist aus: Die Bifrost Bridge fehlt oder meldet einen Fehler.",br_go:"Anleitung",br_checked:"Geprüft {t}",br_checking:"Prüft …"});
+Object.assign(TX.en,{br_title:"Bluetooth needs the Bifrost Bridge",br_why:"Home Assistant gives an app only the values of the strongest gateway. The bridge gives Bifrost the values of all gateways.",br_s1:"Open HACS → ⋮ → Custom repositories.",br_s2:"Add this address, type “Integration”:",br_s3:"Install “Bifrost Bridge”.",br_s4:"Restart Home Assistant.",br_s5:"Open Settings → Devices & services → Add integration → “Bifrost Bridge”.",br_not_set_up:"The bridge is installed but not set up. Do step 5.",br_old:"Update the bridge in HACS and restart Home Assistant. Installed: {v}, needed: {need}.",br_error:"The bridge reports an error: {e}",br_api:"Home Assistant changed its Bluetooth interface. Update the bridge in HACS.",br_check:"Check again",br_ok:"Bridge {v}",br_off:"Without the bridge, locating, calibration and Bluetooth signals are off. Saved points and placements stay stored.",br_banner:"Bluetooth is off: the Bifrost Bridge is missing or reports an error.",br_go:"Steps",br_checked:"Checked {t}",br_checking:"Checking …"});
 function SM(k){return '<i class="subm" data-sub="'+k+'" hidden></i>';}
 function navArea(a){return NAV.filter(function(x){return x[0]===a;})[0];}
 function navTarget(v){var p=String(v||"").split("/"),a=p[0],sb=p[1];

@@ -33,6 +33,16 @@ PRESENT_S = 120  # seen within the last 2 minutes = present
 ROTATING_KEEP = timedelta(minutes=15)
 FIXED_KEEP = timedelta(days=90)
 MIN_RSSI = -100.0
+ADVERT_MAX_AGE = 600.0  # an advert time further back (or ahead) than this is not trusted – our clock is used instead
+
+
+def _advert_time(value: object, now: float) -> float:
+    """The advert's own time (epoch seconds, sent by the bridge) when it is plausible, else now."""
+    if isinstance(value, int | float) and not isinstance(value, bool) and now - ADVERT_MAX_AGE <= value <= now + 2:
+        return min(float(value), now)
+    return now
+
+
 WINDOW_S = 10.0  # median window per scanner
 HOLD_S = 8.0  # a scanner keeps its value this long after the last advert …
 FADE_S = 30.0  # … then fades to MIN_RSSI over this time
@@ -272,6 +282,7 @@ class Tracker:
         self.sources: dict[str, dict] = {}  # scanner source → {"name", "last", "count"}
         self._lock = threading.Lock()
         self.listeners: list = []  # callables(address, source, rssi, t) – calibration
+        self.gateways: list[str] = []  # 0.25: the gateway list the bridge reports (also gateways that hear nothing)
 
     def ingest(self, adverts: list[dict], now: float | None = None) -> int:
         now = time.time() if now is None else now
@@ -286,8 +297,9 @@ class Tracker:
                     rssi = max(MIN_RSSI, min(0.0, float(a.get("rssi"))))
                 except (TypeError, ValueError):
                     continue
-                s = self.sources.setdefault(src, {"name": src, "last": now, "count": 0})
-                s["last"], s["count"] = now, s["count"] + 1  # the gateway is alive, whatever it heard
+                ts = _advert_time(a.get("time"), now)  # 0.25: the bridge sends the real advert time
+                s = self.sources.setdefault(src, {"name": src, "last": ts, "count": 0})
+                s["last"], s["count"] = max(s.get("last") or 0, ts), s["count"] + 1  # the gateway is alive, whatever it heard
                 # adverts per minute (0.24 gateway diagnostics), measured over windows of at least a minute
                 if now - s.get("win", 0) >= 60:
                     if s.get("win"):
@@ -298,8 +310,8 @@ class Tracker:
                 if d is None:
                     if len(self.devices) >= MAX_DEVICES:
                         self._evict()
-                    d = self.devices[addr] = Device(addr, now)
-                d.last = now
+                    d = self.devices[addr] = Device(addr, ts)
+                d.last = max(d.last, ts)
                 name = clean_name(a.get("name"))
                 if len(name) > len(d.name):
                     d.name = name  # the longest name wins – shortened adverts do not overwrite the full one
@@ -315,17 +327,44 @@ class Tracker:
                     d.icon = icon  # a vague advert never replaces a known symbol
                 if brand:
                     d.brand = brand
-                d.rssi[src] = _filtered(d, src, rssi, now)
-                d.seen[src] = now
+                d.rssi[src] = _filtered(d, src, rssi, ts)
+                d.seen[src] = ts
                 n += 1
                 for fn in list(self.listeners):
-                    fn(addr, src, rssi, now)
+                    fn(addr, src, rssi, ts)
         return n
 
     def _evict(self) -> None:
         """Full: forget the device heard longest ago – changing addresses first, then fixed ones. (Lock held.)"""
         victim = min(self.devices.values(), key=lambda d: (not d.rotating, d.last))
         del self.devices[victim.address]
+
+    def remove(self, rows: list[dict]) -> int:
+        """0.25: the bridge says a gateway no longer has the device – drop that gateway's value at once."""
+        n = 0
+        with self._lock:
+            for r in rows or []:
+                d = self.devices.get(str(r.get("address") or "").upper())
+                src = str(r.get("source") or "").upper()
+                if d is not None and src in d.seen:
+                    d.seen.pop(src, None)
+                    d.rssi.pop(src, None)
+                    n += 1
+        return n
+
+    def apply_bridge(self, msg: dict, now: float | None = None) -> int:
+        """0.25: one message of the Bifrost Bridge stream: gateway list, new/changed values, gone values."""
+        scanners = msg.get("scanners")
+        if isinstance(scanners, list):
+            rows = [r for r in scanners if isinstance(r, dict) and r.get("source")]
+            self.set_source_names({str(r["source"]): str(r.get("name") or r["source"])[:64] for r in rows})
+            self.gateways = sorted(str(r["source"]).upper() for r in rows)
+        adds = msg.get("add")
+        n = self.ingest([a for a in adds if isinstance(a, dict)], now) if isinstance(adds, list) else 0
+        rem = msg.get("remove")
+        if isinstance(rem, list):
+            self.remove([r for r in rem if isinstance(r, dict)])
+        return n
 
     def set_source_names(self, names: dict[str, str]) -> None:
         with self._lock:

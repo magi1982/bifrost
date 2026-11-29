@@ -20,6 +20,8 @@ if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
     svc = build(os.path.join(tempfile.mkdtemp(), "demo.db"))
     demo_bluetooth(svc)
+    if os.environ.get("BIFROST_DEMO_BRIDGE") == "missing":
+        svc.bridge_check()
     svc.evaluate()
     svc.learn_job(datetime.now(UTC))
 

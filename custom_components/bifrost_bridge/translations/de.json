@@ -1,0 +1,26 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Bifrost Bridge",
+        "description": "Die Bridge gibt der Bifrost-App die Bluetooth-Werte aller Gateways. Sie liest nur und sendet nichts aus Home Assistant hinaus."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Die Bifrost Bridge ist schon eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Bifrost Bridge",
+        "data": {
+          "interval": "Sendeintervall (Sekunden)"
+        },
+        "data_description": {
+          "interval": "Standard ist 0,5 s. 0,25 s ist schneller und braucht etwas mehr CPU."
+        }
+      }
+    }
+  }
+}

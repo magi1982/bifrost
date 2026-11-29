@@ -28,6 +28,7 @@ DE: dict[str, str] = {
     "Failed ({})": "Fehlgeschlagen ({})",
     "Could not reach Bifrost. Is the app running?": "Bifrost ist nicht erreichbar. Läuft die App?",
     "Theme: {}": "Design: {}",
+    "Bluetooth needs the Bifrost Bridge": "Bluetooth braucht die Bifrost Bridge",
     "auto": "Automatisch",
     "light": "Hell",
     "dark": "Dunkel",

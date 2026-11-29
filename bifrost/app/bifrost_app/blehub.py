@@ -56,7 +56,7 @@ class BleHub:
         self.ha_names: dict[str, str] = {}  # address → name from HA's device registry
         self._off_key: tuple | None = None
         self._offsets: dict[str, float] = {}
-        self.status = {"connected": False, "supported": None, "error": None, "since": None}
+        self.status = {"connected": False, "error": None, "since": None, "bridge": {"state": "unknown"}}
         self._lock = threading.Lock()
         self.hidden: set[str] = set(self._load("ble_hidden", []))
         self.settings = {"on": True, "hide_house": False, "calm": "normal", **self._load("ble_settings", {})}
@@ -433,5 +433,6 @@ class BleHub:
                 "rotating": sum(1 for r in rows if not r["fixed"]),
                 "irk": sum(1 for r in rows if r["irk"]),
                 "hidden": sum(1 for r in rows if r["hidden"]),
+                "gateways": len(self.tracker.gateways) or len(srcs),  # 0.25: the bridge's gateway list, as in HA
             },
         }

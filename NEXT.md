@@ -1029,7 +1029,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - asleep + quiet → window, nothing after: important, no alarm;
 - the same while awake: nothing.
 
-### Version 0.25 · Bluetooth through a HACS integration "Bifrost Bridge" (29.11., maintainer) – waiting for "mach es"
+### Version 0.25 · Bluetooth through a HACS integration "Bifrost Bridge" (29.11., maintainer) – built in 0.25.0 (open: question 1 on the real install, question 3)
 **Why**:
 - `bluetooth/subscribe_advertisements` forwards an advert only when its content changed, and per device only from the best receiver. Unchanged adverts only update HA's internal history.
 - Bifrost also ignores `remove` and the advert `time`. So only the strongest gateway delivers fresh values, the others fade after ~40 s, and triangulation degrades to "nearest gateway".

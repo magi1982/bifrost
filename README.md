@@ -72,6 +72,14 @@ New entities: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_e
 3. Install **Bifrost**, start it and open it from the sidebar.
 4. Go to **Setup** and look at the suggestions. Switch on what Bifrost may use, correct wrong guesses. That's it.
 
+#### Bifrost Bridge
+Bluetooth needs the **Bifrost Bridge** integration from the same repository. Home Assistant gives an app only the values of the strongest gateway; the bridge gives Bifrost the values of all gateways.
+1. Open **HACS → ⋮ → Custom repositories**, add `https://github.com/magi1982/bifrost`, type **Integration**.
+2. Install **Bifrost Bridge** and restart Home Assistant.
+3. Open **Settings → Devices & services → Add integration → Bifrost Bridge**.
+
+The bridge reads only, creates no entities and sends nothing out of Home Assistant.
+
 ### Options
 | Option | Default | Description |
 |---|---|---|
@@ -145,6 +153,14 @@ Neue Entitäten: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifros
 2. `https://github.com/magi1982/bifrost` hinzufügen.
 3. **Bifrost** installieren, starten und über die Seitenleiste öffnen.
 4. Im Tab **Setup** die Vorschläge prüfen, freigeben oder korrigieren. Fertig.
+
+#### Bifrost Bridge
+Bluetooth braucht die Integration **Bifrost Bridge** aus demselben Repository. Home Assistant gibt einer App nur die Werte des stärksten Gateways; die Bridge gibt Bifrost die Werte aller Gateways.
+1. Öffne **HACS → ⋮ → Benutzerdefinierte Repositories**, füge `https://github.com/magi1982/bifrost` hinzu, Typ **Integration**.
+2. Installiere **Bifrost Bridge** und starte Home Assistant neu.
+3. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
+
+Die Bridge liest nur, legt keine Entitäten an und sendet nichts aus Home Assistant hinaus.
 
 ### Optionen
 | Option | Standard | Beschreibung |
