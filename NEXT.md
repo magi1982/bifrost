@@ -986,3 +986,13 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - an echo entity is suggested for Proofs;
 - a proof never gets an evidence weight;
 - colours in light/dark.
+
+### Idea · Push for strange patterns (28.11., maintainer: "in future") – collect, not yet planned
+- When something does not fit the learned everyday life (a deviation: unexplained entry, expected step missing, rare event, contradiction), a **push** goes through the chosen notify service. The texts come from the facts, like the questions ("Door opened at 03:12 – nobody expected, nobody home").
+- **Only when it matters**:
+  - a level per kind (info / important / alarm);
+  - quiet hours;
+  - at most n per day;
+  - a "That's fine" in the push teaches Bifrost (the same as answering a deviation).
+- **Never** a push for things that follow Bifrost itself (echo), robots (noise sources) or proofs set by a person.
+- Link to the existing pieces: `questions.py` deviations, `notify_target`, the guard's suspicious entry, patterns as entities.
