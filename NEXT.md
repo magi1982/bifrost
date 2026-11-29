@@ -1029,6 +1029,40 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - asleep + quiet → window, nothing after: important, no alarm;
 - the same while awake: nothing.
 
+### Version 0.25.5 · Bigger maps on a tablet, a finer grid, full screen for the live map (29.11., maintainer) – waiting for "mach es"
+**Today (found in the code)**:
+- The page is at most 1150 px wide (`main{max-width:1150px}`), a map at most 900 px.
+- From 1082 px on, Bifrost puts two floors side by side (`hmCols`: ≥ 534 px per floor). On a tablet each floor is then only about 500 px wide.
+- The grid (0.5 m / 1 m) shows only in the plan editor while "snap" is on. The live map has no grid.
+- Full screen exists only in the plan editor.
+
+**Change**:
+- **Phone (< 700 px)**: as now.
+- **Tablet and computer (≥ 700 px)**:
+  - the House tab uses the full width (up to 1600 px);
+  - one floor per row by default, as wide as the page; a switch "floors side by side" keeps today's layout;
+  - the map height may use up to 80 % of the screen; a long floor gets narrower instead of taller than the screen.
+- **Grid on the live map**: lines every 1 m and faint lines every 0.5 m, in the neon blue at low opacity; a switch "Grid" (on by default from 700 px on, off on a phone).
+- **Full screen for the live map** (button ⛶, as in the editor; Esc or ⛶ to leave):
+  - one floor fills the screen; arrows or a swipe switch the floor;
+  - the list below the map is hidden in full screen; a tap on a dot shows its details in a small card;
+  - the screen stays on while full screen is open (wake lock where the browser allows it).
+
+**Tests**: column rule (phone 1, tablet 1, "side by side" 2); grid lines count for a 10 × 8 m floor; full screen on/off; floor switch in full screen; 390 px unchanged; 1024 px without overflow; light/dark.
+
+### Version 0.27 · Floor maps as a Home Assistant dashboard (29.11., maintainer) – waiting for a decision
+**Wish**: each floor map as its own dashboard in HA (e.g. a wall tablet).
+
+**Options**:
+- **A – a "dashboard view" in the app + HA's sidebar**: a page per floor with only the map (no tabs), e.g. `#dash/Ground floor`. In HA you open it through the Bifrost sidebar entry. Easy, works today. Limit: HA has no stable address of an app page for a "Webpage" card (the Ingress address changes per session), so it does not fit into a normal dashboard.
+- **B – a Lovelace card from the Bifrost Bridge** (recommended): the bridge brings a card `custom:bifrost-floor-card` (one per floor, option `floor:`). The card gets the map and the live dots through HA's own WebSocket (logged-in user, no extra port, no token). It works in every dashboard, on the wall tablet and in the HA app. Needs: the bridge serves the card's script, and the app sends map + live dots to the bridge (with 0.26, which also moves the entities to the bridge).
+- **C – an open port of the app**: a page per floor on a port of the add-on. Not proposed: it would bypass HA's login.
+
+**Open questions**:
+1. Option B (card in any dashboard) or A (one page per floor through the sidebar)?
+2. Read only, or may the card open details (as the list)?
+3. Build B together with 0.26 (entities through the bridge), since both need the app → bridge channel?
+
 ### Version 0.25.4 · List of the devices on the live map (29.11., maintainer) – built in 0.25.4 (outliers judged from 3 devices in a room on)
 **Why**: the live map shows Bluetooth devices and people, but there is no list. A small dot is hard to tap on a phone, and the details are hidden.
 
