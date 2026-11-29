@@ -421,6 +421,7 @@ class BleHub:
         silent = [x for x in srcs if x["ago"] is not None and x["ago"] > SILENT_S]
         return {
             "status": self.status,
+            "stream": {**self.tracker.stream, "ago": round(now - self.tracker.stream["last"]) if self.tracker.stream.get("last") else None},
             "settings": self.settings,
             "scanners": srcs,
             "silent": [{"name": x["name"], "minutes": round(x["ago"] / 60)} for x in silent],

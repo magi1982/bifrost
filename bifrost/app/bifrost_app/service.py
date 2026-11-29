@@ -487,8 +487,9 @@ class BifrostService:
             self.publish_pattern_entities(now)
         try:
             self._ble_tick(states)
-        except Exception:  # noqa: BLE001 – Bluetooth is a bonus, never break the decision
+        except Exception as err:  # noqa: BLE001 – Bluetooth is a bonus, never break the decision
             LOG.exception("Bluetooth evaluation failed")
+            self.ble.status["pos_error"] = f"{type(err).__name__}: {err}"[:120]
         self.out.ok()
         self._last_ok = datetime.now(UTC)
         return d
@@ -1996,7 +1997,7 @@ class BifrostService:
         return {eid: p.name for p in self.brain.people.all() for eid in p.sources}
 
     def _ble_tick(self, states: dict) -> None:
-        if not self.ble.settings.get("on", True) or not self.ble.status.get("connected"):  # 0.25: no bridge, no Bluetooth
+        if not self.ble.settings.get("on", True) or (self.ble.status.get("bridge") or {}).get("state") != _bridge.OK:  # 0.25: no bridge, no Bluetooth
             self._ble_rows = []
             return
         maps = self._maps()
@@ -2062,7 +2063,7 @@ class BifrostService:
                 backoff = 5
             except Exception as err:  # noqa: BLE001 – reconnect on any problem
                 msg = str(err)[:200]
-                self.ble.status.update(connected=False, error=msg)
+                self.ble.status.update(connected=False, error=msg, reconnects=self.ble.status.get("reconnects", 0) + 1)
                 LOG.warning("Bluetooth bridge stream: %s – retry in %d s", msg, backoff)
                 self._stop.wait(backoff)
                 backoff = min(backoff * 2, 300)
@@ -2078,8 +2079,12 @@ class BifrostService:
                     cands = list(self.scanners)
                 self._ble_rows = self.ble.positions(self._maps(), cands, self._states, self._person_of())
                 self._ble_moves(self._ble_rows, datetime.now(UTC))
-            except Exception:  # noqa: BLE001 – Bluetooth is a bonus, never stop the loop
-                LOG.debug("Bluetooth positions failed", exc_info=True)
+                self.ble.status["pos_error"] = None
+            except Exception as err:  # noqa: BLE001 – Bluetooth is a bonus, never stop the loop
+                text = f"{type(err).__name__}: {err}"[:120]
+                if self.ble.status.get("pos_error") != text:  # 0.25.1: visible and logged once, not hidden in debug
+                    LOG.warning("Bluetooth positions failed: %s", text, exc_info=True)
+                self.ble.status["pos_error"] = text
 
     def _ble_moves(self, rows: list[dict], now: datetime) -> None:
         """0.24: what a Bluetooth device moving inside means while everybody is away (see blemoves.py)."""
