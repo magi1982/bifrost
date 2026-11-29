@@ -129,6 +129,10 @@ class BleHub:
             if body["calm"] not in bt.CALM:
                 raise ValueError("calm: calm, normal or fast")
             self.settings["calm"] = body["calm"]
+        if "moves" in body:
+            if body["moves"] not in ("off", "info", "normal"):
+                raise ValueError("moves: off, info or normal")
+            self.settings["moves"] = body["moves"]
         if "address" in body:
             addr = str(body.get("address") or "").upper()
             if not bt.ADDR.match(addr) or not isinstance(body.get("hidden"), bool):
@@ -420,6 +424,7 @@ class BleHub:
             "settings": self.settings,
             "scanners": srcs,
             "silent": [{"name": x["name"], "minutes": round(x["ago"] / 60)} for x in silent],
+            "moves": list(getattr(self, "move_log", []))[:10],
             "devices": rows,
             "missing": self.missing(candidates or []),
             "counts": {

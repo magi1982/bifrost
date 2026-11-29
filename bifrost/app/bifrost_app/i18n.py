@@ -179,6 +179,7 @@ DE: dict[str, str] = {
     "Robot – never a person; Bifrost learns which motion sensors it triggers": "Roboter – nie eine Person; Bifrost lernt, welche Bewegungsmelder er auslöst",
     "Only motion while a noise source runs: {} – robot or person?": "Nur Bewegung, während eine Störquelle läuft: {} – Roboter oder Mensch?",
     "Proof: {} says away": "Beweis: {} sagt weg",
+    "Bluetooth: {} moves inside although everyone is away": "Bluetooth: {} bewegt sich im Haus, obwohl alle weg sind",
     "Proof: {} says home": "Beweis: {} sagt daheim",
     "Proof {} says away – but there was activity since": "Beweis {} sagt weg – aber seither gab es Aktivität",
     "Proof {} says away – but a phone is home": "Beweis {} sagt weg – aber ein Handy ist daheim",

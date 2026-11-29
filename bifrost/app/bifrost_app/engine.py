@@ -61,6 +61,7 @@ class Settings:
     noise_active: bool = False  # 0.24: a noise source (robot) runs right now
     noise_mask: frozenset = frozenset()  # motion sensors it is known to trigger (empty: not learned yet = all)
     proof: dict | None = None  # {"name", "means", "since"} – an owner-defined proof that is in its proving state
+    ble_home: tuple = ()  # 0.24: names of known Bluetooth devices that just moved inside while everyone was away
 
 
 @dataclass
@@ -185,6 +186,10 @@ def decide(signals: list[Signal], settings: Settings, now: datetime, unreliable:
         # Fail closed: absence of motion alone is never enough for "empty"
         hint = f"No activity for {_ago(mins_since_act)}" if mins_since_act >= settings.no_motion_minutes else "Recent activity is unclear"
         return Decision(UNKNOWN, round(40 * cap), [hint, "No phones or persons selected – add trackers so Bifrost can say “empty”"], health, [], last_act)
+
+    if settings.ble_home:
+        # a known phone or watch moved from room to room inside: somebody is home after all – never "empty"
+        return Decision(UNKNOWN, round(60 * cap), [f"Bluetooth: {settings.ble_home[0]} moves inside although everyone is away"], health, [], last_act)
 
     # 4. All trackers away
     left = max(s.last_changed for s in away)

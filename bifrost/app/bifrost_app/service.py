@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from . import __version__, calwords, guard, i18n
+from . import blemoves as _blemoves
 from . import everyday as _everyday
 from . import house as _house
 from . import housemap as _housemap
@@ -158,6 +159,9 @@ class BifrostService:
         )
         self._load_pets()
         self.windows = _ww.WindowWatch()
+        self.moves = _blemoves.MoveWatch()
+        self.ble_move_log: list[dict] = []
+        self._ble_home_until: dict[str, datetime] = {}
         self._polled: dict[str, str] = {}  # last polled state per signal – events while the live stream is down
         self._last_learn: datetime | None = None
         self.language = self._initial_language()
@@ -615,8 +619,15 @@ class BifrostService:
             sus = ex.get("suspicion")
             self.out.set_state(
                 "binary_sensor.bifrost_suspicious_entry",
-                "on" if sus and int(self.options.get("suspicious_entry_level", 2)) >= 2 else "off",
-                {**common, "friendly_name": "Bifrost suspicious entry", "device_class": "safety", "icon": "mdi:shield-alert", "door": (sus or {}).get("door")},
+                "on" if (sus and int(self.options.get("suspicious_entry_level", 2)) >= 2) or self.moves.suspicion else "off",
+                {
+                    **common,
+                    "friendly_name": "Bifrost suspicious entry",
+                    "device_class": "safety",
+                    "icon": "mdi:shield-alert",
+                    "door": (sus or {}).get("door"),
+                    **({"source": "bluetooth", "device": self.moves.suspicion.get("name"), "room": self.moves.suspicion.get("room")} if self.moves.suspicion and not sus else {}),
+                },
             )
             q = ex.get("questions") or {}
             self.out.set_state(
@@ -1817,7 +1828,11 @@ class BifrostService:
         }
 
     def answer(self, qid: str, answer: str, label: str | None) -> dict:
-        return self.brain.answer(qid, answer, label, datetime.now(UTC), self.store.set_override)
+        q = self.brain.answer(qid, answer, label, datetime.now(UTC), self.store.set_override)
+        if q.get("type") == "ble_fixed" and answer == "yes":
+            # a fixed device (TV, sensor): hidden on the live map, never a move – can be shown again in the list
+            self.ble.set_settings({"address": (q.get("facts") or {}).get("address", ""), "hidden": True})
+        return q
 
     def correct(self, actual: str, culprit: str | None = None, person: str | None = None) -> dict:
         with self._lock:
@@ -2027,8 +2042,38 @@ class BifrostService:
                 with self._lock:
                     cands = list(self.scanners)
                 self._ble_rows = self.ble.positions(self._maps(), cands, self._states, self._person_of())
+                self._ble_moves(self._ble_rows, datetime.now(UTC))
             except Exception:  # noqa: BLE001 – Bluetooth is a bonus, never stop the loop
                 LOG.debug("Bluetooth positions failed", exc_info=True)
+
+    def _ble_moves(self, rows: list[dict], now: datetime) -> None:
+        """0.24: what a Bluetooth device moving inside means while everybody is away (see blemoves.py)."""
+        with self._lock:
+            away = bool(self.snap.decision) and self.snap.decision.state in ("away", "leaving")
+        motion = [t for t, _s in self.windows.motion]
+        mode = self.ble.settings.get("moves", "normal")
+        for ev in self.moves.update(rows, now, away, motion, mode):
+            r = ev["row"]
+            entry = {"kind": ev["kind"], "name": r.get("person") or r.get("label"), "from": ev["from"], "to": ev["to"], "ts": now.isoformat(timespec="seconds")}
+            self.ble_move_log = [entry, *self.ble_move_log][:20]
+            self.ble.move_log = self.ble_move_log
+            LOG.info("Bluetooth move while away: %s", entry)
+            if ev["kind"] == "known":
+                self._ble_home_until[entry["name"]] = now + timedelta(minutes=10)
+                household = any(p.name == r.get("person") and p.kind == "household" for p in self.brain.people.all())
+                if household and entry["name"] not in self.moves.pushed_away:
+                    self.moves.pushed_away.add(entry["name"])
+                    de = f"{entry['name']}: Handy oder Uhr bewegt sich im Haus ({ev['from']} → {ev['to']}), obwohl alle weg sind."
+                    en = f"{entry['name']}: a phone or watch moves inside ({ev['from']} → {ev['to']}) although everyone is away."
+                    self.send_notification(de if self.language == "de" else en)
+            elif ev["kind"] == "unknown":
+                de = f"Unbekanntes Bluetooth-Gerät bewegt sich im Haus ({ev['from']} → {ev['to']}), obwohl alle weg sind."
+                en = f"Unknown Bluetooth device moves inside ({ev['from']} → {ev['to']}) although everyone is away."
+                self.send_notification(de if self.language == "de" else en)
+        self.settings.ble_home = tuple(n for n, until in self._ble_home_until.items() if until > now)
+        # a device that stayed on one spot for 24 h: ask once whether it is fixed (recommend hiding it on the map)
+        for r in self.moves.still_devices(rows, now):
+            self.brain.inbox.ask("ble_fixed", r["address"], {"address": r["address"], "detail": r.get("label"), "count": 24}, now)
 
     def _ble_connected(self) -> None:
         self.ble.status.update(connected=True, supported=True, error=None, since=datetime.now(UTC).isoformat(timespec="seconds"))
