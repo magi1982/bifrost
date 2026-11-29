@@ -1029,6 +1029,34 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - asleep + quiet → window, nothing after: important, no alarm;
 - the same while awake: nothing.
 
+### Version 0.25.2 · Gateways: one entry per real receiver, with the HA name (29.11., maintainer) – waiting for "mach es"
+**Today (found in the code)**:
+- `housemap.scanner_candidates` takes every device by Shelly/ESPHome, also sub-devices (`via_device_id`, e.g. the 3 phases of a Pro 3EM) and devices without a MAC.
+- `service._placeable` adds every Bluetooth source that no candidate matches as an extra `ble:` entry. A receiver that only the MAC check misses shows twice.
+- `mac_match` allows Bluetooth MAC = MAC +0 … +3.
+- The gateway list in House → Bluetooth shows the name the receiver reports, not the HA device name.
+- "{n} gateways not placed yet" counts by entry ID: a gateway placed as `ble:…` still counts its `dev:…` twin as not placed.
+
+**Change**:
+- **Candidates**: only devices with their own `mac` or `bluetooth` connection and without `via_device_id`.
+- **Match receiver → HA device**:
+  1. a device ID in the scanner details, if HA gives one (the bridge sends it when the scanner object has one);
+  2. else the MAC: Bluetooth MAC = Wi-Fi MAC +2 (ESP32 Shellys), also +0 and +1.
+  - A matched receiver is never offered again as its own entry.
+- **Names**: always the HA device name (`name_by_user`, else `name`) and the HA area. The receiver's own name only when no HA device matches.
+- **Not placed yet**: a gateway placed under either ID (`dev:` or `ble:`) counts as placed and is not listed again.
+- Old maps keep working: a placed `ble:` gateway that now matches an HA device stays where it is.
+
+**Open question**:
+1. Does HA give the device ID of a scanner? If not, only the MAC rule is used (no harm).
+
+**Tests** (example addresses only):
+- Pro 3EM with 3 phases (`via_device_id`) → 1 gateway;
+- Shelly + its Bluetooth source (MAC +2) → 1 gateway with the HA name and area;
+- unknown receiver → its own entry with the reported name;
+- a gateway placed as `ble:` → not in "not placed yet";
+- MAC +3 → no longer a match.
+
 ### Version 0.26 · Entities through the Bifrost Bridge instead of MQTT (29.11., maintainer) – waiting for "mach es"
 **Why**:
 - Today Bifrost publishes its entities through MQTT Discovery (needs the Mosquitto broker) or, without a broker, through `/api/states`.
