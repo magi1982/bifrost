@@ -320,11 +320,11 @@ def classify(e: EntityInfo) -> Classification:  # noqa: C901 – a flat rule lis
     if KW_ROBOT.search(t) and d in {"sensor", "binary_sensor"} and KW_ROBOT_DETAIL.search(t):
         return c(None, None, 0.0, "Robot maintenance or statistics value", relevant=False)
     if d == "vacuum" or (KW_ROBOT.search(t) and d in {"switch", "binary_sensor", "sensor", "lawn_mower"}):
-        return c("vehicles", "Noise", 0.9, "Robot – moves when nobody is home, masks motion")
+        return c("noise", "Noise", 0.9, "Robot – never a person; Bifrost learns which motion sensors it triggers")
     if d == "lawn_mower":
-        return c("vehicles", "Noise", 0.9, "Robot mower – not a person")
+        return c("noise", "Noise", 0.9, "Robot mower – not a person")
     if KW_PET.search(t) and d in {"binary_sensor", "sensor", "event"}:
-        return c("vehicles", "Noise", 0.7, "Pet related – activity of an animal, not a person")
+        return c("noise", "Noise", 0.7, "Pet related – activity of an animal, not a person")
 
     # --- modes & helpers -----------------------------------------------------
     if d == "switch" and (e.integration or "").lower() in NETWORK_SWITCH_INTEGRATIONS:

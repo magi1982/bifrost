@@ -14,7 +14,9 @@ CATEGORIES: dict[str, dict[str, str]] = {
     "vehicles": {"name": "Vehicles & tags", "icon": "🚗", "desc": "Car beacon, tags, robots, pets"},
     "mode_home": {"name": "Operating mode: someone home", "icon": "🛋️", "desc": "Guest, sleep or night mode – “empty” is impossible while it is on"},
     "mode_away": {"name": "Operating mode: away", "icon": "🧳", "desc": "Holiday or away mode – a clue that nobody is home"},
-    "mode_learn": {"name": "Operating mode: Bifrost learns", "icon": "🎛️", "desc": "Party, cleaning, cinema, home office … – no fixed rule; Bifrost learns whether it speaks for home or away"},
+    "mode_learn": {"name": "Operating mode: other", "icon": "🎛️", "desc": "Party, cleaning, cinema, home office … – no fixed rule; Bifrost learns whether it speaks for home or away"},
+    "noise": {"name": "Noise sources", "icon": "🤖", "desc": "Robot vacuum, mower, pool robot – never a person; Bifrost learns which motion sensors they trigger"},
+    "proof": {"name": "Proofs", "icon": "✅", "desc": "Set by you: a state that a person sets and that proves away or home – never learned, certain in hindsight"},
     "calendar": {"name": "Time & calendar", "icon": "📅", "desc": "Calendars, alarm clocks, weather, zones"},
     "security": {"name": "Security", "icon": "🔒", "desc": "Alarm state, locks – confirms afterwards whether the house was empty"},
     "access": {"name": "Access", "icon": "🔑", "desc": "Keypads, NFC, fingerprint, “last user” – who unlocked"},
@@ -58,6 +60,8 @@ ROLE_BY_CATEGORY = {
     "mode_home": "Blocker",
     "mode_away": "Context",
     "mode_learn": "Context",
+    "noise": "Noise",
+    "proof": "Truth",
     "calendar": "Context",
 }
 
@@ -69,6 +73,8 @@ def derive_role(category: str | None, guess_category: str | None, guess_role: st
         return None
     if category in ROLE_BY_CATEGORY:
         return ROLE_BY_CATEGORY[category]
+    if category == "vehicles" and guess_category == "noise":
+        return "Noise"  # ≤ 0.23 robots lived under Vehicles & tags – they stay noise
     if category == "openings" and learned_door == "entrance":
         return "Trigger"
     if category == "openings" and learned_door == "inside_only":

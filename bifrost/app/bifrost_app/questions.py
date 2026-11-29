@@ -14,14 +14,15 @@ No hand-written special cases: texts are built from the facts; labels come from 
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 from datetime import datetime, timedelta
 
 KIND_Q, KIND_DEV, KIND_EXC, KIND_LABEL = "question", "deviation", "exception", "label"
 ANSWERS = ("yes", "no", "maybe", "dontknow")
 DEV_KINDS = ("expected_missing", "unexplained", "rare", "contradiction")
-Q_TYPES = ("suspicious_entry", "duplicate", "door_role", "disturbance", "sensor_problem", "deviation", "echo")
-SUGGESTION_TYPES = ("duplicate", "door_role", "disturbance", "sensor_problem")
+Q_TYPES = ("suspicious_entry", "duplicate", "door_role", "disturbance", "sensor_problem", "deviation", "echo", "ble_fixed")
+SUGGESTION_TYPES = ("duplicate", "door_role", "disturbance", "sensor_problem", "ble_fixed")
 DAILY_BUDGET = {"question": 3, "suggestion": 5}
 EXPIRE = timedelta(days=7)
 LABEL_RE = re.compile(r"^[\w .,'\-]{1,40}$", re.UNICODE)
@@ -38,6 +39,7 @@ def category(qtype: str) -> str:
 class Inbox:
     def __init__(self, store) -> None:  # noqa: ANN001
         self.store = store
+        self.on_new_deviation = None  # callable(deviation) – a push for strange moments (0.24)
 
     # --- questions & suggestions ---------------------------------------------
     def all(self) -> list[dict]:
@@ -116,8 +118,14 @@ class Inbox:
             raise ValueError("unknown deviation kind")
         oid = "dev_" + hashlib.sha1(f"{kind}|{key}|{now.isoformat()[:16]}".encode(), usedforsecurity=False).hexdigest()[:12]
         label = self.label_for(kind, key)
+        new = self.store.get_obj(KIND_DEV, oid) is None
         d = {"id": oid, "kind": kind, "key": key, "facts": facts, "ts": now.isoformat(), "status": "explained" if label else "open", "label": label, "question": question}
         self.store.put_obj(KIND_DEV, oid, d)
+        if new and not label and self.on_new_deviation:
+            try:
+                self.on_new_deviation(d)
+            except Exception:  # noqa: BLE001 – a push must never break recognition
+                logging.getLogger(__name__).exception("Push for a deviation failed")
         return d
 
     def deviations(self, limit: int = 100) -> list[dict]:

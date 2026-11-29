@@ -138,6 +138,8 @@ ACTIONS = {
     "/api/notify": lambda svc, b: svc.set_notify(b.get("target")),
     "/api/notify/test": lambda svc, b: svc.test_notification(),
     "/api/pets": lambda svc, b: svc.set_pets(b),
+    "/api/notify/deviations": lambda svc, b: svc.set_dev_push(b.get("on")),
+    "/api/proof": lambda svc, b: svc.set_proof(b),
     "/api/pets/mark": lambda svc, b: svc.mark_pet(),
 }
 

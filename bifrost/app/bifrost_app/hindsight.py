@@ -56,6 +56,7 @@ def label(  # noqa: C901
     exceptions: set[str] | None = None,
     owner_labels: list[dict] | None = None,
     confirmed: list[datetime] | None = None,
+    proofs: list[tuple] | None = None,
 ) -> dict:
     """Label the history. events: store rows (ts, entity_id, kind, state); meta: entity → {category, ...}."""
     sides = sides or {}
@@ -182,6 +183,12 @@ def label(  # noqa: C901
             end = next((x["_t"] for x in ev[i + 1 :] if x["entity_id"] == e["entity_id"]), None)
             if end:
                 segments = _override(segments, e["_t"], end, EMPTY, STRONG, "alarm_armed_away")
+    # proofs set up by the owner (0.24): certain while they are in their proving state (echoes were removed before)
+    last_t = ev[-1]["_t"] if ev else None
+    for start, end, _eid, means in proofs or []:
+        a, b = _t(start), _t(end) if end else last_t
+        if b and b > a:
+            segments = _override(segments, a, b, EMPTY if means == "away" else HOME, STRONG, "proof")
     # the owner said what was true
     for lab in owner_labels or []:
         if lab.get("person"):

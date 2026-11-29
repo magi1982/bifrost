@@ -718,7 +718,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 **Open questions**: which variant? Pinch-zoom/pan on the phone needed from the start? Keep "Cancel" or only undo + Done?
 **Tests**: every current tool reachable (no lost function), add device per kind and one by one, inspector shows name/area/state and turn/delete, wizard ticks, undo/redo across all actions, GUI check light/dark/390 px incl. sheets above the tool bar, no overlap of icons and labels.
 
-### Idea · A Bluetooth device moves inside while Bifrost says "all away" (28.11., simplified) – waiting for "mach es"
+### A Bluetooth device moves inside while Bifrost says "all away" (28.11., simplified) – built in 0.24.0 (not yet: a move as an automatic "That's wrong" for learning)
 **Three cases**:
 1. **The device lies still** (a forgotten phone, a TV, a sensor): it does not count. After 24 h at one spot Bifrost asks "fixed device?" and recommends hiding it on the live map (can be undone in the device list).
 2. **A known device moves** (household or named visitor): someone is home. It counts like a motion sensor:
@@ -747,7 +747,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - No motion sensor nearby gives info only.
 - The setting "off" turns everything off.
 
-### Version 0.20.1 · Zoom, full screen and nudging in the plan editor (28.11., taken from the closed PR #17) – waiting for "mach es"
+### Zoom, full screen and nudging in the plan editor (28.11., taken from the closed PR #17) – built in 0.24.0
 **Why**: PR #17 (another session, based on an old main) is closed; most of it is already in 0.19/0.20. Three parts are still missing in the new editor.
 **Scope**
 - **Zoom and pan**:
@@ -927,7 +927,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - the warning text in DE/EN;
 - a GUI check.
 
-### Idea · Robot mask and "who set the mode" (28.11.) – waiting for "mach es"
+### Robot mask and "who set the mode" (28.11.) – built in 0.24.0 (mask learned per noise source; automated changes marked "auto"; wall-button linking not built)
 **Robot (vacuum, mower)**:
 - *Today*:
   - the robot entity itself is ignored (role Noise);
@@ -952,7 +952,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - a mode set by an automation is not learned, set from the app it is;
 - "away" pressed by a person starts an empty stretch in hindsight.
 
-### Idea · Special categories "Noise sources" and "Proofs", coloured apart (28.11., maintainer) – waiting for "mach es"
+### Special categories "Noise sources" and "Proofs", coloured apart (28.11., maintainer) – built in 0.24.0
 **Noise sources** (new category, e.g. robot vacuum, mower, pool robot):
 - Never activity.
 - While a noise source is on, Bifrost learns which motion sensors it triggers (co-occurrence) and does not react to them then – the **robot mask** from above, learned instead of fixed.
@@ -987,7 +987,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - a proof never gets an evidence weight;
 - colours in light/dark.
 
-### Idea · Push for strange patterns (28.11.) – decided: a setting with a description, **on by default**; not yet planned
+### Push for strange patterns (28.11.) – built in 0.24.0 (on by default, at most 5 a day, rare/missing not at night)
 - When something does not fit the learned everyday life (a deviation: unexplained entry, expected step missing, rare event, contradiction), a **push** goes through the chosen notify service. The texts come from the facts, like the questions ("Door opened at 03:12 – nobody expected, nobody home").
 - **Only when it matters**:
   - a level per kind (info / important / alarm);
@@ -1028,3 +1028,76 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - asleep + quiet → window → motion: alarm and entity on;
 - asleep + quiet → window, nothing after: important, no alarm;
 - the same while awake: nothing.
+
+### Version 0.25 · Bluetooth through a HACS integration "Bifrost Bridge" (29.11., maintainer) – waiting for "mach es"
+**Why**:
+- `bluetooth/subscribe_advertisements` forwards an advert only when its content changed, and per device only from the best receiver. Unchanged adverts only update HA's internal history.
+- Bifrost also ignores `remove` and the advert `time`. So only the strongest gateway delivers fresh values, the others fade after ~40 s, and triangulation degrades to "nearest gateway".
+- The per-receiver values exist only inside HA (per scanner: device, RSSI, time). An app cannot reach them through the API; an integration can, as Bermuda does.
+
+**Decided by the maintainer**:
+- The integration `bifrost_bridge` lives in the **same repo**: `hacs.json` at the root plus `custom_components/bifrost_bridge/`; `repository.yaml` and `bifrost/` stay as they are.
+- **Required for Bluetooth** – without it the app says so clearly, no half data.
+- No write access to the HA config, no install button, no Shelly scripts.
+- Target: ~1–2 s to the map in "fast".
+
+**Bridge**:
+- `manifest.json`: `dependencies: ["bluetooth"]`, `iot_class: local_push`, `config_flow: true`, version = app version.
+  - Single instance, no entities, read only.
+- **Data source**:
+  - `bluetooth.async_current_scanners(hass)` (public API); per scanner `discovered_devices_and_advertisement_data` and `discovered_device_timestamps`, as Bermuda does. All of it is wrapped in one module, `source.py`.
+  - If HA changes something, the bridge reports it via `info` (`error: "ha_api_changed"`) and does not crash.
+- **Times**: HA keeps per-scanner timestamps on `time.monotonic()`. The bridge converts them to wall time (UTC) as `wall_now − (mono_now − ts)`, so the app can use the real advert age.
+- **Every 0.5 s** (0.25 s as an option) it reads and sends **only changes**:
+  - new device per scanner;
+  - RSSI or time changed;
+  - gone.
+  - Name, manufacturer/service data and UUIDs only when they change (smaller messages).
+  - A full snapshot on subscribe.
+- **WebSocket** (`require_admin`):
+  - `bifrost_bridge/info` → version, HA version, scanners, error;
+  - `bifrost_bridge/subscribe` → snapshot, then changes `{scanners:[{source,name,last}], add:[{source,address,rssi,time,name?,mfr?,svc?,uuids?}], remove:[{source,address}]}`.
+- **Limits**:
+  - ≤ 2000 devices per scanner and ≤ 64 KB per message (split otherwise);
+  - clean unload (stop the timer, close subscriptions);
+  - nothing leaves HA.
+- **Pure logic** (the diff, time conversion, limits, serialisation) lives in `diff.py`, testable without HA.
+- `hacs.json` (`name`, `homeassistant` minimum, `render_readme`); README section. The workflow runs `hassfest` and the HACS validation (with `ignore: brands` until the brand is registered).
+
+**App**:
+- `bifrost_bridge/info` is checked at start and every 5 min, plus by "Check again". Status: not installed / wrong version / error / connected.
+- **Without the bridge**:
+  - House → Bluetooth shows a clear card "Bluetooth needs the Bifrost Bridge", with one sentence why and the steps: HACS → Custom repositories (repo URL, type Integration) → install *Bifrost Bridge* → restart HA → *Add integration*.
+  - A "Check again" button.
+  - A short hint in Setup and Overview while Bluetooth is on.
+  - Bluetooth locating, calibration and Bluetooth signals for the decision stay **off**. Calibration points and placements already saved stay stored.
+- **Wrong version**: "Update the bridge in HACS and restart HA", with both versions.
+- **With the bridge**:
+  - the stream comes from `bifrost_bridge/subscribe`;
+  - RSSI per gateway with the bridge's `time` (not our clock);
+  - a device is present until the bridge says "gone" or it was not heard for longer;
+  - gateway count from the scanner list, so "present" and "gateways hearing" match HA;
+  - "fast" tuned to ~1–2 s, "calm"/"normal" stay smoother.
+- All texts via `t()`/`i18n.py`, DE and EN, HA look, light/dark, 390 px.
+
+**Open questions**:
+1. Can the add-on's Supervisor token call a `require_admin` command? To be checked on the real install with `bifrost_bridge/info`. If not, the bridge allows the Supervisor user explicitly (still never a normal user).
+2. ~~Poll interval~~ – decided (29.11.): 0.5 s by default, 0.25 s as an option.
+3. GitHub releases with tags for HACS – from now on with every version? Otherwise HACS shows commit hashes.
+
+**Tests**:
+- **Bridge**:
+  - diff (new/changed/gone), snapshot;
+  - monotonic → wall time;
+  - limits and splitting;
+  - serialisation;
+  - the admin requirement;
+  - `source.py` against a fake scanner.
+- **App**:
+  - statuses not installed / wrong version / error / connected; the card and "Check again";
+  - locating uses all gateways;
+  - a device stays until "gone";
+  - `time` instead of our clock;
+  - the gateway count;
+  - no Bluetooth without the bridge.
+- GUI check light/dark/390 px including the card.

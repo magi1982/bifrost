@@ -19,7 +19,7 @@ WINDOW = timedelta(minutes=5)
 ECHO_MIN = 3
 ECHO_SHARE = 0.7
 KEEP = 2000
-WATCHED = ("mode_home", "mode_away", "mode_learn", "security")
+WATCHED = ("mode_home", "mode_away", "mode_learn", "security", "proof")
 CONFIRMED = "binary_sensor.bifrost_empty_confirmed"
 PERSON_BEFORE = timedelta(minutes=2)
 
@@ -66,7 +66,7 @@ def detect(events: list[dict], own: list[list], meta: dict[str, dict], ok: set[s
     out: dict[str, dict] = {}
     for e in events:
         eid = e["entity_id"]
-        if (meta.get(eid) or {}).get("category") not in WATCHED or e.get("kind") not in ("on", "off", "change"):
+        if (meta.get(eid) or {}).get("category") not in WATCHED or e.get("kind") not in ("on", "off", "change", "auto"):
             continue
         t = _t(e["ts"])
         r = out.setdefault(eid, {"changes": 0, "echo": 0})

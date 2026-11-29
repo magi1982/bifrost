@@ -288,6 +288,12 @@ class Tracker:
                     continue
                 s = self.sources.setdefault(src, {"name": src, "last": now, "count": 0})
                 s["last"], s["count"] = now, s["count"] + 1  # the gateway is alive, whatever it heard
+                # adverts per minute (0.24 gateway diagnostics), measured over windows of at least a minute
+                if now - s.get("win", 0) >= 60:
+                    if s.get("win"):
+                        s["rate"] = round(s.get("wn", 0) * 60 / (now - s["win"]), 1)
+                    s["win"], s["wn"] = now, 0
+                s["wn"] = s.get("wn", 0) + 1
                 d = self.devices.get(addr)
                 if d is None:
                     if len(self.devices) >= MAX_DEVICES:

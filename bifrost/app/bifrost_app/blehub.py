@@ -16,6 +16,8 @@ LOG = logging.getLogger(__name__)
 MAX_MOVES = 10
 HOUSE_KINDS = ("tv", "sensor", "pc", "audio", "device")
 
+SILENT_S = 600  # a gateway quiet for 10 minutes is reported as silent
+
 
 def _slug(name: str) -> str:
     import unicodedata
@@ -127,6 +129,10 @@ class BleHub:
             if body["calm"] not in bt.CALM:
                 raise ValueError("calm: calm, normal or fast")
             self.settings["calm"] = body["calm"]
+        if "moves" in body:
+            if body["moves"] not in ("off", "info", "normal"):
+                raise ValueError("moves: off, info or normal")
+            self.settings["moves"] = body["moves"]
         if "address" in body:
             addr = str(body.get("address") or "").upper()
             if not bt.ADDR.match(addr) or not isinstance(body.get("hidden"), bool):
@@ -399,11 +405,26 @@ class BleHub:
         hide_house = bool(self.settings.get("hide_house"))
         rows = [{**r, "hidden": r["address"] in self.hidden or (r["house"] and hide_house)} for r in rows]  # switches apply at once
         off = self.offsets(scanners)
-        srcs = [{"source": s, "name": v.get("name", s), "recent": now - v.get("last", 0) < 120, "placed": s in scanners, "offset": off.get(s)} for s, v in sorted(self.tracker.sources.items())]
+        srcs = [
+            {
+                "source": s,
+                "name": v.get("name", s),
+                "recent": now - v.get("last", 0) < 120,
+                "placed": s in scanners,
+                "offset": off.get(s),
+                "ago": round(now - v["last"]) if v.get("last") else None,  # seconds since it last heard anything
+                "rate": v.get("rate"),
+            }
+            for s, v in sorted(self.tracker.sources.items())
+        ]
+        # gateways that were heard and went silent for 10 min – usually a Shelly whose scanner stopped (HA restart, update)
+        silent = [x for x in srcs if x["ago"] is not None and x["ago"] > SILENT_S]
         return {
             "status": self.status,
             "settings": self.settings,
             "scanners": srcs,
+            "silent": [{"name": x["name"], "minutes": round(x["ago"] / 60)} for x in silent],
+            "moves": list(getattr(self, "move_log", []))[:10],
             "devices": rows,
             "missing": self.missing(candidates or []),
             "counts": {

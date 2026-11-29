@@ -13,11 +13,13 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from . import __version__, calwords, guard, i18n
+from . import blemoves as _blemoves
 from . import everyday as _everyday
 from . import house as _house
 from . import housemap as _housemap
 from . import mapversions as _mv
 from . import people as _people
+from . import special as _special
 from . import windowwatch as _ww
 from .balance import signal as _signal
 from .blehub import BleHub, mac_match
@@ -83,8 +85,13 @@ class Snapshot:
     decision: Decision | None = None
     decided_at: datetime | None = None
     error: str | None = None
+    error_since: datetime | None = None  # 0.24: Home Assistant not reachable since (e.g. while it restarts)
 
 
+RECENT_CATEGORIES = ("motion", "openings", "manual", "media", "devices", "energy", "climate", "mode_home", "mode_away", "mode_learn", "access", "noise", "proof", "vehicles")
+DEV_PUSH_KINDS = ("unexplained", "contradiction", "rare", "expected_missing")
+DEV_PUSH_MAX = 5  # pushes for strange moments per day
+RETRY_S = 10  # seconds between tries while Home Assistant does not answer
 CATALOG_KINDS = ("motion", "openings", "access", "phones", "bluetooth", "light", "media", "air_water", "power", "calendars", "modes", "alarm", "cameras", "robots_cars")
 _CAR_WORDS = ("car", "auto", "tesla", "vehicle", "fahrzeug")
 
@@ -152,6 +159,9 @@ class BifrostService:
         )
         self._load_pets()
         self.windows = _ww.WindowWatch()
+        self.moves = _blemoves.MoveWatch()
+        self.ble_move_log: list[dict] = []
+        self._ble_home_until: dict[str, datetime] = {}
         self._polled: dict[str, str] = {}  # last polled state per signal – events while the live stream is down
         self._last_learn: datetime | None = None
         self.language = self._initial_language()
@@ -181,6 +191,7 @@ class BifrostService:
         self.stream = {"connected": False, "events": 0, "since": None, "error": None}
         self._stream_lock = threading.Lock()
         self.brain = Brain(store, options)
+        self.brain.inbox.on_new_deviation = self._dev_push  # 0.24: push for strange moments
         self.extra: dict = {}
 
     # --- scanning --------------------------------------------------------------
@@ -331,7 +342,46 @@ class BifrostService:
             targets = self.client.notify_services()
         except Exception:  # noqa: BLE001 – no notify services is fine
             targets = []
-        return {"targets": targets, "current": self.store.get_value("notify_target") or ""}
+        return {"targets": targets, "current": self.store.get_value("notify_target") or "", "deviations": self.store.get_value("dev_push") != "off", "dev_max": DEV_PUSH_MAX}
+
+    def set_dev_push(self, on: object) -> dict:
+        """Push for strange moments (deviations) – a setting, on by default."""
+        if not isinstance(on, bool):
+            raise ValueError("on: true/false")
+        self.store.set_value("dev_push", "on" if on else "off")
+        return {"deviations": on}
+
+    def _dev_push(self, d: dict) -> None:
+        """A new deviation that nobody explained yet: a short push. Important kinds always, the others not at night;
+        at most DEV_PUSH_MAX a day. Never for what Bifrost itself caused (echo) – those are not deviations."""
+        if self.store.get_value("dev_push") == "off" or d.get("kind") not in DEV_PUSH_KINDS:
+            return
+        now = datetime.now(UTC)
+        local = now.astimezone()
+        if d["kind"] in ("rare", "expected_missing") and (local.hour >= 22 or local.hour < 7):
+            return  # not important enough to wake anybody
+        day = local.date().isoformat()
+        cnt = self.store.get_obj("dev_push", day) or {"n": 0}
+        if cnt["n"] >= DEV_PUSH_MAX:
+            return
+        f = d.get("facts") or {}
+        names = self._names()
+        what = names.get(f.get("sensor") or f.get("door") or f.get("routine") or "", f.get("sensor") or f.get("door") or "")
+        at = local.strftime("%H:%M")
+        de = {
+            "unexplained": f"Ungewöhnlich: {what} um {at} – das passt zu keinem bekannten Muster.",
+            "contradiction": f"Widerspruch: Bewegung bei {what} um {at}, obwohl alle weg sind und niemand hereinkam.",
+            "rare": f"Selten: {what} um {at} – zu dieser Zeit sonst fast nie.",
+            "expected_missing": f"Heute fehlt etwas, das sonst um diese Zeit passiert ({what}).",
+        }
+        en = {
+            "unexplained": f"Unusual: {what} at {at} – it fits no known pattern.",
+            "contradiction": f"Contradiction: motion at {what} at {at} although everyone is away and nobody came in.",
+            "rare": f"Rare: {what} at {at} – hardly ever at this time.",
+            "expected_missing": f"Something that usually happens at this time is missing today ({what}).",
+        }
+        if self.send_notification((de if self.language == "de" else en)[d["kind"]]):
+            self.store.put_obj("dev_push", day, {"n": cnt["n"] + 1})
 
     def set_notify(self, target: object) -> dict:
         if target in ("", None):
@@ -407,6 +457,7 @@ class BifrostService:
             signals.append(Signal(e.info.entity_id, e.info.name or e.info.entity_id, e.category, e.role, st["state"][:255], parse_time(st.get("last_changed"), now)))
         unreliable = self.brain.unreliable() if self.settings.use_learning else set()
         automated = self.live.automated(timedelta(hours=24), now)
+        self._special_now(states, now)
         d = decide(signals, self.settings, now, unreliable, automated)
         try:
             self._add_context(d, states, now)
@@ -424,7 +475,7 @@ class BifrostService:
             self._record_polled(signals, now)
         with self._lock:
             changed = not self.snap.decision or self.snap.decision.state != d.state
-            self.snap.decision, self.snap.decided_at, self.snap.error = d, now, None
+            self.snap.decision, self.snap.decided_at, self.snap.error, self.snap.error_since = d, now, None, None
         if changed or now.minute % 15 == 0:
             self.store.add_decision(now, d.state, d.confidence, d.reasons)
         if self.options.get("publish_entities", True):
@@ -568,8 +619,15 @@ class BifrostService:
             sus = ex.get("suspicion")
             self.out.set_state(
                 "binary_sensor.bifrost_suspicious_entry",
-                "on" if sus and int(self.options.get("suspicious_entry_level", 2)) >= 2 else "off",
-                {**common, "friendly_name": "Bifrost suspicious entry", "device_class": "safety", "icon": "mdi:shield-alert", "door": (sus or {}).get("door")},
+                "on" if (sus and int(self.options.get("suspicious_entry_level", 2)) >= 2) or self.moves.suspicion else "off",
+                {
+                    **common,
+                    "friendly_name": "Bifrost suspicious entry",
+                    "device_class": "safety",
+                    "icon": "mdi:shield-alert",
+                    "door": (sus or {}).get("door"),
+                    **({"source": "bluetooth", "device": self.moves.suspicion.get("name"), "room": self.moves.suspicion.get("room")} if self.moves.suspicion and not sus else {}),
+                },
             )
             q = ex.get("questions") or {}
             self.out.set_state(
@@ -773,6 +831,50 @@ class BifrostService:
             self.store.put_obj("pets", "marks", marks)
         return {**res, "sensors": sensors}
 
+    # --- noise sources and proofs (0.24) ---------------------------------------------------------------
+    def _special_now(self, states: dict[str, dict], now: datetime) -> None:
+        """Which noise sources run right now (and the sensors they trigger), and which proof is in its proving state."""
+        with self._lock:
+            ents = {k: e for k, e in self.snap.entities.items() if e.status == STATUS_INCLUDED}
+        running = [k for k, e in ents.items() if e.category == "noise" and _special.is_active((states.get(k) or {}).get("state"))]
+        mask: set[str] = set()
+        for k in running:
+            mask |= set(self.brain.noise_mask.get(k, []))
+        self.settings.noise_active = bool(running)
+        self.settings.noise_mask = frozenset(mask)
+        self.settings.proof = None
+        for p in self.store.list_objs("proof"):
+            e = ents.get(p.get("entity_id", ""))
+            st = states.get(p.get("entity_id", "")) or {}
+            if e is None or e.category != "proof" or p["entity_id"] in self.brain.echo_ids or str(st.get("state")) != p.get("state"):
+                continue
+            self.settings.proof = {"name": e.info.name or p["entity_id"], "means": p["means"], "since": parse_time(st.get("last_changed"), now)}
+            if p["means"] == "away":
+                break  # an "away" proof is the one that matters for the decision
+
+    def set_proof(self, body: object) -> dict:
+        """{entity_id, state, means} – the owner says which state of this signal proves away or home (state None: remove)."""
+        with self._lock:
+            known = {k for k, e in self.snap.entities.items() if e.category == "proof"}
+        eid, state, means = _special.validate_proof(body, known)
+        if state is None:
+            self.store.del_obj("proof", eid)
+            return {"entity_id": eid, "state": None}
+        self.store.put_obj("proof", eid, {"entity_id": eid, "state": state, "means": means})
+        return {"entity_id": eid, "state": state, "means": means}
+
+    def proof_options(self, eid: str) -> list[str]:
+        st = (getattr(self, "_states", {}) or {}).get(eid) or {}
+        opts = (st.get("attributes") or {}).get("options")
+        if isinstance(opts, list) and opts:
+            return [str(o)[:64] for o in opts[:30]]
+        dom = eid.split(".", 1)[0]
+        if dom == "lock":
+            return ["locked", "unlocked"]
+        if dom == "alarm_control_panel":
+            return ["armed_away", "armed_home", "armed_night", "disarmed"]
+        return ["on", "off"]
+
     # --- window while everybody sleeps (0.23) ------------------------------------------------------
     def _window_edge(self, entity_id: str, cat: str | None, ent, ts: datetime) -> None:  # noqa: ANN001
         model = self.brain.detector.model or {}
@@ -851,8 +953,9 @@ class BifrostService:
     # --- views for the web UI ------------------------------------------------------
     def status_view(self) -> dict:
         with self._lock:
-            d, at, err = self.snap.decision, self.snap.decided_at, self.snap.error
+            d, at, err, err_since = self.snap.decision, self.snap.decided_at, self.snap.error, self.snap.error_since
         return {
+            "error_since": err_since.isoformat() if err_since else None,
             "version": __version__,
             "language": self.language,
             "shadow_mode": bool(self.options.get("shadow_mode", True)),
@@ -916,8 +1019,17 @@ class BifrostService:
             floors = dict(self.floors)
             vals = self.brain.value or {}
             echo_ids = set(self.brain.echo_ids)
+            proofs = {p["entity_id"]: p for p in self.store.list_objs("proof")}
+            masks = self.brain.noise_mask
             ents = [
-                {**e.to_dict(), "floor": (floors.get(e.info.area) or {}).get("floor") if e.info.area else None, "value": vals.get(e.info.entity_id), "echo": e.info.entity_id in echo_ids}
+                {
+                    **e.to_dict(),
+                    "floor": (floors.get(e.info.area) or {}).get("floor") if e.info.area else None,
+                    "value": vals.get(e.info.entity_id),
+                    "echo": e.info.entity_id in echo_ids,
+                    **({"proof": proofs.get(e.info.entity_id), "proof_options": self.proof_options(e.info.entity_id)} if e.category == "proof" else {}),
+                    **({"noise_mask": masks.get(e.info.entity_id, [])} if e.category == "noise" else {}),
+                }
                 for e in self.snap.entities.values()
             ]
             at = self.snap.scanned_at
@@ -1716,7 +1828,11 @@ class BifrostService:
         }
 
     def answer(self, qid: str, answer: str, label: str | None) -> dict:
-        return self.brain.answer(qid, answer, label, datetime.now(UTC), self.store.set_override)
+        q = self.brain.answer(qid, answer, label, datetime.now(UTC), self.store.set_override)
+        if q.get("type") == "ble_fixed" and answer == "yes":
+            # a fixed device (TV, sensor): hidden on the live map, never a move – can be shown again in the list
+            self.ble.set_settings({"address": (q.get("facts") or {}).get("address", ""), "hidden": True})
+        return q
 
     def correct(self, actual: str, culprit: str | None = None, person: str | None = None) -> dict:
         with self._lock:
@@ -1742,7 +1858,7 @@ class BifrostService:
         for e in self.store.events_since(now - timedelta(minutes=30), limit=500):
             eid = e["entity_id"]
             ent = inc.get(eid)
-            if ent is None or eid in seen or ent.category not in ("motion", "openings", "manual", "media", "devices", "energy", "climate", "mode_home", "mode_away", "mode_learn", "access"):
+            if ent is None or eid in seen or ent.category not in RECENT_CATEGORIES:
                 continue
             seen[eid] = {"entity_id": eid, "name": names.get(eid, eid), "category": ent.category, "ts": e["ts"], "state": e["state"]}
         return {"items": list(seen.values())[:12], "said": self.snap.decision.state if self.snap.decision else None}
@@ -1832,7 +1948,9 @@ class BifrostService:
         if event:
             edges = [*edges, Edge(ts, entity_id, "event", event)]
         for e in edges:
-            kind = "auto" if how in (AUTOMATION, SCHEDULED) and e.kind in ("on", "off") else e.kind
+            # 0.24 "who set it": a change made by an automation or a timer is marked – a mode set that way is never
+            # learned from (evidence, patterns); only a person's change counts
+            kind = "auto" if how in (AUTOMATION, SCHEDULED) and e.kind in ("on", "off", "change") else e.kind
             self.store.add_event(e.ts, entity_id, ent.info.name or entity_id, cat, ent.role or "", e.state, kind=kind)
             if not self.store.get_value("first_edge"):
                 self.store.set_value("first_edge", e.ts.isoformat())
@@ -1924,8 +2042,38 @@ class BifrostService:
                 with self._lock:
                     cands = list(self.scanners)
                 self._ble_rows = self.ble.positions(self._maps(), cands, self._states, self._person_of())
+                self._ble_moves(self._ble_rows, datetime.now(UTC))
             except Exception:  # noqa: BLE001 – Bluetooth is a bonus, never stop the loop
                 LOG.debug("Bluetooth positions failed", exc_info=True)
+
+    def _ble_moves(self, rows: list[dict], now: datetime) -> None:
+        """0.24: what a Bluetooth device moving inside means while everybody is away (see blemoves.py)."""
+        with self._lock:
+            away = bool(self.snap.decision) and self.snap.decision.state in ("away", "leaving")
+        motion = [t for t, _s in self.windows.motion]
+        mode = self.ble.settings.get("moves", "normal")
+        for ev in self.moves.update(rows, now, away, motion, mode):
+            r = ev["row"]
+            entry = {"kind": ev["kind"], "name": r.get("person") or r.get("label"), "from": ev["from"], "to": ev["to"], "ts": now.isoformat(timespec="seconds")}
+            self.ble_move_log = [entry, *self.ble_move_log][:20]
+            self.ble.move_log = self.ble_move_log
+            LOG.info("Bluetooth move while away: %s", entry)
+            if ev["kind"] == "known":
+                self._ble_home_until[entry["name"]] = now + timedelta(minutes=10)
+                household = any(p.name == r.get("person") and p.kind == "household" for p in self.brain.people.all())
+                if household and entry["name"] not in self.moves.pushed_away:
+                    self.moves.pushed_away.add(entry["name"])
+                    de = f"{entry['name']}: Handy oder Uhr bewegt sich im Haus ({ev['from']} → {ev['to']}), obwohl alle weg sind."
+                    en = f"{entry['name']}: a phone or watch moves inside ({ev['from']} → {ev['to']}) although everyone is away."
+                    self.send_notification(de if self.language == "de" else en)
+            elif ev["kind"] == "unknown":
+                de = f"Unbekanntes Bluetooth-Gerät bewegt sich im Haus ({ev['from']} → {ev['to']}), obwohl alle weg sind."
+                en = f"Unknown Bluetooth device moves inside ({ev['from']} → {ev['to']}) although everyone is away."
+                self.send_notification(de if self.language == "de" else en)
+        self.settings.ble_home = tuple(n for n, until in self._ble_home_until.items() if until > now)
+        # a device that stayed on one spot for 24 h: ask once whether it is fixed (recommend hiding it on the map)
+        for r in self.moves.still_devices(rows, now):
+            self.brain.inbox.ask("ble_fixed", r["address"], {"address": r["address"], "detail": r.get("label"), "count": 24}, now)
 
     def _ble_connected(self) -> None:
         self.ble.status.update(connected=True, supported=True, error=None, since=datetime.now(UTC).isoformat(timespec="seconds"))
@@ -2062,11 +2210,13 @@ class BifrostService:
                 LOG.error("Home Assistant not reachable: %s", err)
                 with self._lock:
                     self.snap.error = str(err)
+                    self.snap.error_since = self.snap.error_since or datetime.now(UTC)
                 self.out.fail_safe("Home Assistant not reachable")
             except Exception:  # noqa: BLE001 – keep the loop alive, log the details
                 LOG.exception("Unexpected error in main loop")
                 self.out.fail_safe("error in the evaluation")
-            self._scan_requested.wait(timeout=interval)
+            # while Home Assistant does not answer (it restarts, its integrations still load) try again every 10 s
+            self._scan_requested.wait(timeout=RETRY_S if self.snap.error else interval)
 
     def stop(self) -> None:
         self._stop.set()

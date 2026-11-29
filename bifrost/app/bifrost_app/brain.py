@@ -18,7 +18,7 @@ from collections import deque
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from . import balance, baseline, blocks, calwords, corrections, echo, evidence, guard, hindsight, house, timing, value
+from . import balance, baseline, blocks, calwords, corrections, echo, evidence, guard, hindsight, house, special, timing, value
 from . import routines as rt
 from .engine import ASLEEP, AWAY, HOME, LEAVING, UNKNOWN, Decision, parse_time
 from .floorplan import validate_floorplan
@@ -53,6 +53,7 @@ class Brain:
         self.inbox = Inbox(store)
         self.echo: dict[str, dict] = {}  # echo guard: signals that follow Bifrost's own entities
         self.echo_ids: set[str] = set()
+        self.noise_mask: dict[str, list[str]] = store.get_obj("model", "noise_mask") or {}  # robot → sensors it triggers
         self.detector = blocks.Detector()
         self.gs = guard.GuardState.from_dict(store.get_obj("guard", "state"))
         self.started_at = datetime.now(UTC)
@@ -415,10 +416,17 @@ class Brain:
         for eid in sorted(self.echo_ids):
             self.inbox.ask("echo", eid, {"entity_id": eid, "count": self.echo[eid]["echo"], "share": self.echo[eid]["share"]}, now, priority=3, safety=True)
         events = [e for e in events if e["entity_id"] not in self.echo_ids]
+        # 0.24 noise sources: learn which motion sensors a running robot triggers, and leave those motions out
+        self.noise_mask = special.learn_mask(events, self.meta, now)
+        self.store.put_obj("model", "noise_mask", self.noise_mask)
+        robot = special.masked_times(events, self.meta, self.noise_mask, now)
+        if robot:
+            events = [e for e in events if (e["entity_id"], str(e["ts"])) not in robot]
+        proofs = special.proof_events(events, {p["entity_id"]: p for p in self.store.list_objs("proof")})
         # 0.8: the truth comes from hindsight facts and the owner – never from the live decision
         prev_sides = (self.detector.model or {}).get("sides", {})
         exceptions = {x["sensor"] for x in self.inbox.exceptions()}
-        hind = hindsight.label(events, self.meta, prev_sides, exceptions, self.corrections_effective(now)["labels"], echo.confirmed_on(own))
+        hind = hindsight.label(events, self.meta, prev_sides, exceptions, self.corrections_effective(now)["labels"], echo.confirmed_on(own), proofs)
         pseudo = hindsight.to_decisions(hind)
         model = blocks.learn(events, self.meta, pseudo)
         days = max(0.0, (now - _p(events[0]["ts"])).total_seconds() / 86400) if events else 0.0
