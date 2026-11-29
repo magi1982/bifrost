@@ -1029,6 +1029,19 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - asleep + quiet → window, nothing after: important, no alarm;
 - the same while awake: nothing.
 
+### Version 0.25.3 · Gateways at the same place count as one place (29.11., maintainer) – built in 0.25.3
+**Why**: two Shellys in the same box took 2 of the 3 places of the centre calculation. A third direction was lost, the dot moved towards that box, and the shown accuracy was too good.
+
+**Change**:
+- Placed gateways on the same floor at most 0.5 m apart form a group.
+- Locating: a group counts as one place. Its value is the mean of its members' values (after the gateway offset). If one member hears nothing, the other one counts alone.
+- The centre calculation takes the 3 strongest *places*; the accuracy depends on the number of places.
+- The fingerprint (calibration points) also counts each place once: both the live values and the stored points are merged the same way.
+- UI: the gateway list says "same place as …"; on the map a gateway in a group shows "2×".
+- Old calibration points stay valid; positions can move a little.
+
+**Tests**: grouping (≤ 0.5 m, same floor only); mean value; one member silent; centre with 2 + 1 + 1 gateways uses 3 places; fingerprint merges both sides; the list shows the partner.
+
 ### Version 0.25.2 · Gateways: one entry per real receiver, with the HA name (29.11., maintainer) – built in 0.25.2 (MAC rank +2, +0, +1; renames rescan)
 **Today (found in the code)**:
 - `housemap.scanner_candidates` takes every device by Shelly/ESPHome, also sub-devices (`via_device_id`, e.g. the 3 phases of a Pro 3EM) and devices without a MAC.

@@ -39,6 +39,7 @@ Keypad, NFC, fingerprint or smart lock: give the entity that reports who unlocke
 ### Bluetooth with Shelly (optional)
 Bluetooth needs the **Bifrost Bridge** since 0.25 (see below).
 Since 0.25.2 every receiver shows once, with its HA device name and area. Bifrost matches a receiver to its HA device by the MAC (Bluetooth MAC = Wi-Fi MAC +2, +0 or +1). A rename in HA reaches Bifrost within about 10 s.
+Two gateways at most 0.5 m apart (e.g. two Shellys in one box) count as one place for locating (0.25.3). The map shows "2×".
 Shellys with Bluetooth hear phones, but they do not create entities for them – in Home Assistant they are **Bluetooth proxies**. Home Assistant turns what they hear into entities, and Bifrost reads those:
 1. In the Shelly integration switch on the **Bluetooth scanner** of each Shelly (passive is enough) and assign every Shelly to an **area**.
 2. **iPhone:** add the Home Assistant integration **Private BLE Device** and enter the iPhone's IRK (Identity Resolving Key). It creates a tracker with `source_type: bluetooth_le`. The key stays in Home Assistant – Bifrost no longer stores keys.
@@ -174,6 +175,7 @@ Code-Tastatur, NFC, Fingerabdruck oder smartes Schloss: Gib der Entität, die me
 ### Bluetooth mit Shelly (optional)
 Bluetooth braucht seit 0.25 die **Bifrost Bridge** (siehe unten).
 Seit 0.25.2 erscheint jeder Empfänger einmal, mit seinem HA-Gerätenamen und Bereich. Bifrost ordnet einen Empfänger über die MAC seinem HA-Gerät zu (Bluetooth-MAC = WLAN-MAC +2, +0 oder +1). Eine Umbenennung in HA kommt nach etwa 10 s in Bifrost an.
+Zwei Gateways höchstens 0,5 m auseinander (z. B. zwei Shellys in einer Dose) zählen für die Ortung als ein Ort (0.25.3). Die Karte zeigt „2×“.
 Shellys mit Bluetooth hören Handys, legen dafür aber keine Entitäten an – in Home Assistant sind sie **Bluetooth-Proxys**. Home Assistant macht aus dem Gehörten Entitäten, und die liest Bifrost:
 1. In der Shelly-Integration bei jedem Shelly den **Bluetooth-Scanner** einschalten (passiv reicht) und jeden Shelly einem **Bereich** zuordnen.
 2. **iPhone:** in Home Assistant die Integration **Private BLE Device** hinzufügen und den IRK (Identity Resolving Key) des iPhones eintragen. Sie legt einen Tracker mit `source_type: bluetooth_le` an. Der Schlüssel bleibt in Home Assistant – Bifrost speichert keine Schlüssel mehr.

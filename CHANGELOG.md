@@ -2,6 +2,16 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.25.3] – 2026-11-29
+
+### Changed
+- **Gateways at the same place count as one place**: placed gateways on one floor at most 0.5 m apart form a group.
+  - Locating uses the mean of the group's values. If one member hears nothing, the other one counts alone.
+  - The centre calculation takes the 3 strongest places, not 2 gateways of one box. The shown accuracy depends on the number of places.
+  - The fingerprint merges the live values and the calibration points the same way.
+  - The gateway list says "same place as …"; the map shows "2×" at such a gateway.
+  - Old calibration points stay valid. Positions near a group can move a little.
+
 ## [0.25.2] – 2026-11-29
 
 ### Changed
