@@ -996,3 +996,35 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
   - a "That's fine" in the push teaches Bifrost (the same as answering a deviation).
 - **Never** a push for things that follow Bifrost itself (echo), robots (noise sources) or proofs set by a person.
 - Link to the existing pieces: `questions.py` deviations, `notify_target`, the guard's suspicious entry, patterns as entities.
+
+### Idea · Every pattern can become an entity; window entry while asleep (29.11., maintainer) – waiting for "mach es"
+**Patterns as entities, any kind**:
+- *Today*: only the recognition patterns (Patterns → routines, detectors) have the switch "Create entity".
+- *New*: the same switch on **every everyday pattern** (sequence, phase, weekly rhythm, coupling, timer) and on every pattern kind added later.
+- The state is "running / due / idle", depending on the kind:
+  - sequence: the steps are running;
+  - phase: the time window is active;
+  - weekly: today is the day;
+  - coupling: waiting for B after A;
+  - timer: due now.
+- The attributes hold the next expected time, the last time and the steps.
+- The echo guard keeps Bifrost from learning from what other systems do with these entities.
+
+**Window while asleep – the order decides** (replaces the simple "window alarm"):
+- Bifrost says *asleep*. It applies to every window and to doors that are no entrance.
+- **Inside first, then the window**: motion inside (walking to the window), then the window opens → **fine** (somebody inside opened it, e.g. to smoke) – info only.
+- **Window first, inside quiet before, then motion inside** → **alarm**:
+  - an incident chain "window → inside", high level;
+  - a push;
+  - `binary_sensor.bifrost_window_entry` on.
+- **Window opens, no motion before or after** → *important*, no alarm: a push "window opened at 03:12 while everyone sleeps", no siren entity.
+- Windows: the same entry/exit logic as for doors (`blocks.classify_opening`): "quiet before" = no inside motion for ≥ 2 min before; "motion after" = within 2 min.
+- Pets: pet-reachable motion before the window does not count as "a person walked there"; after the window it still raises the alarm (safety first).
+- Bifrost only reports; the siren is up to an automation.
+
+**Tests**:
+- every everyday pattern kind gets the switch and an entity;
+- asleep + motion → window: info;
+- asleep + quiet → window → motion: alarm and entity on;
+- asleep + quiet → window, nothing after: important, no alarm;
+- the same while awake: nothing.
