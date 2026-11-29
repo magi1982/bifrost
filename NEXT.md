@@ -1044,6 +1044,22 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 3. Puls: show only the most frequent paths.
 4. Built together with 0.26 (app → bridge channel); the editor grid wish (10 cm, magnet, close gaps) stays in 0.25.5.
 
+**Rounds 4 and 5 (29.11., maintainer feedback in the artifact)**:
+- Out: Blueprint, Studio, Matrix, Sonnenlauf, Puls, radar sweep, energy flow lines, sunlight. Kept: Aurora, Glas, Modell, Stockwerke, Rückblick.
+- Liked (yes): settings sheet (tabs Aussehen · Inhalt · Stockwerke, presets), one icon per sensor (coloured disc, white glyph), header summary, outdoor areas, motion, presence without sweep, people, climate, TV/music, power badge without lines, room info.
+- The map must work with **every** real map: rooms of several rectangles (L shapes), narrow halls, tiny rooms, long names, nested outdoor areas larger than the house, stairs, floor plan picture, 1–4 floors, an outdoor-only floor. Proven with six test houses built from the shapes of real maps (example names). Rules: walls come from the room outlines; room names search a free place, shrink to the name, or hide; Bluetooth devices close together become one bubble with a number; small cards scale the icons up.
+- Windows and doors: closed = calm grey-blue, open = red with a ~1 s transition and running gaps, tilted = orange. Modell: glass sash in the wall, doors swing in 3D, slats for covers. Flat map: cover = only the icon with %.
+- Alarms: always red, the icon tells the kind (fire with smoke, water, gas/CO orange waves, burglary: contact flashes, arrow into the room), header chip "Alarm: …".
+- Protection display: shell armed (asleep) = violet hull with running dots; armed away = pulsing red hull, rooms darker. Read-only from one entity.
+- Light colour: `rgb_color` / `rgbw_color` / `color_temp`, also Loxone lights that PyLoxone exposes as `light`.
+- Floors: small floor rail on the side of the card (tap to switch); Stockwerke style = 3D floor plus the floor below as a dashed outline.
+
+**New map fields needed for this (to be specified before code)**:
+1. Per door mark: `opening` = `swing` | `slide` | `double` | `gate`, `hinge` = `left` | `right`, `swing` = `in` | `out`. The editor gets a small picker with a preview.
+2. Per floor: `align` = `{turn: 0|90|180|270, dx, dy}` (metres) relative to the house frame, so every floor lines up (e.g. the terrace above the garage). Editor: tab "Stockwerke" with turn, arrows, reset and a dashed preview of the floor below.
+3. Setup: optional protection entity (e.g. `alarm_control_panel`; states `armed_night` → shell, `armed_away` → armed) and alarm sensors by device class (smoke, moisture, gas, carbon_monoxide, tamper). Bifrost only reads them and never arms or disarms anything.
+4. Card config: `rotate: 90`, layer `floors` (rail on/off).
+
 ### Analysis · Which sensors help the decision, which help patterns (29.11., maintainer) – answer prepared, concrete list needs the real entities
 **What the code does today, per category** (checked in `engine.py`, `live.py`, `preprocess.py`, `everyday.py`, `routines.py`):
 
