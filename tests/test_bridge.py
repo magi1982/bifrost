@@ -229,3 +229,20 @@ def test_gateway_count_comes_from_the_bridge(tmp_path):
 def test_ui_has_bridge_card_and_hints():
     for needle in ("function bridgeCard", "bridgeBanner(st.bridge)", "bridgeBanner((S.status||{}).bridge)", 'id="bridgeCheck"', "api/bluetooth/bridge/check", "br_s5:"):
         assert needle in HTML
+
+
+def _png_size(path):
+    import struct
+
+    head = path.read_bytes()[:24]
+    assert head[:8] == b"\x89PNG\r\n\x1a\n"
+    return struct.unpack(">II", head[16:24])
+
+
+def test_bridge_brings_its_own_logo():
+    brand = CC / "brand"
+    for name, size in (("icon.png", (256, 256)), ("icon@2x.png", (512, 512))):
+        assert _png_size(brand / name) == size
+    for name in ("logo.png", "logo@2x.png", "dark_logo.png", "dark_logo@2x.png"):
+        w, h = _png_size(brand / name)
+        assert w > h and 128 <= h <= 256  # landscape, shortest side 128–256 px

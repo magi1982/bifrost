@@ -1,5 +1,5 @@
 """Constants of the Bifrost Bridge."""
 
 DOMAIN = "bifrost_bridge"
-VERSION = "0.25.0"
+VERSION = "0.25.1"
 CONF_INTERVAL = "interval"

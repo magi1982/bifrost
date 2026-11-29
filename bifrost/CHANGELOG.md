@@ -2,6 +2,11 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.25.1] – 2026-11-29
+
+### Added
+- **Bifrost Bridge logo**: the integration brings its own icon and logo (light and dark) in `brand/`. Home Assistant 2026.3 or newer shows them; older versions show the placeholder.
+
 ## [0.25.0] – 2026-11-29
 
 ### Added
