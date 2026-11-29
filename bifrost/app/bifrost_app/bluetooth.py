@@ -476,6 +476,46 @@ def _w(rssi: float) -> float:
     return 10 ** ((rssi + 100) / 20)
 
 
+SAME_PLACE_M = 0.5  # 0.25.3: placed gateways this close on one floor count as one place
+
+
+def groups(scanners: dict[str, dict]) -> dict[str, str]:
+    """0.25.3: source → key of its place. Gateways on one floor at most SAME_PLACE_M apart share a key (the first source)."""
+    srcs = sorted(scanners)
+    parent = {s: s for s in srcs}
+
+    def root(s: str) -> str:
+        while parent[s] != s:
+            parent[s] = parent[parent[s]]
+            s = parent[s]
+        return s
+
+    for i, a in enumerate(srcs):
+        for b in srcs[i + 1 :]:
+            ga, gb = scanners[a], scanners[b]
+            if ga.get("floor") == gb.get("floor") and math.hypot(ga["x"] - gb["x"], ga["y"] - gb["y"]) <= SAME_PLACE_M:
+                ra, rb = root(a), root(b)
+                if ra != rb:
+                    parent[max(ra, rb)] = min(ra, rb)
+    return {s: root(s) for s in srcs}
+
+
+def merge_places(vec: dict[str, float], group: dict[str, str]) -> dict[str, float]:
+    """0.25.3: one value per place – the mean of the members that hear the device; a gateway not on the map stays alone."""
+    acc: dict[str, list[float]] = {}
+    for s, r in vec.items():
+        acc.setdefault(group.get(s, s), []).append(r)
+    return {k: statistics.fmean(v) for k, v in acc.items()}
+
+
+def place_scanners(scanners: dict[str, dict], group: dict[str, str]) -> dict[str, dict]:
+    """The position of each place: the mean of its members."""
+    acc: dict[str, list[dict]] = {}
+    for s, g in scanners.items():
+        acc.setdefault(group.get(s, s), []).append(g)
+    return {k: {**v[0], "x": statistics.fmean(g["x"] for g in v), "y": statistics.fmean(g["y"] for g in v)} for k, v in acc.items()}
+
+
 def centroid(vec: dict[str, float], scanners: dict[str, dict], offsets: dict[str, float] | None = None, fresh: set[str] | None = None) -> dict | None:
     """Weighted centre of the strongest placed scanners on the floor of the strongest one. Gateway offsets (learned
     from calibration points) even out loud and quiet gateways; only a fresh gateway may pick the floor."""
@@ -528,6 +568,15 @@ def knn(vec: dict[str, float], samples: list[dict], k: int | None = None) -> dic
 
 
 def locate(vec: dict[str, float], scanners: dict[str, dict], samples: list[dict], offsets: dict[str, float] | None = None, fresh: set[str] | None = None) -> dict | None:
+    """0.25.3: gateways at the same place count once – in the fingerprint and in the centre calculation."""
+    group = groups(scanners)
+    if any(group[s] != s for s in group):
+        off = offsets or {}
+        live = merge_places({s: r - off.get(s, 0.0) for s, r in vec.items()}, group)
+        pts = [{**p, "vec": merge_places(p.get("vec") or {}, group)} for p in samples]
+        places = place_scanners(scanners, group)
+        fresh_places = {group.get(s, s) for s in fresh} if fresh is not None else None
+        return knn(merge_places(vec, group), pts) or centroid(live, places, None, fresh_places)
     return knn(vec, samples) or centroid(vec, scanners, offsets, fresh)
 
 

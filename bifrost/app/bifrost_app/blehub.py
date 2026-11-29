@@ -448,12 +448,14 @@ class BleHub:
         rows = [{**r, "hidden": r["address"] in self.hidden or (r["house"] and hide_house)} for r in rows]  # switches apply at once
         off = self.offsets(scanners)
         lbl = self.labels(candidates or [])
+        place = bt.groups(scanners)  # 0.25.3: gateways at the same place
         srcs = [
             {
                 "source": s,
                 "name": lbl.get(s, {}).get("name") or v.get("name", s),  # 0.25.2: the HA device name when one matches
                 "area": lbl.get(s, {}).get("area"),
                 "ha": bool(lbl.get(s, {}).get("ha")),
+                "same": [lbl.get(o, {}).get("name", o) for o in sorted(place) if o != s and s in place and place[o] == place[s]],
                 "recent": now - v.get("last", 0) < 120,
                 "placed": s in scanners,
                 "offset": off.get(s),
