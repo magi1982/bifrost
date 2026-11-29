@@ -18,6 +18,7 @@ from . import house as _house
 from . import housemap as _housemap
 from . import mapversions as _mv
 from . import people as _people
+from . import windowwatch as _ww
 from .balance import signal as _signal
 from .blehub import BleHub, mac_match
 from .brain import Brain
@@ -150,6 +151,7 @@ class BifrostService:
             use_learning=bool(options.get("use_learning", True)),
         )
         self._load_pets()
+        self.windows = _ww.WindowWatch()
         self._polled: dict[str, str] = {}  # last polled state per signal – events while the live stream is down
         self._last_learn: datetime | None = None
         self.language = self._initial_language()
@@ -770,6 +772,63 @@ class BifrostService:
                 marks[s] = int(marks.get(s, 0)) + 1
             self.store.put_obj("pets", "marks", marks)
         return {**res, "sensors": sensors}
+
+    # --- window while everybody sleeps (0.23) ------------------------------------------------------
+    def _window_edge(self, entity_id: str, cat: str | None, ent, ts: datetime) -> None:  # noqa: ANN001
+        model = self.brain.detector.model or {}
+        if cat == "motion":
+            if (model.get("sides", {}).get(entity_id) or {}).get("side") != "outside":
+                self._window_events(self.windows.motion_inside(entity_id, ts))
+            return
+        if cat != "openings":
+            return
+        kind = _mv.contact_kind(entity_id.split(".", 1)[0], ent.info.device_class)
+        entrance = any(x.get("door") == entity_id for x in model.get("entrances", []))
+        if kind in ("window", "opening") or (kind == "door" and not entrance):
+            with self._lock:
+                asleep = bool(self.snap.decision) and self.snap.decision.state == "asleep"
+            pets = None
+            if self.settings.pets != "none":
+                pets = {e for e, m in self.brain.meta.items() if m.get("category") == "motion" and e not in self.settings.pet_free}
+            self._window_events(self.windows.window_open(entity_id, ts, asleep, pets))
+
+    def _window_events(self, events: list[dict]) -> None:
+        names = self._names()
+        for ev in events:
+            w = names.get(ev["window"], ev["window"])
+            at = ev["ts"].astimezone().strftime("%H:%M")
+            if ev["kind"] == "entry":
+                LOG.warning("Window entry while asleep: %s at %s, then motion at %s", ev["window"], at, ev["sensor"])
+                self.brain.inbox.deviation(
+                    "unexplained",
+                    f"window|{ev['window']}|{ev['ts'].isoformat()[:16]}",
+                    {"door": ev["window"], "sensor": ev["sensor"], "ts": ev["ts"].isoformat(), "detail": "window opened in a quiet house, then motion inside"},
+                    ev["ts"],
+                )
+                txt = (
+                    f"Alarm: {w} wurde um {at} geöffnet, während alle schlafen – danach Bewegung im Haus ({names.get(ev['sensor'], ev['sensor'])})."
+                    if self.language == "de"
+                    else f"Alarm: {w} opened at {at} while everyone sleeps – then motion inside ({names.get(ev['sensor'], ev['sensor'])})."
+                )
+                self.send_notification(txt)
+            elif ev["kind"] == "quiet_open":
+                txt = f"{w} wurde um {at} geöffnet, während alle schlafen." if self.language == "de" else f"{w} opened at {at} while everyone sleeps."
+                self.send_notification(txt)
+
+    def window_tick(self, now: datetime) -> None:
+        self._window_events(self.windows.tick(now))
+        a = self.windows.alarm
+        on = self.windows.alarm_on(now)
+        self.out.set_state(
+            "binary_sensor.bifrost_window_entry",
+            "on" if on else "off",
+            {
+                "friendly_name": "Bifrost window entry while asleep",
+                "device_class": "safety",
+                "icon": "mdi:window-open-variant",
+                **({"window": a["window"], "opened": a["ts"].isoformat(), "motion": a["sensor"]} if on and a else {}),
+            },
+        )
 
     def set_guest_mode(self, on: bool) -> dict:
         self.store.set_value("guest_mode", "on" if on else "off")
@@ -1573,7 +1632,15 @@ class BifrostService:
         return {"items": self.brain.incidents_view(datetime.now(UTC)), "names": self._names(), "questions": self.questions_view()}
 
     def _pattern_items(self) -> dict[str, dict]:
-        return {x["id"]: x for x in self.brain.recognition_view(self._names())["items"]}
+        items = {x["id"]: x for x in self.brain.recognition_view(self._names())["items"]}
+        # 0.23: every everyday pattern (sequence, phase, weekly, coupling, timer) can become an entity as well
+        model = self.store.get_obj("model", "everyday") or {}
+        user = self.store.get_obj("model", "everyday_user") or {}
+        for p in model.get("patterns", []):
+            name = (user.get(p["id"]) or {}).get("name")
+            title = name or f"{p['kind']} {p.get('area') or ''} {p.get('from', p.get('at', ''))}".strip()
+            items[p["id"]] = {**p, "type": "everyday", "title": title}
+        return items
 
     def pattern_entities(self) -> dict[str, str]:
         """pattern id → slug of the patterns the owner publishes as entities."""
@@ -1598,6 +1665,7 @@ class BifrostService:
         if not chosen:
             return
         items = self._pattern_items()
+        today: list[dict] | None = None
         prog = self.brain.routine_progress(now)
         led = {r["id"]: r for r in ((self.extra or {}).get("ledger") or {}).get("people", [])}
         for pid, slug in chosen.items():
@@ -1609,6 +1677,13 @@ class BifrostService:
                 pr = prog.get(pid, 0.0)
                 state = "on" if pr >= 1 else "off"
                 attrs.update(progress=pr, goal=it.get("goal"), who=it.get("who"), precision=it.get("precision"), seen=it.get("seen"))
+            elif it["type"] == "everyday":
+                if today is None:
+                    midnight = now.astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
+                    today = self.store.events_since(midnight, limit=20000)
+                on, extra = _everyday.active_now(it, now, today)
+                state = "on" if on else "off"
+                attrs.update(extra, name=it.get("title"))
             elif it["type"] == "person":
                 row = led.get(pid[2:]) or {}
                 state = "on" if row.get("state") == "home" else "off"
@@ -1765,6 +1840,11 @@ class BifrostService:
                 self.brain.on_edge({"ts": e.ts, "entity_id": entity_id, "kind": kind, "state": e.state})
             except Exception:  # noqa: BLE001 – recognition must never break the stream
                 LOG.exception("Brain could not process an edge")
+            if kind == "on":
+                try:
+                    self._window_edge(entity_id, cat, ent, e.ts)
+                except Exception:  # noqa: BLE001 – the window watch must never break the stream
+                    LOG.exception("Window watch could not process an edge")
 
     def _stream_loop(self) -> None:
         backoff = 5
@@ -1868,7 +1948,7 @@ class BifrostService:
         today = self.store.events_since(midnight, limit=20000)
         brk = _everyday.breaks(model, today, getattr(self, "_states", {}), self._area_of(), now)
         pats = [{**p, "name": (user.get(p["id"]) or {}).get("name"), "hidden": bool((user.get(p["id"]) or {}).get("hidden"))} for p in model.get("patterns", [])]
-        return {"updated": model.get("updated"), "days": model.get("days", 0), "min_days": 14, "patterns": pats, "breaks": brk, "names": self._names()}
+        return {"updated": model.get("updated"), "days": model.get("days", 0), "min_days": 14, "patterns": pats, "breaks": brk, "names": self._names(), "entities": self.pattern_entities()}
 
     def set_everyday(self, body: object) -> dict:
         if not isinstance(body, dict) or not isinstance(body.get("id"), str) or not re.fullmatch(r"ed_[0-9a-f]{10}", body["id"]):
@@ -1972,6 +2052,10 @@ class BifrostService:
                     self.start_stream()
                 self.evaluate()
                 now = datetime.now(UTC)
+                try:
+                    self.window_tick(now)
+                except Exception:  # noqa: BLE001 – the window watch must never stop the loop
+                    LOG.exception("Window watch tick failed")
                 if self._last_learn is None or now - self._last_learn > timedelta(hours=6):
                     self.learn_job(now)
             except HAError as err:

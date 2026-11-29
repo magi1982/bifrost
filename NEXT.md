@@ -997,7 +997,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - **Never** a push for things that follow Bifrost itself (echo), robots (noise sources) or proofs set by a person.
 - Link to the existing pieces: `questions.py` deviations, `notify_target`, the guard's suspicious entry, patterns as entities.
 
-### Idea · Every pattern can become an entity; window entry while asleep (29.11., maintainer) – waiting for "mach es"
+### Every pattern can become an entity; window entry while asleep (29.11., maintainer) – built in 0.23.0
 **Patterns as entities, any kind**:
 - *Today*: only the recognition patterns (Patterns → routines, detectors) have the switch "Create entity".
 - *New*: the same switch on **every everyday pattern** (sequence, phase, weekly rhythm, coupling, timer) and on every pattern kind added later.
