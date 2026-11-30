@@ -17,7 +17,7 @@ from demo import build, demo_adverts, demo_bluetooth  # noqa: E402
 from bifrost_app.web import serve  # noqa: E402
 
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8780
     svc = build(os.path.join(tempfile.mkdtemp(), "demo.db"))
     demo_bluetooth(svc)
     if os.environ.get("BIFROST_DEMO_BRIDGE") == "missing":

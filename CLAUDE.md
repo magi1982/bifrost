@@ -14,12 +14,13 @@ Bifrost is a local Home Assistant app (stdlib-only Python, served via Ingress) t
 - **Colours (maintainer's taste):** neon palette `--n-*` (cyan, magenta, lime, violet, orange, blue, teal) with glow in dark mode and saturated, not washed-out tones in light mode – no grey or pastel-only surfaces for maps, charts and chains. Every mockup, screenshot and UI change uses these colours. House map icons ("Voll": coloured disc with a white glyph): family = teal disc with the symbol of their device (iPhone, watch …) and the person's name below, Bluetooth gateways (Shelly …) = blue Bluetooth logo, recognised Bluetooth devices = one of 100 symbols (`bleicons.py`) in their group colour (personal violet, entertainment magenta, tags cyan, sensors lime, household orange, health red, mobility yellow), unknown Bluetooth devices = white circles.
 
 ## Commands
+The demo runs on port 8780. Never use port 8765 – the maintainer's own local app runs there. Check that a port is free before you start a server, and stop your own servers when you are done.
 ```bash
 pytest -q                      # tests (demo household in tests/demo.py)
 ruff check . && ruff format --check .
 bandit -q -r bifrost/app -c pyproject.toml
-PYTHONPATH=bifrost/app python3 tools/demo_server.py 8765   # demo UI with example data
-python3 tools/gui_check.py http://127.0.0.1:8765/ /tmp/gui # overflow, buttons, JS errors, English left in German UI (BIFROST_CHROME=… for another browser)
+PYTHONPATH=bifrost/app python3 tools/demo_server.py 8780   # demo UI with example data
+python3 tools/gui_check.py http://127.0.0.1:8780/ /tmp/gui # overflow, buttons, JS errors, English left in German UI (BIFROST_CHROME=… for another browser)
 python3 tools/backtest.py /path/to/bifrost.db              # hindsight vs past decisions on a local copy of real data
 ```
 
