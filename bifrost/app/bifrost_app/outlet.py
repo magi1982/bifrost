@@ -107,7 +107,13 @@ class Outlet:
         # migration release; when the bridge can carry entities, the MQTT entities are removed once.
         self.bridge_ready = False
         self._bridge_since: datetime | None = None
+        # 0.27.4 (maintainer): once the bridge carried the entities, never MQTT or REST again – not even while the
+        # bridge is away (the safety entities expire there by themselves, the safe side). Missed values wait here.
+        self.owned = bool(store.get_value("bridge_migrated"))
+        self._dirty = False
+        self._bridge_err: str | None = None
         self.uids: dict[str, str] = {}  # entity_id → fixed key (pattern entities: from the pattern id)
+        self.on_bridge_lost = None  # 0.27.4: the service wakes its bridge link
 
     # --- 0.27.1: entities through the Bifrost Bridge --------------------------------------
     def uid_of(self, eid: str) -> str:
@@ -116,16 +122,60 @@ class Outlet:
     def set_bridge(self, ready: bool) -> None:
         """The service tells whether the bridge can carry entities right now."""
         if ready and not self.bridge_ready:
-            self._bridge_since = datetime.now(UTC)
+            self._bridge_since = datetime.now(UTC) - timedelta(seconds=10)  # 0.27.4: already moved – live at once
             if not self.store.get_value("bridge_migrated"):
                 # remove the MQTT entities first, so the bridge entities get the same entity ids
+                self._bridge_since = datetime.now(UTC)
                 with self._lock:
                     known = list(self.entities)
                 for eid in known:
                     self._remove_mqtt(eid)
                 self.store.set_value("bridge_migrated", datetime.now(UTC).isoformat())
                 LOG.info("Bifrost Bridge carries the entities now – removed %d MQTT entities", len(known))
+            self.owned = True
+            self._dirty = True
+            if self.mqtt is not None:  # 0.27.4: MQTT is not needed any more
+                self.mqtt.stop()
+                self.mqtt, self.broker = None, None
         self.bridge_ready = ready
+
+    def resync(self) -> bool:
+        """0.27.4: after each (re)connect send every entity again. A cached "on" of a safety entity is never
+        replayed – it comes back with the next good evaluation only."""
+        if not self._bridge_live():
+            self._dirty = True
+            return False
+        with self._lock:
+            items = [(eid, e) for eid, e in self.entities.items() if eid not in self.off]
+        rows = []
+        for eid, e in items:
+            state = e["state"]
+            if eid in GUARDED and (self.failed_safe or state != "off"):
+                state = "off"
+            rows.append(self._row(eid, state, e["attrs"]))
+        try:
+            for i in range(0, len(rows), 100):
+                self.client.bridge_entities({"entities": rows[i : i + 100]})
+        except Exception as err:  # noqa: BLE001 – the link notices and connects again
+            self._bridge_failed(err)
+            return False
+        self._dirty = False
+        return True
+
+    def tick(self) -> None:
+        """From the decision loop: values the bridge could not take wait for the next good connection."""
+        if self._dirty and self._bridge_live():
+            self.resync()
+
+    def _bridge_failed(self, err: object) -> None:
+        text = str(err)[:120]
+        if text != self._bridge_err:
+            LOG.warning("Bifrost Bridge did not take the entities: %s – sending again after the reconnect", text)
+            self._bridge_err = text
+        self.bridge_ready = False
+        self._dirty = True
+        if self.on_bridge_lost:
+            self.on_bridge_lost()
 
     def _bridge_live(self) -> bool:
         # a few seconds after the switch, so Home Assistant has freed the entity ids of the MQTT entities
@@ -150,10 +200,10 @@ class Outlet:
     def _publish_bridge(self, eid: str, state: str, attrs: dict) -> bool:
         try:
             self.client.bridge_entities({"entities": [self._row(eid, state, attrs)]})
+            self._bridge_err = None
             return True
-        except Exception as err:  # noqa: BLE001 – the bridge went away: fall back until the service checks again
-            LOG.warning("Bifrost Bridge did not take %s: %s", eid, err)
-            self.bridge_ready = False
+        except Exception as err:  # noqa: BLE001 – the bridge went away: kept until the reconnect
+            self._bridge_failed(err)
             return False
 
     def remove(self, eid: str) -> None:
@@ -172,14 +222,14 @@ class Outlet:
 
     @property
     def mode(self) -> str:
-        if self.bridge_ready:
+        if self.bridge_ready or self.owned:
             return "bridge"
         return "mqtt" if self.mqtt is not None and self.mqtt.connected else "rest"
 
     def _on_connect(self) -> None:
         """After every (re)connect: safety off first, then online, then discovery and the current values."""
         m = self.mqtt
-        if self.bridge_ready:
+        if self.bridge_ready or self.owned or m is None:
             return  # 0.27.1: the bridge carries the entities – MQTT must not bring them back
         for eid in GUARDED:
             if eid not in self.off:
@@ -234,9 +284,11 @@ class Outlet:
             return
         if entity_id in GUARDED and self.failed_safe and str(state) != "off":
             return  # stays off until the loop works again (cleared by ok())
-        if self.bridge_ready:
-            if not self._bridge_live() or self._publish_bridge(entity_id, state, attrs):
-                return  # waiting a few seconds after the switch, or sent
+        if self.bridge_ready and self._bridge_live() and self._publish_bridge(entity_id, state, attrs):
+            return
+        if self.bridge_ready or self.owned:
+            self._dirty = True  # 0.27.4: waits for the bridge – never MQTT or REST (no "_2" entities)
+            return
         if self.mode == "mqtt" and self._publish_mqtt(entity_id, state, attrs):
             return
         self.client.set_state(entity_id, state, attrs)
@@ -260,6 +312,8 @@ class Outlet:
             try:
                 if self.bridge_ready and self._publish_bridge(eid, "off", attrs):
                     continue
+                if self.owned:
+                    continue  # 0.27.4: the bridge lets it expire (unavailable) – no MQTT or REST copy
                 if self.mode == "mqtt" and self._publish_mqtt(eid, "off", attrs):
                     continue
                 self.client.set_state(eid, "off", attrs)

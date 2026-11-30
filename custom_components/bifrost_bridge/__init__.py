@@ -23,6 +23,7 @@ from . import card, diff, ents
 from .const import CONF_INTERVAL, DOMAIN, VERSION
 from .entity import expire_tick
 from .entity import publish as publish_entities
+from .ents import row as entity_row
 from .source import ApiChangedError, read
 
 PLATFORMS = ["binary_sensor", "sensor"]  # 0.27.1: Bifrost's own entities through the bridge
@@ -38,7 +39,7 @@ class Bridge:
     def __init__(self, interval: float) -> None:
         self.interval = interval if interval in diff.INTERVALS else diff.DEFAULT_INTERVAL
         self.error: str | None = None
-        self.unsubs: set = set()
+        self.unsubs: set = set()  # 0.27.4: each one ends its subscription with an error, so the app reconnects
 
     def snapshot(self, hass: HomeAssistant) -> list[diff.Scanner]:
         try:
@@ -69,6 +70,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN]["bridge"] = Bridge(float(entry.options.get(CONF_INTERVAL, diff.DEFAULT_INTERVAL)))
     entry.async_on_unload(entry.add_update_listener(_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _app_link(hass)  # 0.27.4: "Bifrost Bridge connected" starts off until the app subscribes
 
     @callback
     def _expire(_now=None) -> None:  # noqa: ANN001
@@ -85,8 +87,8 @@ async def _reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     bridge: Bridge | None = hass.data.get(DOMAIN, {}).pop("bridge", None)
     if bridge:
-        for unsub in list(bridge.unsubs):
-            unsub()  # stops the timer of every open subscription
+        for end in list(bridge.unsubs):
+            end()  # 0.27.4: stops the timer and tells the app (error "unloaded"), so it never waits on a silent stream
         bridge.unsubs.clear()
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     st = hass.data.get(DOMAIN, {}).get("ents")
@@ -98,6 +100,29 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 def _bridge(hass: HomeAssistant) -> Bridge | None:
     return hass.data.get(DOMAIN, {}).get("bridge")
+
+
+APP_LINK_UID = "bridge_connected"
+
+
+@callback
+def _app_link(hass: HomeAssistant, delta: int = 0) -> None:
+    """0.27.4: the bridge's own diagnostic entity – on while the Bifrost app holds its Bluetooth subscription."""
+    data = hass.data.setdefault(DOMAIN, {})
+    data["app_subs"] = max(0, data.get("app_subs", 0) + delta)
+    on = data["app_subs"] > 0
+    row = entity_row(
+        {
+            "uid": APP_LINK_UID,
+            "entity_id": "binary_sensor.bifrost_bridge_connected",
+            "state": "on" if on else "off",
+            "attrs": {"subscriptions": data["app_subs"], "bridge_version": VERSION},
+            "name": "Bifrost Bridge connected",
+            "icon": "mdi:bridge",
+            "device_class": "connectivity",
+        }
+    )
+    publish_entities(hass, [row], [])
 
 
 @websocket_api.require_admin
@@ -143,10 +168,21 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
             return  # unload and a closed connection may both call it
         done.append(True)
         timer()
-        bridge.unsubs.discard(unsub)
+        bridge.unsubs.discard(end)
+        _app_link(hass, -1)
 
-    bridge.unsubs.add(unsub)
+    @callback
+    def end() -> None:
+        """Unload: stop and tell the app, which then reconnects to the new entry."""
+        if done:
+            return
+        connection.subscriptions.pop(msg["id"], None)
+        unsub()
+        connection.send_message(websocket_api.error_message(msg["id"], "unloaded", "Bifrost Bridge was reloaded"))
+
+    bridge.unsubs.add(end)
     connection.subscriptions[msg["id"]] = unsub
+    _app_link(hass, 1)
     connection.send_result(msg["id"])
     tick()  # the snapshot at once
 

@@ -91,35 +91,6 @@ class BleMixin:
         self._bridge_kick.set()
         return st
 
-    def _ble_loop(self) -> None:
-        backoff = 5
-        while not self._stop.is_set():
-            if not self.ble.settings.get("on", True):
-                self._stop.wait(30)
-                continue
-            if self.bridge_check()["state"] != _bridge.OK:
-                self._bridge_kick.clear()
-                for _ in range(_bridge.CHECK_S // 5):  # "Check again" wakes it at once
-                    if self._bridge_kick.wait(5) or self._stop.is_set():
-                        break
-                continue
-
-            def connected(*a, **kw):  # noqa: ANN002, ANN003, ANN202
-                nonlocal backoff
-                backoff = 5  # 0.26.2: a working connection resets the wait
-                return self._ble_connected(*a, **kw)
-
-            try:
-                self.client.stream_bridge(self.ble.tracker.apply_bridge, self._stop, on_connected=connected)
-                backoff = 5
-            except Exception as err:  # noqa: BLE001 – reconnect on any problem
-                msg = str(err)[:200]
-                self.ble.status.update(connected=False, error=msg, reconnects=self.ble.status.get("reconnects", 0) + 1)
-                LOG.warning("Bluetooth bridge stream: %s – retry in %d s", msg, backoff)
-                self._stop.wait(backoff)
-                backoff = min(backoff * 2, 300)
-        self.ble.status["connected"] = False
-
     def _ble_pos_loop(self) -> None:
         """Positions every POS_S seconds (the decision runs only every update_interval) – small steps for the map."""
         while not self._stop.wait(POS_FAST_S if self.ble.settings.get("calm") == "fast" else POS_S):
@@ -174,8 +145,8 @@ class BleMixin:
         self.ble.status.update(connected=True, error=None, since=datetime.now(UTC).isoformat(timespec="seconds"))
 
     def start_ble(self) -> None:
+        """0.27.4: the bridge link (svc_bridge.py) runs the stream; here only the positions."""
         if self.options.get("bluetooth", True) and hasattr(self.client, "stream_bridge"):
-            threading.Thread(target=self._ble_loop, name="bifrost-ble", daemon=True).start()
             threading.Thread(target=self._ble_pos_loop, name="bifrost-ble-pos", daemon=True).start()
 
     # --- everyday life (0.14) ---------------------------------------------------------------
