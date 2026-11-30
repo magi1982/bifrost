@@ -1090,7 +1090,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 
 **"Everyday" and sequences**: yes – the Patterns tab "Everyday" contains sequences (chains in minutes, ≥ 3 devices in ≥ 2 rooms or ≥ 4 steps, seen on ≥ 5 of the last 28 days), phases, weekly blocks, couplings and timers. "Routines" (same tab) are the arrival/departure/bedtime plans. With a few days of data, the list is still empty: sequences need 5 days; the progress bar runs to 14 days. With only summarised Loxone zones (few separate sensors), chains of ≥ 3 devices are rare – single motion sensors per room would help a lot.
 
-### Version 0.26.x · Numbers relative to their own normal (data rate, power, CO₂, humidity, water) (29.11., maintainer) – concept, waiting for "mach es"
+### Version 0.26.x · Numbers relative to their own normal (data rate, power, CO₂, humidity, water) (29.11., maintainer) – built in 0.26.0 with the proposals as defaults (phones and servers never count, live switch built but off, sensitivity per kind)
 **Checked in the code (0.25.4)** – the starting point is right, with three corrections:
 1. Data rate is ignored: `data_rate` falls to the last line of `classifier.py` ("Sensor without a known link to presence", `relevant=False`). ✔
 2. Fixed jumps (`live.py`, `THRESHOLDS`), but **different windows per kind**: humidity +8 % in 10 min, CO₂ +150 ppm in 20 min, power +300 W in 60 min, water +0.5 in 5 min; base = minimum in the window; kW is converted to W. ✔ (correction: not 60 min for all)
@@ -1263,7 +1263,7 @@ Problem: an iBeacon car left at 08:16 (last distance 15 m, then silence for 3 h)
 - Setup → Signals: card "Bluetooth trackers: last seen" with last seen, distance, gateway, class, timeout and the mark.
 - Open: tune the thresholds with real data (scorecard).
 
-### Architecture review (30.11., maintainer: "it gets more complex, we have so much data, and it still does not work") – proposals, waiting for a decision
+### Architecture review (30.11., maintainer: "it gets more complex, we have so much data, and it still does not work") – steps 1–5 built in 0.26.0 (sleep fix, scorecard, golden days, state with a memory, service split); 6 and 7 are rules
 **Goal of Bifrost, in one sentence**: say reliably whether the house is empty, asleep or home – and only signal "empty confirmed" when it is certain. Everything else (maps, Bluetooth positions, patterns, dashboards) serves this goal or is an extra.
 
 **Bug found (30.11.)**: Bifrost said "home" the whole night instead of "asleep".
@@ -1291,7 +1291,7 @@ Problem: an iBeacon car left at 08:16 (last distance 15 m, then silence for 3 h)
 
 **Open**: which of 1–7 now, and in which order? Proposal: 1 → 2 → 3 → 4, then 5; 6 and 7 at once as rules.
 
-### Version 0.26 · Alarm system in both directions: Bifrost recommends, the alarm system reports back (30.11., maintainer) – waiting for "mach es"
+### Version 0.26 · Alarm system in both directions: Bifrost recommends, the alarm system reports back (30.11., maintainer) – built in 0.26.0 (Bifrost reads helper/select entities the owner picks; writable selects via the Bridge stay for the Bridge entities step)
 **Goal**: Loxone arms its alarm from Bifrost's recommendation, and Bifrost learns from what the alarm system really did. Two separate entities, one per direction, so Bifrost never confirms itself.
 
 **Entities** (names must explain themselves; German names shown, English in the English UI):

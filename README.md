@@ -55,6 +55,15 @@ Bifrost listens live to every used sensor (exact time and order, short door open
 
 New entities: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (only with `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
 
+### New in 0.26
+- **Scorecard** (Status): what Bifrost said in the last 24 h next to what hindsight knows for sure. Also `sensor.bifrost_score_24h`.
+- **Asleep** without a sleep switch: night window + 30 min without motion inside, with people home.
+- **Since when** (Status): the state shows since when it holds and the last changes with their reason.
+- **Bluetooth trackers** (Setup → Signals): judged by "last seen", not by their state. Set the timeout per tracker and mark foreign devices.
+- **Numbers** (Setup → Signals): Bifrost learns the normal of every number and finds "in use". The live switch is off by default.
+- **Alarm system** (Setup → Signals): `sensor.bifrost_alarm_recommendation` (off / shell / armed) for your alarm system; pick the entities with the real state and "switched by". Only a person's change is proof. Bifrost never disarms.
+- **Signals list**: one line per signal says how Bifrost uses it.
+
 ### Tabs
 | Tab | What you see |
 |---|---|
@@ -136,6 +145,15 @@ Bifrost hört live auf jeden genutzten Sensor (genaue Uhrzeit und Reihenfolge, a
 **Bilanz.** Bifrost führt Buch: falsches „leer“, erkannte leere Zeit, Verdachte und Fehlalarme. Die Option `alarm_signal` wirkt erst, wenn die Freigabe grün ist (30 Tage Schattenmodus, 20 erkannte Abfahrten, 0 falsches „leer“, Datengesundheit ≥ 90 %, mindestens eine Person im Haushalt).
 
 Neue Entitäten: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (nur mit `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
+
+### Neu in 0.26
+- **Zeugnis** (Status): was Bifrost in den letzten 24 h gesagt hat, neben dem, was der Rückblick sicher weiss. Auch als `sensor.bifrost_score_24h`.
+- **Schläft** ohne Schlaf-Schalter: Nachtzeit + 30 Min. ohne Bewegung im Haus, Personen daheim.
+- **Seit wann** (Status): der Zustand zeigt, seit wann er gilt, und die letzten Wechsel mit Grund.
+- **Bluetooth-Tracker** (Setup → Signale): nach „zuletzt gesehen“ bewertet, nicht nach ihrem Zustand. Timeout pro Tracker einstellen, fremde Geräte markieren.
+- **Zahlen** (Setup → Signale): Bifrost lernt das Normal jeder Zahl und erkennt „in Gebrauch“. Der Live-Schalter ist am Anfang aus.
+- **Alarmanlage** (Setup → Signale): `sensor.bifrost_alarm_recommendation` (off / shell / armed) für deine Alarmanlage; wähle die Entitäten mit dem echten Zustand und „geschaltet von“. Nur eine Schaltung durch eine Person ist ein Beweis. Bifrost schaltet nie aus.
+- **Signal-Liste**: eine Zeile pro Signal sagt, wie Bifrost es nutzt.
 
 ### Tabs
 | Tab | Was du siehst |

@@ -73,7 +73,7 @@ After an entry the house stays “not empty” for 15 minutes. “Empty” needs
 Bifrost learns only from what is certain afterwards – never from its own live decision: quiet between a confirmed exit and an entry was *certainly empty*; activity inside, or quiet after which activity resumes without anybody coming in (e.g. a child upstairs), was *certainly home*. From this it learns one weight per signal (the **evidence scale**) and shows on **Status** a percentage for Home, Asleep and Away. **Balance** shows the hindsight summary and whether the percentages were right. To test on your own data, copy the database from `/data` and run `python3 tools/backtest.py bifrost.db` – everything stays on your machine.
 
 ### Entities
-`sensor.bifrost_p_home`, `sensor.bifrost_p_asleep`, `sensor.bifrost_p_away`, `binary_sensor.bifrost_<slug>` (patterns you switched on), `sensor.bifrost_home_status`, `binary_sensor.bifrost_house_empty`, `sensor.bifrost_confidence`, `sensor.bifrost_reason`, `sensor.bifrost_data_health`, `sensor.bifrost_expected_return`, `binary_sensor.bifrost_anomaly`, `binary_sensor.bifrost_guest_mode`, `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed`, `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
+`sensor.bifrost_p_home`, `sensor.bifrost_p_asleep`, `sensor.bifrost_p_away`, `binary_sensor.bifrost_<slug>` (patterns you switched on), `sensor.bifrost_home_status`, `binary_sensor.bifrost_house_empty`, `sensor.bifrost_confidence`, `sensor.bifrost_reason`, `sensor.bifrost_data_health`, `sensor.bifrost_expected_return`, `binary_sensor.bifrost_anomaly`, `binary_sensor.bifrost_guest_mode`, `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed`, `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`, `sensor.bifrost_score_24h`, `sensor.bifrost_alarm_recommendation`.
 
 Example automation (notification only):
 ```yaml
@@ -109,6 +109,15 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 5. Open **Settings → Devices & services → Add integration → Bifrost Bridge**.
 
 The bridge reads only and creates no entities. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
+
+### New in 0.26
+- **Scorecard** (Status): what Bifrost said in the last 24 h next to what hindsight knows for sure. Also `sensor.bifrost_score_24h`.
+- **Asleep** without a sleep switch: night window + 30 min without motion inside, with people home.
+- **Since when** (Status): the state shows since when it holds and the last changes with their reason.
+- **Bluetooth trackers** (Setup → Signals): judged by "last seen", not by their state. Set the timeout per tracker and mark foreign devices.
+- **Numbers** (Setup → Signals): Bifrost learns the normal of every number and finds "in use". The live switch is off by default.
+- **Alarm system** (Setup → Signals): `sensor.bifrost_alarm_recommendation` (off / shell / armed) for your alarm system; pick the entities with the real state and "switched by". Only a person's change is proof. Bifrost never disarms.
+- **Signals list**: one line per signal says how Bifrost uses it.
 
 ### Live list and fixed devices as a reference (0.25.4)
 - **Below the live map** a list shows everything the map shows, by floor and room: people, Bluetooth devices and placed sensors with their state. Open a row for the details. Tap a row: its dot pulses. Tap a dot: its row opens.
@@ -234,6 +243,15 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest nur und legt keine Entitäten an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.26
+- **Zeugnis** (Status): was Bifrost in den letzten 24 h gesagt hat, neben dem, was der Rückblick sicher weiss. Auch als `sensor.bifrost_score_24h`.
+- **Schläft** ohne Schlaf-Schalter: Nachtzeit + 30 Min. ohne Bewegung im Haus, Personen daheim.
+- **Seit wann** (Status): der Zustand zeigt, seit wann er gilt, und die letzten Wechsel mit Grund.
+- **Bluetooth-Tracker** (Setup → Signale): nach „zuletzt gesehen“ bewertet, nicht nach ihrem Zustand. Timeout pro Tracker einstellen, fremde Geräte markieren.
+- **Zahlen** (Setup → Signale): Bifrost lernt das Normal jeder Zahl und erkennt „in Gebrauch“. Der Live-Schalter ist am Anfang aus.
+- **Alarmanlage** (Setup → Signale): `sensor.bifrost_alarm_recommendation` (off / shell / armed) für deine Alarmanlage; wähle die Entitäten mit dem echten Zustand und „geschaltet von“. Nur eine Schaltung durch eine Person ist ein Beweis. Bifrost schaltet nie aus.
+- **Signal-Liste**: eine Zeile pro Signal sagt, wie Bifrost es nutzt.
 
 ### Live-Liste und feste Geräte als Referenz (0.25.4)
 - **Unter der Live-Karte** zeigt eine Liste alles, was die Karte zeigt, nach Stockwerk und Raum: Personen, Bluetooth-Geräte und gesetzte Sensoren mit Zustand. Öffne eine Zeile für die Details. Tippst du auf eine Zeile, pulsiert ihr Punkt. Tippst du auf einen Punkt, öffnet sich seine Zeile.
