@@ -55,6 +55,11 @@ Bifrost listens live to every used sensor (exact time and order, short door open
 
 New entities: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (only with `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
 
+### New in 0.26.2
+- Red **"Blocks Bifrost"** suggestions with the room, the numbers and the effect, then "Improve".
+- People without a device never block "away"; **"probably away"** from the learned signals until the release gate is passed.
+- Pets per floor; modes count only when a person switched them; learning never stops on all-day calendar entries.
+
 ### New in 0.26
 - **Scorecard** (Status): what Bifrost said in the last 24 h next to what hindsight knows for sure. Also `sensor.bifrost_score_24h`.
 - **Asleep** without a sleep switch: night window + 30 min without motion inside, with people home.
@@ -145,6 +150,11 @@ Bifrost hört live auf jeden genutzten Sensor (genaue Uhrzeit und Reihenfolge, a
 **Bilanz.** Bifrost führt Buch: falsches „leer“, erkannte leere Zeit, Verdachte und Fehlalarme. Die Option `alarm_signal` wirkt erst, wenn die Freigabe grün ist (30 Tage Schattenmodus, 20 erkannte Abfahrten, 0 falsches „leer“, Datengesundheit ≥ 90 %, mindestens eine Person im Haushalt).
 
 Neue Entitäten: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (nur mit `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
+
+### Neu in 0.26.2
+- Rote Vorschläge **„Blockiert Bifrost“** mit Raum, Zahlen und Wirkung, danach „Verbessern“.
+- Personen ohne Gerät blockieren „weg“ nie; **„wahrscheinlich weg“** aus den gelernten Signalen, bis die Freigabe bestanden ist.
+- Haustiere pro Stockwerk; Modi zählen nur, wenn eine Person sie schaltet; das Lernen stoppt nie mehr bei ganztägigen Kalenderterminen.
 
 ### Neu in 0.26
 - **Zeugnis** (Status): was Bifrost in den letzten 24 h gesagt hat, neben dem, was der Rückblick sicher weiss. Auch als `sensor.bifrost_score_24h`.

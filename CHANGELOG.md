@@ -2,6 +2,37 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.26.2] – 2026-11-30
+
+### Fixed
+- **Learning stopped every few hours**: all-day calendar entries are dates without a time zone and crashed calendar learning. Everything after it (routines, timing, suggestions, the inbox) was never learned. Dates now mean local midnight, and every learning step runs on its own. A failed step shows as a red suggestion.
+- **Learning blocked the decision**: learning now runs in its own thread, never twice at the same time. "Learn now" starts it and the page waits until it is done.
+- **"Empty confirmed" after a restart**: after an MQTT reconnect or an HA restart Bifrost replayed a cached "on". Fail-safe now also writes "off" into the cache, and a reconnect never replays "on" while Bifrost is failed safe.
+- **Alarm recommendation** fails closed like the safety entities ("off" on start, stop, error and a hung loop; it expires).
+- **Reconnects** after a few HA restarts waited 120 s each time. The wait now resets after a working connection, and one bad event never closes the stream.
+- **Bluetooth zones** switch off when the bridge drops; two zones with the same name on two floors get different entities.
+- **Rules no longer say "unclear" because of data health alone**, and a hard rule (sleep switch, guest mode, proof) is never made "unclear".
+- `sensor.bifrost_expected_return` sends no invalid "unknown" any more; `all_reasons` uses the language of the state.
+- A pattern entity that cannot be computed never breaks the evaluation; a vanished pattern turns "off".
+
+### Added
+- **Two kinds of suggestions**: red "Blocks Bifrost" and "Improve". Every card shows the room, the state, what Bifrost saw and what happens when you apply it. New checks: learning stopped, pets set but every sensor counts as "pets reach it", a person's source almost never home, a mode switched by a timer, a person's sleep switch counted for the whole house, a mode on for over 24 h, motion stuck on, no entrance after 7 days, no signal free of pets, data health below 90 %.
+- **Probably away**: the learned scale may say the house is empty when the rules cannot tell. It shows as "probably away" until the release gate is passed, then as "away". It is judged as strictly as "away".
+- **Floor or zone presence groups**: a motion signal that stays on for long keeps counting for "home", but no longer keeps the night awake.
+- **Pets per floor**: "pets reach this floor" for all motion sensors of a floor at once.
+- **Routines "almost there"**: plans that are seen often but are not precise enough yet are kept as candidates.
+
+### Changed
+- **People without a device** never block "away"; the house sensors decide. For "empty confirmed" Bifrost then needs a seen exit after the last entry.
+- **Pets**: with every device away, motion where pets get is no person. In hindsight such motion is weak, so a pet no longer turns a whole absence into "home". Pet motion does not wake the night.
+- **Modes count only when a person switched them.** A sleep switch of one person or a group is a hint for them, not the house's sleep mode.
+- A light that goes on within 2 s after a motion sensor counts as automation, not as a person.
+- **The learned scale uses more signals**: off edges (light off, door closed, TV off) and "in use" jumps. PV, battery, grid, heat pump and wallbox never count.
+- **Routines**: off steps count; a plan is judged only where its goal was possible; bedtimes come from three quiet hours at night, not from Bifrost's own "asleep".
+- **Everyday life**: episodes last at most 30 min (each pattern keeps its own time), re-learned patterns keep their id, robots and Bifrost's own entities are never learned, entry and exit are different steps.
+- **Suggestions no longer propose** switching off windows, rare doors or robots, or making a person's sleep switch the house's sleep mode. Answered questions no longer block new ones.
+- The echo guard records only the entities other systems act on.
+
 ## [0.26.0] – 2026-11-30
 
 ### Fixed

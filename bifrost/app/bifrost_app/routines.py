@@ -34,6 +34,8 @@ MAX_STEPS = 12
 MAX_PER_GOAL = 8
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 OFF_STEP_CATS = ("manual", "openings", "media")  # 0.26.2: off edges that a person makes
+GOAL_TOLERANCE = timedelta(minutes=2)
+BEFORE = timedelta(minutes=15)  # 0.26.2: "possible" looks at the state a little before the chain ends
 
 
 NIGHT_QUIET = timedelta(hours=3)
@@ -286,7 +288,7 @@ def mine(
             conds["calendar"] = cal
         # precision of the required core: how often did the core happen and was followed by the goal?
         core = [s for s in steps if s["kind"] in ("step", "and", "or")]
-        could = (lambda t, g=goal: possible(g, t)) if possible is not None else None
+        could = (lambda t, g=goal: possible(g, t - BEFORE)) if possible is not None else None
         prec, seen = _precision(seq, core, sorted(by_goal[goal]), could)  # the goal after the core counts, whichever habit it was
         best_single = max((present[t] / max(1, sum(1 for _, x in seq if x == t)) for t in chosen), default=0)
         if seen < MIN_SEEN or prec < MIN_PRECISION or (prec + 0.01 < best_single and len(core) > 1):  # worse than one step alone
@@ -345,7 +347,8 @@ def _precision(seq: list[tuple[datetime, str]], core: list[dict], outcomes: list
                     idx, last = 0, None
                     continue
                 fires += 1
-                if any(t <= o <= t + timedelta(minutes=30) for o in outcomes):
+                # 0.26.2: an off step (door closed) may come a moment after the goal itself – 2 min of tolerance
+                if any(t - GOAL_TOLERANCE <= o <= t + timedelta(minutes=30) for o in outcomes):
                     hits += 1
                 idx, last = 0, None
     return (hits / fires if fires else 0.0), fires

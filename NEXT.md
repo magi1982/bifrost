@@ -1295,7 +1295,8 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
-### Version 0.26.2 · Full review: does Bifrost do what we decided? (30.11., code and live data, read only) – waiting for answers and "mach es"
+### Version 0.26.2 · Full review: does Bifrost do what we decided? (30.11., code and live data) – built in 0.26.2 (core); still open: see "Not built yet" at the end of this section
+**Built in 0.26.2**: B1–B3 · C1, C3 (pets in hindsight), C2 only partly (bedtimes from facts) · D1–D4, D6 (person-switched modes), D7 (back-off, bad event) · E1, E3, E5 · F1, F2, F3 (door roles not yet), F4 (people without a device as a guard change; person source never home, timer mode, floor group, stuck motion, pets everywhere, no entrance, no pet-free signal, data health), F5 (red / improve) · G1–G4 (bedtimes), G2 with "almost" candidates · H1, H2, H3, H5, H6, H8 (echo record) · I1, I2, I4, I5 · 0.26.1 #1, #2 (floor group: no night wake-up), #3, #6, low "expected_return", low "tzset" · Q1, Q3, Q16 decisions · pets proposal 1–5 (per floor in the API and the red suggestion; per-sensor UI stays).
 Scope: the whole app (decision, learning, patterns, everyday, suggestions, publishing), checked against the decisions in this file and against 4 days of live data (26.–30.11.).
 Items already in 0.26.1 are not repeated. Names here are examples. "Checked" means the code path was read end to end; other items come from the code review and need a check before the fix.
 
@@ -1493,6 +1494,12 @@ Today the learned scale (`evidence.py`) is only a side voice. The rules decide, 
 - Tests: a cat at ground-floor sensors during a 26 h absence → stays away, hindsight "empty", 1 departure; a door then motion → home; motion at a pet-free sensor → home.
 
 **Proposed order:** B (learning runs) → I1–I3 (safety) → D1 + E/F checks for people and modes (A2–A4) → C (hindsight truth) → F (suggestion content and wrong suggestions) → G → H → rest. Every fix with a test. Golden data: one absence with night motion and no door, one night with a timer night mode, one household with people without a device.
+
+**Not built yet (after 0.26.2)**
+- 0.26.1 #5 (`empty_confirmed_2` / REST fallback), #7 (reserved pattern slugs), #8 (bridge stream silent after a reload); medium: two person-sensor paths, sleep words in one rule, scorecard tolerance, Bluetooth medium items, location flicker, alarm "shell" gate and ground-floor rule, BLE bypass of `suspicious_entry_level`, `publish_entities=false`, "unknown" vs "unclear"; low: rx/tx flood, duplicates and dead code, option `bluetooth`.
+- C2 (owner's "That's wrong → asleep" teaches sleep), D5 (windows as activity – Q9), D8 (night 00–06 for entry explanations), D9 (access votes live), E2 (bed sensors), E4 (balcony/garage as entrance), E6 (`normal.py` switch / mW), F3 door-role override (Q5), duplicates keep-the-better-one, stuck "on" in the doctor, hidden list order, I3 shell hold (Q11), I6 options (Q12), I7 echo per change, I8 small items, H4 pattern-entity semantics (steps running, attributes), H7 remove switched-off pattern entities (Q13), G5 timing (Q14), evidence "absence per hour of the week" (principle point 4).
+- From the list of never-built items (30.11.): window alarm while the house is empty, a Bluetooth move as an automatic "That's wrong", "unusual in the last 24 h" and the house-week heat map.
+- Red count on the Status tab and in `sensor.bifrost_open_questions`.
 
 ### Bluetooth trackers by "last seen" (30.11., maintainer spec) – built
 Problem: an iBeacon car left at 08:16 (last distance 15 m, then silence for 3 h), but its `device_tracker` stayed "home"; a neighbour's car with the same beacon UUID showed up now and then at ~30 m.

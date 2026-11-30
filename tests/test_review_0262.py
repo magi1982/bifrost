@@ -212,6 +212,16 @@ def test_probably_away_is_judged_like_away():
     assert scorecard.judge("probably_away", "empty") == "right"
 
 
+def test_area_names_and_phone_names_are_not_misread():
+    from bifrost_app.classifier import EntityInfo, classify
+
+    heater = classify(EntityInfo("input_boolean.heater_auto", "Heater auto", area="Schlafzimmer"))
+    assert heater.role != "Blocker"
+    assert classify(EntityInfo("input_boolean.night_mode", "Night mode", area="Office")).role == "Blocker"
+    assert classify(EntityInfo("device_tracker.jonas_iphone", "Jonas iPhone")).category == "devices"
+    assert classify(EntityInfo("device_tracker.my_nas", "My NAS")).relevant is False
+
+
 def test_asleep_from_a_person_switch_is_a_hard_rule():
     d = decide([sig("input_boolean.sleep_mode", "modes", "Blocker", "on")], Settings(), NOW)
     assert d.state == ASLEEP and d.hard

@@ -1087,15 +1087,23 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
             on_s = 0.0
             for src in p.sources:
                 cur = None
-                for e in sorted((e for e in evs if e["entity_id"] == src), key=lambda e: str(e["ts"])):
-                    t = parse_time(e["ts"], now)
+                mine = sorted((e for e in evs if e["entity_id"] == src), key=lambda e: parse_time(e["ts"], now))
+                if not mine:
+                    # no change in the window: the current state held the whole time
+                    if str((states.get(src) or {}).get("state")) in ("on", "home"):
+                        on_s += span
+                    continue
+                if mine[0]["kind"] in ("off", "away"):
+                    cur = max(since, first)  # it was "home" before its first change
+                for e in mine:
+                    t = min(now, max(since, parse_time(e["ts"], now)))  # only the window, never the future
                     if e["kind"] in ("on", "home"):
                         cur = cur or t
                     elif cur is not None:
-                        on_s += (t - cur).total_seconds()
+                        on_s += max(0.0, (t - cur).total_seconds())
                         cur = None
                 if cur is not None:
-                    on_s += (now - cur).total_seconds()
+                    on_s += max(0.0, (now - cur).total_seconds())
             people.append(
                 {
                     "id": p.id,
