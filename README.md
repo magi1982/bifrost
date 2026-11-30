@@ -78,6 +78,8 @@ New entities: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_e
 - **Blinds on their window**: pick the blind in the window's settings. A blind with the same name as the window contact is linked by itself.
 - **Devices appear in their room** when they have an HA area. Drag them to the exact place and save.
 - **Dashboard card zoom**: + / −, pinch, Ctrl + wheel, fit. Option `zoom:` sets the start value.
+- **Only lights that are on**: switch in the card settings (Content → Lights) or option `lights: on_only`.
+- **Room names** are written on the wall (Modell, Stockwerke) or on the floor (Aurora, Glas, Rückblick, app live map).
 
 ### New in 0.26.2
 - Red **"Blocks Bifrost"** suggestions with the room, the numbers and the effect, then "Improve".
@@ -197,6 +199,8 @@ Neue Entitäten: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifros
 - **Rollläden am Fenster**: Wähle den Rollladen in den Einstellungen des Fensters. Ein Rollladen mit dem gleichen Namen wie der Fensterkontakt wird selbst verbunden.
 - **Geräte stehen in ihrem Raum**, wenn sie einen HA-Bereich haben. Zieh sie an die genaue Stelle und speichere.
 - **Zoom in der Dashboard-Karte**: + / −, zwei Finger, Strg + Mausrad, Einpassen. Die Option `zoom:` setzt den Startwert.
+- **Nur eingeschaltete Lichter**: Schalter in den Karten-Einstellungen (Inhalt → Licht) oder Option `lights: on_only`.
+- **Raumnamen** stehen an der Wand (Modell, Stockwerke) oder auf dem Boden (Aurora, Glas, Rückblick, Live-Karte der App).
 
 ### Neu in 0.26.2
 - Rote Vorschläge **„Blockiert Bifrost“** mit Raum, Zahlen und Wirkung, danach „Verbessern“.
