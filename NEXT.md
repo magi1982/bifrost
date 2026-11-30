@@ -1029,6 +1029,190 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - asleep + quiet → window, nothing after: important, no alarm;
 - the same while awake: nothing.
 
+### Version 0.27 · House map: design proposals "Kartenstudio" (29.11., maintainer) – waiting for the choice of styles
+**Result of three rounds** (artifact "Bifrost Kartenstudio", example data):
+- **One map engine, ten styles.** Every style can show every layer, so every card works with every design.
+  - Round 2: Aurora (light in the dark), Studio (soft tiles), Blueprint (exact plan), Modell (2.5D with walls), Puls (where life is).
+  - Round 3: Glas (floating glass rooms), Sonnenlauf (daylight through the windows from `sun.sun`), Matrix (LED dot grid), Stockwerke (all floors stacked), Rückblick (timeline to rewind, ghost trails, event marks).
+- **Dashboard card with a gear**: style, light/dark/auto, 15 layers (people, devices, gateways, light, motion & presence, windows & doors, covers, TV & music, climate colour, energy, robot, room infos, grid, sunlight, alarms). The card shows its config live (`type: custom:bifrost-floor-card`, `style`, `color`, `hide: [...]`).
+- **Visual language per sensor**: light = a pool in the lamp's real colour, only in its room, size by brightness; motion = ripples from the sensor and fading footsteps; presence (mmWave) = radar fan with targets (people without a phone); TV = flicker light and level bars, speakers = sound arcs; window open = orange with airflow strokes, tilted yellow, closed cyan; door = leaf swings, lock badge; energy = particles flowing to the meter; cover = shadow with slats; robot = cleaned area gets lighter, grey dashed ripples; alarm = room pulses red; room info = glass chip (people, °C, light %, open windows, TV/music).
+- Sizes: tablet, half dashboard, phone – the room infos shrink on small cards.
+
+**Open**:
+1. Which 3–4 styles go into the real card first? (Proposal: Aurora, Glas, Blueprint, Rückblick.)
+2. Modell: room infos may cover people – push them aside.
+3. Puls: show only the most frequent paths.
+4. Built together with 0.26 (app → bridge channel); the editor grid wish (10 cm, magnet, close gaps) stays in 0.25.5.
+
+**Rounds 4 and 5 (29.11., maintainer feedback in the artifact)**:
+- Out: Blueprint, Studio, Matrix, Sonnenlauf, Puls, radar sweep, energy flow lines, sunlight. Kept: Aurora, Glas, Modell, Stockwerke, Rückblick.
+- Liked (yes): settings sheet (tabs Aussehen · Inhalt · Stockwerke, presets), one icon per sensor (coloured disc, white glyph), header summary, outdoor areas, motion, presence without sweep, people, climate, TV/music, power badge without lines, room info.
+- The map must work with **every** real map: rooms of several rectangles (L shapes), narrow halls, tiny rooms, long names, nested outdoor areas larger than the house, stairs, floor plan picture, 1–4 floors, an outdoor-only floor. Proven with six test houses built from the shapes of real maps (example names). Rules: walls come from the room outlines; room names search a free place, shrink to the name, or hide; Bluetooth devices close together become one bubble with a number; small cards scale the icons up.
+- Windows and doors: closed = calm grey-blue, open = red with a ~1 s transition and running gaps, tilted = orange. Modell: glass sash in the wall, doors swing in 3D, slats for covers. Flat map: cover = only the icon with %.
+- Alarms: always red, the icon tells the kind (fire with smoke, water, gas/CO orange waves, burglary: contact flashes, arrow into the room), header chip "Alarm: …".
+- Protection display: shell armed (asleep) = violet hull with running dots; armed away = pulsing red hull, rooms darker. Read-only from one entity.
+- Light colour: `rgb_color` / `rgbw_color` / `color_temp`, also Loxone lights that PyLoxone exposes as `light`.
+- Floors: small floor rail on the side of the card (tap to switch); Stockwerke style = 3D floor plus the floor below as a dashed outline.
+
+**New map fields needed for this (to be specified before code)**:
+1. Per door mark: `opening` = `swing` | `slide` | `double` | `gate`, `hinge` = `left` | `right`, `swing` = `in` | `out`. The editor gets a small picker with a preview.
+2. Per floor: `align` = `{turn: 0|90|180|270, dx, dy}` (metres) relative to the house frame, so every floor lines up (e.g. the terrace above the garage). Editor: tab "Stockwerke" with turn, arrows, reset and a dashed preview of the floor below.
+3. Setup: optional protection entity (e.g. `alarm_control_panel`; states `armed_night` → shell, `armed_away` → armed) and alarm sensors by device class (smoke, moisture, gas, carbon_monoxide, tamper). Bifrost only reads them and never arms or disarms anything.
+4. Card config: `rotate: 90`, layer `floors` (rail on/off).
+5. **Open walls (maintainer, 29.11.: "open kitchen = 2 HA areas, but 1 real room")**: per floor `open` = list of wall pieces `[x1, y1, x2, y2]` that are not drawn.
+   - Editor: mode "Wände bearbeiten" shows every interior wall cut into 0.5 m pieces; tap or drag over pieces toggles open/closed; "Alle Wände zeigen" resets. Only interior walls; the outer wall stays.
+   - Map: no wall line there; optional layer `areaLines` draws a faint dotted area border. Rooms, room infos and sensors stay per HA area.
+   - Server check (`housemap.validate_map`): at most ~200 pieces, axis-parallel, length 0.1–20 m, inside the floor, on an edge between two inside rooms; drop pieces that no longer touch a room edge after the plan changes.
+   - Logic: two areas joined by an open wall are neighbours without a door (`blocks.py`); movement between them is normal and must not look like a jump. Bluetooth room changes across an open wall need less hysteresis. Light/motion in one area can be seen from the other (one real room) – check before using it for "where is someone".
+   - Proposal in the artifact: test house "Haus mit grossem Garten", EG: kitchen and living room are open by default.
+
+### Analysis · Which sensors help the decision, which help patterns (29.11., maintainer) – answer prepared, concrete list needs the real entities
+**What the code does today, per category** (checked in `engine.py`, `live.py`, `preprocess.py`, `everyday.py`, `routines.py`):
+
+| Category | Live decision ("empty?") | Patterns (everyday, routines) |
+|---|---|---|
+| motion / presence | strong: on = someone is here | sequences, phases, routines |
+| openings (doors, windows) | entry/exit, last one out | sequences (front door → hall), routines |
+| access, lock | who came or left | arrival/departure routines |
+| people, trackers, Bluetooth | strong | companions in routines |
+| manual (lights, buttons) | only for 5 min after a person's change | very useful: sequences, bedtime |
+| media (playing) | on = someone is here | phases (TV in the evening) |
+| energy (power) | **not used live** (not in `ACTIVITY_CATEGORIES`) | power_spike events: couplings (cooking → dishwasher), weekly (washing on Saturday); big loads = noise/timer |
+| energy counters (kWh) | **not used** | **not used**: no event, no edge (see 0.26.x below) |
+| climate: temperature | not used | not used |
+| climate: CO₂, humidity | not used live | jump events: sequences (shower) |
+| water flow | not used live | flow events: sequences |
+| network (UniFi data_rate) | **ignored** (`relevant=False`) | ignored |
+| calendar | – | conditions (holidays, school days) |
+| operating modes, proofs | modes and proofs as rules | modes set by automations never count |
+
+- The concrete list per entity (which of *your* sensors help) needs the real data. Bifrost already computes it: Setup → each signal has a *value* verdict (valuable / little / nothing / slow, `value.py`), learned from hindsight. Plan: export that list (Setup) or check it together once Bifrost has ≥ 14 days of data.
+
+**"Everyday" and sequences**: yes – the Patterns tab "Everyday" contains sequences (chains in minutes, ≥ 3 devices in ≥ 2 rooms or ≥ 4 steps, seen on ≥ 5 of the last 28 days), phases, weekly blocks, couplings and timers. "Routines" (same tab) are the arrival/departure/bedtime plans. With a few days of data, the list is still empty: sequences need 5 days; the progress bar runs to 14 days. With only summarised Loxone zones (few separate sensors), chains of ≥ 3 devices are rare – single motion sensors per room would help a lot.
+
+### Version 0.26.x · Numbers relative to their own normal (data rate, power, CO₂, humidity, water) (29.11., maintainer) – concept, waiting for "mach es"
+**Checked in the code (0.25.4)** – the starting point is right, with three corrections:
+1. Data rate is ignored: `data_rate` falls to the last line of `classifier.py` ("Sensor without a known link to presence", `relevant=False`). ✔
+2. Fixed jumps (`live.py`, `THRESHOLDS`), but **different windows per kind**: humidity +8 % in 10 min, CO₂ +150 ppm in 20 min, power +300 W in 60 min, water +0.5 in 5 min; base = minimum in the window; kW is converted to W. ✔ (correction: not 60 min for all)
+3. **Numbers never reach the live decision today.** `preprocess.py` drops numeric values (no edges), `engine.py` uses only motion, openings, manual and media for activity. Numeric jumps only become history events (`power_spike` …) for patterns and evidence. So "deutlich über Normal" first helps patterns and hindsight; using it live is a separate, explicit step (below).
+4. kWh counters: category `energy`, but `_kind()` does not know them → no event, no edge, not used anywhere – they only cost a slot. ✔
+5. A trap for later: `Signal.active` says "active" for **any number > 0**. Harmless today (energy is not an activity category), but a counter or a 2 W standby would always count as "on" if numbers were ever added to the live rules. The new design must not use `active` for numbers.
+
+**What I take over**: a learned normal per sensor, "above normal for a while and not at the usual timer time", per-kind defaults, a learning phase, the timer filter, RX+TX as one signal, a setting with a description, Technik view of normal/threshold/value, the "used" event in the live board, and trust adjustment from "That's wrong".
+
+**What I would do differently, and why**:
+- **Buckets**: hour-of-week over 14 days gives only 2 values per bucket – too few. Use 8 buckets (4 day-parts × weekday/weekend) plus one overall fallback. Store a compact histogram per bucket (log bins) in SQLite, not raw values: small, fast, survives restarts.
+- **Normal = robust**: median and P90 of 1-minute means; "above normal" = > P90 **and** > median + kind minimum (data: 1 Mbit/s, power: max(30 W, 3 × standby), CO₂: +100 ppm, humidity: +6 %, water: > 0.2 l/min) for ≥ 2 min (water: 30 s).
+- **Device roles decide what "in use" means** (not one rule for all):
+  - TV, console, receiver, speaker, Toniebox → *media in use* = like `media_player playing`.
+  - Laptop, Mac, iPad → *device in use* = medium evidence.
+  - Printer → a print job is started by a person = evidence.
+  - NAS, server → background only, **never** a person (backups); excluded by default.
+  - Phone, watch → traffic mostly background sync; counts only well above normal and not at night; the tracker stays the main signal (no double counting).
+- **Events instead of numbers**: a sensor that goes above its normal creates a synthetic edge `in_use` on/off. That reuses everything that already exists: the timer detection (5 of 14 days ±5 min → "scheduled"), "who set it", everyday sequences, couplings and hindsight. No new path in the engine.
+- **Live use only behind a switch** ("Number signals in the live decision", default off for the first version): when on, an `in_use` edge of a media/device role counts like media. Fail-safe: it can only keep Bifrost from saying "empty", never cause "empty".
+- **Counters (kWh, Wh, m³)**: convert to a rate (Δ per 5 min → W, l/min) when the device has no power sensor of its own; otherwise exclude the counter. Shown as such in Setup.
+- **Wallbox, pool, heat pump**: stay *Noise* for the decision, but their `in_use` start becomes a pattern token. A coupling "wallbox starts 0–10 min after the garage door / an arrival" is then learned like any other coupling – nothing hard-coded.
+- **Learning phase**: < 3 days of data → the signal creates events for history only (weight 0); Setup shows "Learning normal – x days left".
+
+**Open questions**:
+1. Phones and watches: count their traffic at all, or leave them to the trackers?
+2. Live use of numbers: build the switch now (default off), or patterns/hindsight only in the first step?
+3. How often does UniFi update `data_rate` in your HA (30 s, 60 s)? This sets the minimum duration.
+4. Sensitivity setting per kind (low/normal/high) – enough, or also a per-signal override in the first version?
+
+**Tests** (example names only: "TV Living", "Phone A", "Pool pump", "Oven"): TV streams in the evening → `in_use` on/off; phone backup at 03:00 → scheduled, never a person; pool timer → scheduled; oven → above normal for 20 min; RX+TX merged; counter → rate; learning phase; NAS excluded; live switch off → decision unchanged; switch on → media-like, never "empty"; GUI light/dark/390 px.
+
+### Version 0.25.5 · Bigger maps on a tablet, a finer grid, full screen for the live map (29.11., maintainer) – design proposals first (maintainer: "the best map of all, really good on a tablet"; editor grid finer, rooms are not all exact)
+**Today (found in the code)**:
+- The page is at most 1150 px wide (`main{max-width:1150px}`), a map at most 900 px.
+- From 1082 px on, Bifrost puts two floors side by side (`hmCols`: ≥ 534 px per floor). On a tablet each floor is then only about 500 px wide.
+- The grid (0.5 m / 1 m) shows only in the plan editor while "snap" is on. The live map has no grid.
+- Full screen exists only in the plan editor.
+
+**Change**:
+- **Phone (< 700 px)**: as now.
+- **Tablet and computer (≥ 700 px)**:
+  - the House tab uses the full width (up to 1600 px);
+  - one floor per row by default, as wide as the page; a switch "floors side by side" keeps today's layout;
+  - the map height may use up to 80 % of the screen; a long floor gets narrower instead of taller than the screen.
+- **Grid on the live map**: lines every 1 m and faint lines every 0.5 m, in the neon blue at low opacity; a switch "Grid" (on by default from 700 px on, off on a phone).
+- **Full screen for the live map** (button ⛶, as in the editor; Esc or ⛶ to leave):
+  - one floor fills the screen; arrows or a swipe switch the floor;
+  - the list below the map is hidden in full screen; a tap on a dot shows its details in a small card;
+  - the screen stays on while full screen is open (wake lock where the browser allows it).
+
+**Design proposals (29.11.)**: canvas "Bifrost Hauskarte Tablet" – A Leuchtplan (side list, lights glow in their colour inside the room), B Bauplan (walls, dimensions, state badges per room, room bar below), C Ebenen 2.5D (tilted view in full screen, floor stack), the editor with a 10 cm grid, a magnet and "close small gaps", and the dashboard card.
+**Editor grid (maintainer wish)**: grid steps 10 cm / 25 cm / 50 cm / free; a magnet snaps an edge to a wall within 15 cm; arrows nudge by 1 cm (10 cm with a key held); Bifrost finds gaps under 15 cm between rooms and offers to close them.
+
+**Tests**: column rule (phone 1, tablet 1, "side by side" 2); grid lines count for a 10 × 8 m floor; full screen on/off; floor switch in full screen; 390 px unchanged; 1024 px without overflow; light/dark.
+
+### Version 0.27 · Floor maps as a Home Assistant dashboard (29.11., maintainer) – decided: option B, built together with 0.26; waiting for "mach es"
+**Decided (29.11.)**: option B (card from the bridge); the card shows everything live – who moves where, windows open/closed, motion per room, lights and the like; a tap shows details; built together with 0.26 (one app → bridge channel for entities and map).
+**Wish**: each floor map as its own dashboard in HA (e.g. a wall tablet).
+
+**Options**:
+- **A – a "dashboard view" in the app + HA's sidebar**: a page per floor with only the map (no tabs), e.g. `#dash/Ground floor`. In HA you open it through the Bifrost sidebar entry. Easy, works today. Limit: HA has no stable address of an app page for a "Webpage" card (the Ingress address changes per session), so it does not fit into a normal dashboard.
+- **B – a Lovelace card from the Bifrost Bridge** (recommended): the bridge brings a card `custom:bifrost-floor-card` (one per floor, option `floor:`). The card gets the map and the live dots through HA's own WebSocket (logged-in user, no extra port, no token). It works in every dashboard, on the wall tablet and in the HA app. Needs: the bridge serves the card's script, and the app sends map + live dots to the bridge (with 0.26, which also moves the entities to the bridge).
+- **C – an open port of the app**: a page per floor on a port of the add-on. Not proposed: it would bypass HA's login.
+
+**Open questions**:
+1. Option B (card in any dashboard) or A (one page per floor through the sidebar)?
+2. Read only, or may the card open details (as the list)?
+3. Build B together with 0.26 (entities through the bridge), since both need the app → bridge channel?
+
+### Version 0.25.4 · List of the devices on the live map (29.11., maintainer) – built in 0.25.4 (outliers judged from 3 devices in a room on)
+**Why**: the live map shows Bluetooth devices and people, but there is no list. A small dot is hard to tap on a phone, and the details are hidden.
+
+**Scope** (House → Live map, below the map, for the floor shown):
+- One row per thing the map shows on this floor:
+  - **people** (family, teal): name, device symbol, room;
+  - **Bluetooth devices** (group colour, symbol from `bleicons.py`): name (short or full, as the map switch), room.
+- Grouped by **room**, rooms in map order; then "on this floor, no room"; hidden devices are not listed.
+- Each row shows:
+  - symbol and name;
+  - room and *why this room* (`room_why`, e.g. "in Kitchen for 4 min · 12 fixes");
+  - accuracy ±m and method (fingerprint / centre);
+  - strongest gateway with its RSSI, and how many gateways hear it;
+  - last heard (s/min ago);
+  - for a person: the device that locates them (IRK phone).
+- Tap a row → the map highlights that dot (pulse). Tap a dot → the row opens.
+- A count in the title: "8 devices on this floor"; a filter chip row: All · People · Fixed · Changing.
+- Folded by default on a phone? Open by default, as the device list in the editor.
+
+- **Room from HA** (maintainer, 29.11.): a Bluetooth device that HA knows (device registry, `bluetooth`/`mac` connection) often has an HA area. Today Bifrost takes only its name from HA (`blehub.set_ha_names`), not its area.
+  - Store the HA area as well and show it in the row: "Room (HA): Kitchen".
+  - A fixed device with an HA area is placed in that room: the row and the map use the HA room, not the measured one. The measured room shows as a check.
+  - If both differ for longer than 10 min, the row shows "measured in Living, HA says Kitchen" (orange). For a fixed device this means: the locating or a gateway place is off.
+  - Check value: per floor, how many fixed HA devices are measured in their HA room (e.g. "7 of 9 right"). Shown above the list.
+  - Not used as an exact calibration point: HA knows the room, not the spot.
+- **Fixed HA devices as a room reference ("room fingerprint")** (maintainer, 29.11.):
+  - A fixed device in a known HA room sends all day. The gateways measure it all day. That gives, per room, what the gateways "see" in this room – a room fingerprint, without walking around.
+  - Per room: the median RSSI per gateway over the last 7 days, from all fixed HA devices in that room.
+  - **Use 1 – room for moving devices**: the room whose fingerprint is nearest to a phone's values is a second opinion next to the position. If both agree, the room is sure; if not, the row says so. Manual calibration points still win for the exact spot.
+  - **Use 2 – drift check**: if a room fingerprint changes a lot within a day (a gateway moved, firmware, a new cupboard), Bifrost shows a hint at that gateway.
+  - **Use 3 – gateway offsets, weak**: with the room centre as a rough place (error = room size), the gateway offsets get more data. Weight far below manual points.
+  - **Only good references count**: fixed address, heard by ≥ 2 gateways, in its HA room for ≥ 1 day. A device whose values differ strongly from the other devices in the same room is left out automatically (metal fridge, TV behind a wall, wrong HA area). It shows "not used as a reference" with the reason.
+  - A switch per device: "use as a reference" (on by default for fixed HA devices with an area).
+  - Rooms without a fixed device get no fingerprint – manual calibration points are still needed there.
+- **Place fixed devices on the map = living calibration points** (maintainer, 29.11.):
+  - Today the plan editor already has a "Bluetooth" tab with fixed devices to place (kind `ble`). Placing one only draws a symbol; locating does not use it. The empty text still says "comes with the next stage".
+  - New: a placed fixed device is a **calibration point at its exact spot**. Bifrost stores its gateway values like a manual point, but keeps them fresh: one point per device, the median of the last 6 hours, renewed every 15 min.
+  - It counts in the fingerprint and in the gateway offsets like a manual point. Only devices that pass the reference checks above count (fixed address, ≥ 2 gateways, no outlier).
+  - Check per device: the measured position next to the placed one, e.g. "measured 1.8 m away". Above the list: "placed devices: median error 1.2 m".
+  - A device moved in real life: the error grows suddenly → Bifrost asks "was the device moved?" (move it on the map, or stop using it as a reference).
+  - Order of trust: manual points and placed devices (exact spot) > HA room only (room fingerprint) > centre calculation.
+  - The editor's Bluetooth tab lists fixed devices with their HA name and HA room first, sorted by room; a device with an HA area suggests that room when placing.
+  - A moving device (phone, watch, tag) keeps the measured room; its HA area (often the owner's room) does not count.
+
+**Limits**: only what the map shows (devices with a position on this floor), plus fixed HA devices in their HA room. Devices without a position stay in House → Bluetooth.
+
+**Decided (29.11., maintainer)**:
+1. Grouped by room.
+2. The placed sensors (doors, windows, motion) of this floor are listed too, with their state, e.g. "open for 3 min".
+
+**Tests**: placed fixed device = living calibration point (median 6 h, renewed); measured-vs-placed error; "moved?" question on a jump; room fingerprint from fixed HA devices (median, 7 days); outlier device left out with a reason; nearest-room second opinion; drift hint; weak weight in the offsets; rows match the dots of the floor; grouping by room; hidden devices left out; tap row ↔ dot; HA area stored and used for fixed devices only; "measured elsewhere" after 10 min; check value; texts DE/EN; 390 px without overflow.
+
 ### Version 0.25.3 · Gateways at the same place count as one place (29.11., maintainer) – built in 0.25.3
 **Why**: two Shellys in the same box took 2 of the 3 places of the centre calculation. A third direction was lost, the dot moved towards that box, and the shown accuracy was too good.
 

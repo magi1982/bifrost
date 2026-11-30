@@ -272,7 +272,7 @@ class BifrostService:
             self.snap.scanned_at = datetime.now(UTC)
             self.floors = area_floor
             self.scanners = scanners
-            self.ble.set_ha_names([d for d in devices.values() if not d.get("disabled_by")])
+            self.ble.set_ha_names([d for d in devices.values() if not d.get("disabled_by")], areas)
             self.source_types = {k: (v.get("attributes") or {}).get("source_type") for k, v in states.items() if k.startswith("device_tracker.")}
         self.brain.set_meta(
             {
@@ -1320,6 +1320,7 @@ class BifrostService:
             "people_inside_min": (self.extra or {}).get("people_inside_min", 0),
             "placeable": self._placeable(ents),
             "ble": [r for r in self._ble_rows if r["pos"] and not r["hidden"]],
+            "ble_check": self.ble.check([r for r in self._ble_rows if not r["hidden"]]),  # 0.25.4
             "ble_moves": self.ble.moves,
             "zones_state": self._ble_zones,
         }
@@ -1375,7 +1376,13 @@ class BifrostService:
             alias.setdefault(c["id"], []).append(f"ble:{src}")
         scanners = [{**c, "alias": alias.get(c["id"], [])} for c in scanners]
         extra = [{"id": f"ble:{s}", "name": v.get("name") or s, "model": "Bluetooth", "area": None} for s, v in sorted(self.ble.tracker.sources.items()) if s not in owner]
-        ble = [{"id": f"ble:{r['address']}", "name": r["label"] + ("≈" if r["guess"] else ""), "model": r["short"], "area": r["room"]} for r in self._ble_rows if r["fixed"]]
+        # 0.25.4: fixed devices to place – HA name and HA room first, sorted by room
+        ble = [
+            {"id": f"ble:{r['address']}", "name": r["label"] + ("≈" if r["guess"] else ""), "model": r["short"], "area": r.get("ha_area") or r["room"], "ha": bool(r.get("ha_area"))}
+            for r in self._ble_rows
+            if r["fixed"]
+        ]
+        ble.sort(key=lambda x: (not x["ha"], x["area"] or "~", x["name"]))
         return {"scanners": scanners + extra, "sensors": sensors[:200], "ble": ble[:200]}
 
     def set_map(self, body: object) -> dict:
@@ -1844,6 +1851,9 @@ class BifrostService:
 
     def answer(self, qid: str, answer: str, label: str | None) -> dict:
         q = self.brain.answer(qid, answer, label, datetime.now(UTC), self.store.set_override)
+        if q.get("type") == "ble_moved" and answer == "yes":
+            # 0.25.4: the placed device was moved – no longer a reference until it is placed again
+            self.ble.set_reference({"address": (q.get("facts") or {}).get("address", ""), "on": False})
         if q.get("type") == "ble_fixed" and answer == "yes":
             # a fixed device (TV, sensor): hidden on the live map, never a move – can be shown again in the list
             self.ble.set_settings({"address": (q.get("facts") or {}).get("address", ""), "hidden": True})
@@ -2133,6 +2143,10 @@ class BifrostService:
                 self.send_notification(de if self.language == "de" else en)
         self.settings.ble_home = tuple(n for n, until in self._ble_home_until.items() if until > now)
         # a device that stayed on one spot for 24 h: ask once whether it is fixed (recommend hiding it on the map)
+        for a in sorted(self.ble.moved):  # 0.25.4: a placed device measured far from its spot for an hour
+            r = next((x for x in rows if x["address"] == a), {})
+            self.brain.inbox.ask("ble_moved", a, {"address": a, "detail": r.get("label"), "count": r.get("placed_err")}, now)
+        self.ble.moved.clear()
         for r in self.moves.still_devices(rows, now):
             self.brain.inbox.ask("ble_fixed", r["address"], {"address": r["address"], "detail": r.get("label"), "count": 24}, now)
 
@@ -2183,6 +2197,11 @@ class BifrostService:
         with self._lock:
             cands = list(self.scanners)
         return self.ble.view(self._ble_rows, self.ble.scanner_positions(self._maps(), cands), candidates=cands)
+
+    def set_ble_reference(self, body: object) -> dict:
+        if not isinstance(body, dict):
+            raise ValueError("invalid body")
+        return self.ble.set_reference(body)
 
     def set_bluetooth(self, body: object) -> dict:
         if not isinstance(body, dict):

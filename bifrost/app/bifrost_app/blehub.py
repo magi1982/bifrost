@@ -10,6 +10,7 @@ import time
 from datetime import UTC, datetime
 
 from . import bluetooth as bt
+from . import reference as ref
 from .housemap import room_at
 
 LOG = logging.getLogger(__name__)
@@ -75,6 +76,10 @@ class BleHub:
         self.cands: list[dict] = []  # 0.25.2: the last HA gateway candidates, for names where no list is passed
         self.rooms = bt.RoomKeeper()
         self.ha_names: dict[str, str] = {}  # address → name from HA's device registry
+        self.ha_areas: dict[str, str] = {}  # 0.25.4: address → HA area of that device
+        self.refs = ref.References(self._load("ble_refs", {}))  # 0.25.4: fixed devices as a reference
+        self._ref_cache: dict = {"t": 0.0, "placed": {}, "living": [], "prints": {}, "outliers": {}, "weak": [], "drift": []}
+        self.moved: set[str] = set()  # 0.25.4: placed devices that look moved – the service asks once
         self._off_key: tuple | None = None
         self._offsets: dict[str, float] = {}
         self.status = {"connected": False, "error": None, "since": None, "bridge": {"state": "unknown"}}
@@ -135,6 +140,7 @@ class BleHub:
             if not d.rotating
         }
         self._save("ble_fixed", fixed)
+        self._save("ble_refs", self.refs.to_json())
 
     # --- settings ------------------------------------------------------------------------
     def set_settings(self, body: dict) -> dict:
@@ -201,27 +207,74 @@ class BleHub:
             out[s] = {"name": c["name"], "area": c.get("area"), "ha": True} if c else {"name": v.get("name") or s, "area": None, "ha": False}
         return out
 
-    def set_ha_names(self, devices: list[dict]) -> int:
-        """Names of Bluetooth devices that HA knows (device registry, connection bluetooth/mac): the user's name first."""
-        names = {}
+    def set_ha_names(self, devices: list[dict], areas: dict[str, str] | None = None) -> int:
+        """Names (and 0.25.4: areas) of Bluetooth devices that HA knows (device registry, connection bluetooth/mac)."""
+        names, where = {}, {}
         for d in devices:
             name = bt.clean_name(d.get("name_by_user") or d.get("name") or "")
-            if not name:
-                continue
+            area = (areas or {}).get(d.get("area_id") or "")
             for c in d.get("connections") or []:
                 if isinstance(c, (list, tuple)) and len(c) == 2 and c[0] in ("bluetooth", "mac"):
                     addr = str(c[1]).upper()
                     if bt.ADDR.match(addr):
-                        names[addr] = name
-        self.ha_names = names
+                        if name:
+                            names[addr] = name
+                        if area:
+                            where[addr] = str(area)[:64]
+        self.ha_names, self.ha_areas = names, where
         return len(names)
 
-    def offsets(self, scanners: dict[str, dict]) -> dict[str, float]:
-        """Gateway dB corrections from the calibration points (recomputed only when points or gateways change)."""
-        key = (len(self.samples), tuple(sorted((s, p["floor"], p["x"], p["y"]) for s, p in scanners.items())))
+    def offsets(self, scanners: dict[str, dict], extra: list[dict] | None = None, weak: list[dict] | None = None) -> dict[str, float]:
+        """Gateway dB corrections from the calibration points (recomputed only when points or gateways change).
+        0.25.4: living points of placed devices count like manual points; room fingerprints (weak) only fill gaps."""
+        extra, weak = extra or [], weak or []
+        key = (len(self.samples), len(extra), len(weak), self._ref_cache.get("t"), tuple(sorted((s, p["floor"], p["x"], p["y"]) for s, p in scanners.items())))
         if key != self._off_key:
-            self._off_key, self._offsets = key, bt.gateway_offsets(self.samples, scanners)
+            strong = bt.gateway_offsets(self.samples + extra, scanners)
+            fill = bt.gateway_offsets(self.samples + extra + weak, scanners) if weak else {}
+            self._off_key, self._offsets = key, {**{s: v for s, v in fill.items() if s not in strong}, **strong}
         return self._offsets
+
+    # --- 0.25.4: references --------------------------------------------------------------------
+    @staticmethod
+    def placed_devices(maps: dict[str, dict]) -> dict[str, dict]:
+        """Fixed Bluetooth devices placed on a map (kind ble): address → spot."""
+        out = {}
+        for floor, m in maps.items():
+            for v in m.get("devices", []):
+                if v.get("kind") == "ble" and str(v.get("id", "")).startswith("ble:"):
+                    out[v["id"][4:]] = {"floor": floor, "x": v["x"], "y": v["y"]}
+        return out
+
+    def references(self, maps: dict[str, dict], now: float) -> dict:
+        """Living points, room fingerprints, outliers and drift – recomputed every 15 min."""
+        c = self._ref_cache
+        placed = self.placed_devices(maps)
+        sig = (tuple(sorted((k, v["floor"], v["x"], v["y"]) for k, v in placed.items())), tuple(sorted(maps)))
+        if now - c["t"] < 900 and c.get("sig") == sig:
+            return c
+        fixed = {a for a, d in list(self.tracker.devices.items()) if not d.rotating}
+        prints, outliers = self.refs.rooms(self.ha_areas, fixed, now)
+        c.update(
+            t=now,
+            sig=sig,
+            placed=placed,
+            living=self.refs.living_points(placed, now),
+            prints=prints,
+            outliers=outliers,
+            weak=ref.References.pseudo_points(prints, maps),
+            drift=self.refs.drift(prints, self.ha_areas, fixed, now),
+        )
+        return c
+
+    def set_reference(self, body: dict) -> dict:
+        addr = str(body.get("address") or "").upper()
+        if not bt.ADDR.match(addr) or not isinstance(body.get("on"), bool):
+            raise ValueError("address and on (true/false) needed")
+        self.refs.set_use(addr, body["on"])
+        self._ref_cache["t"] = 0.0
+        self._save("ble_refs", self.refs.to_json())
+        return {"address": addr, "on": body["on"]}
 
     @staticmethod
     def irk_addresses(states: dict[str, dict]) -> dict[str, dict]:
@@ -241,7 +294,9 @@ class BleHub:
         """Every present device with label, kind and – when gateways are placed – position, floor and room."""
         now = time.time() if now is None else now
         scanners = self.scanner_positions(maps, candidates)
-        offsets = self.offsets(scanners)
+        rc = self.references(maps, now)  # 0.25.4: living points, room fingerprints, outliers
+        offsets = self.offsets(scanners, rc["living"], rc["weak"])
+        samples_all = self.samples + rc["living"]
         irk = self.irk_addresses(states)
         lbl = self.labels(candidates)
         rows = []
@@ -255,11 +310,14 @@ class BleHub:
             done.add(key)
             vec = self.tracker.vector(d, now)
             fresh = self.tracker.fresh(d, now)
+            if not d.rotating:
+                self.refs.feed(d.address, {s: r for s, r in vec.items() if s in fresh}, now)
             live = {s: r for s, r in vec.items() if s in fresh}
             best = max((live or vec).items(), key=lambda kv: kv[1]) if vec else (None, None)
             cur = self.smooth.state.get(key, {}).get("floor")
             heard = cur is None or any(scanners.get(s, {}).get("floor") == cur for s, r in vec.items() if r > bt.MIN_RSSI + 5)
-            pos = self.smooth.update(key, bt.locate(vec, scanners, self.samples, offsets, fresh) if vec else None, now, self.settings.get("calm", "normal"), heard)
+            own = [p for p in samples_all if p.get("addr") != d.address]  # a placed device never locates itself by its own point
+            pos = self.smooth.update(key, bt.locate(vec, scanners, own, offsets, fresh) if vec else None, now, self.settings.get("calm", "normal"), heard)
             person = person_of.get(info["entity_id"]) if info else None
             room, why = None, None
             if pos and pos["floor"] in maps:
@@ -269,6 +327,9 @@ class BleHub:
                     raw = next((r["area"] for r in fm.get("rooms", []) if r.get("outside") and bt.in_rects(r["rects"], pos["x"], pos["y"])), None)
                 depth = max((bt.rect_depth(r["rects"], pos["x"], pos["y"]) for r in fm.get("rooms", []) if r["area"] == raw), default=0.0)
                 room, why = self.rooms.update(key, raw, depth, now)
+            extra = self._reference_row(d, pos, room, maps, rc, now)
+            if extra.get("shown"):
+                pos, room = extra.pop("shown")
             house = not d.rotating and d.kind in HOUSE_KINDS and now - d.first > 12 * 3600
             ha = self.ha_names.get(d.address)
             rows.append(
@@ -300,10 +361,60 @@ class BleHub:
                     "pos": pos,
                     "room": room,
                     "room_why": why,
+                    "ago": round(now - d.last),
+                    **extra,
                 }
             )
         rows.sort(key=lambda r: (not r["irk"], r["hidden"], -(r["rssi"] or -100)))
         return rows
+
+    def _reference_row(self, d: bt.Device, pos: dict | None, room: str | None, maps: dict[str, dict], rc: dict, now: float) -> dict:
+        """0.25.4: HA room, placed spot, reference state and checks for one device row."""
+        a = d.address
+        ha_area = self.ha_areas.get(a)
+        st = self.refs.status(a, now, not d.rotating)
+        out: dict = {"ha_area": ha_area, "measured_room": room, "room_src": "measured", "ref": {"state": "outlier" if a in rc["outliers"] else st, "use": a not in self.refs.off}}
+        if a in rc["outliers"]:
+            out["ref"]["db"] = rc["outliers"][a]["db"]
+        spot = rc["placed"].get(a)
+        if spot and not d.rotating and spot["floor"] in maps:
+            if pos and pos.get("floor") == spot["floor"]:
+                dist = round(((pos["x"] - spot["x"]) ** 2 + (pos["y"] - spot["y"]) ** 2) ** 0.5, 1)
+                out["placed_err"] = dist
+                if self.refs.placed_error(a, dist, now):
+                    self.moved.add(a)
+            shown = {**(pos or {}), "floor": spot["floor"], "x": spot["x"], "y": spot["y"], "err": 0.3, "method": "placed"}
+            out.update(room_src="placed", shown=(shown, room_at(maps[spot["floor"]], spot["x"], spot["y"]) or room))
+            return out
+        if ha_area and not d.rotating:
+            floor = next((f for f, m in maps.items() if any(r.get("area") == ha_area for r in m.get("rooms", []))), None)
+            if floor:
+                out["room_src"] = "ha"
+                out["mismatch"] = self.refs.room_mismatch(a, room, ha_area, now)
+                if room != ha_area:
+                    c = ref.room_centre(maps[floor].get("rooms", []), ha_area)
+                    shown = {**(pos or {"err": 2.0}), "floor": floor, "x": round(c[0], 2), "y": round(c[1], 2), "method": "ha_room"} if c else pos
+                    out["shown"] = (shown, ha_area)
+                return out
+        if d.rotating or not ha_area:
+            vec = self.refs.vec(a, now, 1) or (self.tracker.vector(d, now) if hasattr(d, "rssi") else {})
+            out["room_print"] = ref.References.nearest_room(vec, rc["prints"])
+        return out
+
+    def check(self, rows: list[dict]) -> dict:
+        """0.25.4: per floor – fixed HA devices measured in their HA room, and the median error of placed devices."""
+        out: dict[str, dict] = {}
+        for r in rows:
+            f = (r.get("pos") or {}).get("floor")
+            if not f:
+                continue
+            c = out.setdefault(f, {"right": 0, "total": 0, "errs": []})
+            if r.get("room_src") == "ha" and r.get("measured_room"):
+                c["total"] += 1
+                c["right"] += r["measured_room"] == r.get("ha_area")
+            if r.get("placed_err") is not None:
+                c["errs"].append(r["placed_err"])
+        return {f: {"right": c["right"], "total": c["total"], "placed": len(c["errs"]), "placed_err": round(sorted(c["errs"])[len(c["errs"]) // 2], 1) if c["errs"] else None} for f, c in out.items()}
 
     # --- zones and person locations ------------------------------------------------------------
     def evaluate(self, rows: list[dict], maps: dict[str, dict], people: list, now: float | None = None) -> dict:
@@ -456,6 +567,7 @@ class BleHub:
                 "area": lbl.get(s, {}).get("area"),
                 "ha": bool(lbl.get(s, {}).get("ha")),
                 "same": [lbl.get(o, {}).get("name", o) for o in sorted(place) if o != s and s in place and place[o] == place[s]],
+                "drift": [x for x in self._ref_cache.get("drift", []) if x["gateway"] == s],
                 "recent": now - v.get("last", 0) < 120,
                 "placed": s in scanners,
                 "offset": off.get(s),
