@@ -1254,6 +1254,37 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - a gateway placed as `ble:` → not in "not placed yet";
 - MAC +3 → no longer a match.
 
+### Version 0.26 · Alarm system in both directions: Bifrost recommends, the alarm system reports back (30.11., maintainer) – waiting for "mach es"
+**Goal**: Loxone arms its alarm from Bifrost's recommendation, and Bifrost learns from what the alarm system really did. Two separate entities, one per direction, so Bifrost never confirms itself.
+
+**Entities** (names must explain themselves; German names shown, English in the English UI):
+
+| Entity | Written by | Values | German name |
+|---|---|---|---|
+| `sensor.bifrost_alarm_recommendation` | Bifrost only | `off` · `shell` · `armed` | „Bifrost empfiehlt für die Alarmanlage“ – „Aus (jemand ist wach)“, „Nur Hülle (alle schlafen)“, „Scharf (Haus leer)“ |
+| `select.bifrost_alarm_actual_state` | Loxone (or a person) only | `off` · `shell` · `armed` | „Alarmanlage – echter Zustand (schreibt Loxone)“ |
+| `select.bifrost_alarm_switched_by` | Loxone only | `person_nfc` · `person_code` · `person_button` · `automation` · `unknown` | „Alarmanlage – geschaltet von (schreibt Loxone)“ |
+
+- `binary_sensor.bifrost_empty_confirmed` stays as it is (existing Loxone logic keeps working).
+- The two `select` entities need the Bridge (writable entities, see the next section). Until then: an `input_select` helper in HA that Loxone writes, set up in Bifrost Setup → Beweise.
+- Recommendation rules:
+  - `armed` = the same rule as `empty_confirmed` (Heimdall gate, release gate).
+  - `shell` = state „Schläft“ held for 15 min, no motion in the ground floor, everybody accounted for.
+  - `off` otherwise.
+- The maintainer arms the shell only on the ground floor, not in the bedrooms (Loxone side).
+
+**How Bifrost uses the reported state**:
+- `armed` switched by a person → certain „empty“ in hindsight and a strong live clue. `off` switched by a person (NFC) → certain „someone came home“.
+- Switched by `automation` right after Bifrost's own recommendation → echo, never a proof (echo guard).
+- `unknown` → treated like `automation` until NFC exists.
+- Bifrost never writes the actual state and never disarms anything.
+
+**UI**: the Status tab shows both lines side by side („Bifrost empfiehlt: Scharf“ – „Alarmanlage: Scharf, von Person mit NFC“). On the map: the protection display (violet shell, red armed) follows the **actual** state, never the recommendation.
+
+**Tests** (example data): recommendation off/shell/armed; shell needs 15 min sleep and no ground-floor motion; actual state by a person → proof; by automation after Bifrost → echo, no proof; Bifrost never writes the actual state; old `empty_confirmed` unchanged.
+
+**Open**: 1. Shell recommendation in the evening before sleep („alle daheim, Türen zu“) too, or only while asleep? 2. Does Loxone need a separate on/off entity per value (easier in Loxone Config) in addition to the text sensor?
+
 ### Version 0.26 · Entities through the Bifrost Bridge instead of MQTT (29.11., maintainer) – waiting for "mach es"
 **Why**:
 - Today Bifrost publishes its entities through MQTT Discovery (needs the Mosquitto broker) or, without a broker, through `/api/states`.
