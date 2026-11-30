@@ -1003,7 +1003,7 @@ function hmSvg(d,F,fl,m,mode,E,px){HM_SHOWNAMES=!!(E&&E.names);var k=HM_PX,W=m.w
     rooms+='<g class="hmroom'+(out?" out":"")+(on?" on":"")+(grey?" grey":"")+(E&&!selR?" dim":"")+'" style="--rc:'+(on?"var("+HSC[sv]+")":col)+'">'+(E?hmRects(r.rects,"rf sq",k,0,' stroke="url(#'+gid+')"'):r.rects.length>1?'<path class="rf" d="'+hmOutline(r.rects,k,3,10)+'" stroke="url(#'+gid+')"/>':hmRects(r.rects,"rf",k,3,' rx="10" stroke="url(#'+gid+')"'))+
       (E?r.rects.map(function(q,qi){var isSel=E.sel&&E.sel.t==="r"&&E.sel.a===r.area&&E.sel.i===qi;return '<rect class="hmhit'+(isSel?" sel":"")+'" data-r="'+ri+':'+qi+'" x="'+q[0]*k+'" y="'+q[1]*k+'" width="'+q[2]*k+'" height="'+q[3]*k+'"/>'+(isSel?'<rect class="hmhandle" data-hd="1" x="'+((q[0]+q[2])*k-7)+'" y="'+((q[1]+q[3])*k-7)+'" width="14" height="14" rx="3"/>':"");}).join(""):"")+'</g>';
     var c=hmCenter(r.rects),wl=r.area.length*(out?6.2:7.2)+18;
-    if(mode==="live"&&!E){labels+=hmFloorName(r,k,+u);return;}
+    if(mode==="live"&&!E){labels+=hmFloorName(r,k,+u,hmObstacles(d,fl,m,k));return;}
     labels+='<g class="hmlab'+(out?" out":"")+(grey?" grey":"")+'" style="transform:translate('+c[0]+'px,'+c[1]+'px) scale(var(--u))"><rect x="'+(-wl/2)+'" y="-10.5" width="'+wl+'" height="21" rx="10.5"/><text y="4.2" text-anchor="middle">'+esc(r.area)+'</text></g>';});
   var hullHit=E&&E.tool!=="room"&&E.tool!=="outside"?m.hull.map(function(q,qi){var isSel=E.sel&&E.sel.t==="h"&&E.sel.i===qi;return E.tool==="hull"||E.tool==="select"||E.tool==="erase"?'<rect class="hmhit hull'+(isSel?" sel":"")+'" data-hl="'+qi+'" x="'+q[0]*k+'" y="'+q[1]*k+'" width="'+q[2]*k+'" height="'+q[3]*k+'"/>'+(isSel?'<rect class="hmhandle" data-hd="1" x="'+((q[0]+q[2])*k-7)+'" y="'+((q[1]+q[3])*k-7)+'" width="14" height="14" rx="3"/>':""):"";}).join(""):"";
   var stairs=m.stairs.map(function(q,qi){var isSel=E&&E.sel&&E.sel.t==="s"&&E.sel.i===qi;return '<g class="hmstairs'+(grey?" grey":"")+'"><rect x="'+(q[0]*k+3)+'" y="'+(q[1]*k+3)+'" width="'+(q[2]*k-6)+'" height="'+(q[3]*k-6)+'" rx="6"/>'+hmSteps(q,k)+(E?'<rect class="hmhit'+(isSel?" sel":"")+'" data-s="'+qi+'" x="'+q[0]*k+'" y="'+q[1]*k+'" width="'+q[2]*k+'" height="'+q[3]*k+'"/>'+(isSel?'<rect class="hmhandle" data-hd="1" x="'+((q[0]+q[2])*k-7)+'" y="'+((q[1]+q[3])*k-7)+'" width="14" height="14" rx="3"/>':""):"")+'</g>';}).join("");
@@ -2639,9 +2639,21 @@ function hmCoverRow(d,F,E,mk){var flo=hmFloorAreas(d,F,E),taken={};E.m.marks.for
   return '<div class="frow"><label class="hmsize">'+t("pe_cover")+' <select class="inp" id="peMarkCover"><option value="">'+esc(t("pe_cover_none"))+'</option>'+cs.map(function(c){return '<option value="'+esc(c.id)+'"'+(c.id===mk.cover?" selected":"")+'>'+esc(c.name+(c.area?" · "+c.area:""))+'</option>';}).join("")+'</select></label><span class="meta">'+t("pe_cover_auto")+'</span></div>';}
 
 /* ---------- 0.27.3: room names are written on the floor of the live map (large, faint text – never a chip) ---------- */
-function hmFloorName(r,k,u){var b=r.rects.slice().sort(function(a,c){return c[2]*c[3]-a[2]*a[3];})[0],n=String(r.area||""),wpx=b[2]*k*0.86,hpx=b[3]*k;
-  var fs=Math.min(wpx/(0.6*Math.max(1,n.length)),hpx*0.38,k*0.9);if(!(fs*1>0)||fs/(u||1)<8)return "";
-  return '<text class="hmfloorname'+(r.outside?" out":"")+'" x="'+((b[0]+b[2]/2)*k).toFixed(1)+'" y="'+((b[1]+b[3]/2)*k+fs*0.35).toFixed(1)+'" text-anchor="middle" font-size="'+fs.toFixed(1)+'">'+esc(n)+'</text>';}
+function hmObstacles(d,fl,m,k){if(hmObstacles.c&&hmObstacles.c.d===d&&hmObstacles.c.f===fl)return hmObstacles.c.o;var o=[],fn=fl.name||"";
+  (d.ble||[]).forEach(function(b){if(b.pos&&b.pos.floor===fn)o.push([b.pos.x*k,b.pos.y*k]);});
+  var by={};(d.avatars||[]).forEach(function(v){if(v.place==="room")(by[v.area]=by[v.area]||[]).push(v);});
+  m.rooms.forEach(function(r){var here=by[r.area];if(!here||r.outside)return;var c=hmCenter(r.rects);here.forEach(function(v,i){o.push([c[0]+(i-(here.length-1)/2)*46,c[1]+30]);});});
+  (m.marks||[]).forEach(function(p){if(p.entity_id)o.push([p.x*k,p.y*k]);});
+  hmObstacles.c={d:d,f:fl,o:o};return o;}
+function hmFloorName(r,k,u,obs){var b=r.rects.slice().sort(function(a,c){return c[2]*c[3]-a[2]*a[3];})[0],n=String(r.area||""),wpx=b[2]*k*0.86,hpx=b[3]*k,pad=16*(u||1);
+  var fs=Math.min(wpx/(0.6*Math.max(1,n.length)),hpx*0.38,k*0.9);
+  for(var tries=0;tries<3;tries++,fs*=0.75){if(!(fs>0)||fs/(u||1)<8)return "";var tw=0.6*fs*n.length,cx=(b[0]+b[2]/2)*k;
+    var ys=[0.5,0.22,0.8].map(function(f){return (b[1]+b[3]*f)*k;});
+    for(var i=0;i<ys.length;i++){var cy=ys[i],x0=cx-tw/2-pad,x1=cx+tw/2+pad,y0=cy-fs/2-pad,y1=cy+fs/2+pad;
+      if(cy-fs/2<b[1]*k||cy+fs/2>(b[1]+b[3])*k)continue;
+      if(!(obs||[]).some(function(p){return p[0]>x0&&p[0]<x1&&p[1]>y0&&p[1]<y1;}))
+        return '<text class="hmfloorname'+(r.outside?" out":"")+'" x="'+cx.toFixed(1)+'" y="'+(cy+fs*0.35).toFixed(1)+'" text-anchor="middle" font-size="'+fs.toFixed(1)+'">'+esc(n)+'</text>';}}
+  return "";}
 
 function navFromHash(){var h=(location.hash||"").replace(/^#/,"");go(h||"status/now");}
 window.addEventListener("hashchange",function(){var h=(location.hash||"").replace(/^#/,"");if(h&&h!==S.nav+"/"+S.sub)go(h);});
