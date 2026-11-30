@@ -1254,6 +1254,34 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - a gateway placed as `ble:` → not in "not placed yet";
 - MAC +3 → no longer a match.
 
+### Architecture review (30.11., maintainer: "it gets more complex, we have so much data, and it still does not work") – proposals, waiting for a decision
+**Goal of Bifrost, in one sentence**: say reliably whether the house is empty, asleep or home – and only signal "empty confirmed" when it is certain. Everything else (maps, Bluetooth positions, patterns, dashboards) serves this goal or is an extra.
+
+**Bug found (30.11.)**: Bifrost said "home" the whole night instead of "asleep".
+- Cause in the code: the rule engine (`engine.decide`) names `asleep` **only** when a sleep/night switch (`switch`/`input_boolean` with "sleep/night/Schlaf/Nacht") is on. Without such a switch, phones at home always give `home 92 %`.
+- The sleep probability (`brain._sleep_likely`: learned sleep window + 30 min without motion) only feeds the percentages, never the state. `_apply_certainty` counts home + asleep together for "home", so the state stays "home".
+- Since 0.22 an `input_select` "mode/Modus" is an operating mode that Bifrost learns (`mode_learn`), not a sleep blocker – a night mode chosen there no longer gives "asleep" directly.
+- Fix proposal (small, 0.25.5): someone is home **and** the sleep probability is higher than "awake" (learned window + quiet) → state `asleep`, reason "Night window and no motion for 30 min". Motion in a common room → back to `home`. Plus a replay test for one night.
+
+**What I see in the code** (≈ 12 300 lines Python, one UI file, 52 test files):
+1. **Two truths side by side.** The rules decide the state; the evidence scale computes percentages; Heimdall and the certainty step then change the state again. The UI shows "Weg 50 % / Daheim 47 %" and a state from another path. Nobody can say in one line why Bifrost says what it says.
+2. **No memory in the state.** Every tick decides anew from the current signals. Arriving, leaving and falling asleep are events in time, but the core does not model them as transitions (only Heimdall keeps a little state).
+3. **`service.py` does everything** (2 300 lines, 138 functions: scan, live stream, decision, publishing, maps, Bluetooth, notifications, API). A change in one corner can break another one unseen.
+4. **Many learners, no common measure.** Hindsight, evidence weights, baseline, routines, everyday, patterns, echo, corrections, value per signal – each learns on its own. There is no daily number that says: "yesterday Bifrost was right for 22 h, unclear for 2 h, wrong 0 h".
+5. **Updates can break behaviour silently.** The tests check single functions; no test replays a real day or night through the whole pipeline. The sleep bug shows this.
+6. **Features grow faster than the core gets better.** Maps, styles, Bluetooth, dashboards take most of the work; the decision core has changed little since 0.12.
+
+**Proposals (in this order)**:
+1. **Fix the sleep bug** (above) – small, at once.
+2. **Measure first: a daily scorecard.** Every morning hindsight compares the last 24 h with what Bifrost said: right / unclear / wrong "empty" / wrong "home", per hour. Shown on the Status tab and as an HA sensor. This is the one number every change must improve.
+3. **Replay tests ("golden days").** Record a few real days and nights as anonymised event logs (entity ids replaced, example names). CI replays them through the whole pipeline and fails if the scorecard gets worse. No update may break sleep or "empty" again unseen.
+4. **One core with a state machine.** States home · asleep · leaving · away · arriving · unclear, and explicit transitions ("last phone left + door + quiet 10 min → away"; "night window + quiet 30 min → asleep"; "motion in a common room → home"). The evidence scale gives the certainty of each transition; Heimdall checks only the transition to "empty". One explanation list: the transition and the facts that caused it.
+5. **Cut `service.py` into parts** without changing behaviour: scan, stream, decision, publish, web views, map/Bluetooth. Each with its own tests.
+6. **Feature freeze for extras** until the scorecard is good for two weeks: maps (0.25.5/0.27), number signals (0.26.x) and new UI wait. The alarm direction (Bifrost → Loxone) stays, because it is the goal.
+7. **Every signal must earn its place.** `value.py` already rates signals; use it to switch off signals that never change the decision, and show "used for the decision / only for patterns / not used" per sensor (the maintainer's wish for a clear sensor list).
+
+**Open**: which of 1–7 now, and in which order? Proposal: 1 → 2 → 3 → 4, then 5; 6 and 7 at once as rules.
+
 ### Version 0.26 · Alarm system in both directions: Bifrost recommends, the alarm system reports back (30.11., maintainer) – waiting for "mach es"
 **Goal**: Loxone arms its alarm from Bifrost's recommendation, and Bifrost learns from what the alarm system really did. Two separate entities, one per direction, so Bifrost never confirms itself.
 
