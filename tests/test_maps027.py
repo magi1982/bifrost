@@ -261,12 +261,16 @@ def test_service_moves_blinds_to_windows_and_shows_devices_in_their_room(tmp_pat
     assert any(d.get("auto") for lay in v["layouts"].values() for d in lay["map"]["devices"])  # sensors with an area show up
     monkeypatch.setattr(svc, "_covers", lambda: [{"id": "cover.rollladen_a", "name": "Rollladen A", "area": a1}, {"id": "cover.b", "name": "Storen B", "area": a2}])
     monkeypatch.setattr(svc, "_contacts", lambda: [{"id": "binary_sensor.fenster_b", "area": a2, "contact": "window", "name": "Fenster B"}])
-    svc.set_map({
-        "floor": floor["name"], "w": 10, "h": 8,
-        "rooms": [{"area": a1, "rects": [[0, 0, 4, 4]]}, {"area": a2, "rects": [[4, 0, 6, 4]]}],
-        "marks": [{"kind": "window", "x": 2, "y": 0}, {"kind": "window", "x": 7, "y": 0, "entity_id": "binary_sensor.fenster_b"}],
-        "devices": [{"id": "cover.rollladen_a", "kind": "sensor", "x": 2.2, "y": 0.4}],
-    })
+    svc.set_map(
+        {
+            "floor": floor["name"],
+            "w": 10,
+            "h": 8,
+            "rooms": [{"area": a1, "rects": [[0, 0, 4, 4]]}, {"area": a2, "rects": [[4, 0, 6, 4]]}],
+            "marks": [{"kind": "window", "x": 2, "y": 0}, {"kind": "window", "x": 7, "y": 0, "entity_id": "binary_sensor.fenster_b"}],
+            "devices": [{"id": "cover.rollladen_a", "kind": "sensor", "x": 2.2, "y": 0.4}],
+        }
+    )
     assert svc.migrate_covers(floor["name"]) is True
     m = svc._maps()[floor["name"]]
     assert [mk.get("cover") for mk in m["marks"]] == ["cover.rollladen_a", "cover.b"]
