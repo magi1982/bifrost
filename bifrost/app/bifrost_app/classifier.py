@@ -414,6 +414,10 @@ def classify(e: EntityInfo) -> Classification:  # noqa: C901 – a flat rule lis
             if KW_APPLIANCE.search(t):
                 return c("energy", "Evidence", 0.75, "Appliance power – started by a person")
             return c("energy", "Evidence", 0.45, "Power value – useful only as a spike above the base load")
+        if dc == "data_rate" or (e.unit or "").lower() in {"bit/s", "kbit/s", "mbit/s", "gbit/s", "b/s", "kb/s", "mb/s"}:
+            if re.search(r"nas|server|synology|qnap|backup|router|gateway|access ?point|switch|camera|kamera|nvr", t):
+                return c(None, None, 0.0, "Data rate of a server or network device – background traffic, never a person", relevant=False)
+            return c("network", "Evidence", 0.6, "Data rate – clearly above its own normal means a device is in use (TV, laptop)", "Bifrost first learns the normal of each device (3 days)")
         return c(None, None, 0.0, "Sensor without a known link to presence", relevant=False)
 
     return c(None, None, 0.0, f"Domain “{d}” – no rule yet", relevant=False)

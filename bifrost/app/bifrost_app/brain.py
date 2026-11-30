@@ -18,7 +18,7 @@ from collections import deque
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from . import balance, baseline, blocks, calwords, corrections, echo, evidence, guard, hindsight, house, scorecard, special, timing, value
+from . import alarm, balance, baseline, blocks, calwords, corrections, echo, evidence, guard, hindsight, house, scorecard, special, timing, value
 from . import routines as rt
 from .engine import ASLEEP, AWAY, HOME, LEAVING, UNKNOWN, Decision, parse_time
 from .floorplan import validate_floorplan
@@ -436,6 +436,7 @@ class Brain:
         if robot:
             events = [e for e in events if (e["entity_id"], str(e["ts"])) not in robot]
         proofs = special.proof_events(events, {p["entity_id"]: p for p in self.store.list_objs("proof")})
+        proofs += alarm.proof_spans(events, self.store.get_obj("model", "alarm_cfg"))  # 0.26: switched by a person only
         # 0.8: the truth comes from hindsight facts and the owner – never from the live decision
         prev_sides = (self.detector.model or {}).get("sides", {})
         exceptions = {x["sensor"] for x in self.inbox.exceptions()}

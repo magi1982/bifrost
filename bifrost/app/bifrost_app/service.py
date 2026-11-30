@@ -11,12 +11,14 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from . import __version__, calwords, guard, i18n
+from . import alarm as _alarm
 from . import blefresh as _blefresh
 from . import blemoves as _blemoves
 from . import everyday as _everyday
 from . import house as _house
 from . import housemap as _housemap
 from . import mapversions as _mv
+from . import normal as _normal
 from . import people as _people
 from . import special as _special
 from . import transitions as _transitions
@@ -25,7 +27,7 @@ from .blehub import BleHub
 from .brain import Brain
 from .categories import CATEGORIES, STATUS_IGNORED, STATUS_INCLUDED, derive_role
 from .classifier import Classification, EntityInfo, classify
-from .engine import Decision, Settings, Signal, decide, parse_time
+from .engine import ACTIVITY_CATEGORIES, Decision, Settings, Signal, decide, parse_time
 from .ha_client import HAClient, HAError
 from .live import AUTOMATION, SCHEDULED, LiveBoard, NumericEvents, OriginLearner, classify_origin
 from .mqtt import MQTTClient
@@ -175,6 +177,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
         self.language = self._initial_language()
         self.live = LiveBoard()
         self.numeric = NumericEvents()
+        self.normal = _normal.NormalLearner()  # 0.26: numbers relative to their own normal
+        self.normal.load(store.get_obj("model", "normal"))
+        self.normal.sensitivity = store.get_obj("model", "normal_sensitivity") or {}
+        self._normal_saved: datetime | None = None
         self.origins = OriginLearner()
         try:
             self.origins.load(json.loads(store.get_value("origins") or "{}"))
@@ -185,6 +191,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
         self.out = Outlet(client, store, int(options.get("update_interval", 30)), __version__)
         self._last_ok: datetime | None = None
         self.ble = BleHub(store)
+        self.alarm_rec = "off"  # 0.26: last recommendation for the alarm system
         self.machine = _transitions.StateMachine(store.get_obj("model", "transitions"))  # 0.26: state with a memory
         self.fresh = _blefresh.Freshness(store.get_obj("model", "blefresh"))  # 0.26: Bluetooth trackers by last seen
         self._ble_trackers: dict[str, dict] = {}
@@ -485,6 +492,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
                 signals.append(Signal(e.info.entity_id, e.info.name or e.info.entity_id, e.category, e.role, "unavailable", now))
                 continue
             signals.append(Signal(e.info.entity_id, e.info.name or e.info.entity_id, e.category, e.role, st["state"][:255], parse_time(st.get("last_changed"), now)))
+        try:
+            signals += self._numbers_tick(now)
+        except Exception:  # noqa: BLE001 – numbers are a bonus, never break the decision
+            LOG.exception("Numbers relative to normal failed")
         unreliable = self.brain.unreliable() if self.settings.use_learning else set()
         automated = self.live.automated(timedelta(hours=24), now)
         self._special_now(states, now)
@@ -526,6 +537,96 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
         self.out.ok()
         self._last_ok = datetime.now(UTC)
         return d
+
+    # --- alarm system in both directions (0.26) -------------------------------------------------
+    def _alarm_cfg(self) -> dict:
+        return self.store.get_obj("model", "alarm_cfg") or {}
+
+    def alarm_live(self, states: dict[str, dict] | None = None) -> dict:
+        cfg = self._alarm_cfg()
+        if not cfg.get("state_entity"):
+            return {"configured": False}
+        ids = {cfg.get("state_entity"), cfg.get("by_entity")} - {None}
+        recent = [e for e in self.store.events_since(datetime.now(UTC) - timedelta(hours=12), limit=2000) if e["entity_id"] in ids]
+        return _alarm.live_view(cfg, states if states is not None else self._states, recent)
+
+    def alarm_view(self) -> dict:
+        with self._lock:
+            cands = sorted(
+                (
+                    {"entity_id": k, "name": e.info.name or k}
+                    for k, e in self.snap.entities.items()
+                    if k.split(".", 1)[0] in _alarm.ENTITY_DOMAINS and not k.startswith(("sensor.bifrost_", "binary_sensor.bifrost_"))
+                ),
+                key=lambda x: x["name"].lower(),
+            )
+        return {"recommendation": self.alarm_rec, "actual": self.alarm_live(), "config": self._alarm_cfg(), "candidates": cands[:800]}
+
+    def set_alarm(self, body: object) -> dict:
+        cfg = _alarm.validate_cfg(body)
+        with self._lock:
+            known = set(self.snap.entities)
+        for k in ("state_entity", "by_entity"):
+            if cfg[k] and cfg[k] not in known:
+                raise ValueError(f"{k}: unknown entity")
+        self.store.put_obj("model", "alarm_cfg", cfg)
+        for k in ("state_entity", "by_entity"):  # they must be recorded, so hindsight can use who switched
+            if cfg[k]:
+                self.update_entity(cfg[k], STATUS_INCLUDED, "proof", None)
+        return self.alarm_view()
+
+    # --- numbers relative to their own normal (0.26) ---------------------------------------
+    def _numbers_tick(self, now: datetime) -> list[Signal]:
+        """Close the minute for every number, record "in use" changes; with the live switch on, numbers that are in use
+        for a person's device count like media (they can only keep Bifrost from saying "empty")."""
+        inc = self._included()
+        for key, r in self.normal.tick(now):
+            tr = self.normal.tracks.get(key)
+            eid = next(iter(tr.members), key) if tr else key
+            ent = inc.get(eid)
+            if ent is None:
+                continue
+            self.store.add_event(now, eid, ent.info.name or eid, ent.category or "", ent.role or "", "in_use", kind=r)
+            try:
+                self.brain.on_edge({"ts": now, "entity_id": eid, "kind": r, "state": "in_use"})
+            except Exception:  # noqa: BLE001
+                LOG.exception("Brain could not process an in-use edge")
+        if self._normal_saved is None or now - self._normal_saved >= timedelta(minutes=10):
+            self._normal_saved = now
+            self.store.put_obj("model", "normal", self.normal.dump())
+        if self.store.get_value("numbers_live") != "on":
+            return []
+        out = []
+        for key in self.normal.in_use_now():
+            tr = self.normal.tracks[key]
+            eid = next(iter(tr.members), key)
+            ent = inc.get(eid)
+            if ent is not None:
+                out.append(Signal(eid, ent.info.name or eid, "media", "Evidence", "playing", tr.since or now))
+        return out
+
+    def numbers_view(self) -> dict:
+        now = datetime.now(UTC)
+        names = self._names()
+        rows = []
+        for key, tr in sorted(self.normal.tracks.items()):
+            eid = next(iter(tr.members), key)
+            row = self.normal.row(eid, now)
+            if row:
+                rows.append({**row, "entity_id": eid, "name": names.get(eid, eid), "members": sorted(tr.members)})
+        return {"live": self.store.get_value("numbers_live") == "on", "sensitivity": {k: self.normal.sensitivity.get(k, "normal") for k in _normal.KINDS}, "numbers": rows}
+
+    def set_numbers(self, body: object) -> dict:
+        if not isinstance(body, dict):
+            raise ValueError("invalid body")
+        if "live" in body:
+            if not isinstance(body["live"], bool):
+                raise ValueError("live: true/false")
+            self.store.set_value("numbers_live", "on" if body["live"] else "off")
+        if "sensitivity" in body:
+            self.normal.sensitivity.update(_normal.validate_sensitivity(body["sensitivity"]))
+            self.store.put_obj("model", "normal_sensitivity", self.normal.sensitivity)
+        return {"live": self.store.get_value("numbers_live") == "on", "sensitivity": self.normal.sensitivity}
 
     def _record_polled(self, signals: list[Signal], now: datetime) -> None:
         """Without the live stream: record state changes seen by polling, so hindsight still has events."""
@@ -710,6 +811,14 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
             self.settings.proof = {"name": e.info.name or p["entity_id"], "means": p["means"], "since": parse_time(st.get("last_changed"), now)}
             if p["means"] == "away":
                 break  # an "away" proof is the one that matters for the decision
+        # 0.26 alarm system → Bifrost: armed by a person is proof "away", switched off by a person proof "home" (30 min)
+        av = self.alarm_live(states)
+        if av.get("configured") and av.get("by") == _alarm.BY_PERSON and av.get("entity") not in self.brain.echo_ids and not self.settings.proof:
+            since = parse_time(av.get("since"), now) if av.get("since") else now
+            if av.get("state") == _alarm.ARMED:
+                self.settings.proof = {"name": "Alarm system armed by a person", "means": "away", "since": since}
+            elif av.get("state") == _alarm.OFF and now - since <= _alarm.HOME_PROOF:
+                self.settings.proof = {"name": "Alarm system switched off by a person", "means": "home", "since": since}
 
     def set_proof(self, body: object) -> dict:
         """{entity_id, state, means} – the owner says which state of this signal proves away or home (state None: remove)."""
@@ -830,6 +939,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
             "probabilities": (self.extra or {}).get("probabilities"),
             "score": (self.brain.hind or {}).get("score"),
             "state_since": self.machine.view(),
+            "alarm": {"recommendation": self.alarm_rec, "actual": self.alarm_live()},
             "new_entities": sum(1 for e in self.snap.entities.values() if e.new),
             "work": self._work(),
             "capability": self.brain.detector.model.get("capability", {}),
@@ -876,7 +986,22 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
         self.store.set_value("opt_dismissed", "[]")
         return {"dismissed": 0}
 
+    def _usage(self, e: ScannedEntity, now: datetime, live_on: bool = False) -> dict:
+        """0.26: in plain words how Bifrost uses this signal (shown in the Signals list)."""
+        if e.status != STATUS_INCLUDED or not e.category:
+            return {"how": "off"}
+        kind, _counter = _normal.kind_of(e.info.domain, e.info.device_class, e.info.unit, e.info.entity_id)
+        if kind:
+            row = self.normal.row(e.info.entity_id, now) or {}
+            keys = ("unit", "median", "threshold", "learning_days", "silent", "in_use", "role", "merged")
+            live = live_on and bool(row.get("live"))
+            return {"how": "number", "kind": kind, **{k: row.get(k) for k in keys}, "live": live}
+        direct = e.category in ACTIVITY_CATEGORIES or e.info.domain in ("device_tracker", "person") or e.role in ("Blocker", "Truth", "Trigger") or e.category == "proof"
+        return {"how": "decision" if direct else "patterns", "onoff": e.info.domain in ("binary_sensor", "switch", "input_boolean", "light", "fan", "cover", "lock")}
+
     def entities_view(self) -> dict:
+        now = datetime.now(UTC)
+        live_on = self.store.get_value("numbers_live") == "on"
         with self._lock:
             floors = dict(self.floors)
             vals = self.brain.value or {}
@@ -891,6 +1016,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
                     "echo": e.info.entity_id in echo_ids,
                     **({"proof": proofs.get(e.info.entity_id), "proof_options": self.proof_options(e.info.entity_id)} if e.category == "proof" else {}),
                     **({"noise_mask": masks.get(e.info.entity_id, [])} if e.category == "noise" else {}),
+                    "use": self._usage(e, now, live_on),
                 }
                 for e in self.snap.entities.values()
             ]
@@ -1263,6 +1389,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
         with self._stream_lock:
             edges = self.edges.feed(entity_id, state, ts)
             event = self.numeric.feed(entity_id, state, ts, ent.info.device_class, ent.info.unit)
+            use = self.normal.feed(entity_id, ent.info.domain, state, ts, ent.info.device_class, ent.info.unit, ent.info.text)
             for e in edges:
                 self.duplicates.feed(e)
                 self.stream["events"] += 1
@@ -1276,6 +1403,8 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
                 self.live.note(entity_id, ts, (state or "")[:64], how, event or "")
         if event:
             edges = [*edges, Edge(ts, entity_id, "event", event)]
+        if use:
+            edges = [*edges, Edge(ts, entity_id, use, "in_use")]  # 0.26: clearly above its own normal
         for e in edges:
             # 0.24 "who set it": a change made by an automation or a timer is marked – a mode set that way is never
             # learned from (evidence, patterns); only a person's change counts

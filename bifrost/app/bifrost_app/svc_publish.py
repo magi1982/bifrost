@@ -7,6 +7,7 @@ import re
 import statistics
 from datetime import datetime, timedelta
 
+from . import alarm as _alarm
 from .balance import signal as _signal
 from .engine import ARRIVING, AWAY, HOME, Decision, Signal, parse_time
 from .ha_client import HAError
@@ -193,9 +194,25 @@ class PublishMixin:
                     )
             checks = ex.get("checks") or []
             guard_ok = bool(checks) and all(c["ok"] for c in checks)  # no checks = the guard did not run = not ok
+            empty_on = _signal(bal["signal_option"], bal["gate"]["passed"], d.state, d.confidence, guard_ok)
+            # 0.26 alarm system, direction Bifrost → alarm: off / shell (everybody asleep) / armed (= empty confirmed)
+            asleep_since = self.machine.since if self.machine.state == "asleep" else None
+            rec = _alarm.recommend(d.state, empty_on, asleep_since, self.brain.motion_last, now)
+            self.alarm_rec = rec
+            self.out.set_state(
+                "sensor.bifrost_alarm_recommendation",
+                rec,
+                {
+                    **common,
+                    "friendly_name": "Bifrost recommends for the alarm system",
+                    "icon": "mdi:shield-lock-outline",
+                    "options": ["off", "shell", "armed"],
+                    "shell_minutes": _alarm.SHELL_SLEEP_MINUTES,
+                },
+            )
             self.out.set_state(
                 "binary_sensor.bifrost_empty_confirmed",
-                "on" if _signal(bal["signal_option"], bal["gate"]["passed"], d.state, d.confidence, guard_ok) else "off",
+                "on" if empty_on else "off",
                 {**common, "friendly_name": "Bifrost house empty confirmed", "icon": "mdi:shield-home", "gate_passed": bal["gate"]["passed"], "option": bal["signal_option"]},
             )
             for s in signals:
