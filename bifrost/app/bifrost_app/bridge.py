@@ -23,7 +23,7 @@ def _ver(v: object) -> tuple[int, ...]:
 def from_info(info: dict) -> dict:
     """Status from a successful bifrost_bridge/info answer."""
     version = str(info.get("version") or "")[:20]
-    base = {"version": version, "ha_version": str(info.get("ha_version") or "")[:20], "scanners": info.get("scanners"), "need": MIN_VERSION}
+    base = {"version": version, "ha_version": str(info.get("ha_version") or "")[:20], "scanners": info.get("scanners"), "need": MIN_VERSION, "entities": bool(info.get("entities"))}
     if info.get("protocol") != PROTOCOL or _ver(version) < _ver(MIN_VERSION):
         return {**base, "state": OLD}
     if info.get("error"):

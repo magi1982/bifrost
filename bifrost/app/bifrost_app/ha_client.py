@@ -14,6 +14,7 @@ import os
 import socket
 import struct
 import threading
+import time
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
@@ -227,22 +228,29 @@ class HAClient:
         finally:
             ws.close()
 
-    def stream_bridge(self, on_message, stop, on_connected=None, idle_seconds: float = 30) -> None:  # noqa: ANN001
-        """0.25: the Bifrost Bridge stream – a snapshot, then changes {scanners?, add?, remove?} – until stop is set."""
+    def stream_bridge(self, on_message, stop, on_connected=None, idle_seconds: float = 30, silence_s: float | None = None) -> None:  # noqa: ANN001
+        """0.25: the Bifrost Bridge stream – a snapshot, then changes {scanners?, add?, remove?} – until stop is set.
+
+        0.27.4: with silence_s, no message of the stream for that long raises HAError (a stream that went silent,
+        e.g. after a reload of an old bridge, must not look connected forever)."""
         ws = self._ws_open()
         try:
             ws.send_json({"id": 1, "type": "bifrost_bridge/subscribe"})
             ws.sock.settimeout(idle_seconds)
             next_id = 2
+            heard = time.monotonic()
             while not stop.is_set():
                 try:
                     msg = ws.recv_json()
                 except TimeoutError:
+                    if silence_s and time.monotonic() - heard >= silence_s:
+                        raise HAError(f"no data from the bridge for {int(silence_s)} s") from None
                     ws.send_json({"id": next_id, "type": "ping"})
                     next_id += 1
                     continue
                 if msg.get("id") != 1:
                     continue
+                heard = time.monotonic()
                 if msg.get("type") == "result":
                     if not msg.get("success"):
                         raise HAError(str((msg.get("error") or {}).get("code") or "failed")[:40])

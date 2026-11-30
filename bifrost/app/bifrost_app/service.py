@@ -42,6 +42,7 @@ from .routines import outcomes_from_decisions
 from .store import Store
 from .svc_ble import BleMixin
 from .svc_blefresh import BleFreshMixin
+from .svc_bridge import LinkMixin
 from .svc_card import CardMixin
 from .svc_const import REGISTRY_WAIT_S, STATE_LABEL
 from .svc_house import HouseMixin
@@ -168,7 +169,7 @@ def _is_number(v: str | None) -> bool:
     return True
 
 
-class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixin):
+class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixin, LinkMixin):
     def __init__(self, client: HAClient, store: Store, options: dict) -> None:
         self.client, self.store, self.options = client, store, options
         self.settings = Settings(
@@ -182,6 +183,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         self.moves = _blemoves.MoveWatch()
         self.ble_move_log: list[dict] = []
         self._bridge_kick = threading.Event()
+        self._link_init()  # 0.27.4: one link to the Bifrost Bridge
         self._ble_home_until: dict[str, datetime] = {}
         self._polled: dict[str, str] = {}  # last polled state per signal – events while the live stream is down
         self._last_learn: datetime | None = None
@@ -1019,6 +1021,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         return {
             "error_since": err_since.isoformat() if err_since else None,
             "bridge": self._bridge_state(),
+            "bridge_link": self.link_view(),  # 0.27.4: the status banner
             "version": __version__,
             "language": self.language,
             "shadow_mode": bool(self.options.get("shadow_mode", True)),
@@ -1710,11 +1713,18 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
 
     # --- loop --------------------------------------------------------------------
     def start_outlet(self) -> None:
-        """MQTT when a broker is available, safety entities off until the first good evaluation."""
-        try:
-            svc = self.client.mqtt_service() if hasattr(self.client, "mqtt_service") else None
-        except Exception:  # noqa: BLE001
-            svc = None
+        """MQTT when a broker is available, safety entities off until the first good evaluation.
+
+        0.27.4 (maintainer): once the Bifrost Bridge carried the entities, MQTT is not started at all."""
+        self.out.on_bridge_lost = self._bridge_kick.set
+        svc = None
+        if self.out.owned:
+            LOG.info("Entities through the Bifrost Bridge – MQTT is not used")
+        else:
+            try:
+                svc = self.client.mqtt_service() if hasattr(self.client, "mqtt_service") else None
+            except Exception:  # noqa: BLE001
+                svc = None
         if svc:
             m = MQTTClient(svc["host"], int(svc.get("port") or 1883), svc.get("username"), svc.get("password"), client_id="bifrost-app", will=(AVAIL, b"offline", True))
             self.out.attach_mqtt(m, f"{svc['host']}:{svc.get('port') or 1883}")
@@ -1724,29 +1734,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                     break
                 self._stop.wait(0.1)
             LOG.info("MQTT broker found at %s – entities via MQTT Discovery", self.out.broker)
-        else:
-            LOG.info("No MQTT broker – entities via /api/states")
+        elif not self.out.owned:
+            LOG.info("No MQTT broker – entities via /api/states until the Bifrost Bridge answers")
         if self.options.get("publish_entities", True):
             self.out.fail_safe("Bifrost started")
-
-    def _entities_bridge_tick(self) -> None:
-        """0.27.1: can the Bifrost Bridge carry Bifrost's entities? Checked every minute while it cannot, every 10 min
-        while it can (and at once when a write to it failed)."""
-        if not self.options.get("publish_entities", True) or not hasattr(self.client, "bridge_info"):
-            return
-        now = datetime.now(UTC)
-        last = getattr(self, "_ent_bridge_checked", None)
-        wait = timedelta(minutes=10) if self.out.bridge_ready else timedelta(minutes=1)
-        if last is not None and now - last < wait:
-            return
-        self._ent_bridge_checked = now
-        try:
-            info = self.client.bridge_info()
-            ready = bool(info.get("entities"))
-        except Exception:  # noqa: BLE001 – not installed, not set up or HA busy: MQTT stays for now
-            ready = False
-        self.bridge_entities_ok = ready
-        self.out.set_bridge(ready)
 
     def _watchdog(self, interval: int) -> None:
         """A hung loop must not leave "house empty confirmed" on."""
@@ -1762,6 +1753,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         last_scan_day = None
         stream_started = False
         self.start_outlet()
+        self.start_link()  # 0.27.4: one link for Bluetooth, the card and the entities – checked at once
         self.start_ble()
         self.start_card()  # 0.27: dashboard card via the bridge
         threading.Thread(target=self._watchdog, args=(interval,), name="bifrost-watchdog", daemon=True).start()
@@ -1776,7 +1768,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 if not stream_started:
                     stream_started = True
                     self.start_stream()
-                self._entities_bridge_tick()
+                self.out.tick()  # 0.27.4: entities the bridge could not take yet are sent again
                 self.evaluate()
                 now = datetime.now(UTC)
                 try:

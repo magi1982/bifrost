@@ -1315,7 +1315,7 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
-### Version 0.27.4 · The app loses the Bifrost Bridge and does not find it again (30.11., maintainer report) – waiting for "mach es"
+### Version 0.27.4 · The app loses the Bifrost Bridge and does not find it again (30.11., maintainer report) – built in 0.27.4 (maintainer: MQTT gone once the bridge carries the entities)
 **Report**: after an HA restart the cards stay empty and Bluetooth is missing (data quality 97 → 53); the bridge itself is healthy (`bifrost_bridge/info` ok, 11 gateways). After a restart of the app only, the log shows only "MQTT broker found".
 
 **Causes found in the code**

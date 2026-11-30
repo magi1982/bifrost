@@ -55,6 +55,10 @@ Bifrost listens live to every used sensor (exact time and order, short door open
 
 New entities: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (only with `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
 
+### New in 0.27.4
+- The app finds the Bifrost Bridge again by itself after an HA restart (tries again every 5–60 s); maps, Bluetooth and entities come back at once.
+- MQTT is gone once the bridge carries the entities. New: status banner and `binary_sensor.bifrost_bridge_connected`.
+
 ### New in 0.27.1
 - Windows are safety only: a window that opens while nobody is home is an incident. "Shell" holds through a short wake-up at night.
 - Mode "away" by a person is a strong hint; your door answers count; "arriving soon" from typical times.
@@ -118,7 +122,7 @@ Bluetooth needs the **Bifrost Bridge** integration from the same repository. Hom
 2. Install **Bifrost Bridge** and restart Home Assistant.
 3. Open **Settings → Devices & services → Add integration → Bifrost Bridge**.
 
-The bridge reads only, creates no entities and sends nothing out of Home Assistant.
+The bridge reads Bluetooth only, carries Bifrost's own entities and sends nothing out of Home Assistant.
 
 ### Options
 | Option | Default | Description |
@@ -175,6 +179,10 @@ Bifrost hört live auf jeden genutzten Sensor (genaue Uhrzeit und Reihenfolge, a
 **Bilanz.** Bifrost führt Buch: falsches „leer“, erkannte leere Zeit, Verdachte und Fehlalarme. Die Option `alarm_signal` wirkt erst, wenn die Freigabe grün ist (30 Tage Schattenmodus, 20 erkannte Abfahrten, 0 falsches „leer“, Datengesundheit ≥ 90 %, mindestens eine Person im Haushalt).
 
 Neue Entitäten: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (nur mit `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
+
+### Neu in 0.27.4
+- Die App findet die Bifrost Bridge nach einem HA-Neustart von selbst wieder (neuer Versuch alle 5–60 s); Karten, Bluetooth und Entitäten kommen sofort zurück.
+- MQTT fällt weg, sobald die Bridge die Entitäten trägt. Neu: Status-Banner und `binary_sensor.bifrost_bridge_connected`.
 
 ### Neu in 0.27.1
 - Fenster sind nur Sicherheit: Öffnet sich ein Fenster, während niemand daheim ist, ist das ein Vorfall. Die „Hülle“ hält bei einem kurzen Aufwachen in der Nacht.
@@ -239,7 +247,7 @@ Bluetooth braucht die Integration **Bifrost Bridge** aus demselben Repository. H
 2. Installiere **Bifrost Bridge** und starte Home Assistant neu.
 3. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
-Die Bridge liest nur, legt keine Entitäten an und sendet nichts aus Home Assistant hinaus.
+Die Bridge liest Bluetooth nur, trägt die Entitäten von Bifrost und sendet nichts aus Home Assistant hinaus.
 
 ### Optionen
 | Option | Standard | Beschreibung |

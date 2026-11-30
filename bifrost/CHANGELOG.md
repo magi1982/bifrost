@@ -2,6 +2,25 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.27.4] – 2026-11-30
+
+### Fixed
+- **The app finds the Bifrost Bridge again by itself.** After a restart of Home Assistant, the maps and Bluetooth stayed empty for a long time.
+  - One link now serves Bluetooth, the dashboard card and Bifrost's own entities. The app checks the bridge at its start.
+  - When the bridge is not there, the app tries again after 5, 10, 20, 40 and then every 60 s. It never gives up.
+  - After each new connection, the app subscribes again and sends the map, the live dots and all entities at once.
+  - A Bluetooth stream without data for 120 s counts as lost, and the app connects again.
+- The bridge ends its open connections when it is reloaded. Before, the app could wait on a silent stream forever.
+- No more "_2" entities: once the bridge carries Bifrost's entities, a failed write waits for the next connection. It never goes to MQTT or the REST API.
+
+### Changed
+- **MQTT is not used any more once the bridge carries the entities.** It is not even started. The safety entities become unavailable by themselves while the bridge is away, which is the safe side.
+
+### Added
+- Log lines "Bifrost Bridge connected (version, gateways)", "Bifrost Bridge lost: reason – reconnect in x s" and card channel errors as warnings.
+- Status tab: the banner "Bridge not connected – maps and Bluetooth are missing" with the time of the next try.
+- `binary_sensor.bifrost_bridge_connected`: the bridge itself shows whether the app is connected (on/off). It stays correct when the app is gone.
+
 ## [0.27.3] – 2026-11-30
 
 ### Added

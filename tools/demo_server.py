@@ -22,6 +22,8 @@ if __name__ == "__main__":
     demo_bluetooth(svc)
     if os.environ.get("BIFROST_DEMO_BRIDGE") == "missing":
         svc.bridge_check()
+    if os.environ.get("BIFROST_DEMO_BRIDGE") == "lost":  # 0.27.4: the status banner of a lost bridge link
+        svc.link.update(state="disconnected", error="WebSocket upgrade refused", retry_in=20)
     svc.evaluate()
     svc.learn_job(datetime.now(UTC))
 

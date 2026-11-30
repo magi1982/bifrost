@@ -15,7 +15,6 @@ from .housemap import open_pairs
 from .people import is_room_source
 
 LOG = logging.getLogger(__name__.rsplit(".", 1)[0] + ".service")
-CHECK_S = 300  # look for the bridge again every 5 min while it is missing or too old
 
 
 class CardMixin:
@@ -52,20 +51,20 @@ class CardMixin:
         self.brain.detector.open_pairs = pairs
 
     def _card_loop(self) -> None:
-        last_map, last_map_t, last_live, last_check, ok, last_walls = None, 0.0, None, -1e9, False, -1e9
+        """0.27.4: publishes while the bridge link is up; after each (re)connect the map and the live dots at once."""
+        last_map, last_map_t, last_live, last_walls, gen_seen, last_err = None, 0.0, None, -1e9, -1, None
         while not self._stop.is_set():
             mono = time.monotonic()
             try:
                 if mono - last_walls >= 60:
                     last_walls = mono
                     self.sync_open_walls()
-                if not ok and mono - last_check >= CHECK_S:
-                    last_check = mono
-                    try:
-                        info = self.client.bridge_info()
-                        ok = _bridge._ver(info.get("version")) >= _bridge._ver(cardfeed.MIN_BRIDGE)
-                    except Exception:  # noqa: BLE001 – not installed or not set up: try again later
-                        ok = False
+                link = getattr(self, "link", None) or {}
+                ok = link.get("state") == "connected" and _bridge._ver(link.get("version")) >= _bridge._ver(cardfeed.MIN_BRIDGE)
+                if ok and link.get("gen") != gen_seen:
+                    gen_seen, last_map, last_live = link.get("gen"), None, None  # new connection: send everything again
+                    if hasattr(self.client, "card_close"):
+                        self.client.card_close()
                 if ok:
                     now = datetime.now(UTC)
                     m = self.card_map(now)
@@ -81,11 +80,16 @@ class CardMixin:
                         if "map" in payload:
                             last_map, last_map_t = key, mono
                         last_live = live
+                    last_err = None
             except Exception as err:  # noqa: BLE001 – the card must never stop Bifrost
-                LOG.debug("Card channel: %s", err)
-                ok, last_map, last_live = False, None, None
+                text = f"{type(err).__name__}: {err}"[:160]
+                if text != last_err:  # 0.27.4: visible, once per new error
+                    LOG.warning("Card channel: %s – trying again", text)
+                    last_err = text
+                last_map, last_live = None, None
                 if hasattr(self.client, "card_close"):
                     self.client.card_close()
+                self._stop.wait(10)
             self._stop.wait(cardfeed.LIVE_EVERY_S)
 
     def start_card(self) -> None:
