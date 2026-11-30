@@ -2,6 +2,26 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.28.0] – 2026-11-30
+
+### Added
+- **Plan editor like a configurator.** The tool bar is at the top. On the right is the context: the rooms of the floor with their devices, "Not placed yet", furniture and the details of what you select. On a phone the context is below the map.
+- **Drag and drop.** Drag a device from "Not placed yet" onto the map. On a phone, tap it and then tap the map.
+- **Lamps and LED strips.** Every light of Home Assistant can go on the map. A lamp is a ceiling lamp, pendant, floor lamp or spot. "As an LED strip" turns a light into a line of 2 to 20 points at the ceiling, on the wall or on the floor. Lamps and strips glow in their real colour and brightness, in the app and in the dashboard card.
+- **Furniture.** Kitchen row, kitchen island, dining table, sofa, bed, wardrobe, desk, bathtub, shower, WC and wash basin. Drag a piece into a room. The corner handle sets the size, "Rotate 90°" turns it. In the 3D styles furniture is a low block at its real height. Furniture never counts for any logic.
+- **Hide a light.** A light you hide shows on no map and never counts as "light on". Light groups never count as a lamp.
+
+### Changed
+- **Nothing is placed by itself any more.** Devices of an area wait in "Not placed yet". "Place all in their room" stays under "Device".
+- **Open a wall with one tap.** Tool "Open wall", then tap the wall between two rooms: the whole wall opens. Tap again to close it. Drag along the wall to open only parts.
+- **Dashboard card, room names:** in the 3D styles on the inside of a far wall (an inner wall when it is almost as good), in one colour for all rooms and in one size (the size most names fit). A name that does not fit gets smaller.
+- **Dashboard card, room values:** one plate per room with temperature (in its colour), humidity and power. In the 3D styles it sits in the far corner of the room.
+
+### Fixed
+- The details of a selection no longer cover the map. The resize handle at the bottom right of a room is always free.
+- A light group or a status light no longer shows a room as "light on" when you hide it.
+- A test no longer fails at night ("asleep" instead of "home" in guest mode).
+
 ## [0.27.4] – 2026-11-30
 
 ### Fixed

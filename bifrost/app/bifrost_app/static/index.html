@@ -477,6 +477,43 @@ body.hmfs-on{overflow:hidden}
 .pe-align svg{width:150px;height:120px;border-radius:10px;background:var(--bg);flex:0 0 auto}
 .pe-gaps{border:1px solid var(--n-orange);border-radius:12px;padding:8px 10px;margin:6px 0}
 .pe-gaps b{color:var(--n-orange)}
+/* 0.28 plan editor: tool bar on top, context pane on the right (below the map on narrow screens) – nothing covers the map */
+.pe-tbar{display:flex;flex-wrap:wrap;gap:2px;border:1px solid var(--div);border-radius:14px;padding:4px;margin:0 0 8px;background:var(--card)}
+.pe-tbar .pe-tool{flex:1 1 60px;max-width:112px;min-width:56px;min-height:46px}
+.pe-work{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:12px;align-items:start}
+.pe-mainc{min-width:0}
+.pe-side2{display:grid;gap:10px;min-width:0;position:sticky;top:8px;max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain}
+@media (max-width:900px){.pe-work{grid-template-columns:minmax(0,1fr)}.pe-side2{position:static;max-height:none;overflow:visible}}
+.pe-side2 .pe-sheet{position:static;transform:none;width:auto;max-height:none;box-shadow:none;border-radius:14px;z-index:auto;bottom:auto;left:auto}
+.pe-side2 .pe-grab{display:none}
+.pe-box{border:1px solid var(--div);border-radius:14px;padding:8px 10px;background:var(--card);display:grid;gap:6px;min-width:0}
+.pe-box>h4{margin:0;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--sec)}
+.pe-tree{display:grid;gap:1px;max-height:300px;overflow:auto}
+.pe-tr{display:flex;align-items:center;gap:8px;border:0;background:none;color:var(--text);text-align:left;font:500 13px/1.3 inherit;padding:5px 6px;border-radius:8px;cursor:pointer;min-width:0;width:100%}
+.pe-tr:hover,.pe-tr.on{background:var(--chip)}.pe-tr.on{box-shadow:inset 3px 0 0 var(--n-cyan)}
+.pe-tr.sub{padding-left:24px;font-size:12.5px}
+.pe-tr .grow{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pe-tr .dot,.pe-chip .dot{width:11px;height:11px;border-radius:50%;background:var(--c);flex:none;box-shadow:0 0 6px var(--c)}
+.pe-tabs{display:flex;gap:4px;flex-wrap:wrap}
+.pe-tabs button{flex:1 1 auto;border:1px solid var(--div);background:var(--card);color:var(--text);border-radius:10px;padding:7px 8px;font:600 12px inherit;cursor:pointer}
+.pe-tabs button.on{border-color:var(--n-cyan);color:var(--n-cyan)}
+.pe-chips{display:flex;flex-wrap:wrap;gap:6px;max-height:220px;overflow:auto}
+.pe-chip{display:inline-flex;align-items:center;gap:6px;border:1px dashed var(--div);background:var(--chip);color:var(--text);border-radius:16px;padding:5px 10px;font:500 12px inherit;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;max-width:100%;min-height:32px}
+.pe-chip.armed{border-style:solid;border-color:var(--n-cyan);color:var(--n-cyan);box-shadow:0 0 0 2px color-mix(in srgb,var(--n-cyan) 30%,transparent)}
+.pe-chip .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pe-chip small{color:var(--sec);white-space:nowrap}
+.pe-x{border:0;background:none;color:var(--sec);font:700 15px/1 inherit;padding:0 0 0 4px;cursor:pointer;min-width:22px;min-height:22px}
+.pe-ghost{position:fixed;z-index:90;pointer-events:none;transform:translate(-50%,-50%);opacity:.92;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.pe-sec{font-size:11px;color:var(--sec);margin:4px 0 0}
+.hmfurn rect{fill:color-mix(in srgb,var(--n-teal) 14%,transparent);stroke:color-mix(in srgb,var(--n-teal) 60%,transparent);stroke-width:calc(1.3px * var(--u))}
+.hmfurn.sel rect:first-child{stroke:var(--n-cyan);stroke-width:calc(2.6px * var(--u))}
+.hmfurn text{font-size:calc(10px * var(--u));fill:var(--sec);text-anchor:middle;pointer-events:none}
+.hmsvg.edit .hmfurn rect[data-fu]{cursor:move}
+.hmstrip polyline{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.hmstrip .glow{filter:url(#hmblur)}
+.hmstrip .hit{stroke:transparent;stroke-width:16px;cursor:move}
+.hmsp{fill:var(--card);stroke:var(--n-cyan);stroke-width:2.5px;cursor:move}
+.hmsvg:not(.edit) .hmstrip,.hmlamp{pointer-events:none}
 </style>
 </head>
 <body>
@@ -889,7 +926,7 @@ function biNames(){try{return localStorage.getItem("bf_names")==="full"?"full":"
 var HM_GLYPH={phone:'<rect x="-4.2" y="-7" width="8.4" height="14" rx="2" fill="#fff"/>',gw:'<path d="'+HM_BT+'" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   motion:'<path d="M-3.5 2a5 5 0 0 1 7 0M-6-.6a8.6 8.6 0 0 1 12 0" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><circle cy="4" r="1.5" fill="#fff"/>',
   door:'<path d="M-4.5 6.5V-6.5h9V6.5" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="2" r="1.1" fill="#fff"/>',key:'<circle cx="-2.5" cy="-2.5" r="3.4" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M0 0 6 6M3.5 3.5 5.5 1.5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>'};
-function hmIcon(kind,x,y,o){o=o||{};var col=kind==="phone"?"var(--n-teal)":kind==="gw"?"var(--n-blue)":kind==="door"?"var(--n-orange)":kind==="key"?"var(--n-cyan)":"var(--n-lime)";
+function hmIcon(kind,x,y,o){o=o||{};var col=o.col?o.col:kind==="lamp"?"var(--n-yellow)":kind==="phone"?"var(--n-teal)":kind==="gw"?"var(--n-blue)":kind==="door"?"var(--n-orange)":kind==="key"?"var(--n-cyan)":"var(--n-lime)";
   var inner=kind==="ble"?'<circle r="12" class="hmble"/>':'<circle r="12" style="fill:'+col+'"/>'+(HM_GLYPH[kind]||"");
   return '<g class="hmic'+(o.sel?" sel":"")+'"'+(o.id?' data-dv="'+esc(o.id)+'"':"")+' style="transform:translate('+x+'px,'+y+'px) scale(var(--u))">'+(o.title?'<title>'+esc(o.title)+'</title>':"")+(o.sel?'<circle r="16" class="hmsel"/>':"")+inner+(o.name?'<text y="25" text-anchor="middle" class="hmname" style="fill:'+col+'">'+esc(o.name)+'</text>':"")+'</g>';}
 /* ---------- moving dots: they glide, never pop ---------- */
@@ -942,7 +979,8 @@ function hmMark(d,p,pi,E,k,live,m){var rot=hmMarkRot(m,p);var c=p.contact||(p.ki
   var L=hmMarkLen(p),sc=L*k/hmMarkBase(c,p);shape='<g class="sh" transform="scale('+sc.toFixed(3)+')">'+shape+'</g>'+hmCoverSvg(d,p,L*k)+(sel&&E?hmWidthHandles(L*k):"");
   var label=(E&&E.names||live&&open)&&p.entity_id?'<g style="transform:rotate('+(-rot)+'deg)">'+(E&&E.names?'<text class="mkname" y="22" text-anchor="middle">'+esc(shortName(devName(d,p.entity_id)))+'</text>':"")+(live&&open?'<text class="mkopen" y="-14" text-anchor="middle">'+esc(t("mk_open"))+'</text>':"")+'</g>':"";
   return '<g class="hmmark c-'+c+(open?" open":"")+(na&&p.entity_id?" na":"")+(sel?" sel":"")+'" data-mk="'+pi+'" style="--mc:'+MK_COL[c]+';transform:translate('+p.x*k+'px,'+p.y*k+'px) rotate('+rot+'deg)"><title>'+esc(p.entity_id?devName(d,p.entity_id)+" · "+p.entity_id:t("mk_"+c)+" · "+Math.round(L*100)+" cm")+'</title><rect class="mkhit" x="'+(-L*k/2-4)+'" y="-8" width="'+(L*k+8)+'" height="16" rx="6"/><g style="transform:scale(var(--u))"><rect class="mkhit" x="-20" y="-14" width="40" height="28" rx="8"/>'+label+'</g>'+shape+'</g>';}
-function hmDevIcon(d,v,sel,m){var nm0=HM_SHOWNAMES?shortName(devName(d,v.id)):"";var kind=v.kind==="scanner"?"gw":v.kind==="ble"?"ble":({openings:"door",access:"key"}[hmCat(d,v.id)]||"motion");
+function hmDevIcon(d,v,sel,m){var nm0=HM_SHOWNAMES?shortName(devName(d,v.id)):"";
+  if(/^light\./.test(v.id)){var L=peLight(d,v.id);return hmIcon("lamp",v.x*HM_PX,v.y*HM_PX,{id:v.id,sel:sel,name:nm0,title:devName(d,v.id)+" · "+v.id,col:L.on?peLightCol(L):"var(--n-yellow)"});}var kind=v.kind==="scanner"?"gw":v.kind==="ble"?"ble":({openings:"door",access:"key"}[hmCat(d,v.id)]||"motion");
   /* 0.25.3: gateways at most 0.5 m apart count as one place – the map shows how many share it */
   var near=kind==="gw"&&m?m.devices.filter(function(o){return o.kind==="scanner"&&Math.hypot(o.x-v.x,o.y-v.y)<=0.5;}):[v],n=near[0]===v?near.length:1;  /* the badge only once per place */
   return hmIcon(kind,v.x*HM_PX,v.y*HM_PX,{id:v.id,sel:sel,name:nm0,title:devName(d,v.id)+(v.id.indexOf(".")>0?" · "+v.id:"")})+(n>1?'<text class="hmgwn" x="'+(v.x*HM_PX+13)+'" y="'+(v.y*HM_PX-11)+'">'+n+'×</text>':"");}
@@ -1025,7 +1063,7 @@ function hmSvg(d,F,fl,m,mode,E,px){HM_SHOWNAMES=!!(E&&E.names);var k=HM_PX,W=m.w
     m.rooms.forEach(function(r){var here=byRoom[r.area];if(!here||r.outside)return;var c=hmCenter(r.rects);here.forEach(function(v,i){people+=hmMov("p:"+v.name,c[0]+(i-(here.length-1)/2)*46,c[1]+30,hmIcon("phone",0,0,{name:v.name}));});});}
   var heat=grey?hmHeat(m,k):"";
   return '<svg class="hmsvg'+(E?" edit tool-"+E.tool:"")+((lay.plans||[]).length?" hasplan":"")+'" id="'+(E?"hmSvg":"hmv_"+hmFid(fl))+'" style="--u:'+u+'" viewBox="-8 -8 '+(W+16)+' '+(H+16)+'" role="img" aria-label="'+esc(t("hg_title")+" "+(fl.name||""))+'">'+defs+'</defs>'+
-   '<rect class="hmground'+(grey?" grey":"")+'" x="-8" y="-8" width="'+(W+16)+'" height="'+(H+16)+'" rx="14"/>'+plans+hullSvg+rooms+stairs+heat+grid+hmOpenSvg(m,k,E)+zones+hullHit+marks+labels+devs+bles+people+(mode==="signal"&&!E?hmCalSvg(d,fl,k):"")+(E&&E.measure&&E.measure.line?(function(){var L0=E.measure.line,len=Math.hypot(L0[2]-L0[0],L0[3]-L0[1]);return '<g class="pe-mline"><line x1="'+L0[0]*k+'" y1="'+L0[1]*k+'" x2="'+L0[2]*k+'" y2="'+L0[3]*k+'"/><circle cx="'+L0[0]*k+'" cy="'+L0[1]*k+'" r="5"/><circle cx="'+L0[2]*k+'" cy="'+L0[3]*k+'" r="5"/><text x="'+((L0[0]+L0[2])/2*k)+'" y="'+((L0[1]+L0[3])/2*k-8)+'" text-anchor="middle">'+len.toFixed(2)+' m</text></g>';})():"")+'<rect id="hmPrev" class="hmprev" x="0" y="0" width="0" height="0"/></svg>';}
+   '<rect class="hmground'+(grey?" grey":"")+'" x="-8" y="-8" width="'+(W+16)+'" height="'+(H+16)+'" rx="14"/>'+plans+hullSvg+rooms+stairs+heat+grid+hmOpenSvg(m,k,E)+peFurnSvg(m,k,E)+zones+hullHit+marks+peStripSvg(d,m,k,E)+labels+(mode==="live"&&!E?peLampsLive(d,m,k):"")+devs+bles+people+(mode==="signal"&&!E?hmCalSvg(d,fl,k):"")+(E&&E.measure&&E.measure.line?(function(){var L0=E.measure.line,len=Math.hypot(L0[2]-L0[0],L0[3]-L0[1]);return '<g class="pe-mline"><line x1="'+L0[0]*k+'" y1="'+L0[1]*k+'" x2="'+L0[2]*k+'" y2="'+L0[3]*k+'"/><circle cx="'+L0[0]*k+'" cy="'+L0[1]*k+'" r="5"/><circle cx="'+L0[2]*k+'" cy="'+L0[3]*k+'" r="5"/><text x="'+((L0[0]+L0[2])/2*k)+'" y="'+((L0[1]+L0[3])/2*k-8)+'" text-anchor="middle">'+len.toFixed(2)+' m</text></g>';})():"")+'<rect id="hmPrev" class="hmprev" x="0" y="0" width="0" height="0"/></svg>';}
 function hmPanel(d,F,E){var P=d.placeable||{},tab=E.tab||"scanners",here={},other={},flo=hmFloorAreas(d,F,E),all0=P[tab]||[],
     list=all0.filter(function(x){return E.devAll||!x.area||flo.indexOf(x.area)>=0||(x.alias||[]).concat([x.id]).some(function(i){return E.m.devices.some(function(v){return v.id===i;});});});
   Object.keys(d.layouts||{}).forEach(function(fn){((d.layouts[fn].map||{}).devices||[]).forEach(function(v){other[v.id]=fn;});});
@@ -1088,7 +1126,7 @@ function peCtx(d,F,fl,m,E,count,names){var h="",T=E.tool;
     if(M&&M.ask)h+='<div class="pe-meas"><b>'+t("pe_meas_len")+'</b> <span class="meta">'+fmtK("pe_meas_now",{n:M.cur.toFixed(2).replace(".",LANG==="de"?",":".")})+'</span><div class="frow"><input class="inp" id="peMeasLen" type="number" min="0.1" max="200" step="0.01" inputmode="decimal" aria-label="'+esc(t("pe_meas_len"))+'"> m'+btn(t("pe_meas_ok"),'id="peMeasOk"','sm p','check')+btn(t("cancel"),'id="peMeasNo"','sm ghost')+'</div></div>';
     else if(E.lay!=null&&m.layers.some(function(x){return x.n===E.lay;}))h+='<div class="frow">'+btn(t(M&&M.on?"pe_meas_drawing":"pe_measure"),'id="peMeasure"','sm'+(M&&M.on?" p":""),'edit')+'<span class="meta">'+t("pe_measure_hint")+'</span></div>';}
   else if(T==="device")h+=hmPanel(d,F,E);
-  else if(T==="walls")h+='<div class="meta">'+t("pe_walls_hint")+'</div><div class="frow">'+btn(t("pe_walls_all"),'id="peWallsAll"','sm ghost','routine')+'<span class="meta">'+fmtK("pe_walls_n",{n:(m.open||[]).length})+'</span></div>';
+  else if(T==="walls")h+='<div class="meta">'+t("pe_walls_tap")+'</div><div class="frow">'+btn(t("pe_walls_all"),'id="peWallsAll"','sm ghost','routine')+'<span class="meta">'+fmtK("pe_walls_n",{n:(m.open||[]).length})+'</span></div>';
   if(T==="select"){var gp=hmGaps(m);if(gp.length)h+='<div class="pe-gaps"><b>'+fmtK("pe_gaps",{n:gp.length})+'</b><div class="meta">'+esc(gp.slice(0,3).map(function(g){return g.a+" · "+g.b+" ("+Math.round(g.g*100)+" cm)";}).join(", "))+'</div><div class="frow">'+btn(t("pe_gaps_close"),'id="peGapsClose"','sm p','check')+'</div></div>';}
   if(!h)return "";
   return '<div class="pe-ctx">'+h+'</div>';}
@@ -1110,8 +1148,9 @@ function peSheet(d,F,fl,m,E){
       (E.sel.t==="m"?'<button type="button" class="ch" id="hmMarkRot">'+ic("routine")+' '+t("hm_mark_rot")+'</button>':"")+
       (isRoom&&!(ro&&ro.outside&&fl.areas.every(function(a){return a.name!==ro.area;}))?btn(t("pe_add_rect"),'data-peaddrect="'+esc(E.sel.a)+'"','sm','plus')+'<label class="ch hmsnap"><input type="checkbox" id="peAsOut"'+(ro&&ro.outside?" checked":"")+'> '+t("hm_as_out")+'</label>':"")+
       '<button type="button" class="ch" id="hmDel">'+ic("trash")+' '+t(isRoom?"pe_del_rect":"hm_delete")+'</button></div>'+
-      (["r","m","d"].indexOf(E.sel.t)>=0?'<div class="pe-nudge" role="group" aria-label="'+esc(t("pe_nudge"))+'"><span class="meta">'+t("pe_nudge")+'</span>'+[["l","←"],["u","↑"],["d","↓"],["r","→"]].map(function(x){return '<button type="button" class="ib" data-penudge="'+x[0]+'" aria-label="'+esc(t("pe_nudge_"+x[0]))+'">'+x[1]+'</button>';}).join("")+'<span class="meta">'+t("pe_nudge_hint")+'</span></div>':"")+
+      (["r","m","d","f"].indexOf(E.sel.t)>=0?'<div class="pe-nudge" role="group" aria-label="'+esc(t("pe_nudge"))+'"><span class="meta">'+t("pe_nudge")+'</span>'+[["l","←"],["u","↑"],["d","↓"],["r","→"]].map(function(x){return '<button type="button" class="ib" data-penudge="'+x[0]+'" aria-label="'+esc(t("pe_nudge_"+x[0]))+'">'+x[1]+'</button>';}).join("")+'<span class="meta">'+t("pe_nudge_hint")+'</span></div>':"")+
       (E.sel.t==="m"&&m.marks[E.sel.i]?hmWidthRow(m.marks[E.sel.i])+hmCoverRow(d,F,E,m.marks[E.sel.i]):"")+
+      (E.sel.t==="d"&&/^light\./.test(E.sel.id)?peLampRow(m,E.sel.id):"")+
       (E.sel.t==="m"&&m.marks[E.sel.i]&&m.marks[E.sel.i].kind==="door"?hmDoorPicker(m.marks[E.sel.i]):"");
     return peSheetWrap(title,body,'data-pesel=""');}
   return "";}
@@ -1185,13 +1224,16 @@ function houseMap(d){var F=hgFloor(d);if(!F)return '<div class="card"><h2>'+ic("
       (E.askCancel?'<span class="pe-ask">'+t("pe_discard_q")+'</span>'+btn(t("pe_discard"),'id="hmCancel"','sm no')+btn(t("pe_keep"),'id="peKeep"','sm ghost'):'<button type="button" class="ib" id="peCancel" aria-label="'+esc(t("hg_cancel"))+'" title="'+esc(t("hg_cancel"))+'">'+ic("x")+'</button>')+
       btn(t("hg_done"),'id="hmSave"','sm p','check')+'</div>'+
       '<div class="pe-zoom"><button type="button" class="ib" id="peZoomOut" aria-label="'+esc(t("pe_zoom_out"))+'" title="'+esc(t("pe_zoom_out"))+'">−</button><button type="button" class="ib" id="peFitZ" aria-label="'+esc(t("pe_zoom_fit"))+'" title="'+esc(t("pe_zoom_fit"))+'">'+Math.round((E.zoom||1)*100)+'%</button><button type="button" class="ib" id="peZoomIn" aria-label="'+esc(t("pe_zoom_in"))+'" title="'+esc(t("pe_zoom_in"))+'">+</button><button type="button" class="ib" id="peFull" aria-pressed="'+(!!E.full)+'" aria-label="'+esc(t("pe_full"))+'" title="'+esc(t("pe_full"))+'">⛶</button></div>';
-    h+=peGuide(d,fl,m,E,count,names,lay);
-    h+=peCtx(d,F,fl,m,E,count,names);
-    h+='<div class="hmbox pe-zoombox" style="max-width:'+(E.full?"none":hmPx(1)+"px")+';--z:'+(E.zoom||1)+'">'+hmSvg(d,F,fl,m,"config",E,hmPx(1))+'</div><div class="meta hmhow">'+(E.tool==="device"&&E.dev?fmtK("pe_tap_place",{n:esc(devName(d,E.dev))}):t("hm_how_"+E.tool))+'</div>';
-    h+=peSheet(d,F,fl,m,E);
-    h+='<nav class="pe-bar" aria-label="'+esc(t("hm_tools"))+'">'+[["select","select",["select"]],["room","room",["room","outside"]],["door","door",["door","window"]],["dev","devadd",[]],["more","more",[]]].map(function(x){
-      var on=x[0]==="dev"?E.sheet==="dev"||E.tool==="device":x[0]==="more"?E.sheet==="more"||E.sheet==="size"||["zone","hull","stairs","plan","erase"].indexOf(E.tool)>=0:x[2].indexOf(E.tool)>=0&&!E.sheet;
-      return '<button type="button" class="pe-tool'+(on?" on":"")+'" '+(x[0]==="dev"||x[0]==="more"?'data-pesheet="'+x[0]+'"':'data-hmt="'+x[0]+'"')+'>'+ic(x[1])+'<span>'+t("pe_t_"+x[0])+'</span></button>';}).join("")+'</nav>';
+    /* 0.28: tool bar on top (like a configurator), the map, and on the right the context: tree, not placed yet, details –
+       nothing lies over the map any more, so every handle stays free */
+    h+='<nav class="pe-tbar" role="toolbar" aria-label="'+esc(t("hm_tools"))+'">'+[["select","select",["select"]],["room","room",["room","outside"]],["door","door",["door","window"]],["walls","wallopen",["walls"]],["furn","sofa",[]],["dev","devadd",[]],["more","more",[]]].map(function(x){
+      var on=x[0]==="dev"?E.sheet==="dev"||E.tool==="device":x[0]==="more"?E.sheet==="more"||E.sheet==="size"||["zone","hull","stairs","plan","erase"].indexOf(E.tool)>=0:x[0]==="furn"?E.tray==="furn"&&E.tool==="select"&&!E.sheet:x[2].indexOf(E.tool)>=0&&!E.sheet;
+      var act=x[0]==="dev"||x[0]==="more"?'data-pesheet="'+x[0]+'"':x[0]==="furn"?'data-petool="furn"':'data-hmt="'+x[0]+'"';
+      return '<button type="button" class="pe-tool'+(on?" on":"")+'" '+act+' aria-pressed="'+on+'">'+ic(x[1])+'<span>'+t("pe_t_"+x[0])+'</span></button>';}).join("")+'</nav>';
+    var how=E.arm?fmtK("pe_armed",{n:esc(E.arm.indexOf("furn:")===0?t("fu_"+E.arm.slice(5)):devName(d,E.arm.slice(4)))}):E.tool==="device"&&E.dev?fmtK("pe_tap_place",{n:esc(devName(d,E.dev))}):t("hm_how_"+E.tool);
+    h+='<div class="pe-work"><div class="pe-mainc">'+peGuide(d,fl,m,E,count,names,lay)+peCtx(d,F,fl,m,E,count,names)+
+      '<div class="hmbox pe-zoombox" style="max-width:'+(E.full?"none":"100%")+';--z:'+(E.zoom||1)+'">'+hmSvg(d,F,fl,m,"config",E,hmPx(1))+'</div><div class="meta hmhow">'+how+'</div></div>'+
+      '<aside class="pe-side2" aria-label="'+esc(t("pe_side"))+'">'+peTree(d,fl,m,E)+peTray(d,fl,m,E)+'<div class="pe-detail">'+(peSelSheet(d,E,m)||peSheet(d,F,fl,m,E)||'<div class="pe-box"><h4>'+t("pe_details")+'</h4><div class="meta">'+t("pe_det_none")+'</div></div>')+'</div></aside></div>';
     return h+'</div>';}
   var FL=hmFloors(d,F);if(!FL.length)FL=F.all;var cols=hmCols(FL.length),px=hmPx(cols);
   /* one scale for all floors: the widest floor fills its column, the others are as wide as they really are */
@@ -1260,14 +1302,15 @@ var HM_GRID=0.25;
       function inCut(q){return q[0]<cut[0]+cut[2]-1e-6&&q[0]+q[2]>cut[0]+1e-6&&q[1]<cut[1]+cut[3]-1e-6&&q[1]+q[3]>cut[1]+1e-6;}
       function ptIn(x,y){return x>cut[0]+1e-6&&x<cut[0]+cut[2]-1e-6&&y>cut[1]+1e-6&&y<cut[1]+cut[3]-1e-6||(side==="right"&&x>m.w+delta+1e-6)||(side==="bottom"&&y>m.h+delta+1e-6)||(side==="left"&&x<-delta-1e-6)||(side==="top"&&y<-delta-1e-6);}
       m.rooms.forEach(function(r){if(r.rects.some(inCut))hit.rooms++;});m.devices.forEach(function(v){if(ptIn(v.x,v.y))hit.devices++;});m.marks.forEach(function(v){if(ptIn(v.x,v.y))hit.marks++;});
-      m.stairs.concat(m.hull||[]).forEach(function(q){if(inCut(q))hit.other++;});(m.zones||[]).forEach(function(z){if(z.rects.some(inCut))hit.other++;});
+      m.stairs.concat(m.hull||[]).forEach(function(q){if(inCut(q))hit.other++;});(m.furniture||[]).forEach(function(f){if(inCut(f.r))hit.other++;});(m.strips||[]).forEach(function(s0){if(s0.pts.some(function(pp){return ptIn(pp[0],pp[1]);}))hit.devices++;});(m.zones||[]).forEach(function(z){if(z.rects.some(inCut))hit.other++;});
       var parts=Object.keys(hit).filter(function(k){return hit[k];}).map(function(k){return fmtK("pe_in_way_"+k,{n:hit[k]});});
       if(parts.length){toast(fmtK("pe_in_way",{w:parts.join(", ")}),true);return;}}
     snapshot();if(horiz)m.w=ns;else m.h=ns;
     if(side==="left"||side==="top"){var dx=side==="left"?delta:0,dy=side==="top"?delta:0;
       function mv(q){q[0]=r1(q[0]+dx);q[1]=r1(q[1]+dy);}
       m.rooms.forEach(function(r){r.rects.forEach(mv);});m.stairs.forEach(mv);(m.hull||[]).forEach(mv);(m.zones||[]).forEach(function(z){z.rects.forEach(mv);});
-      m.marks.forEach(function(v){v.x=r1(v.x+dx);v.y=r1(v.y+dy);});m.devices.forEach(function(v){v.x=r1(v.x+dx);v.y=r1(v.y+dy);});(m.layers||[]).forEach(function(l){l.x=r1(l.x+dx);l.y=r1(l.y+dy);});(m.open||[]).forEach(function(g){g[0]=r1(g[0]+dx);g[1]=r1(g[1]+dy);g[2]=r1(g[2]+dx);g[3]=r1(g[3]+dy);});if(m.align){m.align.dx=r1(Math.max(-80,Math.min(80,m.align.dx-dx)));m.align.dy=r1(Math.max(-80,Math.min(80,m.align.dy-dy)));}
+      m.marks.forEach(function(v){v.x=r1(v.x+dx);v.y=r1(v.y+dy);});m.devices.forEach(function(v){v.x=r1(v.x+dx);v.y=r1(v.y+dy);});(m.layers||[]).forEach(function(l){l.x=r1(l.x+dx);l.y=r1(l.y+dy);});(m.open||[]).forEach(function(g){g[0]=r1(g[0]+dx);g[1]=r1(g[1]+dy);g[2]=r1(g[2]+dx);g[3]=r1(g[3]+dy);});
+      (m.furniture||[]).forEach(function(f){mv(f.r);});(m.strips||[]).forEach(function(st0){st0.pts.forEach(function(pp){pp[0]=r1(pp[0]+dx);pp[1]=r1(pp[1]+dy);});});if(m.align){m.align.dx=r1(Math.max(-80,Math.min(80,m.align.dx-dx)));m.align.dy=r1(Math.max(-80,Math.min(80,m.align.dy-dy)));}
       E.shift=E.shift||{dx:0,dy:0};E.shift.dx=r1(E.shift.dx+dx);E.shift.dy=r1(E.shift.dy+dy);}
     render();}
   document.querySelectorAll("[data-hmr]").forEach(function(b){b.onclick=function(){E.room=b.dataset.hmr;render();};});
@@ -1284,7 +1327,7 @@ var HM_GRID=0.25;
   var rd=document.getElementById("hmRedo");if(rd)rd.onclick=function(){var s=E.redo.pop();if(s){E.undo.push(JSON.stringify(m));E.m=JSON.parse(s);E.sel=null;render();}};
   var hn=document.getElementById("hmNames");if(hn)hn.onchange=function(){E.names=hn.checked;try{localStorage.setItem("bifrost.mapNames",hn.checked?"1":"0");}catch(er){}render();};
   var hl=document.getElementById("hmList");if(hl)hl.ontoggle=function(){E.listOpen=hl.open;};
-  document.querySelectorAll("[data-dlsel]").forEach(function(b){b.onclick=function(){var k=b.dataset.dlsel;E.sel=k.charAt(0)==="d"?{t:"d",id:k.slice(2)}:{t:"m",i:+k.slice(2)};E.tool="select";render();
+  document.querySelectorAll("[data-dlsel]").forEach(function(b){b.onclick=function(){var k=b.dataset.dlsel;var c0=k.charAt(0);E.sel=c0==="d"?{t:"d",id:k.slice(2)}:{t:c0==="f"||c0==="l"?c0:"m",i:+k.slice(2)};E.tool="select";E.sheet=null;render();
     var sv=document.getElementById("hmSvg");if(sv&&sv.scrollIntoView)sv.scrollIntoView({block:"center",behavior:"smooth"});};});
   document.querySelectorAll("[data-dlplace]").forEach(function(b){b.onclick=function(){b.disabled=true;var id=b.dataset.dlplace;
     api("api/map/place",{floor:fl.name||"",kind:"auto",ids:[id],preview:true,map:m}).then(function(r){snapshot();if(r.marks)E.m.marks=r.marks;E.m.devices=r.devices;
@@ -1297,7 +1340,7 @@ var HM_GRID=0.25;
     function rect(q){var x0=rd(q[0]*sx),y0=rd(q[1]*sy),x1=rd((q[0]+q[2])*sx),y1=rd((q[1]+q[3])*sy);return [r1(x0),r1(y0),r1(Math.max(g,x1-x0)),r1(Math.max(g,y1-y0))];}
     function pt(o){o.x=r1(clamp(o.x*sx,0,m.w));o.y=r1(clamp(o.y*sy,0,m.h));}
     m.rooms.forEach(function(r){r.rects=r.rects.map(rect);});m.stairs=m.stairs.map(rect);m.hull=(m.hull||[]).map(rect);
-    (m.zones||[]).forEach(function(z){z.rects=z.rects.map(rect);});m.marks.forEach(pt);m.devices.forEach(pt);
+    (m.zones||[]).forEach(function(z){z.rects=z.rects.map(rect);});m.marks.forEach(pt);m.devices.forEach(pt);(m.furniture||[]).forEach(function(f){var nr=rect(f.r);f.r=[nr[0],nr[1],r1(Math.max(0.2,f.r[2]*sx)),r1(Math.max(0.2,f.r[3]*sy))];});(m.strips||[]).forEach(function(st0){st0.pts=st0.pts.map(function(pp){return [r1(clamp(pp[0]*sx,0,m.w)),r1(clamp(pp[1]*sy,0,m.h))];});});
     (m.layers||[]).forEach(function(l){l.x=r1(l.x*sx);l.y=r1(l.y*sy);l.w=r1(Math.max(0.5,l.w*sx));});}
   ["hmW","hmH"].forEach(function(id){var el=document.getElementById(id);if(el)el.onchange=function(){var v=r1(clamp(parseFloat(el.value)||0,2,80)),k=id==="hmW"?"w":"h",old=m[k];if(v===old)return;snapshot();m[k]=v;
     if(E.stretch!==false)scaleMap(k==="w"?v/old:1,k==="h"?v/old:1);render();};});
@@ -1335,7 +1378,7 @@ var HM_GRID=0.25;
   function cropToContent(){var xs=[],ys=[],xe=[],ye=[];
     function box(q){xs.push(q[0]);ys.push(q[1]);xe.push(q[0]+q[2]);ye.push(q[1]+q[3]);}
     function pt(v){xs.push(v.x);ys.push(v.y);xe.push(v.x);ye.push(v.y);}
-    m.rooms.forEach(function(r){r.rects.forEach(box);});(m.zones||[]).forEach(function(z){z.rects.forEach(box);});m.stairs.forEach(box);(m.hull||[]).forEach(box);m.marks.forEach(pt);m.devices.forEach(pt);
+    m.rooms.forEach(function(r){r.rects.forEach(box);});(m.zones||[]).forEach(function(z){z.rects.forEach(box);});m.stairs.forEach(box);(m.hull||[]).forEach(box);m.marks.forEach(pt);m.devices.forEach(pt);(m.furniture||[]).forEach(function(f){box(f.r);});(m.strips||[]).forEach(function(st0){st0.pts.forEach(function(pp){pt({x:pp[0],y:pp[1]});});});
     if(!xs.length)return false;
     var x0=Math.max(0,Math.floor(Math.min.apply(null,xs)*4)/4),y0=Math.max(0,Math.floor(Math.min.apply(null,ys)*4)/4),
         x1=Math.min(m.w,Math.ceil(Math.max.apply(null,xe)*4)/4),y1=Math.min(m.h,Math.ceil(Math.max.apply(null,ye)*4)/4);
@@ -1343,13 +1386,14 @@ var HM_GRID=0.25;
     var dx=-x0,dy=-y0;function mv(q){q[0]=r1(q[0]+dx);q[1]=r1(q[1]+dy);}
     m.rooms.forEach(function(r){r.rects.forEach(mv);});m.stairs.forEach(mv);(m.hull||[]).forEach(mv);(m.zones||[]).forEach(function(z){z.rects.forEach(mv);});
     m.marks.forEach(function(v){v.x=r1(v.x+dx);v.y=r1(v.y+dy);});m.devices.forEach(function(v){v.x=r1(v.x+dx);v.y=r1(v.y+dy);});(m.layers||[]).forEach(function(l){l.x=r1(l.x+dx);l.y=r1(l.y+dy);});(m.open||[]).forEach(function(g){g[0]=r1(g[0]+dx);g[1]=r1(g[1]+dy);g[2]=r1(g[2]+dx);g[3]=r1(g[3]+dy);});if(m.align){m.align.dx=r1(Math.max(-80,Math.min(80,m.align.dx-dx)));m.align.dy=r1(Math.max(-80,Math.min(80,m.align.dy-dy)));}
+    (m.furniture||[]).forEach(function(f){mv(f.r);});(m.strips||[]).forEach(function(st0){st0.pts.forEach(function(pp){pp[0]=r1(pp[0]+dx);pp[1]=r1(pp[1]+dy);});});
     E.shift=E.shift||{dx:0,dy:0};E.shift.dx=r1(E.shift.dx+dx);E.shift.dy=r1(E.shift.dy+dy);m.w=nw;m.h=nh;return true;}
-  var sv=document.getElementById("hmSave");if(sv)sv.onclick=function(){sv.disabled=true;var cropped=cropToContent();api("api/map",{floor:fl.name||"",w:m.w,h:m.h,rooms:m.rooms,stairs:m.stairs,marks:m.marks,devices:m.devices,hull:m.hull,layers:m.layers,zones:m.zones||[],open:hmMergeOpen(m.open||[]),align:m.align||{turn:0,dx:0,dy:0},shift:E.shift&&(E.shift.dx||E.shift.dy)?E.shift:undefined}).then(function(){V4.medit=null;toast(t(cropped?"pe_cropped":"hg_saved"));return reload();}).catch(function(e){sv.disabled=false;fail(e);});};
+  var sv=document.getElementById("hmSave");if(sv)sv.onclick=function(){sv.disabled=true;var cropped=cropToContent();api("api/map",{floor:fl.name||"",w:m.w,h:m.h,rooms:m.rooms,stairs:m.stairs,marks:m.marks,devices:m.devices,hull:m.hull,layers:m.layers,zones:m.zones||[],open:hmMergeOpen(m.open||[]),strips:m.strips||[],furniture:m.furniture||[],hide:m.hide||[],align:m.align||{turn:0,dx:0,dy:0},shift:E.shift&&(E.shift.dx||E.shift.dy)?E.shift:undefined}).then(function(){V4.medit=null;toast(t(cropped?"pe_cropped":"hg_saved"));return reload();}).catch(function(e){sv.disabled=false;fail(e);});};
   function roomOf(name){return m.rooms.filter(function(x){return x.area===name;})[0];}
   function remove(s){if(!s)return;snapshot();
     if(s.t==="r"){var r=roomOf(s.a);if(r){r.rects.splice(s.i,1);if(!r.rects.length)m.rooms=m.rooms.filter(function(x){return x!==r;});}}
     else if(s.t==="z"){var zr=m.zones[s.i];if(zr){zr.rects.splice(s.j,1);if(!zr.rects.length)m.zones.splice(s.i,1);}}
-    else if(s.t==="s")m.stairs.splice(s.i,1);else if(s.t==="h")m.hull.splice(s.i,1);else if(s.t==="m")m.marks.splice(s.i,1);else if(s.t==="d")m.devices=m.devices.filter(function(v){return v.id!==s.id;});}
+    else if(s.t==="s")m.stairs.splice(s.i,1);else if(s.t==="h")m.hull.splice(s.i,1);else if(s.t==="m")m.marks.splice(s.i,1);else if(s.t==="d")m.devices=m.devices.filter(function(v){return v.id!==s.id;});else if(s.t==="f")(m.furniture||[]).splice(s.i,1);else if(s.t==="l")(m.strips||[]).splice(s.i,1);}
   var box=document.querySelector(".hmbox");if(!box)return;
   function svgEl(){return box.querySelector("svg");}
   /* 0.24 zoom (buttons, two fingers), full screen and nudging */
@@ -1370,23 +1414,61 @@ var HM_GRID=0.25;
   document.querySelectorAll("[data-penudge]").forEach(function(b){b.onclick=function(){var s2=E.sel;if(!s2)return;var st=hmNudgeStep(V4.hmShift),dir=b.dataset.penudge,dx=dir==="l"?-st:dir==="r"?st:0,dy=dir==="u"?-st:dir==="d"?st:0;
     if(s2.t==="m"){var mk=m.marks[s2.i];if(!mk)return;var rot=hmMarkRot(m,mk)%180;if(rot===0)dy=0;else dx=0;if(!dx&&!dy){toast(t("pe_nudge_wall"));return;}snapshot();mk.x=r1(clamp(mk.x+dx,0,m.w));mk.y=r1(clamp(mk.y+dy,0,m.h));}
     else if(s2.t==="d"){var dv=m.devices.filter(function(v){return v.id===s2.id;})[0];if(!dv)return;snapshot();dv.x=r1(clamp(dv.x+dx,0,m.w));dv.y=r1(clamp(dv.y+dy,0,m.h));}
-    else if(s2.t==="r"){var q=rectOf(s2);if(!q)return;snapshot();q[0]=r1(clamp(q[0]+dx,0,m.w-q[2]));q[1]=r1(clamp(q[1]+dy,0,m.h-q[3]));}
+    else if(s2.t==="r"||s2.t==="f"){var q=rectOf(s2);if(!q)return;snapshot();q[0]=r1(clamp(q[0]+dx,0,m.w-q[2]));q[1]=r1(clamp(q[1]+dy,0,m.h-q[3]));}
     render();};});
   function redraw(){box.innerHTML=hmSvg(d,F,fl,m,"config",E,hmPx(1));}
   function pt(e){var svg=svgEl(),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;var c=p.matrixTransform(svg.getScreenCTM().inverse());return [clamp(c.x/HM_PX,0,m.w),clamp(c.y/HM_PX,0,m.h)];}
   function hitOf(e){var el=e.target;if(!el||!el.closest)return null;var mh=el.closest("[data-mh]");if(mh)return {t:"mh",end:mh.getAttribute("data-mh")};
-    var dv=el.closest("[data-dv]");if(dv)return {t:"d",id:dv.getAttribute("data-dv")};var mk=el.closest("[data-mk]");if(mk)return {t:"m",i:+mk.getAttribute("data-mk")};
+    var dv=el.closest("[data-dv]");if(dv)return {t:"d",id:dv.getAttribute("data-dv")};
+    var sp=el.getAttribute("data-sp");if(sp){var spp=sp.split(":");return {t:"sp",i:+spp[0],j:+spp[1]};}var stl=el.getAttribute("data-st");if(stl!==null)return {t:"l",i:+stl};var fu=el.getAttribute("data-fu");if(fu!==null)return {t:"f",i:+fu};var mk=el.closest("[data-mk]");if(mk)return {t:"m",i:+mk.getAttribute("data-mk")};
     if(el.getAttribute("data-hd"))return {t:"hd"};var r=el.getAttribute("data-r");if(r){var p=r.split(":");return {t:"r",a:m.rooms[+p[0]].area,i:+p[1]};}
     var z1=el.getAttribute("data-z");if(z1){var zp=z1.split(":");return {t:"z",i:+zp[0],j:+zp[1]};}
     var s1=el.getAttribute("data-s");if(s1!==null)return {t:"s",i:+s1};var h1=el.getAttribute("data-hl");if(h1!==null)return {t:"h",i:+h1};return null;}
-  function rectOf(s){if(!s)return null;if(s.t==="z"){var zz=(m.zones||[])[s.i];return zz&&zz.rects[s.j];}if(s.t==="r"){var r=roomOf(s.a);return r&&r.rects[s.i];}if(s.t==="s")return m.stairs[s.i];if(s.t==="h")return m.hull[s.i];return null;}
+  function rectOf(s){if(!s)return null;if(s.t==="z"){var zz=(m.zones||[])[s.i];return zz&&zz.rects[s.j];}if(s.t==="r"){var r=roomOf(s.a);return r&&r.rects[s.i];}if(s.t==="s")return m.stairs[s.i];if(s.t==="h")return m.hull[s.i];if(s.t==="f"){var fu=(m.furniture||[])[s.i];return fu&&fu.r;}return null;}
   function nearestWall(x,y){var best=[x,y],bd=1e9,all=hmHull(m).slice();m.rooms.forEach(function(r){all=all.concat(r.rects);});
     all.forEach(function(q1){[[q1[0],null],[q1[0]+q1[2],null],[null,q1[1]],[null,q1[1]+q1[3]]].forEach(function(w){var px=w[0]!==null?w[0]:clamp(x,q1[0],q1[0]+q1[2]),py=w[1]!==null?w[1]:clamp(y,q1[1],q1[1]+q1[3]),dd=Math.hypot(px-x,py-y);if(dd<bd){bd=dd;best=[px,py,w[0]!==null];}});});return best;}
   var drag=null,names=fl.areas.map(function(a){return a.name;});
   hmBindEditExtras(E,m,d,F,fl,snapshot,box);
+  /* 0.28: context pane – tree, "Not placed yet" (drag or tap, then tap the map), furniture, hidden lights, details */
+  function peDrop(val,p){var kind=val.slice(0,val.indexOf(":")),id=val.slice(val.indexOf(":")+1);snapshot();E.arm=null;
+    if(kind==="furn"){var sz=PE_FURN[id]||[1,1],w=Math.min(sz[0],m.w),h=Math.min(sz[1],m.h),x=r1(clamp(q(p[0]-w/2),0,m.w-w)),y=r1(clamp(q(p[1]-h/2),0,m.h-h));
+      m.furniture=m.furniture||[];if(m.furniture.length>=120){E.undo.pop();toast(t("pe_furn_max"),true);return;}m.furniture.push({kind:id,r:[x,y,w,h]});E.sel={t:"f",i:m.furniture.length-1};E.tool="select";render();return;}
+    m.hide=(m.hide||[]).filter(function(x){return x!==id;});
+    var ck=((d.devinfo||{})[id]||{}).kind;
+    if(["door","garage_door","window","opening"].indexOf(ck)>=0){var wl=nearestWall(p[0],p[1]),mk={kind:ck==="window"?"window":"door",x:r1(wl[0]),y:r1(wl[1]),entity_id:id,contact:ck};if(wl[2])mk.r=90;m.marks.push(mk);E.sel={t:"m",i:m.marks.length-1};}
+    else{m.devices=m.devices.filter(function(v){return v.id!==id;});m.devices.push({id:id,kind:hmKind(d,id),x:r1(clamp(p[0],0,m.w)),y:r1(clamp(p[1],0,m.h))});E.sel={t:"d",id:id};}
+    E.tool="select";render();}
+  document.querySelectorAll("[data-petray]").forEach(function(b){b.onclick=function(){E.tray=b.dataset.petray;E.arm=null;render();};});
+  document.querySelectorAll("[data-petool]").forEach(function(b){b.onclick=function(){E.tray=b.dataset.petool;E.tool="select";E.sheet=null;render();var tr=document.getElementById("peTray");if(tr&&tr.scrollIntoView)tr.scrollIntoView({block:"nearest",behavior:"smooth"});};});
+  document.querySelectorAll("[data-pesr]").forEach(function(b){b.onclick=function(){var a=b.dataset.pesr,ro=roomOf(a);if(!ro)return;E.tool="select";E.sheet=null;E.sel={t:"r",a:a,i:0};if(ro.outside)E.oroom=a;else E.room=a;render();};});
+  document.querySelectorAll("[data-pehide]").forEach(function(b){b.onclick=function(ev){ev.stopPropagation();snapshot();m.hide=m.hide||[];if(m.hide.indexOf(b.dataset.pehide)<0)m.hide.push(b.dataset.pehide);E.arm=null;render();toast(t("pe_hidden_ok"));};b.onpointerdown=function(ev){ev.stopPropagation();};});
+  document.querySelectorAll("[data-peunhide]").forEach(function(b){b.onclick=function(){snapshot();m.hide=(m.hide||[]).filter(function(x){return x!==b.dataset.peunhide;});if(!m.hide.length)E.tray="dev";render();};});
+  document.querySelectorAll("[data-pechip]").forEach(function(c){
+    c.onkeydown=function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();E.arm=E.arm===c.dataset.pechip?null:c.dataset.pechip;render();if(E.arm)toast(t("pe_arm_hint"));}};
+    c.onpointerdown=function(ev){if(ev.button>0)return;ev.preventDefault();var val=c.dataset.pechip,x0=ev.clientX,y0=ev.clientY,ghost=null;
+      function mv(e){if(!ghost&&Math.hypot(e.clientX-x0,e.clientY-y0)>6){ghost=c.cloneNode(true);ghost.classList.add("pe-ghost");document.body.appendChild(ghost);}if(ghost){ghost.style.left=e.clientX+"px";ghost.style.top=e.clientY+"px";}}
+      function up(e){document.removeEventListener("pointermove",mv);document.removeEventListener("pointerup",up);document.removeEventListener("pointercancel",up);
+        if(!ghost){E.arm=E.arm===val?null:val;render();if(E.arm){toast(t("pe_arm_hint"));var sv3=document.getElementById("hmSvg");if(sv3&&sv3.scrollIntoView&&window.innerWidth<=900)sv3.scrollIntoView({block:"center",behavior:"smooth"});}return;}ghost.remove();
+        var sv2=svgEl(),r=sv2&&sv2.getBoundingClientRect();if(!r||e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;
+        peDrop(val,pt(e));}
+      document.addEventListener("pointermove",mv);document.addEventListener("pointerup",up);document.addEventListener("pointercancel",up);};});
+  document.querySelectorAll("[data-pelamp]").forEach(function(b){b.onclick=function(){var v=E.sel&&E.sel.t==="d"&&m.devices.filter(function(x){return x.id===E.sel.id;})[0];if(!v)return;snapshot();if(b.dataset.pelamp==="ceiling")delete v.lamp;else v.lamp=b.dataset.pelamp;render();};});
+  var p2s=document.getElementById("pe2strip");if(p2s)p2s.onclick=function(){var v=E.sel&&E.sel.t==="d"&&m.devices.filter(function(x){return x.id===E.sel.id;})[0];if(!v)return;if((m.strips||[]).length>=60){toast(t("pe_strip_max"),true);return;}snapshot();
+    var a=r1(clamp(v.x-0.75,0,m.w)),b2=r1(clamp(v.x+0.75,0,m.w));m.devices=m.devices.filter(function(x){return x!==v;});m.strips=m.strips||[];m.strips.push({id:v.id,pts:[[a,v.y],[b2,v.y]],level:"ceiling"});E.sel={t:"l",i:m.strips.length-1};render();toast(t("pe_strip_hint"));};
+  var p2l=document.getElementById("pe2lamp");if(p2l)p2l.onclick=function(){var s=E.sel&&E.sel.t==="l"&&m.strips[E.sel.i];if(!s)return;snapshot();var cx=0,cy=0;s.pts.forEach(function(p){cx+=p[0];cy+=p[1];});m.strips.splice(E.sel.i,1);m.devices.push({id:s.id,kind:"sensor",x:r1(cx/s.pts.length),y:r1(cy/s.pts.length)});E.sel={t:"d",id:s.id};render();};
+  document.querySelectorAll("[data-pelevel]").forEach(function(b){b.onclick=function(){var s=E.sel&&E.sel.t==="l"&&m.strips[E.sel.i];if(!s)return;snapshot();s.level=b.dataset.pelevel;render();};});
+  var spa=document.getElementById("peSpAdd");if(spa)spa.onclick=function(){var s=E.sel&&E.sel.t==="l"&&m.strips[E.sel.i];if(!s)return;if(s.pts.length>=20){toast(t("pe_pt_max"),true);return;}snapshot();var a=s.pts[s.pts.length-2],b=s.pts[s.pts.length-1],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;s.pts.push([r1(clamp(b[0]+dx/L*1,0,m.w)),r1(clamp(b[1]+dy/L*1,0,m.h))]);render();};
+  var spd=document.getElementById("peSpDel");if(spd)spd.onclick=function(){var s=E.sel&&E.sel.t==="l"&&m.strips[E.sel.i];if(!s||s.pts.length<=2)return;snapshot();s.pts.pop();render();};
+  var phs=document.getElementById("peHideSel");if(phs)phs.onclick=function(){var id=E.sel&&E.sel.t==="d"&&E.sel.id;if(!id)return;snapshot();m.devices=m.devices.filter(function(v){return v.id!==id;});m.hide=m.hide||[];if(m.hide.indexOf(id)<0)m.hide.push(id);E.sel=null;render();toast(t("pe_hidden_ok"));};
+  var pfr=document.getElementById("peFRot");if(pfr)pfr.onclick=function(){var f=E.sel&&E.sel.t==="f"&&m.furniture[E.sel.i];if(!f)return;snapshot();var q0=f.r,cx=q0[0]+q0[2]/2,cy=q0[1]+q0[3]/2,w=Math.min(q0[3],m.w),h=Math.min(q0[2],m.h);f.r=[r1(clamp(cx-w/2,0,m.w-w)),r1(clamp(cy-h/2,0,m.h-h)),r1(w),r1(h)];render();};
+  ["peFW","peFH"].forEach(function(id,ix){var el=document.getElementById(id);if(el)el.onchange=function(){var f=E.sel&&E.sel.t==="f"&&m.furniture[E.sel.i];if(!f)return;var v=parseFloat(String(el.value).replace(",","."));if(!(v>=0.2&&v<=20)){toast(t("pe_furn_bad"),true);render();return;}snapshot();
+    if(ix===0)f.r[2]=r1(Math.min(v,m.w-f.r[0]));else f.r[3]=r1(Math.min(v,m.h-f.r[1]));render();};});
   box.addEventListener("pointerdown",function(e){var p=pt(e),hit=hitOf(e);e.preventDefault();
-    if(E.tool==="walls"){var wp=e.target&&e.target.getAttribute&&e.target.getAttribute("data-wp");if(wp!=null){snapshot();var pc=hmWallPieces(m)[+wp];drag={mode:"walls",paint:!hmIsOpen(m,pc)};hmSetPiece(m,pc,drag.paint);redraw();try{box.setPointerCapture(e.pointerId);}catch(er){}}return;}
-    if(E.tool==="erase"){if(hit&&hit.t!=="hd"){remove(hit);render();}return;}
+    if(E.tool==="walls"){var wp=e.target&&e.target.getAttribute&&e.target.getAttribute("data-wp");if(wp!=null){snapshot();var pc=hmWallPieces(m)[+wp];drag={mode:"walls",paint:!hmIsOpen(m,pc),pc:pc};hmSetPiece(m,pc,drag.paint);redraw();try{box.setPointerCapture(e.pointerId);}catch(er){}}return;}
+    if(E.arm&&E.tool==="select"){peDrop(E.arm,p);return;}
+    if(E.tool==="erase"){if(hit&&hit.t!=="hd"&&hit.t!=="sp"){remove(hit);render();}return;}
+    if(E.tool==="select"&&hit&&hit.t==="sp"){var sps=(m.strips||[])[hit.i];if(sps){E.sel={t:"l",i:hit.i};snapshot();drag={mode:"spt",s:sps,j:hit.j};try{box.setPointerCapture(e.pointerId);}catch(er){}redraw();}return;}
+    if(E.tool==="select"&&hit&&hit.t==="l"){var sl=(m.strips||[])[hit.i];if(sl){E.sel=hit;snapshot();drag={mode:"smove",s:sl,p0:p,o:sl.pts.map(function(x){return x.slice();})};try{box.setPointerCapture(e.pointerId);}catch(er){}redraw();}return;}
     if(E.tool==="door"||E.tool==="window"){snapshot();var w=nearestWall(p[0],p[1]),mk={kind:E.tool,x:r1(w[0]),y:r1(w[1])};if(w[2])mk.r=90;m.marks.push(mk);E.sel={t:"m",i:m.marks.length-1};render();return;}
     if(E.tool==="device"){if(!E.dev){toast(t("hm_pick_dev"));return;}snapshot();m.devices=m.devices.filter(function(v){return v.id!==E.dev;});m.devices.push({id:E.dev,kind:hmKind(d,E.dev),x:r1(p[0]),y:r1(p[1])});E.sel={t:"d",id:E.dev};E.dev=null;E.tool="select";render();return;}
     if(E.tool==="plan"&&E.measure&&E.measure.on){E.measure.line=[p[0],p[1],p[0],p[1]];drag={mode:"measure"};try{box.setPointerCapture(e.pointerId);}catch(er){}redraw();return;}
@@ -1400,7 +1482,9 @@ var HM_GRID=0.25;
     if(E.tool==="zone"&&hit&&hit.t==="z"){E.sel=hit;snapshot();var zr0=rectOf(hit);drag={mode:"move",r:zr0,p0:p,o:zr0.slice()};redraw();try{box.setPointerCapture(e.pointerId);}catch(er){}return;}
     if(E.tool==="room"||E.tool==="outside"||E.tool==="stairs"||E.tool==="hull"||E.tool==="zone"){if(E.tool==="outside"&&!E.oroom){toast(t("hm_out_pick"));return;}if(E.tool==="zone"&&!E.zname){toast(t("hm_zone_pick"));return;}drag={mode:"draw",p0:[q(p[0]),q(p[1])]};try{box.setPointerCapture(e.pointerId);}catch(er){}}});
   box.addEventListener("pointermove",function(e){if(!drag)return;var p=pt(e);
-    if(drag.mode==="walls"){var el=document.elementFromPoint(e.clientX,e.clientY),wi=el&&el.getAttribute&&el.getAttribute("data-wp");if(wi!=null){var pc2=hmWallPieces(m)[+wi];if(pc2&&hmIsOpen(m,pc2)!==drag.paint){hmSetPiece(m,pc2,drag.paint);redraw();}}return;}
+    if(drag.mode==="walls"){var el=document.elementFromPoint(e.clientX,e.clientY),wi=el&&el.getAttribute&&el.getAttribute("data-wp");if(wi!=null){var pc2=hmWallPieces(m)[+wi];if(pc2&&hmIsOpen(m,pc2)!==drag.paint){hmSetPiece(m,pc2,drag.paint);drag.moved=true;redraw();}}return;}
+    if(drag.mode==="spt"){drag.s.pts[drag.j]=[r1(clamp(q(p[0]),0,m.w)),r1(clamp(q(p[1]),0,m.h))];drag.moved=true;redraw();return;}
+    if(drag.mode==="smove"){var sdx=q(p[0]-drag.p0[0]),sdy=q(p[1]-drag.p0[1]);drag.s.pts=drag.o.map(function(x){return [r1(clamp(x[0]+sdx,0,m.w)),r1(clamp(x[1]+sdy,0,m.h))];});drag.moved=true;redraw();return;}
     if(drag.mode==="mwidth"){hmWidthMove(drag,p,q);drag.moved=true;redraw();return;}
     if(drag.mode==="measure"){E.measure.line[2]=p[0];E.measure.line[3]=p[1];redraw();return;}
     if(drag.mode==="draw"){var x=Math.min(drag.p0[0],q(p[0])),y=Math.min(drag.p0[1],q(p[1])),w=Math.abs(q(p[0])-drag.p0[0]),h=Math.abs(q(p[1])-drag.p0[1]);drag.cur=[x,y,w,h];
@@ -1415,7 +1499,10 @@ var HM_GRID=0.25;
     else return;
     drag.moved=true;redraw();});
   function end(){if(!drag)return;var dg=drag;drag=null;
-    if(dg.mode==="walls"){m.open=hmMergeOpen(m.open||[]);render();return;}
+    if(dg.mode==="walls"){if(!dg.moved&&dg.pc){var mx0=(dg.pc[0]+dg.pc[2])/2,my0=(dg.pc[1]+dg.pc[3])/2,wall=hmInnerWalls(m).filter(function(g){return hmOnSeg(mx0,my0,g);})[0];
+        if(wall)hmWallPieces(m).forEach(function(pc){if(hmOnSeg((pc[0]+pc[2])/2,(pc[1]+pc[3])/2,wall))hmSetPiece(m,pc,dg.paint);});}
+      m.open=hmMergeOpen(m.open||[]);render();return;}
+    if(dg.mode==="spt"||dg.mode==="smove"){if(!dg.moved)E.undo.pop();render();return;}
     if(dg.mode==="measure"){var L0=E.measure&&E.measure.line;if(L0&&Math.hypot(L0[2]-L0[0],L0[3]-L0[1])>0.1){E.measure.on=false;E.measure.ask=true;E.measure.cur=Math.hypot(L0[2]-L0[0],L0[3]-L0[1]);}render();return;}
     if(dg.mode==="draw"){var c=dg.cur;if(c&&c[2]>=0.3&&c[3]>=0.3){snapshot();c=c.map(r1);
         if(E.tool==="stairs")m.stairs.push(c);else if(E.tool==="hull"){if(m.hull.length<40)m.hull.push(c);}
@@ -1424,6 +1511,70 @@ var HM_GRID=0.25;
     else if(!dg.moved)E.undo.pop();
     render();}
   box.addEventListener("pointerup",end);box.addEventListener("pointercancel",end);}
+
+/* ---------- 0.28 plan editor: context pane (tree, not placed yet, furniture, hidden lights), lamps, LED strips, furniture ---------- */
+ICON.wallopen='<path d="M4 4v16M20 4v16"/><path d="M4 12h4M16 12h4" stroke-dasharray="2 2"/>';ICON.sofa='<rect x="3" y="10" width="18" height="7" rx="2"/><path d="M6 10V8a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2M6 17v2M18 17v2"/>';
+HM_GLYPH.lamp='<path d="M0 -6.5a5 5 0 0 1 3.4 8.6V4h-6.8V2.1A5 5 0 0 1 0 -6.5z" fill="#fff"/><path d="M-2.4 6.2h4.8" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>';
+var PE_FURN={kitchen:[2.4,0.6],island:[1.8,0.9],table:[1.8,0.9],sofa:[2.2,0.9],bed:[1.6,2],wardrobe:[2,0.6],desk:[1.4,0.7],bath:[1.7,0.75],shower:[0.9,0.9],wc:[0.4,0.6],sink:[0.6,0.45]};
+var PE_LAMPS=["ceiling","pendant","floor","spot"],PE_LEVELS=["ceiling","wall","floor"];
+function peLight(d,id){var i=(d.devinfo||{})[id]||{};return {on:!!i.on,bri:i.bri==null?(i.on?100:0):i.bri,rgb:i.rgb||null,group:!!i.group};}
+function peLightCol(L){return L.rgb||"#ffbf66";}
+/* everything that is on a map of any floor – it does not show in "Not placed yet" */
+function peOnMaps(d,m){var on={};function add(mm){(mm.devices||[]).forEach(function(v){on[v.id]=1;});(mm.marks||[]).forEach(function(p){if(p.entity_id)on[p.entity_id]=1;});(mm.strips||[]).forEach(function(s){on[s.id]=1;});(mm.hide||[]).forEach(function(x){on[x]=1;});}
+  var L=d.layouts||{};Object.keys(L).forEach(function(k){if(L[k]&&L[k].map)add(L[k].map);});add(m);return on;}
+function peKindOf(d,x){if(x.kind==="gateway")return "gateway";if(/^light\./.test(x.id))return "light";var k=((d.devinfo||{})[x.id]||{}).kind||x.category||"device";return ["door","garage_door","window","opening"].indexOf(k)>=0?"opening":k==="openings"?"opening":k;}
+var PE_KCOL={light:"var(--n-yellow)",motion:"var(--n-lime)",opening:"var(--n-orange)",access:"var(--n-cyan)",gateway:"var(--n-blue)",media:"var(--n-mag)",climate:"var(--n-orange)",manual:"var(--n-violet)",device:"var(--n-violet)"};
+function peTodo(d,fl,m){var P=d.placeable||{},here=(fl.areas||[]).map(function(a){return a.name;}),on=peOnMaps(d,m);
+  var all=(P.scanners||[]).map(function(x){return {id:x.id,name:x.name,area:x.area,kind:"gateway"};}).concat((P.sensors||[]).map(function(x){return {id:x.id,name:x.name,area:x.area,category:x.category};}),(P.lights||[]).map(function(x){return {id:x.id,name:x.name,area:x.area,category:"light",group:x.group};}));
+  var seen={};return all.filter(function(x){if(seen[x.id]||on[x.id])return false;seen[x.id]=1;return x.kind==="gateway"?(!x.area||here.indexOf(x.area)>=0):!!x.area&&here.indexOf(x.area)>=0;}).map(function(x){x.k=peKindOf(d,x);return x;});}
+function peTree(d,fl,m,E){var names=fl.areas.map(function(a){return a.name;}),rows={},noRoom=[];
+  function put(area,row){if(area){(rows[area]=rows[area]||[]).push(row);}else noRoom.push(row);}
+  m.devices.forEach(function(v){var L=/^light\./.test(v.id);put(hmRoomAt(m,v.x,v.y),{k:"d:"+v.id,name:devName(d,v.id),c:L?"var(--n-yellow)":v.kind==="scanner"?"var(--n-blue)":"var(--n-lime)"});});
+  m.marks.forEach(function(p,i){if(p.entity_id)put(hmRoomAt(m,p.x,p.y),{k:"m:"+i,name:devName(d,p.entity_id),c:MK_COL[p.contact]||"var(--n-orange)"});});
+  (m.strips||[]).forEach(function(s,i){put(hmRoomAt(m,s.pts[0][0],s.pts[0][1]),{k:"l:"+i,name:devName(d,s.id)+" · "+t("pe_strip"),c:"var(--n-mag)"});});
+  (m.furniture||[]).forEach(function(f,i){put(hmRoomAt(m,f.r[0]+f.r[2]/2,f.r[1]+f.r[3]/2),{k:"f:"+i,name:t("fu_"+f.kind),c:"var(--n-teal)"});});
+  var cur=E.sel?(E.sel.t==="d"?"d:"+E.sel.id:E.sel.t==="m"||E.sel.t==="l"||E.sel.t==="f"?E.sel.t+":"+E.sel.i:E.sel.t==="r"?"r:"+E.sel.a:""):"",n=0;
+  function row(r){n++;if(n>260)return "";return '<button type="button" class="pe-tr sub'+(r.k===cur?" on":"")+'" data-dlsel="'+esc(r.k)+'"><span class="dot" style="--c:'+r.c+'"></span><span class="grow">'+esc(r.name)+'</span></button>';}
+  var h=m.rooms.map(function(r){var col=r.outside?"var(--n-teal)":hgCol(names,r.area);return '<button type="button" class="pe-tr'+("r:"+r.area===cur?" on":"")+'" data-pesr="'+esc(r.area)+'"><span class="dot" style="--c:'+col+'"></span><span class="grow"><b>'+esc(r.area)+'</b></span><span class="meta">'+((rows[r.area]||[]).length||"")+'</span></button>'+(rows[r.area]||[]).map(row).join("");}).join("");
+  if(noRoom.length)h+='<div class="pe-sec">'+t("dl_no_room")+'</div>'+noRoom.map(row).join("");
+  if(!h)h='<div class="meta">'+t("pe_tree_empty")+'</div>';
+  return '<div class="pe-box"><h4>'+fmtK("pe_ctx_title",{f:esc(fl.name||t("unassigned"))})+'</h4><div class="pe-tree">'+h+'</div></div>';}
+function peChip(val,name,col,sub,armed,extra){return '<span class="pe-chip'+(armed?" armed":"")+'" data-pechip="'+esc(val)+'" role="button" tabindex="0" title="'+esc(t("pe_chip_how"))+'"><span class="dot" style="--c:'+col+'"></span><span class="t">'+esc(name)+'</span>'+(sub?'<small>'+esc(sub)+'</small>':"")+(extra||"")+'</span>';}
+function peTray(d,fl,m,E){var tab=E.tray||"dev",todo=peTodo(d,fl,m),hid=m.hide||[];
+  var h='<div class="pe-box" id="peTray"><div class="pe-tabs" role="tablist">'+[["dev",fmtK("pe_tab_dev",{n:todo.length})],["furn",t("pe_tab_furn")]].concat(hid.length?[["hid",fmtK("pe_tab_hid",{n:hid.length})]]:[]).map(function(x){return '<button type="button" role="tab" class="'+(tab===x[0]?"on":"")+'" aria-selected="'+(tab===x[0])+'" data-petray="'+x[0]+'">'+x[1]+'</button>';}).join("")+'</div>';
+  if(tab==="dev"){if(!todo.length)h+='<div class="meta">'+t("pe_todo_none")+'</div>';
+    else{var groups={};todo.forEach(function(x){var g=x.group?"group":x.k;(groups[g]=groups[g]||[]).push(x);});
+      ["light","motion","opening","access","media","climate","gateway","manual","device","group"].concat(Object.keys(groups)).filter(function(g,i,a){return groups[g]&&a.indexOf(g)===i;}).forEach(function(g){
+        h+='<div class="pe-sec">'+esc(t("pe_g_"+g)===("pe_g_"+g)?kindName(g):t("pe_g_"+g))+' · '+groups[g].length+'</div><div class="pe-chips">'+groups[g].slice(0,80).map(function(x){var isL=x.k==="light";
+          return peChip("dev:"+x.id,x.name,x.group?"var(--sec)":PE_KCOL[x.k]||"var(--n-violet)",x.area||"",E.arm==="dev:"+x.id,isL?'<button type="button" class="pe-x" data-pehide="'+esc(x.id)+'" aria-label="'+esc(t("pe_hide"))+'" title="'+esc(t("pe_hide"))+'">×</button>':"");}).join("")+'</div>';});
+      h+='<div class="meta">'+t("pe_todo_hint")+'</div>';}}
+  else if(tab==="furn")h+='<div class="pe-chips">'+Object.keys(PE_FURN).map(function(k){return peChip("furn:"+k,t("fu_"+k),"var(--n-teal)","",E.arm==="furn:"+k);}).join("")+'</div><div class="meta">'+t("pe_furn_hint")+'</div>';
+  else h+=hid.map(function(id){return '<div class="dlrow off"><span class="dot" style="--c:var(--sec)"></span><span class="grow">'+esc(devName(d,id))+'</span>'+btn(t("pe_unhide"),'data-peunhide="'+esc(id)+'"','sm ghost')+'</div>';}).join("")+'<div class="meta">'+t("pe_hid_hint")+'</div>';
+  return h+'</div>';}
+/* the details of a lamp, an LED strip or a piece of furniture */
+function peLampRow(m,id){var v=m.devices.filter(function(x){return x.id===id;})[0];if(!v)return "";var cur=v.lamp||"ceiling";
+  return '<div class="pe-sec">'+t("pe_lamp_kind")+'</div><div class="pe-seg">'+PE_LAMPS.map(function(k){return '<button type="button" class="ch'+(cur===k?" on":"")+'" data-pelamp="'+k+'">'+t("lamp_"+k)+'</button>';}).join("")+'</div>'+
+    '<div class="frow">'+btn(t("pe_to_strip"),'id="pe2strip"','sm','plus')+btn(t("pe_hide"),'id="peHideSel"','sm ghost')+'</div>';}
+function peSelSheet(d,E,m){var s=E.sel;if(!s)return "";
+  if(s.t==="f"){var f=(m.furniture||[])[s.i];if(!f)return "";var dec=LANG==="de"?",":".";
+    return peSheetWrap(t("fu_"+f.kind),'<div class="frow"><label class="hmsize">'+t("hm_w")+' <input class="inp" id="peFW" type="number" min="0.2" max="20" step="0.05" value="'+f.r[2]+'"></label><label class="hmsize">'+t("hm_h")+' <input class="inp" id="peFH" type="number" min="0.2" max="20" step="0.05" value="'+f.r[3]+'"></label></div>'+
+      '<div class="frow">'+btn(t("pe_rotate"),'id="peFRot"','sm','routine')+'<button type="button" class="ch" id="hmDel">'+ic("trash")+' '+t("hm_delete")+'</button></div><div class="meta">'+fmtK("pe_furn_size",{w:String(f.r[2]).replace(".",dec),h:String(f.r[3]).replace(".",dec)})+' · '+t("pe_furn_how")+'</div>','data-pesel=""');}
+  if(s.t==="l"){var st=(m.strips||[])[s.i];if(!st)return "";var L=peLight(d,st.id);
+    return peSheetWrap(devName(d,st.id),'<div class="meta">'+esc(st.id)+' · '+(L.on?fmtK("pe_light_on",{b:L.bri}):t("pe_light_off"))+'</div><div class="pe-sec">'+t("pe_level")+'</div><div class="pe-seg">'+PE_LEVELS.map(function(k){return '<button type="button" class="ch'+((st.level||"ceiling")===k?" on":"")+'" data-pelevel="'+k+'">'+t("lev_"+k)+'</button>';}).join("")+'</div>'+
+      '<div class="frow">'+btn(t("pe_pt_add"),'id="peSpAdd"','sm','plus')+(st.pts.length>2?btn(t("pe_pt_del"),'id="peSpDel"','sm ghost'):"")+btn(t("pe_to_lamp"),'id="pe2lamp"','sm ghost')+'<button type="button" class="ch" id="hmDel">'+ic("trash")+' '+t("hm_delete")+'</button></div><div class="meta">'+fmtK("pe_strip_how",{n:st.pts.length})+'</div>','data-pesel=""');}
+  return "";}
+/* the map: furniture, LED strips and (live) glowing lamps */
+function peFurnSvg(m,k,E){return (m.furniture||[]).map(function(f,i){var q=f.r,sel=E&&E.sel&&E.sel.t==="f"&&E.sel.i===i,round=f.kind==="table"||f.kind==="island"||f.kind==="bath";
+  return '<g class="hmfurn'+(sel?" sel":"")+'"><rect x="'+q[0]*k+'" y="'+q[1]*k+'" width="'+q[2]*k+'" height="'+q[3]*k+'" rx="'+(round?7:3)+'"'+(E?' data-fu="'+i+'"':"")+'/>'+(E&&(sel||E.tray==="furn")&&q[2]*k>40?'<text x="'+(q[0]+q[2]/2)*k+'" y="'+((q[1]+q[3]/2)*k+3.5)+'">'+esc(t("fu_"+f.kind))+'</text>':"")+
+    (sel?'<rect class="hmhandle" data-hd="1" x="'+((q[0]+q[2])*k-7)+'" y="'+((q[1]+q[3])*k-7)+'" width="14" height="14" rx="3"/>':"")+'</g>';}).join("");}
+function peStripSvg(d,m,k,E){return (m.strips||[]).map(function(s,i){var L=peLight(d,s.id),col=peLightCol(L),on=L.on,pts=s.pts.map(function(p){return (p[0]*k).toFixed(1)+","+(p[1]*k).toFixed(1);}).join(" "),sel=E&&E.sel&&E.sel.t==="l"&&E.sel.i===i,a=0.35+0.65*(L.bri||0)/100;
+  var h='<g class="hmstrip">'+(on?'<polyline class="glow" points="'+pts+'" style="stroke:'+col+';stroke-width:calc(14px * var(--u));opacity:'+a.toFixed(2)+'"/>':"")+
+    '<polyline class="ln" points="'+pts+'" style="stroke:'+(on?col:"var(--sec)")+';stroke-width:calc('+(on?4:2.5)+'px * var(--u))'+(on?"":";stroke-dasharray:calc(5px * var(--u)) calc(4px * var(--u))")+(sel?";stroke:var(--n-cyan)":"")+'"/>';
+  if(E)h+='<polyline class="hit" points="'+pts+'" data-st="'+i+'"/>';
+  if(sel)h+=s.pts.map(function(p,j){return '<circle class="hmsp" data-sp="'+i+':'+j+'" cx="'+p[0]*k+'" cy="'+p[1]*k+'" r="7"/>';}).join("");
+  return h+'</g>';}).join("");}
+function peLampsLive(d,m,k){return m.devices.filter(function(v){return /^light\./.test(v.id);}).map(function(v){var L=peLight(d,v.id),col=peLightCol(L),x=v.x*k,y=v.y*k,r=(1.1+1.4*(L.bri||0)/100)*k;
+  return (L.on?'<circle class="hmlamp" cx="'+x+'" cy="'+y+'" r="'+r.toFixed(1)+'" style="fill:'+col+';opacity:.42" filter="url(#hmblur)"/>':"")+hmIcon("lamp",x,y,{title:devName(d,v.id),col:L.on?col:"var(--sec)"});}).join("");}
 
 /* ---------- 0.11c calibration (Signal tab) ---------- */
 function hmCalSvg(d,fl,k){var c=V4.cal;if(!c)return "";var s="",fn=fl.name||"",acc=(c.accuracy||{})[fn];
@@ -2429,6 +2580,28 @@ Object.assign(TX.en,{use_title:"How Bifrost uses it:",use_off:"Not used.",use_de
  nu_title:"Numbers (power, data rate, CO₂, humidity, water)",nu_hint:"Bifrost learns the own normal of every number. Clearly above it means “in use”. This helps patterns and hindsight. Background devices (servers, phones) never count.",nu_live:"Numbers in the live decision",nu_live_hint:"Off: patterns and hindsight only. On: a TV or laptop in use counts like media. Can only prevent “empty”, never cause it.",nu_sens:"Sensitivity per kind",nu_k_power:"Power",nu_k_data:"Data rate",nu_k_co2:"CO₂",nu_k_humidity:"Humidity",nu_k_water:"Water",nu_l_low:"low",nu_l_normal:"normal",nu_l_high:"high",nu_count:"Learning {n} numbers."});
 Object.assign(TX.de,{ll_room_src:"Raum aus der Raumquelle der Person (z. B. Bermuda)",ll_title:"{n} Dinge auf der Karte",ll_f_all:"Alle",ll_f_people:"Personen",ll_f_fixed:"Feste",ll_f_changing:"Wechselnde",ll_f_sensors:"Sensoren",ll_noroom:"ohne Raum",ll_check:"{r} von {t} festen Geräten im richtigen Raum",ll_placed:"Gesetzte Geräte: im Mittel {e} m daneben gemessen",ll_acc:"±{e} m · {m}",ll_m_fingerprint:"Fingerabdruck",ll_m_centre:"Mittelpunkt",ll_m_placed:"gesetzt",ll_m_ha_room:"HA-Raum",ll_best:"Stärkstes Gateway: {g} ({r} dBm) · {n} Gateways",ll_ago:"zuletzt gehört vor {t}",ll_ha:"Raum (HA): {r}",ll_mismatch:"gemessen in {m}, HA sagt {h}",ll_perr:"{e} m neben dem gesetzten Platz gemessen",ll_print_ok:"Raum-Fingerabdruck: {r} – passt",ll_print_no:"Raum-Fingerabdruck: {r} – anderer Raum",ll_ref:"Als Referenz nutzen",ll_ref_ok:"Referenz: zählt",ll_ref_young:"Referenz: zählt ab 1 Tag",ll_ref_few_gateways:"Referenz: braucht 2 Gateways",ll_ref_outlier:"Referenz: weicht {db} dB von den anderen Geräten im Raum ab – zählt nicht",ll_ref_off:"Referenz: von dir ausgeschaltet",ll_ref_none:"Referenz: noch keine Daten",ll_person_dev:"Ortet über: {d}",ll_src_ha:"HA-Raum",ll_src_placed:"gesetzt",ll_empty:"Nichts in diesem Filter.",q_ble_moved:"Wurde dieses Gerät verschoben? Ja = es zählt nicht mehr als Referenz, bis du es auf der Karte neu setzt.",gw_drift:"Werte in {r} {db} dB anders als sonst – Gateway verschoben?",gw_same:"gleicher Ort wie {n}",f_allareas:"Alle Bereiche",f_allint:"Alle Integrationen",cat_pick:"Kategorie …",br_diag:"Bridge: {m} Nachrichten · {r} Werte, {k} übernommen · letzte vor {s} s · Alter der Werte {a} s · {n}× neu verbunden",br_diag_err:"{b} Werte verworfen · Fehler: {e}",br_diag_pos:"Positionen: {e}",br_title:"Bluetooth braucht die Bifrost Bridge",br_why:"Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Bridge gibt Bifrost die Werte aller Gateways.",br_s1:"Öffne HACS → ⋮ → Benutzerdefinierte Repositories.",br_s2:"Füge diese Adresse hinzu, Typ „Integration“:",br_s3:"Installiere „Bifrost Bridge“.",br_s4:"Starte Home Assistant neu.",br_s5:"Öffne Einstellungen → Geräte & Dienste → Integration hinzufügen → „Bifrost Bridge“.",br_not_set_up:"Die Bridge ist installiert, aber nicht eingerichtet. Mach Schritt 5.",br_old:"Aktualisiere die Bridge in HACS und starte Home Assistant neu. Installiert: {v}, nötig: {need}.",br_error:"Die Bridge meldet einen Fehler: {e}",br_api:"Home Assistant hat seine Bluetooth-Schnittstelle geändert. Aktualisiere die Bridge in HACS.",br_check:"Erneut prüfen",br_ok:"Bridge {v}",br_off:"Ohne Bridge sind Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Punkte und Platzierungen bleiben.",br_banner:"Bluetooth ist aus: Die Bifrost Bridge fehlt oder meldet einen Fehler.",br_go:"Anleitung",br_checked:"Geprüft {t}",br_checking:"Prüft …"});
 Object.assign(TX.en,{ll_room_src:"Room from the person's room source (e.g. Bermuda)",ll_title:"{n} things on the map",ll_f_all:"All",ll_f_people:"People",ll_f_fixed:"Fixed",ll_f_changing:"Changing",ll_f_sensors:"Sensors",ll_noroom:"no room",ll_check:"{r} of {t} fixed devices in their room",ll_placed:"Placed devices: measured {e} m off on median",ll_acc:"±{e} m · {m}",ll_m_fingerprint:"fingerprint",ll_m_centre:"centre",ll_m_placed:"placed",ll_m_ha_room:"HA room",ll_best:"Strongest gateway: {g} ({r} dBm) · {n} gateways",ll_ago:"last heard {t} ago",ll_ha:"Room (HA): {r}",ll_mismatch:"measured in {m}, HA says {h}",ll_perr:"measured {e} m from its placed spot",ll_print_ok:"Room fingerprint: {r} – agrees",ll_print_no:"Room fingerprint: {r} – other room",ll_ref:"Use as a reference",ll_ref_ok:"Reference: counts",ll_ref_young:"Reference: counts from 1 day on",ll_ref_few_gateways:"Reference: needs 2 gateways",ll_ref_outlier:"Reference: differs {db} dB from the other devices in the room – not used",ll_ref_off:"Reference: switched off by you",ll_ref_none:"Reference: no data yet",ll_person_dev:"Located by: {d}",ll_src_ha:"HA room",ll_src_placed:"placed",ll_empty:"Nothing in this filter.",q_ble_moved:"Was this device moved? Yes = it no longer counts as a reference until you place it on the map again.",gw_drift:"values in {r} {db} dB off the usual – gateway moved?",gw_same:"same place as {n}",f_allareas:"All areas",f_allint:"All integrations",cat_pick:"Category …",br_diag:"Bridge: {m} messages · {r} values, {k} taken · last {s} s ago · value age {a} s · reconnected {n}×",br_diag_err:"{b} values dropped · error: {e}",br_diag_pos:"Positions: {e}",br_title:"Bluetooth needs the Bifrost Bridge",br_why:"Home Assistant gives an app only the values of the strongest gateway. The bridge gives Bifrost the values of all gateways.",br_s1:"Open HACS → ⋮ → Custom repositories.",br_s2:"Add this address, type “Integration”:",br_s3:"Install “Bifrost Bridge”.",br_s4:"Restart Home Assistant.",br_s5:"Open Settings → Devices & services → Add integration → “Bifrost Bridge”.",br_not_set_up:"The bridge is installed but not set up. Do step 5.",br_old:"Update the bridge in HACS and restart Home Assistant. Installed: {v}, needed: {need}.",br_error:"The bridge reports an error: {e}",br_api:"Home Assistant changed its Bluetooth interface. Update the bridge in HACS.",br_check:"Check again",br_ok:"Bridge {v}",br_off:"Without the bridge, locating, calibration and Bluetooth signals are off. Saved points and placements stay stored.",br_banner:"Bluetooth is off: the Bifrost Bridge is missing or reports an error.",br_go:"Steps",br_checked:"Checked {t}",br_checking:"Checking …"});
+Object.assign(TX.de,{pe_t_walls:"Wand öffnen",pe_t_furn:"Möbel",pe_side:"Kontext",pe_details:"Details",pe_det_none:"Wähle einen Raum, ein Gerät oder ein Möbel – auf der Karte oder in der Liste.",pe_ctx_title:"Kontext · {f}",pe_tree_empty:"Noch keine Räume. Wähle oben „Raum“ und ziehe ein Rechteck auf.",
+ pe_tab_dev:"Nicht platziert · {n}",pe_tab_furn:"Möbel",pe_tab_hid:"Ausgeblendet · {n}",pe_todo_none:"Alle Geräte dieses Stockwerks sind platziert.",pe_todo_hint:"Ziehe ein Gerät auf die Karte. Oder tippe es an und dann auf die Karte. Nichts wird mehr von selbst platziert.",
+ pe_furn_hint:"Ziehe ein Möbel in einen Raum. Mit dem Griff unten rechts änderst du die Grösse.",pe_hid_hint:"Ausgeblendete Lichter erscheinen auf keiner Karte und zählen nie als „Licht an“.",pe_unhide:"Zeigen",pe_hide:"Ausblenden",pe_hidden_ok:"Licht ausgeblendet",
+ pe_chip_how:"Auf die Karte ziehen – oder antippen und dann auf die Karte tippen",pe_arm_hint:"Tippe jetzt auf die Karte.",pe_armed:"Tippe auf die Karte, um „{n}“ zu platzieren.",
+ pe_g_light:"Lichter",pe_g_motion:"Bewegung",pe_g_opening:"Türen und Fenster",pe_g_access:"Zutritt",pe_g_media:"Medien",pe_g_climate:"Klima",pe_g_gateway:"Bluetooth-Gateways",pe_g_manual:"Taster",pe_g_device:"Geräte",pe_g_group:"Lichtgruppen – zählen nie als Lampe",
+ pe_lamp_kind:"Art der Lampe",lamp_ceiling:"Deckenlampe",lamp_pendant:"Pendel",lamp_floor:"Stehlampe",lamp_spot:"Spot",pe_to_strip:"Als LED-Streifen",pe_to_lamp:"Als Lampe",pe_strip:"LED-Streifen",pe_strip_hint:"Ziehe die Punkte an ihren Platz.",pe_strip_max:"Höchstens 60 LED-Streifen pro Stockwerk.",
+ pe_level:"Höhe",lev_ceiling:"Decke",lev_wall:"Wand",lev_floor:"Boden",pe_pt_add:"Punkt hinzufügen",pe_pt_del:"Letzten Punkt entfernen",pe_pt_max:"Höchstens 20 Punkte.",pe_strip_how:"{n} Punkte. Ziehe einen Punkt oder die ganze Linie. Ein Streifen kann um Ecken gehen.",
+ pe_light_on:"An · {b} %",pe_light_off:"Aus",pe_rotate:"Drehen 90°",pe_furn_size:"{w} × {h} m",pe_furn_how:"Ziehe das Möbel; der Griff unten rechts ändert die Grösse.",pe_furn_bad:"Grösse: 0,2 bis 20 m.",pe_furn_max:"Höchstens 120 Möbel pro Stockwerk.",
+ fu_kitchen:"Küchenzeile",fu_island:"Kochinsel",fu_table:"Esstisch",fu_sofa:"Sofa",fu_bed:"Bett",fu_wardrobe:"Schrank",fu_desk:"Pult",fu_bath:"Badewanne",fu_shower:"Dusche",fu_wc:"WC",fu_sink:"Waschtisch",
+ pe_walls_tap:"Tippe auf eine Wand zwischen zwei Räumen: Die ganze Wand geht auf oder zu. Ziehe über die Wand, um nur Teile zu öffnen.",hm_how_walls:"Tippe auf eine Wand zwischen zwei Räumen – sie öffnet sich (gestrichelt). Nochmals tippen schliesst sie. Türen und Fenster bleiben.",
+ sum_furniture_changed:"Möbel geändert",sum_lights_changed:"Lichter geändert"});
+Object.assign(TX.en,{pe_t_walls:"Open wall",pe_t_furn:"Furniture",pe_side:"Context",pe_details:"Details",pe_det_none:"Select a room, a device or a piece of furniture – on the map or in the list.",pe_ctx_title:"Context · {f}",pe_tree_empty:"No rooms yet. Pick “Room” above and drag a rectangle.",
+ pe_tab_dev:"Not placed · {n}",pe_tab_furn:"Furniture",pe_tab_hid:"Hidden · {n}",pe_todo_none:"All devices of this floor are placed.",pe_todo_hint:"Drag a device onto the map. Or tap it, then tap the map. Nothing is placed by itself any more.",
+ pe_furn_hint:"Drag a piece of furniture into a room. The handle at the bottom right changes its size.",pe_hid_hint:"Hidden lights show on no map and never count as “light on”.",pe_unhide:"Show",pe_hide:"Hide",pe_hidden_ok:"Light hidden",
+ pe_chip_how:"Drag onto the map – or tap it, then tap the map",pe_arm_hint:"Now tap the map.",pe_armed:"Tap the map to place “{n}”.",
+ pe_g_light:"Lights",pe_g_motion:"Motion",pe_g_opening:"Doors and windows",pe_g_access:"Access",pe_g_media:"Media",pe_g_climate:"Climate",pe_g_gateway:"Bluetooth gateways",pe_g_manual:"Buttons",pe_g_device:"Devices",pe_g_group:"Light groups – never count as a lamp",
+ pe_lamp_kind:"Kind of lamp",lamp_ceiling:"Ceiling lamp",lamp_pendant:"Pendant",lamp_floor:"Floor lamp",lamp_spot:"Spot",pe_to_strip:"As an LED strip",pe_to_lamp:"As a lamp",pe_strip:"LED strip",pe_strip_hint:"Drag the points to their place.",pe_strip_max:"At most 60 LED strips per floor.",
+ pe_level:"Height",lev_ceiling:"Ceiling",lev_wall:"Wall",lev_floor:"Floor",pe_pt_add:"Add a point",pe_pt_del:"Remove the last point",pe_pt_max:"At most 20 points.",pe_strip_how:"{n} points. Drag a point or the whole line. A strip can go round corners.",
+ pe_light_on:"On · {b} %",pe_light_off:"Off",pe_rotate:"Rotate 90°",pe_furn_size:"{w} × {h} m",pe_furn_how:"Drag the furniture; the handle at the bottom right changes its size.",pe_furn_bad:"Size: 0.2 to 20 m.",pe_furn_max:"At most 120 pieces of furniture per floor.",
+ fu_kitchen:"Kitchen row",fu_island:"Kitchen island",fu_table:"Dining table",fu_sofa:"Sofa",fu_bed:"Bed",fu_wardrobe:"Wardrobe",fu_desk:"Desk",fu_bath:"Bathtub",fu_shower:"Shower",fu_wc:"WC",fu_sink:"Wash basin",
+ pe_walls_tap:"Tap a wall between two rooms: the whole wall opens or closes. Drag along the wall to open only parts.",hm_how_walls:"Tap a wall between two rooms – it opens (dashed). Tap again to close it. Doors and windows stay.",
+ sum_furniture_changed:"furniture changed",sum_lights_changed:"lights changed"});
 Object.assign(TX.de,{br_link_down:"Bridge nicht verbunden – Karten und Bluetooth fehlen.",br_link_retry:"Neuer Versuch in {s} s."});
 Object.assign(TX.en,{br_link_down:"Bridge not connected – maps and Bluetooth are missing.",br_link_retry:"Next try in {s} s."});
 function SM(k){return '<i class="subm" data-sub="'+k+'" hidden></i>';}

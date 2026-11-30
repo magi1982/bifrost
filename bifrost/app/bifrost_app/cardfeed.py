@@ -23,7 +23,7 @@ MAX_PEOPLE = 30
 MAX_BLE = 300
 LIVE_EVERY_S = 2.0
 MAP_EVERY_S = 300.0
-MIN_BRIDGE = "0.27.0"
+MIN_BRIDGE = "0.27.0"  # older bridges drop strips, furniture and hide – the card still works
 
 
 def _r(v: object) -> float | None:
@@ -46,6 +46,9 @@ def map_payload(floors: list[dict], protection: str | None, now: datetime) -> di
                 "stairs": m.get("stairs") or [],
                 "marks": [{**mk, "len": mark_len(mk)} for mk in m.get("marks") or []],  # every mark with its width
                 "devices": [d for d in m.get("devices") or [] if d.get("kind") in ("scanner", "sensor", "ble")],
+                "strips": m.get("strips") or [],  # 0.28: LED strips, furniture, lights not on the map
+                "furniture": m.get("furniture") or [],
+                "hide": m.get("hide") or [],
                 "open": m.get("open") or [],
                 "align": m.get("align") or {"turn": 0, "dx": 0.0, "dy": 0.0},
                 **({"outside_only": True} if rooms and all(r.get("outside") for r in rooms) else {}),

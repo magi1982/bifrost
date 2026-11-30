@@ -1315,7 +1315,7 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
-### Version 0.28 · Plan editor like a configurator, lamps and LED strips, drag and drop (30.11., maintainer) – design proposals A/B/C, waiting for the choice and "mach es"
+### Version 0.28 · Plan editor like a configurator, lamps and LED strips, drag and drop (30.11., maintainer) – built in 0.28.0 with layout B, "Place all in their room" kept under "Device", LED strips in every card style, the 11 furniture kinds of the mockup
 **Wishes**
 1. Place lamps on the map – also LED strips on the ceiling, the wall or the floor. Lamps glow in their real colour and brightness (from HA, live).
 2. Editor bug: the sheet of the selection opens at the bottom centre over the map. When a room is selected, its bottom-right corner cannot be resized – the sheet covers it.
@@ -1338,7 +1338,7 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Tests**: no sheet over the map (390 px and desktop); drop in a room → placed with that room; drop outside → stays unplaced; old maps keep their devices; LED strip points saved and validated (server, bridge `card.accept` limits); lamp colour and brightness from HA; light, dark, 390 px.
 
-### Version 0.27.5 · 3D card: room names, lights, room values (30.11., maintainer) – waiting for screenshots and "mach es"
+### Version 0.27.5 · 3D card: room names, lights, room values (30.11., maintainer) – built in 0.28.0 (the room chip is the one value plate; names on the wall where they fit best, an inner wall when it is almost as good)
 **Report**: in the 3D styles the room names sit on the outer walls; colours and sizes differ from room to room. A living/dining room shows "light on" although no lamp is on. Temperatures and the other room values do not sit well on the 3D model. "Go through my cards – much is still in the wrong place."
 
 **Causes found in the code** (`custom_components/bifrost_bridge/frontend/bifrost-floor-card.js`, `roomNames`)

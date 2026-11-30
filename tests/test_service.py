@@ -104,7 +104,8 @@ def test_guest_mode_persists_and_blocks(tmp_path):
     svc, client = make(tmp_path)
     svc.scan()
     svc.set_guest_mode(True)
-    assert svc.evaluate().state == "home"
+    d = svc.evaluate()
+    assert d.state in ("home", "asleep") and not d.house_empty  # at night the same test says "asleep" – both block "empty"
     assert client.published["binary_sensor.bifrost_guest_mode"][0] == "on"
     svc2 = BifrostService(client, svc.store, {})
     assert svc2.settings.guest_mode

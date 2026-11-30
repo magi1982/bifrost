@@ -35,6 +35,10 @@ FLOOR_OF = {
 EXTRA = [
     ("light.kitchen", "Kitchen light", "off", {}),
     ("light.garden", "Garden light", "off", {}),
+    # 0.28: lamps and an LED strip for the map (one on with a colour, one group that never counts as a lamp)
+    ("light.living_ceiling", "Living ceiling", "on", {"brightness": 204, "rgb_color": [255, 191, 102]}),
+    ("light.sofa_strip", "Sofa LED strip", "on", {"brightness": 150, "rgb_color": [255, 61, 184]}),
+    ("light.living_all", "Living all lights", "on", {"entity_id": ["light.living_ceiling", "light.sofa_strip"]}),
     ("sensor.bath_humidity", "Bathroom humidity", "55", {"device_class": "humidity", "unit_of_measurement": "%"}),
     ("vacuum.robot", "Robot vacuum", "docked", {}),
     ("sensor.front_door_last_user", "Front door last user", "", {}),
@@ -45,6 +49,9 @@ EXTRA_AREA = {
     "sensor.front_door_last_user": "Entrance",
     "light.kitchen": "Kitchen",
     "light.garden": "Driveway",
+    "light.living_ceiling": "Living",
+    "light.sofa_strip": "Living",
+    "light.living_all": "Living",
     "sensor.bath_humidity": "Bathroom",
     "vacuum.robot": "Living",
 }
