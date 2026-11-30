@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from . import __version__, calwords, guard, i18n
+from . import blefresh as _blefresh
 from . import blemoves as _blemoves
 from . import bridge as _bridge
 from . import everyday as _everyday
@@ -181,6 +182,11 @@ class BifrostService:
         self.out = Outlet(client, store, int(options.get("update_interval", 30)), __version__)
         self._last_ok: datetime | None = None
         self.ble = BleHub(store)
+        self.fresh = _blefresh.Freshness(store.get_obj("model", "blefresh"))  # 0.26: Bluetooth trackers by last seen
+        self._ble_trackers: dict[str, dict] = {}
+        self._fresh_prev: dict[str, str] = {}
+        self._fresh_rows: dict[str, dict] = {}
+        self._fresh_saved: datetime | None = None
         self._ble_rows: list[dict] = []
         self._ble_zones: list[dict] = []
         self.source_types: dict[str, str | None] = {}
@@ -221,6 +227,14 @@ class BifrostService:
             if e.get("device_id"):
                 plats.setdefault(e["device_id"], set()).add(e.get("platform") or "")
         scanners = _housemap.scanner_candidates(list(devices.values()), plats, areas)
+        self._ble_trackers = {
+            e["entity_id"]: _blefresh.sibling_sensors(e["entity_id"], reg["entities"], states)
+            for e in reg["entities"]
+            if e.get("entity_id") and _blefresh.is_ble_tracker(e["entity_id"], e.get("platform"), (states.get(e["entity_id"]) or {}).get("attributes"))
+        }
+        for eid, st in states.items():
+            if eid not in self._ble_trackers and _blefresh.is_ble_tracker(eid, None, st.get("attributes")):
+                self._ble_trackers[eid] = {"distance": [], "rssi": []}
         overrides = self.store.get_overrides()
         result: dict[str, ScannedEntity] = {}
 
@@ -447,6 +461,11 @@ class BifrostService:
         now = datetime.now(UTC)
         states = {s["entity_id"]: s for s in self.client.get_states()}
         self._states = states
+        try:
+            states, foreign = self._ble_fresh(states, now)
+        except Exception:  # noqa: BLE001 – freshness is a correction; without it HA's tracker states stay
+            LOG.exception("Bluetooth freshness failed")
+            foreign = set()
         signals: list[Signal] = []
         with self._lock:
             ents = list(self.snap.entities.values())
@@ -455,6 +474,8 @@ class BifrostService:
             e.state = st.get("state") if st else None
             if e.status != STATUS_INCLUDED or not e.category or not e.role or e.info.entity_id in self.brain.echo_ids:
                 continue
+            if e.info.entity_id in foreign:
+                continue  # 0.26: a neighbour's or foreign Bluetooth device never counts for presence
             if not st or not isinstance(st.get("state"), str):
                 # Entity vanished or returned garbage: treat as unavailable so data health drops (fail closed)
                 signals.append(Signal(e.info.entity_id, e.info.name or e.info.entity_id, e.category, e.role, "unavailable", now))
@@ -495,6 +516,106 @@ class BifrostService:
         self.out.ok()
         self._last_ok = datetime.now(UTC)
         return d
+
+    # --- Bluetooth trackers by last seen (0.26) ---------------------------------------------------
+    def _ble_cfg(self) -> dict[str, dict]:
+        return self.store.get_obj("model", "blefresh_cfg") or {}
+
+    def _bridge_seen(self, eid: str, attrs: dict) -> tuple[datetime, str] | None:
+        """Last advertisement of this tracker's device in the Bifrost Bridge stream (beacon id or resolved IRK)."""
+        bid = _blefresh.beacon_id(attrs)
+        tr = self.ble.tracker
+        best = None
+        for d in list(tr.devices.values()):
+            if d.irk != eid and not (bid and d.beacon == bid):
+                continue
+            if best is None or d.last > best.last:
+                best = d
+        if best is None:
+            return None
+        src = max(best.seen, key=best.seen.get) if best.seen else ""
+        name = (tr.sources.get(src) or {}).get("name") or src
+        return datetime.fromtimestamp(best.last, UTC), str(name)[:80]
+
+    def _ble_fresh(self, states: dict[str, dict], now: datetime) -> tuple[dict[str, dict], set[str]]:
+        """Replace the state of Bluetooth trackers by what "last seen" says; returns (states, foreign trackers)."""
+        if not self._ble_trackers:
+            return states, set()
+        cfg, owners = self._ble_cfg(), self._person_of()
+        out, foreign = dict(states), set()
+        inc = self._included()
+        for eid, sib in self._ble_trackers.items():
+            st = states.get(eid)
+            if st is None:
+                continue
+            c = cfg.get(eid) or {}
+            timeout = int(c.get("timeout", _blefresh.DEFAULT_TIMEOUT))
+            self.fresh.observe(eid, states, sib, self._bridge_seen(eid, st.get("attributes") or {}), now, timeout)
+            v = self.fresh.verdict(eid, now, timeout, c.get("mark", "auto"), assigned=eid in owners)
+            self._fresh_rows[eid] = v
+            if v["state"] == _blefresh.FOREIGN:
+                foreign.add(eid)
+                continue
+            new = _blefresh.presence_state(v)
+            if new is None:
+                continue
+            if new != (st.get("state") or ""):
+                attrs = {**(st.get("attributes") or {}), "bifrost_freshness": v["state"]}
+                out[eid] = {**st, "state": new, "last_changed": v["last_seen"] or st.get("last_changed"), "attributes": attrs}
+            prev = self._fresh_prev.get(eid)
+            self._fresh_prev[eid] = new
+            if prev is not None and prev != new and eid in inc:
+                ts = parse_time(v["last_seen"], now) if new == "not_home" and v["last_seen"] else now
+                kind = "home" if new == "home" else "away"
+                ent = inc[eid]
+                self.store.add_event(ts, eid, ent.info.name or eid, ent.category or "", ent.role or "", new, kind=kind)
+                try:
+                    self.brain.on_edge({"ts": ts, "entity_id": eid, "kind": kind, "state": new})
+                except Exception:  # noqa: BLE001 – recognition must never break the decision
+                    LOG.exception("Brain could not process a Bluetooth freshness change")
+        if self._fresh_saved is None or now - self._fresh_saved >= timedelta(minutes=15):
+            self._fresh_saved = now
+            self.store.put_obj("model", "blefresh", self.fresh.dump())
+        return out, foreign
+
+    def ble_trackers_view(self) -> dict:
+        """Setup: every Bluetooth tracker with last seen, distance, gateway, class and its setting."""
+        cfg, owners = self._ble_cfg(), self._person_of()
+        with self._lock:
+            ents = dict(self.snap.entities)
+        rows = []
+        for eid in sorted(self._ble_trackers):
+            v = self._fresh_rows.get(eid) or {}
+            e = ents.get(eid)
+            c = cfg.get(eid) or {}
+            rows.append(
+                {
+                    "entity_id": eid,
+                    "name": (e.info.name if e else "") or eid,
+                    "included": bool(e and e.status == STATUS_INCLUDED),
+                    "owner": owners.get(eid),
+                    "state": v.get("state", "unknown"),
+                    "why": v.get("why"),
+                    "class": v.get("class", "unclear"),
+                    "class_why": v.get("class_why"),
+                    "ago_s": v.get("ago_s"),
+                    "distance": v.get("distance"),
+                    "source": v.get("source", ""),
+                    "timeout": int(c.get("timeout", _blefresh.DEFAULT_TIMEOUT)),
+                    "mark": c.get("mark", "auto"),
+                    "ha_state": (self._states.get(eid) or {}).get("state"),
+                }
+            )
+        return {"trackers": rows, "default_timeout": _blefresh.DEFAULT_TIMEOUT, "min": _blefresh.MIN_TIMEOUT, "max": _blefresh.MAX_TIMEOUT}
+
+    def set_ble_tracker(self, body: object) -> dict:
+        eid, change = _blefresh.validate_setting(body)
+        if eid not in self._ble_trackers:
+            raise ValueError("unknown Bluetooth tracker")
+        cfg = self._ble_cfg()
+        cfg[eid] = {**(cfg.get(eid) or {}), **change}
+        self.store.put_obj("model", "blefresh_cfg", cfg)
+        return {"entity_id": eid, **cfg[eid]}
 
     def _record_polled(self, signals: list[Signal], now: datetime) -> None:
         """Without the live stream: record state changes seen by polling, so hindsight still has events."""

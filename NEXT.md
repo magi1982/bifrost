@@ -1254,6 +1254,15 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - a gateway placed as `ble:` → not in "not placed yet";
 - MAC +3 → no longer a match.
 
+### Bluetooth trackers by "last seen" (30.11., maintainer spec) – built
+Problem: an iBeacon car left at 08:16 (last distance 15 m, then silence for 3 h), but its `device_tracker` stayed "home"; a neighbour's car with the same beacon UUID showed up now and then at ~30 m.
+- `blefresh.py`: last seen per Bluetooth tracker from the Bifrost Bridge (beacon id or resolved IRK) or the `last_reported`/`last_updated` of its own distance/signal sensors (same HA device) – never from the tracker state.
+- Timeout (default 180 s, 30 s–1 h per tracker in Setup) ⇒ away. Distance rose to ≥ 10 m (≥ 5 m above the recent median) and then 60 s silence ⇒ "probably left". Distance falls by ≥ 5 m and the signal stays ⇒ "arrived".
+- Foreign devices learned per tracker over 14 days (after 3 days): never longer than 5 min in one go, or never closer than 20 m, or seen on ≤ 2 of ≥ 7 days ⇒ foreign, ignored for presence. Own: ≥ 30 min on ≥ 3 days, or closer than 8 m, or assigned to a person. The owner can mark own/foreign. Only the concrete tracker counts.
+- The decision and the people ledger see the corrected state; a change is recorded as a home/away event for hindsight.
+- Setup → Signals: card "Bluetooth trackers: last seen" with last seen, distance, gateway, class, timeout and the mark.
+- Open: tune the thresholds with real data (scorecard).
+
 ### Architecture review (30.11., maintainer: "it gets more complex, we have so much data, and it still does not work") – proposals, waiting for a decision
 **Goal of Bifrost, in one sentence**: say reliably whether the house is empty, asleep or home – and only signal "empty confirmed" when it is certain. Everything else (maps, Bluetooth positions, patterns, dashboards) serves this goal or is an extra.
 
