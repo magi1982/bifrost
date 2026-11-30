@@ -11,6 +11,11 @@ BASELINE = json.loads((GOLDEN / "baseline.json").read_text()) if (GOLDEN / "base
 
 @pytest.fixture(autouse=True)
 def _utc(monkeypatch):
+    if not hasattr(time, "tzset"):  # Windows: no tzset – start pytest with TZ=UTC0 (the C runtime reads it at start)
+        if time.localtime(0).tm_hour != 0 or time.timezone != 0:
+            pytest.skip("golden days need UTC as the local time zone: run with TZ=UTC0 on Windows")
+        yield
+        return
     monkeypatch.setenv("TZ", "UTC")
     time.tzset()
     yield

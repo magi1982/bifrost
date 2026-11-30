@@ -29,6 +29,7 @@ NFC_RE = re.compile(r"^[\w .\-]{1,40}$", re.UNICODE)
 MAX_LINKS = 10
 
 HOME, AWAY, UNCLEAR = "home", "away", "unclear"
+NO_DEVICE = "no_device"  # 0.26.2: a person without any source – the house sensors decide, the person never blocks "away"
 STRONG, MEDIUM, WEAK = "strong", "medium", "weak"
 
 # Strength of an identity signal. The HA standard attribute ``source_type`` decides; the integration is only a fallback.
@@ -456,6 +457,26 @@ def _src_state(state: str | None) -> str:
     return AWAY
 
 
+SLEEP_WORDS = ("sleep", "schlaf", "night", "nacht", "bed", "bett")
+GROUP_WORDS = ("kinder", "kind", "kids", "kid", "children", "child", "baby", "jugend", "teen")  # a part of the household
+
+
+def person_sleep_switches(items: list[tuple[str, str]], persons: list[Person]) -> set[str]:
+    """0.26.2 (known 0.26.1 #3): sleep switches that belong to one person or a group ("child A sleeps", "children
+    sleep") – hints for those people, never the sleep mode of the whole house. ``items`` = (entity_id, name)."""
+    tokens = {w for p in persons for w in re.split(r"[\s_\-.]+", p.name.lower()) if len(w) >= 3}
+    tokens |= {p.id.lower() for p in persons if len(p.id) >= 3}
+    out: set[str] = set()
+    for eid, name in items:
+        text = f"{eid} {name}".lower()
+        if not any(w in text for w in SLEEP_WORDS):
+            continue
+        words = set(re.split(r"[\s_\-.]+", text))
+        if words & tokens or words & set(GROUP_WORDS):
+            out.add(eid)
+    return out
+
+
 def ledger(persons: list[Person], states: dict[str, str | None], strengths: dict[str, str] | None = None, unknown_min: int = 0) -> dict:
     """Who is home right now? Pure function, explained per person."""
     strengths = strengths or {}
@@ -473,7 +494,8 @@ def ledger(persons: list[Person], states: dict[str, str | None], strengths: dict
         elif srcs:
             rows.append({"id": p.id, "name": p.name, "kind": p.kind, "state": UNCLEAR, "strength": None, "reason": "source_unavailable", "source": None})
         else:
-            rows.append({"id": p.id, "name": p.name, "kind": p.kind, "state": UNCLEAR, "strength": None, "reason": "no_source", "source": None})
+            # 0.26.2 (maintainer): a person without a device is not "unclear" – the house sensors decide for them
+            rows.append({"id": p.id, "name": p.name, "kind": p.kind, "state": NO_DEVICE, "strength": None, "reason": "no_source", "source": None})
     # people who never stay alone leave with the others: if every person with a source is away, they are away too
     tracked = [r for r in rows if r["reason"] in ("source_home", "sources_away")]
     others_away = bool(tracked) and all(r["state"] == AWAY for r in tracked)
@@ -481,13 +503,15 @@ def ledger(persons: list[Person], states: dict[str, str | None], strengths: dict
     for r in rows:
         if r["reason"] == "no_source" and not by_id[r["id"]].may_be_alone and others_away:
             r.update(state=AWAY, reason="never_alone")
-    household = [r for r in rows if r["kind"] == "household"]
+    # only people Bifrost can see count for "everybody is away"; people without a device never block it alone
+    household = [r for r in rows if r["kind"] == "household" and r["state"] != NO_DEVICE]
     visitors_home = [r for r in rows if r["kind"] == "visitor" and r["state"] == HOME]
     all_away = all(r["state"] == AWAY for r in household) and not visitors_home and unknown_min == 0
     return {
         "people": rows,
         "unknown_min": max(0, int(unknown_min)),
-        "all_away": all_away if rows else None,  # None = no people defined (fallback to rules)
+        "all_away": all_away if household else None,  # None = nobody with a device (fallback to the house sensors)
+        "no_device": [r["name"] for r in rows if r["state"] == NO_DEVICE],
         "unclear": [r["name"] for r in rows if r["state"] == UNCLEAR],
         "home": [r["name"] for r in rows if r["state"] == HOME],
     }

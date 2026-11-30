@@ -31,8 +31,11 @@ from .engine import ACTIVITY_CATEGORIES, Decision, Settings, Signal, decide, par
 from .ha_client import HAClient, HAError
 from .live import AUTOMATION, SCHEDULED, LiveBoard, NumericEvents, OriginLearner, classify_origin
 from .mqtt import MQTTClient
+from .optimize import blockers as opt_blockers
 from .optimize import suggestions as opt_suggestions
+from .optimize import timer_modes as opt_timers
 from .outlet import AVAIL, Outlet
+from .people import person_sleep_switches
 from .people import public as person_public
 from .preprocess import DuplicateDetector, Edge, EdgeFilter
 from .routines import outcomes_from_decisions
@@ -174,6 +177,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
         self._ble_home_until: dict[str, datetime] = {}
         self._polled: dict[str, str] = {}  # last polled state per signal – events while the live stream is down
         self._last_learn: datetime | None = None
+        self._learn_lock = threading.Lock()  # 0.26.2: one learning run at a time, outside the decision loop
         self.language = self._initial_language()
         self.live = LiveBoard()
         self.numeric = NumericEvents()
@@ -213,6 +217,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
         self.stream = {"connected": False, "events": 0, "since": None, "error": None}
         self._stream_lock = threading.Lock()
         self.brain = Brain(store, options)
+        self.brain.pets, self.brain.pet_free = self.settings.pets, self.settings.pet_free  # 0.26.2
         self.brain.inbox.on_new_deviation = self._dev_push  # 0.24: push for strange moments
         self.extra: dict = {}
 
@@ -498,6 +503,13 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
             LOG.exception("Numbers relative to normal failed")
         unreliable = self.brain.unreliable() if self.settings.use_learning else set()
         automated = self.live.automated(timedelta(hours=24), now)
+        # 0.26.2: a sleep switch of one person or a group ("children sleep") is a hint for them, not the house's sleep
+        # mode; a mode switched by an automation or a schedule never counts (maintainer: only a person's switch counts)
+        person_sleep = person_sleep_switches([(s.entity_id, s.name) for s in signals if s.role == "Blocker"], self.brain.people.all())
+        for s in signals:
+            if s.role == "Blocker" and (s.entity_id in person_sleep or s.entity_id in automated):
+                s.role = "Context"
+        self.brain.person_sleep, self.brain.automated = person_sleep, automated
         self._special_now(states, now)
         d = decide(signals, self.settings, now, unreliable, automated)
         try:
@@ -644,6 +656,25 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
         with self._lock:
             return {e.info.entity_id: e.info.name or e.info.entity_id for e in self.snap.entities.values()}
 
+    def request_learn(self, now: datetime | None = None) -> bool:
+        """Start learning in its own thread (0.26.2). Learning never runs in the decision loop, and never twice at
+        the same time. Returns False when a run is already going."""
+        if not self._learn_lock.acquire(blocking=False):
+            return False
+        self._last_learn = now or datetime.now(UTC)  # also when it fails: the next try comes in 6 h, not every tick
+
+        def run() -> None:
+            try:
+                self.learn_job(self._last_learn or datetime.now(UTC))
+            finally:
+                self._learn_lock.release()
+
+        threading.Thread(target=run, name="bifrost-learn", daemon=True).start()
+        return True
+
+    def learning_running(self) -> bool:
+        return self._learn_lock.locked()
+
     def learn_job(self, now: datetime) -> None:
         """Mine patterns and learn calendars (every few hours). Never raises."""
         self._last_learn = now
@@ -681,7 +712,17 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
             LOG.exception("Recognition learning failed")
         try:
             evs = self.store.events_since(now - timedelta(days=_everyday.DAYS), limit=120000)
-            model = _everyday.mine(evs, self._area_of(), now)
+            # 0.26.2: like the other learners – never learn from Bifrost's own entities, from signals that follow them
+            # (echo), or from the motion a running robot causes
+            own = ("binary_sensor.bifrost_", "sensor.bifrost_")
+            evs = [e for e in evs if e["entity_id"] not in self.brain.echo_ids and not str(e["entity_id"]).startswith(own)]
+            try:
+                robot = _special.masked_times(evs, self.brain.meta, self.brain.noise_mask, now)
+                if robot:
+                    evs = [e for e in evs if (e["entity_id"], str(e["ts"])) not in robot]
+            except Exception:  # noqa: BLE001 – the robot filter is a help; everyday still learns without it
+                LOG.exception("Robot filter for everyday life failed")
+            model = _everyday.mine(evs, self._area_of(), now, self.store.get_obj("model", "everyday"))
             self.store.put_obj("model", "everyday", model)
             LOG.info("Everyday life: %d patterns from %d days", len(model["patterns"]), model["days"])
         except Exception:  # noqa: BLE001
@@ -747,10 +788,24 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
         kind = v.get("kind") if isinstance(v, dict) and v.get("kind") in self.PETS else "none"
         free = [x for x in (v.get("pet_free") or []) if isinstance(x, str)] if isinstance(v, dict) else []
         self.settings.pets, self.settings.pet_free = kind, frozenset(free[:500])
+        if hasattr(self, "brain"):  # at start the brain is built later and reads the settings itself
+            self.brain.pets, self.brain.pet_free = kind, self.settings.pet_free  # 0.26.2: hindsight and sleep know the pets
+
+    def _motion_floors(self) -> dict[str, list[str]]:
+        """Motion sensors (category motion, included) per floor – for "pets reach this floor"."""
+        out: dict[str, list[str]] = {}
+        area_floor = {a: f for f, areas in self._floor_areas().items() for a in areas} if hasattr(self, "_floor_areas") else {}
+        with self._lock:
+            ents = list(self.snap.entities.values())
+        for e in ents:
+            if e.category == "motion" and e.info.entity_id.startswith("binary_sensor."):
+                out.setdefault(area_floor.get(e.info.area or "", "") or "", []).append(e.info.entity_id)
+        return out
 
     def pets_view(self) -> dict:
         marks = self.store.get_obj("pets", "marks") or {}
-        return {"kind": self.settings.pets, "pet_free": sorted(self.settings.pet_free), "marks": marks}
+        floors = {f or "–": {"sensors": len(s), "pet_free": sum(1 for x in s if x in self.settings.pet_free)} for f, s in self._motion_floors().items()}
+        return {"kind": self.settings.pets, "pet_free": sorted(self.settings.pet_free), "marks": marks, "floors": floors}
 
     def set_pets(self, body: object) -> dict:
         """{kind} and/or {entity_id, reach: true/false} – whether pets reach a motion sensor."""
@@ -767,6 +822,14 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
             if not isinstance(eid, str) or not re.match(r"^binary_sensor\.[a-z0-9_]{1,200}$", eid) or not isinstance(body.get("reach"), bool):
                 raise ValueError("expected {entity_id: binary_sensor…, reach: true/false}")
             (free.discard if body["reach"] else free.add)(eid)
+        if "floor" in body:
+            # 0.26.2: "pets reach this floor" yes/no for all motion sensors of a floor at once
+            fl = body.get("floor")
+            floors = self._motion_floors()
+            if not isinstance(fl, str) or fl not in floors or not isinstance(body.get("reach"), bool):
+                raise ValueError("expected {floor: <floor name>, reach: true/false}")
+            for eid in floors[fl]:
+                (free.discard if body["reach"] else free.add)(eid)
         self.store.set_value("pets", json.dumps({"kind": kind, "pet_free": sorted(free)[:500]}))
         self._load_pets()
         return self.pets_view()
@@ -957,6 +1020,8 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
             "signals": sum(1 for e in self.snap.entities.values() if e.status == STATUS_INCLUDED),
             "last_learn": self._last_learn.isoformat() if self._last_learn else None,
             "next_learn": (self._last_learn + timedelta(hours=6)).isoformat() if self._last_learn else None,
+            "learning": self.learning_running(),
+            "learn_steps": self.brain.learn_steps,
             "hindsight": (self.brain.hind or {}).get("stats"),
             "evidence": (self.brain.evidence or {}).get("samples"),
         }
@@ -970,8 +1035,109 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
             dismissed = set(json.loads(self.store.get_value("opt_dismissed") or "[]"))
         except ValueError:
             dismissed = set()
-        items = opt_suggestions(ents, model.get("roles", {}), model.get("doctor", []), dismissed, self.brain.value)
-        return {"items": items, "dismissed": len(dismissed)}
+        outside = {e for e, v in (model.get("sides") or {}).items() if v.get("side") == "outside"}
+        blockers_in = [(e["entity_id"], e["name"]) for e in ents if e.get("category") == "mode_home"]
+        person_sleep = person_sleep_switches(blockers_in, self.brain.people.all())
+        items = opt_suggestions(ents, model.get("roles", {}), model.get("doctor", []), dismissed, self.brain.value, outside, person_sleep, self._floor_groups())
+        try:
+            red = opt_blockers(self._blocker_context(ents, model, dismissed, person_sleep), datetime.now(UTC))
+        except Exception:  # noqa: BLE001 – the red list is a help; the normal suggestions still show
+            LOG.exception("Building the blocker suggestions failed")
+            red = []
+        return {"items": red + items, "blockers": len(red), "dismissed": len(dismissed)}
+
+    def _floor_groups(self) -> set[str]:
+        try:
+            v = json.loads(self.store.get_value("floor_groups") or "[]")
+        except ValueError:
+            v = []
+        return {x for x in v if isinstance(x, str)}
+
+    def set_floor_group(self, body: object) -> dict:
+        """0.26.2: a motion signal that is a whole floor or zone (stays on long) – it still says "somebody is home",
+        but it never keeps the night awake (sleep quiet)."""
+        if not isinstance(body, dict) or not isinstance(body.get("entity_id"), str) or not re.match(r"^binary_sensor\.[a-z0-9_]{1,200}$", body["entity_id"]) or not isinstance(body.get("on"), bool):
+            raise ValueError("expected {entity_id: binary_sensor…, on: true/false}")
+        cur = self._floor_groups()
+        (cur.add if body["on"] else cur.discard)(body["entity_id"])
+        self.store.set_value("floor_groups", json.dumps(sorted(cur)[:500]))
+        self.brain.floor_groups = frozenset(cur)
+        return {"floor_groups": sorted(cur)}
+
+    def _blocker_context(self, ents: list[dict], model: dict, dismissed: set[str], person_sleep: set[str]) -> dict:
+        """Everything the red suggestions need, from what Bifrost already knows."""
+        now = datetime.now(UTC)
+        states = getattr(self, "_states", {}) or {}
+        names = {e["entity_id"]: e["name"] for e in ents}
+        used = [e for e in ents if e.get("status") == STATUS_INCLUDED]
+
+        def hours_since(eid: str) -> float | None:
+            lc = (states.get(eid) or {}).get("last_changed")
+            return round((now - parse_time(lc, now)).total_seconds() / 3600, 1) if lc else None
+
+        # people: how long their sources said "home" in the last 4 days
+        people = []
+        since = now - timedelta(days=4)
+        evs = [e for e in self.store.events_since(since, limit=60000) if e.get("kind") in ("on", "off", "home", "away")]
+        first = min((parse_time(e["ts"], now) for e in evs), default=now)
+        span = max(1.0, (now - max(first, since)).total_seconds())
+        for p in self.brain.people.all():
+            if not p.sources:
+                continue
+            on_s = 0.0
+            for src in p.sources:
+                cur = None
+                for e in sorted((e for e in evs if e["entity_id"] == src), key=lambda e: str(e["ts"])):
+                    t = parse_time(e["ts"], now)
+                    if e["kind"] in ("on", "home"):
+                        cur = cur or t
+                    elif cur is not None:
+                        on_s += (t - cur).total_seconds()
+                        cur = None
+                if cur is not None:
+                    on_s += (now - cur).total_seconds()
+            people.append(
+                {
+                    "id": p.id,
+                    "name": p.name,
+                    "kind": p.kind,
+                    "source": ", ".join(names.get(s, s) for s in p.sources[:2]),
+                    "home_share": min(1.0, on_s / span / max(1, len(p.sources))),
+                    "home_min": round(on_s / 60 / max(1, len(p.sources))),
+                    "days": round(span / 86400, 1),
+                }
+            )
+        timers = opt_timers(self.origins.dump(), self.brain.meta, names)
+        ps_block = [{"entity_id": e["entity_id"], "name": e["name"], "category": e.get("category")} for e in used if e["entity_id"] in person_sleep and e.get("role") == "Blocker"]
+        long_b = []
+        stuck = []
+        for e in used:
+            st = (states.get(e["entity_id"]) or {}).get("state")
+            h = hours_since(e["entity_id"])
+            if h is None or st != "on":
+                continue
+            if e.get("role") == "Blocker" and h >= 24:
+                long_b.append({"entity_id": e["entity_id"], "name": e["name"], "hours": h, "state": st})
+            if e.get("category") == "motion" and h >= 12 and e["entity_id"] not in self._floor_groups():
+                stuck.append({"entity_id": e["entity_id"], "name": e["name"], "hours": h, "area": e.get("area"), "category": e.get("category")})
+        pets = self.pets_view()
+        pet_free = set(self.settings.pet_free)
+        act_no_pet = sum(1 for e in used if e.get("category") in ("manual", "media", "openings") or (e.get("category") == "motion" and e["entity_id"] in pet_free))
+        d = self.snap.decision
+        return {
+            "dismissed": dismissed,
+            "learn_steps": self.brain.learn_steps,
+            "pets": pets,
+            "people": people,
+            "timers": timers,
+            "person_sleep_blockers": ps_block,
+            "long_blockers": long_b,
+            "stuck": stuck,
+            "entrances": {"doors": len(model.get("doors", [])), "with_direction": sum(1 for x in model.get("entrances", []) if x.get("direction")), "days": self.brain.learning_phase(now)["days"]},
+            "activity_without_pets": act_no_pet,
+            "health": d.data_health if d else None,
+            "missing": [names.get(e, e) for e in (getattr(d, "missing", None) or [])],
+        }
 
     def dismiss_optimization(self, entity_id: str, key: str) -> dict:
         try:
@@ -1209,7 +1375,8 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
             return {"id": pid, "on": False}
         slug = slug or cur.get(pid) or _house.default_slug(items[pid])
         if taken.get(slug) not in (None, pid):
-            slug = (slug[:34] + "_" + pid[-5:]).strip("_")
+            # 0.26.2: the suffix is cleaned too – a pattern id may contain a dot ("…binary_sensor.door")
+            slug = (slug[:34] + "_" + re.sub(r"[^a-z0-9_]", "_", pid[-5:].lower())).strip("_")
         self.store.put_obj("pattern_entity", pid, {"id": pid, "slug": slug})
         return {"id": pid, "on": True, "slug": slug, "entity_id": f"binary_sensor.bifrost_{slug}"}
 
@@ -1218,39 +1385,45 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
         if not chosen:
             return
         items = self._pattern_items()
-        today: list[dict] | None = None
         prog = self.brain.routine_progress(now)
         led = {r["id"]: r for r in ((self.extra or {}).get("ledger") or {}).get("people", [])}
+        cache: dict = {}  # today's events, read once per tick
         for pid, slug in chosen.items():
-            it = items.get(pid)
-            attrs = {"attribution": "Bifrost", "icon": "mdi:timeline-check", "pattern_id": pid, "friendly_name": f"Bifrost pattern {slug}"}
-            if it is None:
-                state, attrs = "unavailable", {**attrs, "reason": "pattern no longer recognised"}
-            elif it["type"] == "routine":
-                pr = prog.get(pid, 0.0)
-                state = "on" if pr >= 1 else "off"
-                attrs.update(progress=pr, goal=it.get("goal"), who=it.get("who"), precision=it.get("precision"), seen=it.get("seen"))
-            elif it["type"] == "everyday":
-                if today is None:
-                    midnight = now.astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
-                    today = self.store.events_since(midnight, limit=20000)
-                on, extra = _everyday.active_now(it, now, today)
-                state = "on" if on else "off"
-                attrs.update(extra, name=it.get("title"))
-            elif it["type"] == "person":
-                row = led.get(pid[2:]) or {}
-                state = "on" if row.get("state") == "home" else "off"
-                attrs.update(goal="arriving", who=it.get("who"))
-            else:
-                door = pid.split("_", 1)[1] if "_" in pid else ""
-                want = {"in": "entry", "out": "exit", "io": "inside_only"}.get(pid.split("_", 1)[0])
-                last = self.brain.last_openings.get(door) or {}
-                state = "on" if last.get("result") == want and now - last.get("at", now - _house.PULSE * 2) <= _house.PULSE else "off"
-                attrs.update(goal=it.get("goal"), door=door)
             try:
-                self.out.set_state(f"binary_sensor.bifrost_{slug}", state, attrs)
+                self._publish_one_pattern(pid, slug, items, prog, led, now, cache)
             except HAError as err:
                 LOG.warning("Publishing pattern entity failed: %s", err)
+            except Exception:  # noqa: BLE001 – 0.26.2: one pattern must never fail the evaluation (and the safety entities)
+                LOG.exception("Publishing pattern entity %s failed", slug)
+
+    def _publish_one_pattern(self, pid: str, slug: str, items: dict, prog: dict, led: dict, now: datetime, cache: dict) -> None:
+        it = items.get(pid)
+        attrs = {"attribution": "Bifrost", "icon": "mdi:timeline-check", "pattern_id": pid, "friendly_name": f"Bifrost pattern {slug}"}
+        if it is None:
+            # 0.26.2: "unavailable" is no valid payload for an on/off entity (HA ignores it and keeps the old value)
+            state, attrs = "off", {**attrs, "reason": "pattern no longer recognised", "recognised": False}
+        elif it["type"] == "routine":
+            pr = prog.get(pid, 0.0)
+            state = "on" if pr >= 1 else "off"
+            attrs.update(progress=pr, goal=it.get("goal"), who=it.get("who"), precision=it.get("precision"), seen=it.get("seen"))
+        elif it["type"] == "everyday":
+            if "today" not in cache:
+                midnight = now.astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
+                cache["today"] = self.store.events_since(midnight, limit=20000)
+            on, extra = _everyday.active_now(it, now, cache["today"])
+            state = "on" if on else "off"
+            attrs.update(extra, name=it.get("title"))
+        elif it["type"] == "person":
+            row = led.get(pid[2:]) or {}
+            state = "on" if row.get("state") == "home" else "off"
+            attrs.update(goal="arriving", who=it.get("who"))
+        else:
+            door = pid.split("_", 1)[1] if "_" in pid else ""
+            want = {"in": "entry", "out": "exit", "io": "inside_only"}.get(pid.split("_", 1)[0])
+            last = self.brain.last_openings.get(door) or {}
+            state = "on" if last.get("result") == want and now - last.get("at", now - _house.PULSE * 2) <= _house.PULSE else "off"
+            attrs.update(goal=it.get("goal"), door=door)
+        self.out.set_state(f"binary_sensor.bifrost_{slug}", state, attrs)
 
     def recognition_view(self) -> dict:
         return {
@@ -1394,6 +1567,13 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
                 self.duplicates.feed(e)
                 self.stream["events"] += 1
             scheduled = False
+            if cat == "motion" and any(e.kind == "on" for e in edges):
+                self._last_motion_on = ts
+            # 0.26.2: a light or switch that goes on within 2 s after a motion sensor was switched by the motion logic
+            # (e.g. hall light in Loxone) – an automation, not a person (also when a pet walked by)
+            lmo = getattr(self, "_last_motion_on", None)
+            if origin == "device" and cat == "manual" and lmo is not None and timedelta(0) <= ts - lmo <= timedelta(seconds=2) and any(e.kind == "on" for e in edges):
+                origin = AUTOMATION
             if origin == "device" and any(e.kind == "on" for e in edges) and cat in ("manual", "media", "energy", "mode_home", "mode_away", "mode_learn"):
                 scheduled = self.origins.scheduled(entity_id, ts)
                 self.origins.record(entity_id, ts)
@@ -1424,9 +1604,24 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
 
     def _stream_loop(self) -> None:
         backoff = 5
+
+        def connected(*a, **kw):  # noqa: ANN002, ANN003, ANN202
+            # 0.26.2: a working connection resets the wait – otherwise every reconnect after a few HA restarts waits 120 s
+            nonlocal backoff
+            backoff = 5
+            return self._seed_edges(*a, **kw)
+
+        def on_change(*a, **kw):  # noqa: ANN002, ANN003, ANN202
+            # one bad event must never close the stream (and lose the door and lock events of the reconnect wait)
+            try:
+                return self.on_state_changed(*a, **kw)
+            except Exception:  # noqa: BLE001
+                LOG.exception("An event from the live stream could not be processed")
+                return None
+
         while not self._stop.is_set():
             try:
-                self.client.stream_state_changes(self.on_state_changed, self._stop, on_connected=self._seed_edges, on_registry=self.registry_changed)
+                self.client.stream_state_changes(on_change, self._stop, on_connected=connected, on_registry=self.registry_changed)
                 backoff = 5
             except Exception as err:  # noqa: BLE001 – reconnect on any connection problem
                 with self._stream_lock:
@@ -1503,7 +1698,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
                 except Exception:  # noqa: BLE001 – the window watch must never stop the loop
                     LOG.exception("Window watch tick failed")
                 if self._last_learn is None or now - self._last_learn > timedelta(hours=6):
-                    self.learn_job(now)
+                    self.request_learn(now)
             except HAError as err:
                 LOG.error("Home Assistant not reachable: %s", err)
                 with self._lock:

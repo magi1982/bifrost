@@ -64,7 +64,7 @@ class PublishMixin:
                 {
                     **common,
                     "friendly_name": "Bifrost reason",
-                    "all_reasons": d.reasons,
+                    "all_reasons": [self.tr(r) for r in d.reasons],  # 0.26.2: one language, as the state
                     "icon": "mdi:comment-text-outline",
                 },
             )
@@ -106,7 +106,7 @@ class PublishMixin:
             ret = self.expected_return(now) if d.state == AWAY else None
             self.out.set_state(
                 "sensor.bifrost_expected_return",
-                ret.isoformat() if ret else "unknown",
+                ret.isoformat() if ret else "None",  # 0.26.2: HA reads "None" as no value; "unknown" is an invalid timestamp
                 {
                     **common,
                     "friendly_name": "Bifrost expected return",
@@ -184,6 +184,7 @@ class PublishMixin:
                         {**common, "friendly_name": f"Bifrost {row['name']}", "icon": "mdi:account", "reason": row["reason"], "strength": row.get("strength")},
                     )
             bal = self.brain.balance_view(now, d.data_health, self._departures(now))
+            self.brain.gate_passed = bool(bal["gate"]["passed"])  # 0.26.2: "probably away" becomes "away" after the gate
             pr = ex.get("probabilities") or {}
             for k in ("home", "asleep", "away"):
                 if k in pr:

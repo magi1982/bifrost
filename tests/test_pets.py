@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from bifrost_app.engine import HOME, UNKNOWN, Settings, Signal, decide
+from bifrost_app.engine import AWAY, HOME, UNKNOWN, Settings, Signal, decide
 
 NOW = datetime(2026, 11, 2, 12, tzinfo=UTC)
 
@@ -24,8 +24,12 @@ def _signals(motion="binary_sensor.hall"):
 def test_motion_where_pets_get_is_unclear_never_empty():
     plain = decide(_signals(), Settings(), NOW)
     assert plain.state == HOME
+    # 0.26.2 (maintainer): every device is away – pets cannot open doors, their motion is no person
     pets = decide(_signals(), Settings(pets="cat"), NOW)
-    assert pets.state == UNKNOWN and "pets" in pets.reasons[0]
+    assert pets.state == AWAY and any("pets cannot open doors" in r for r in pets.reasons)
+    # without any device Bifrost stays careful: pet or person?
+    alone = [_sig("binary_sensor.hall", "motion", "on")]
+    assert decide(alone, Settings(pets="cat"), NOW).state == UNKNOWN
     # a sensor pets do not reach (mounted high) is still a person
     assert decide(_signals(), Settings(pets="cat", pet_free=frozenset({"binary_sensor.hall"})), NOW).state == HOME
     # manual use next to the motion is a person sign

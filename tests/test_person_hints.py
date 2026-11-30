@@ -2,7 +2,7 @@
 
 import pytest
 
-from bifrost_app.people import HOME, UNCLEAR, PeopleStore, ledger
+from bifrost_app.people import HOME, PeopleStore, ledger
 from bifrost_app.store import Store
 
 
@@ -20,7 +20,7 @@ def test_a_sleep_mode_belongs_to_a_person_as_a_hint():
     assert ps.owner_of("input_boolean.sleep_a") == a.id
     # on: home – off: nothing (unclear), never away
     assert ledger([p], {"input_boolean.sleep_a": "on"})["people"][0]["state"] == HOME
-    assert ledger([p], {"input_boolean.sleep_a": "off"})["people"][0]["state"] == UNCLEAR
+    assert ledger([p], {"input_boolean.sleep_a": "off"})["people"][0]["state"] == "no_device"  # 0.26.2: no source
     # moving it to nobody removes it
     ps.set_owner("input_boolean.sleep_a", "", hint=True)
     assert ps.get(a.id).hints == []

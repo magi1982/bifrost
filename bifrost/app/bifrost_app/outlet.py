@@ -26,6 +26,22 @@ from . import echo as _echo
 LOG = logging.getLogger(__name__)
 
 SAFETY = ("binary_sensor.bifrost_empty_confirmed", "binary_sensor.bifrost_house_empty")
+# 0.26.2: the alarm recommendation says "armed" when the house is empty confirmed – it fails closed like the safety
+# entities ("off" on start, stop, error, hung loop, and never replayed from the cache while failed safe)
+RECOMMENDATION = "sensor.bifrost_alarm_recommendation"
+GUARDED = (*SAFETY, RECOMMENDATION)
+# 0.26.2: the echo guard records only the entities other systems act on (known 0.26.1 #6). Bluetooth zones and pattern
+# entities changed hundreds of times a day and pushed the real echoes out of the record.
+ECHO_RECORDED = frozenset(
+    {
+        *GUARDED,
+        "sensor.bifrost_home_status",
+        "binary_sensor.bifrost_suspicious_entry",
+        "binary_sensor.bifrost_window_entry",
+        "binary_sensor.bifrost_guest_mode",
+        "binary_sensor.bifrost_anomaly",
+    }
+)
 PREFIX = "bifrost"
 AVAIL = f"{PREFIX}/status"
 OWN_ID = re.compile(r"^(sensor|binary_sensor)\.bifrost_[a-z0-9_]{1,80}$")
@@ -102,7 +118,7 @@ class Outlet:
     def _on_connect(self) -> None:
         """After every (re)connect: safety off first, then online, then discovery and the current values."""
         m = self.mqtt
-        for eid in SAFETY:
+        for eid in GUARDED:
             if eid not in self.off:
                 m.publish(self._topic(eid, "state"), "off", retain=True)
         m.publish(AVAIL, "online", retain=True)
@@ -110,8 +126,13 @@ class Outlet:
             self._announced.clear()
             items = list(self.entities.items())
         for eid, e in items:
-            if eid not in self.off:
-                self._publish_mqtt(eid, e["state"], e["attrs"])
+            if eid in self.off:
+                continue
+            if eid in GUARDED and (self.failed_safe or e["state"] != "off"):
+                # 0.26.2: never replay a cached "on"/"armed" – it comes back with the next good evaluation only
+                self._publish_mqtt(eid, "off", e["attrs"])
+                continue
+            self._publish_mqtt(eid, e["state"], e["attrs"])
         self._migrate()
 
     def _on_message(self, topic: str, payload: bytes) -> None:
@@ -126,7 +147,7 @@ class Outlet:
     def _publish_mqtt(self, eid: str, state: str, attrs: dict) -> bool:
         m = self.mqtt
         if eid not in self._announced:
-            topic, cfg = discovery(eid, attrs, self.version, int(self.valid.total_seconds()) if eid in SAFETY or eid == "sensor.bifrost_home_status" else None)
+            topic, cfg = discovery(eid, attrs, self.version, int(self.valid.total_seconds()) if eid in GUARDED or eid == "sensor.bifrost_home_status" else None)
             if not m.publish(topic, json.dumps(cfg), retain=True):
                 return False
             self._announced.add(eid)
@@ -141,14 +162,14 @@ class Outlet:
         with self._lock:
             prev = (self.entities.get(entity_id) or {}).get("state")
             self.entities[entity_id] = {"state": str(state), "attrs": attrs, "at": now, "kind": kind_of(entity_id)}
-        if prev is not None and prev != str(state) and entity_id.startswith("binary_sensor.bifrost_"):
+        if prev is not None and prev != str(state) and entity_id in ECHO_RECORDED:
             try:
                 _echo.record(self.store, entity_id, str(state), now)
             except Exception:  # noqa: BLE001 – the record is for learning only, publishing must go on
                 LOG.exception("Recording an own change failed")
         if entity_id in self.off:
             return
-        if entity_id in SAFETY and self.failed_safe and str(state) == "on":
+        if entity_id in GUARDED and self.failed_safe and str(state) != "off":
             return  # stays off until the loop works again (cleared by ok())
         if self.mode == "mqtt" and self._publish_mqtt(entity_id, state, attrs):
             return
@@ -160,11 +181,16 @@ class Outlet:
         if not self.failed_safe:
             LOG.warning("Safety entities set to off: %s", why)
         self.failed_safe = True
-        for eid in SAFETY:
+        for eid in GUARDED:
             if eid in self.off:
                 continue
+            if eid == RECOMMENDATION and eid not in self.entities:
+                continue  # never published (alarm option off) – nothing to switch off
             prev = self.entities.get(eid, {}).get("attrs") or {"friendly_name": "Bifrost " + eid.split("_", 2)[-1].replace("_", " ")}
             attrs = {**prev, "reason": why}
+            with self._lock:  # 0.26.2: the cache says "off" too, so a reconnect never replays the old "on"
+                if eid in self.entities:
+                    self.entities[eid] = {**self.entities[eid], "state": "off", "attrs": attrs}
             try:
                 if self.mode == "mqtt" and self._publish_mqtt(eid, "off", attrs):
                     continue

@@ -1259,6 +1259,10 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **High**
 1. **Learning stops every night**: all-day calendar entries are dates without a time zone → `TypeError: can't compare offset-naive and offset-aware datetimes` in `calwords.py` (69–77, 87). Everything after it (routines, timing) is not learned. → All-day dates get the local zone; calendar learning in its own try.
+   - Checked again on 30.11. after the update to 0.26.0: the error is still there. It comes at every learning run (about every 6 h), also directly after the start at 15:31.
+   - Stack: `service.py` 676 `learn_job` → `brain.py` 498 `learn` → `calwords.py` 134 `learn` → 87 `_state_share`.
+   - The error stops all of `brain.learn` after line 498: routines, timing, Setup suggestions (`_suggest`) and the inbox expiry (`inbox.expire`).
+   - Test: a household with one all-day entry (`{"date": …}`) and timezone-aware decisions → learning finishes, routines and timing are stored.
 2. **Sleep never detected in this house**: floor-wide presence groups ("presence ground floor/upper floor", 10 min run-on) count as indoor motion; at night they were on for 3.2 h and 1.9 h, so 30 min quiet never happens. → A new kind "floor presence group" (not motion for sleep/quiet); detected by name/area pattern and by long on-times; the owner can change it.
 3. **Per-person sleep switches** ("child X sleeps") count as the sleep mode of the whole house (Bifrost said asleep 9 s after "children sleep" while adults were awake). → A sleep switch with a person in its name, or assigned to a person, is a hint for that person only; the house sleeps only via a house night mode or all people.
 4. **Night mode switch was on 23:00–04:42 but did not give asleep** – probably set to another category in Setup (to check in the UI). → Show it in the Signals list ("Sleep mode – counts for the whole house").
@@ -1290,6 +1294,205 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 - Tests on Windows: `time.tzset` missing → skip that fixture on Windows.
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
+
+### Version 0.26.2 · Full review: does Bifrost do what we decided? (30.11., code and live data, read only) – waiting for answers and "mach es"
+Scope: the whole app (decision, learning, patterns, everyday, suggestions, publishing), checked against the decisions in this file and against 4 days of live data (26.–30.11.).
+Items already in 0.26.1 are not repeated. Names here are examples. "Checked" means the code path was read end to end; other items come from the code review and need a check before the fix.
+
+**A · What the live data shows (26.–30.11.)**
+1. **Bifrost never said "away".** "House empty" and "empty confirmed" were never on in 4 days.
+   - On one day the owner was away for about 26 h. The owner corrected "home → away" 13 times.
+   - Hindsight found 0 departures (the release gate needs 20).
+2. **3 of 5 household members have no source** (reason `no_source`). They stay "unclear" all the time.
+   - The guard check "people" fails for good, so "away" is impossible. Capability shows `people_with_source` 2/5.
+   - These members have `may_be_alone: true`. Bifrost does not know that children do not stay home alone.
+3. **One adult has only one weak source:** a home-automation presence flag. It was on for 35 min in 4 days. So that adult is "away" 99 % of the time.
+4. **The night mode switch is a timer.** It switches on at 22:59:57 every night, also when nobody is home. Today it has category `mode_learn` and does nothing (known 0.26.1 #4).
+5. **Asleep is rare and wrong.** One night: asleep only 20:53–21:05, set by a child's sleep switch (known #3), then "home" all night. Another night: asleep/unknown flips every 10–20 min.
+6. **Flicker:** one evening the state flipped home → unknown for 30 s about every 10 min for 4 h. The 0.26 hold should stop this; check it with a week of data.
+7. **Motion while the owner was away:** a floor presence group and two hall lights fired about 20 times between 23:29 and 05:21. Hindsight then labels the whole absence "home" (see C1). Open question Q2.
+8. **Owner corrections blame energy numbers:** battery, PV, grid and heat pump power were blamed for "home". These follow the sun and the heating, not people.
+9. **Learning output is empty:** 0 routines, 0 calendar words, 0 questions, 0 everyday patterns (everyday waits for 14 days), 2 "person comes home" items with 0 steps.
+10. **Suggestions (31 items) say too little, and some are wrong:**
+    - Many have the same name ("Window" ×12, "RX", "TX", "EG"). There is no area, no numbers, and the detail is empty or English ("no activity in 3 days").
+    - 13 window contacts get "switch off" because they were closed for 3 days. In winter this is normal. It would also switch off the window-while-asleep watch.
+    - Floor presence groups get "switch off". They should get their own kind (known #2).
+    - Child sleep switches get "mode: someone home" for the whole house. This contradicts known #3.
+    - The night-mode timer gets "mode: someone home".
+11. **Language mix:** `sensor.bifrost_home_status` reasons are German, `sensor.bifrost_reason.all_reasons` is English.
+12. **Big API answers:** `/api/recognition`, `/api/everyday` and `/api/questions` each send the same ~200 KB name list. This is slow on a phone.
+
+**B · Learning stops (fix first, otherwise nothing below can be judged)** – checked
+1. Second crash point for all-day calendar dates: `routines.py` 245 compares the same spans as `calwords.py`. Fix `_dt` in `calwords.py`, not only `_state_share`.
+2. `brain.learn` has one try for everything. Give each step its own try and a status per step in the learn status.
+3. Learning runs in the decision loop. If it takes more than 90 s, the watchdog writes the safety entities off. "Learn now" (`/api/learn`) runs a second learn job at the same time without a lock. → One learning thread with a lock; the API only starts it and shows the status.
+
+**C · Truth from hindsight (the base of all learning)**
+1. **Motion without a door ends every absence as "home"** – checked (`hindsight.py` 89–91, 169–171). Two motions within 30 min count as "strong". No entry → the whole absence is labelled "stayed inside" (home).
+   - Effects: 0 departures, too few empty samples, the release gate never passes, the scorecard counts a correct "away" as wrong.
+   - The owner's "That's wrong" cannot repair "activity" segments (`hindsight.py` 201, 212).
+   - Fix: motion with no door, phone, manual or media signal nearby is weak in hindsight. A phone "away" for everyone plus a phone "home" later gives "empty" even with motion in between (unless Q2 says otherwise).
+2. The owner's "That's wrong → asleep" maps to home and teaches nothing about sleep (`brain.py` 594).
+3. `pets` / `pet_free` are never passed to `hindsight.label` (`brain.py` 443).
+
+**D · Live decision home / away / asleep**
+1. **People without a source block "away" for good** (A2). Fix depends on Q1.
+2. The certainty step (`brain.py` 321–330) turns hard rules (sleep switch, guest mode, proof) into "unclear" when the evidence `p_home` is low. Skip it for hard rules.
+3. "Activity right now" gives home at 70 × data health. At 98 % health it is 69 → "unclear". Rule decisions must not drop below the certainty line because of health alone.
+4. "Empty confirmed" needs confidence ≥ 90. The engine counts trackers, not people: one person with phone + person + BLE gets the 3-person bonus. With one activity sensor the cap is 80, so it never confirms. → Count per person; derive the 90 % rule and the gate health line from one definition.
+5. Windows count as activity in the engine, evidence and hindsight. This is against the decision of 27.11. ("windows ignored for presence"). A tilted window in the wind resets the quiet timer. → Use `contact_kind` (window vs door). See Q9.
+6. Operating modes ignore "set by a person" (decision 0.24). `mode_away` is collected but used nowhere. See Q3, Q10.
+7. The live-stream back-off never resets (`service.py` 1426–1436). After a few HA restarts every reconnect waits 120 s; door and lock events are lost. The polling fallback writes events but never feeds `brain.on_edge` or the window watch.
+8. Entry explanations use "night" 00–06; the learned sleep window is used nowhere there (`brain.py` 185).
+9. Access events get evidence weights but never vote live (`predict` reads only "on" edges).
+
+**E · Sensors: right use and wrong configuration**
+1. The area name is part of the keyword text (`classifier.py` 36–40). Any switch in an area with a sleep word becomes a sleep Blocker – checked. → Match sleep words on name and id only; add the room guard.
+2. Bed and seat sensors with device class occupancy/presence become motion. Each turn in bed restarts the 30-min quiet rule. → Sleep words in the name win before the motion rule.
+3. Phone names can match stationary words without word borders ("nas", "nest"). The phone is then ignored. → Word borders; check phone words first.
+4. `KW_FRONT` contains "balcony" and "garage" and also searches the area. An upper-floor balcony door can become an entrance.
+5. Energy production, storage and grid power (PV, battery, grid, heat pump) are not people. → Never use them as home evidence (A8).
+6. `normal.py`: "switch" in `R_SERVER` makes smart plugs ("…_switch_0_power") silent; "mW" is scaled as megawatt.
+
+**F · Suggestions ("Optimisations" and inbox)**
+Goal: every suggestion says what it is about, what Bifrost saw and what changes.
+1. **Content of every card:** entity name **and** area, device class, current state and last change, current and new setting, the observed numbers (changes per day, hold time, on-count vs median, days observed), and one sentence "If you accept: …". Translate the value codes ("long_hold", "hardly_changes") with the existing `vr_*` texts.
+2. **Wrong suggestions to remove:**
+   - Robots → "switch off" removes the robot mask (contradicts 0.24). Suggest `noise` or nothing (Q4).
+   - Windows and rare outer doors → "switch off" because they change rarely. Decision 27.11.: windows stay. Never suggest off for `openings`/`access` because of low change rate alone.
+   - Outdoor motion → "indoor motion, strongest signal". Skip when the outdoor hint is set.
+   - Per-person sleep switches → `mode_home`. Never suggest `mode_home` for a person hint.
+   - Suggestions for entities the owner set by hand (`user_set`) (Q6).
+3. **Checks that exist but do not work:**
+   - A door-role answer is stored (`door_role`) and never read – checked. Make it an override that `_apply_roles` uses (Q5).
+   - Answered items still use the 3 places per type (`brain.py` 524, 533), so newer items are never asked. Filter answered items first.
+   - The sensor doctor calls a sensor stuck "on" "never fires". Use the current state and the last change.
+   - Hidden items are capped alphabetically (`service.py` 982), so old hidden items come back. Keep the order of hiding.
+   - The same problem shows twice (optimisation and inbox) with two hide states. One source per finding.
+   - Duplicates: Bifrost may switch off the real sensor and keep the mirror. Keep the one with the better history; say "switch off B, keep A". The detector forgets everything on restart.
+4. **New checks for wrong configuration** (data exists already):
+   - **Person without a source** (A2): "3 people have no device. 'Away' is impossible until you choose: assign a device, or 'does not stay home alone'."
+   - **Person source that is almost never home** (A3): "Source X was home 35 min in 4 days. Is it the right source for this person?"
+   - **Timer switch** (A4): a mode that changes at the same minute every day. "This looks like a timer. It does not prove that people sleep."
+   - **Floor or zone presence group:** hold ≥ 10 min, or on ≥ 2 h at night → suggest the floor-group kind, not off.
+   - **Stuck on/off**, and **tracker always home** for 14 days.
+   - **Sleep switch of one person:** sleep word plus a person name or person hint → "hint for this person only".
+   - **Tracker without an owner** ("Who carries this?") and **tracker with the wrong person** (timeline disagrees > 30 % with the person's other sources).
+   - **Entrance by name vs learned role**; **outside/inside mismatch**; **motion sensor whose learned neighbours are all on another floor** (wrong area).
+   - **Network tracker of a TV, car or appliance used as presence evidence** (it is "away" when the device sleeps).
+
+5. **Two kinds of suggestions (maintainer, 30.11.):** "If something is set wrong in Bifrost and stops it from working, it must show under Suggestions. Two kinds: suggestions to improve, and red suggestions that block Bifrost from working correctly."
+   - **Red – "Blocks Bifrost"**: a setting or a sensor that makes a goal impossible (home / away / asleep, patterns, alarm). Shown first, in red, with the goal it blocks ("Blocks: away", "Blocks: asleep", "Blocks: learning").
+   - **Normal – "Improve"**: makes Bifrost faster, surer or quieter. Shown below.
+   - A red item stays until it is fixed or the owner marks it "on purpose". It also shows as a count on the Status tab and as `sensor.bifrost_open_questions` attribute `blockers`.
+   - Each card says what it is about, what Bifrost saw (numbers, time span) and what changes if the owner accepts (see 1).
+   - Red, with today's data as examples:
+     - Learning stopped (an error in a learning step; shows the step and since when).
+     - Pets set, but every motion sensor counts as "pets reach it" → blocks away and asleep.
+     - A household member's only source is almost never home (e.g. 35 min in 4 days) → blocks a correct state for this person.
+     - A per-person sleep switch counts for the whole house → wrong asleep.
+     - A timer switch counts as a mode → asleep or home in an empty house.
+     - A sleep or guest Blocker that has been on for more than 24 h → blocks away.
+     - No entrance learned and no door with a direction after 7 days → blocks departures.
+     - No activity sensor that pets cannot reach → blocks home and away with pets.
+     - Data health below 90 % for 24 h → blocks the alarm release.
+     - A sensor stuck on (motion on > 12 h) in an activity category → blocks away.
+   - Improve, examples: duplicates, rarely used sensors, floor presence groups, a tracker without an owner, a disabled entity, outdoor motion, a missing area.
+
+**G · Patterns toward home / away / asleep (routines)**
+1. "Off" edges never become steps (`routines.py` 58, `everyday.py` 30) – checked. "Lights off upstairs, then bedroom door closed → asleep" cannot be learned (Q7).
+2. The precision replay counts every completion of the core in 56 days, not only before a real departure. A bin run or dog walk lowers precision below 0.85, so plans are dropped. Count only when hindsight shows the right state before. Keep "almost" candidates (decided, not built).
+3. Bedtimes come from Bifrost's own live decisions ("asleep"), so no asleep means no sleep plans, and a sleep switch only re-learns itself. Take bedtimes from hindsight; leave out the tokens that define the outcome.
+4. `_expected_missing` uses live decisions too (home → unknown → away is lost), which gives false "expected missing" pushes.
+5. `timing.expected` and `soon` are never called. Drop timing or use it for "arriving soon" (Q14).
+
+**H · Everyday patterns → entities**
+1. An episode ends only after a 10-min gap and keeps its first 12 steps. A busy day is one episode from 07:00, so a pattern gets the wrong time. → Sliding window (e.g. 30 min); each sequence keeps its own start time.
+2. Pattern ids change after re-learning (hash of steps, hours in the phase id, top 20 only). The entity becomes "unavailable"; renames and hides are lost. Decision 0.9 says: keep the slug at ≥ 80 % overlap. → Match old and new; carry over `pattern_entity` and `everyday_user`.
+3. Everyday learning has no echo and no robot filter. A loop is possible: pattern entity → home-automation light → learned as a person → new pattern.
+4. Pattern entity semantics differ from 0.9/0.23: "on" is a clock window, not "the steps are running"; no attributes for steps, last and next time; no hint when a pattern disappears; all chosen entities are written every tick (not "on change plus every 15 min"); unconfirmed suggestions can be published.
+5. Every block event is one token (`bifrost.block:block`); entry and exit look the same.
+6. A default slug can contain a dot (`service.py` 1211) → invalid entity id.
+7. Switching off or renaming a pattern entity leaves the old one in HA with its last value; a vanished pattern publishes the text "unavailable", which HA ignores (Q13).
+8. The echo record also stores Bluetooth zones and pattern entities. With ~670 zone changes a day it covers only ~3 days, not 56. Record only the entities other systems act on; keep them by time.
+
+**I · Safety and publishing (before Loxone reads Bifrost)**
+1. After an MQTT reconnect or HA restart, the cache replays `empty_confirmed = on` although fail-safe wrote it off – checked (`outlet.py` 102–115, 143, 151). Write "off" into the cache in `fail_safe`; skip safety entities on reconnect while `failed_safe` is set.
+2. `sensor.bifrost_alarm_recommendation` has no fail-safe and no `expire_after`. It can stay "armed" while `empty_confirmed` is off (Q11).
+3. A short night motion (bathroom) sets home at once; the recommendation drops shell → off for ~50 min (Q11).
+4. Two Bluetooth zones with the same name on two floors share one entity id and flap.
+5. When the bridge drops, zone and location entities freeze with their last value.
+6. Options: `use_learning: false` hardly switches anything off (Q12); `person_entities: false` does not stop the `person.*` path; `publish_entities: false` still writes the safety entities via fail-safe; `event_stream: false` also stops lock events and re-scans (document it).
+7. The echo guard works per entity, not per change (decision 0.26). Exempt the configured alarm entities; judge each change by "switched by".
+8. Smaller: thread races in `normal` and the window watch; a half-open stream stays "connected"; API errors close the connection without an answer; a bad `options.json` stops the start; data kinds without pruning (`pred`, `dev_push`, deviation objects, `everyday_user`, `pattern_entity`); the newest-first event limit cuts learning windows without a log line.
+
+**Tests (review run on Windows):** 230 plain tests passed. 16 modules need pytest (not installed here). `test_docs` fails on Windows without `PYTHONUTF8=1` → read the changelog with `encoding="utf-8"`.
+
+**Open questions (answers decide the fixes)**
+- **Q1 · People without a device:** how should Bifrost treat them? (a) "Does not stay home alone" – they are away when all adults are away; (b) they block "away" (today); (c) the owner assigns a device. Per person?
+- **Q2 · Motion while away (A7):** what caused it – a pet, a presence simulation, or somebody at home? If a simulation: which entities does it switch?
+- **Q3 · Night mode by timer:** should a mode count only when a person set it, as decided in 0.24? Or never for asleep?
+- **Q4 · Robots:** suggest category `noise`, or never suggest anything?
+- **Q5 · Door roles:** does the owner's answer override the learned role for good?
+- **Q6 · Entities set by hand:** hide optimisations completely, or show a soft hint?
+- **Q7 · "Off" steps:** use them for routines, for everyday, or both? (0.11 excluded "the off edge of the same device" from everyday.)
+- **Q8 · Pets:** may motion at pet-reachable sensors ever make a hindsight "home"?
+- **Q9 · Windows:** are windows ignored for presence (decision 27.11.)? Should a window that opens while the house is empty create an incident?
+- **Q10 · Mode "away":** what should it do – a strong hint for empty, a proof, or nothing?
+- **Q11 · Alarm recommendation:** is it a safety entity (fail-safe, expiry)? Should "shell" hold during a short night motion, so Bifrost never drops the alarm level because of a bathroom trip?
+- **Q12 · Option `use_learning`:** what should it switch off – or rename it?
+- **Q13 · Pattern entities:** should switching one off remove it from HA?
+- **Q14 · Timing:** drop it, or use it for "arriving soon"?
+- **Q15 · Energy numbers:** never use PV, battery, grid and heat pump power as presence signals?
+
+**Answers of the maintainer (30.11.)**
+- **Q1 · People without a device:** "Children without a device are simply children without a device. We have enough sensors that should speak."
+  - Decision: a person without a source **never blocks "away" on their own**. The house sensors decide (doors, manual use, media, motion where pets cannot get).
+  - The guard check "people" counts only people with a source. People without a source show "no device – the house sensors decide" in the people list, not "unclear".
+- **Principle (maintainer, 30.11.):** "My goal was that Bifrost learns by itself from behaviour, patterns and tons of sensors. A sure source like my phone or Bluetooth is great. A child without a phone: Bifrost must learn when we are home. A child at home triggers many sensors."
+  - Devices are strong signals when they exist. They are never required.
+  - Bifrost learns home / away / asleep for the **house** from all signals. It does not need to know every person.
+
+**What this principle means for the code (proposal, checked in `evidence.py`, `engine.py`, `brain.py`)**
+Today the learned scale (`evidence.py`) is only a side voice. The rules decide, and the guard needs a source per person.
+1. **The learned scale becomes the main voice** for home / away once it is ready. The rules stay as the start-up mode (scale not ready) and as hard safety rules (door open, suspicious entry, proof, sleep switch set by a person).
+2. **More signals go into the scale.** Today it uses only "on" edges of motion, openings, manual, media, `mode_home` and access, for 10 min. Add:
+   - "off" edges (lights off, door closed, TV off);
+   - "in use" jumps of numbers (TV or kettle power, water flow, humidity in the bathroom) – the jump, never the base level;
+   - lights and blinds only when a person switched them (not within 2 s of a motion sensor, not by a timer);
+   - activity per floor and per area, so a child upstairs counts even with pets downstairs.
+   - Energy production, storage and grid (PV, battery, grid, heat pump) stay out (Q15).
+3. **Truth without phones (hindsight):** an absence is "empty" when the people with devices left **and** no signal of a person came after it (pet sensors do not count). The owner's corrections and a person-set away mode overrule "activity" segments.
+4. **Absence of activity is learned too:** "no person signal for N minutes at this hour" gets its own weight per hour of the week (`baseline.py` has the rarity already).
+5. **The alarm stays strict.** "Empty confirmed" comes only from the release gate (30 shadow days, 20 departures, 0 wrong empty). The learned scale may say "away" earlier; the alarm signal waits for proof.
+- **Q16 · answered (30.11.): first "probably away".** "Away" from the learned scale alone (no device left, no door) shows as **"probably away"** until the scale has passed the release gate. After that it shows as "away".
+  - "Probably away" is its own state in `sensor.bifrost_home_status` (`probably_away`), with the learned share in percent as an attribute.
+  - `binary_sensor.bifrost_house_empty` stays off during "probably away". `empty_confirmed` stays off as well.
+  - Open: should "probably away" count as "away" for the alarm recommendation ("shell" vs "off")? Proposal: no, it stays "off" until the gate is passed.
+  - Tests: scale says away, gate not passed → `probably_away`, `house_empty` off; gate passed → `away`; a device or door confirms the exit → `away` at once.
+- **Q2 · Motion while away:** pets on the ground floor can trigger motion. "We built something for that, but it seems not to work." → analysis below.
+- **Motion sensors:** the maintainer will list the motion sensors from the home-automation system (which room, which floor, pets reach it or not). Wait for this list before fixing the pet rules.
+- **Q3 · Modes – answered (30.11.):** a mode counts only when a person switched it (button, app, voice). A switch by a schedule or an automation (e.g. every evening at the same minute) is detected and does not count. This confirms the 0.24 decision.
+- **Go (30.11.): "mach es" for 0.26.1 + 0.26.2, including the map upgrade.** Core fixes and maps run in parallel in two sessions on two branches. Maps: 0.25.5 (tablet, grid, full screen, editor grid) and 0.27 (dashboard card via the bridge) with **all five kept styles at once**: Aurora, Glas, Modell, Stockwerke, Rückblick. This lifts the feature freeze for maps.
+
+**Why the pet function does not work (checked live and in code)**
+1. Live setting: pets = "other", `pet_free` = empty. So **every** motion sensor counts as "pets reach it", also upstairs and in the basement.
+2. `engine.py` 165–168: when all active motion is at pet sensors, the result is "unclear", never "away" and never "home". With `pet_free` empty, every motion in the house gives "unclear".
+3. Hindsight ignores pets (C1, C3). A pet motion during an absence labels the whole absence "home". So Bifrost never learns that these sensors fire while nobody is home (the "learns by itself" part of 0.22.1 cannot work).
+4. The "disturbance?" question needs `_suggest`, which never runs because learning stops (B). So the known-disturbance path never asks.
+5. `brain.motion_last` (sleep and quiet) uses pet motion too, so a cat at night stops "asleep".
+6. Hall and stair lights switch on together with the floor presence (same second). Bifrost counts these lights as manual use, so they look like a person. A light that switches within 2 s of a motion sensor is automation, not a person.
+
+**Proposal for pets (after the motion sensor list)**
+1. Setting "Pets reach" per floor and per sensor; Setup suggests it when pets are set and `pet_free` is empty ("Pets set, but every sensor counts as reachable – on which floors are pets?").
+2. Away that started with a confirmed exit stays away during motion at pet sensors only. Pets cannot open doors. "Home" needs a door, window, phone, access, manual use, media or motion where pets cannot get. Motion at pet sensors while away shows as "pet?" on the timeline.
+3. Hindsight: motion at pet sensors is weak (never makes "home" alone) – this answers Q8.
+4. Sleep and quiet: pet-sensor motion does not reset the night quiet.
+5. Lights that follow a motion sensor within 2 s are automation (decision 0.24 "only what a person does").
+- Safety: a person entering must open a door or window first – that is a non-motion signal and starts the suspicious-entry check. Motion at pet sensors alone can never confirm "empty" for the alarm either (Q1b).
+- Tests: a cat at ground-floor sensors during a 26 h absence → stays away, hindsight "empty", 1 departure; a door then motion → home; motion at a pet-free sensor → home.
+
+**Proposed order:** B (learning runs) → I1–I3 (safety) → D1 + E/F checks for people and modes (A2–A4) → C (hindsight truth) → F (suggestion content and wrong suggestions) → G → H → rest. Every fix with a test. Golden data: one absence with night motion and no door, one night with a timer night mode, one household with people without a device.
 
 ### Bluetooth trackers by "last seen" (30.11., maintainer spec) – built
 Problem: an iBeacon car left at 08:16 (last distance 15 m, then silence for 3 h), but its `device_tracker` stayed "home"; a neighbour's car with the same beacon UUID showed up now and then at ~30 m.

@@ -40,7 +40,7 @@ def _truth_at(segments: list[dict], t: datetime) -> str | None:
 def judge(said: str | None, truth: str | None) -> str:
     if truth not in (HOME_LABEL, EMPTY_LABEL) or said is None:
         return "no_truth"
-    if said == "away":
+    if said in ("away", "probably_away"):  # 0.26.2: "probably away" is judged as strictly as "away"
         return "right" if truth == EMPTY_LABEL else "wrong_empty"
     if said in SAID_HOME:
         return "right" if truth == HOME_LABEL else "wrong_home"

@@ -57,10 +57,15 @@ def label(  # noqa: C901
     owner_labels: list[dict] | None = None,
     confirmed: list[datetime] | None = None,
     proofs: list[tuple] | None = None,
+    pet_sensors: set[str] | None = None,
 ) -> dict:
-    """Label the history. events: store rows (ts, entity_id, kind, state); meta: entity → {category, ...}."""
+    """Label the history. events: store rows (ts, entity_id, kind, state); meta: entity → {category, ...}.
+
+    ``pet_sensors`` (0.26.2): motion sensors pets reach. Their motion alone never makes "home" in hindsight –
+    only together with a door or with motion at a sensor pets cannot reach."""
     sides = sides or {}
     exceptions = exceptions or set()
+    pet_sensors = pet_sensors or set()
     ev = sorted(({**e, "_t": _t(e["ts"])} for e in events), key=lambda e: e["_t"])
     if not ev:
         return {"segments": [], "disturbances": [], "departures": [], "arrivals": [], "stats": {"home_h": 0, "empty_h": 0, "unclear_h": 0}}
@@ -82,8 +87,13 @@ def label(  # noqa: C901
     for e in motion:
         t = e["_t"]
         lo, hi = bisect_left(motion_t, t - ISOLATED_OTHER), bisect_right(motion_t, t + ISOLATED_OTHER)
-        other = any(motion[i]["entity_id"] != e["entity_id"] for i in range(lo, hi))
         near_door = _in(doors, t - ISOLATED_DOOR, t + ISOLATED_DOOR)
+        if e["entity_id"] in pet_sensors:
+            # a pet walks through several rooms and comes back every few minutes – that is no person
+            people_sign = any(motion[i]["entity_id"] not in pet_sensors for i in range(lo, hi))
+            points.append((t, e["entity_id"], near_door or people_sign))
+            continue
+        other = any(motion[i]["entity_id"] != e["entity_id"] for i in range(lo, hi))
         # motion again within half an hour is somebody there, not a passing animal (safety first:
         # real disturbances are confirmed by the owner once and then left out completely)
         lo2, hi2 = bisect_left(motion_t, t - SUSTAINED), bisect_right(motion_t, t + SUSTAINED)
@@ -157,7 +167,7 @@ def label(  # noqa: C901
             if t - prev > GAP:
                 segments.append({"start": burst_start, "end": prev, "label": HOME, "strength": STRONG, "why": "activity"})
                 ex, pl, en = confirmed_exit(prev), phones_left(prev), entry(t)
-                inside = [w for w in weak if prev < w[0] < t]
+                inside = [w for w in weak if prev < w[0] < t and w[1] not in pet_sensors]  # pets: never "somebody alone"
                 if (ex or pl) and en and len(inside) > MAX_WEAK:
                     # repeated "isolated" motion is somebody alone in a room, not an animal – never call it empty
                     segments.append({"start": prev, "end": t, "label": UNCLEAR, "strength": None, "why": "motion_inside"})
@@ -238,7 +248,7 @@ def label_at(result: dict, t: datetime) -> str | None:
 def wrong_empty(result: dict, decisions: list[dict], parse) -> list[dict]:  # noqa: ANN001
     """Moments Bifrost said "empty" while hindsight is sure somebody was inside – the backtest's key figure."""
     dec = sorted((parse(d["ts"]), d["state"]) for d in decisions)
-    away = [(t, dec[i + 1][0] if i + 1 < len(dec) else t + timedelta(minutes=15)) for i, (t, st) in enumerate(dec) if st == "away"]
+    away = [(t, dec[i + 1][0] if i + 1 < len(dec) else t + timedelta(minutes=15)) for i, (t, st) in enumerate(dec) if st in ("away", "probably_away")]
     out = []
     for s in result["segments"]:
         if s["label"] != HOME:

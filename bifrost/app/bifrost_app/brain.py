@@ -10,6 +10,7 @@ questions every minute:
 from __future__ import annotations
 
 import base64
+import json
 import logging
 import secrets
 import threading
@@ -20,10 +21,10 @@ from datetime import UTC, datetime, timedelta
 
 from . import alarm, balance, baseline, blocks, calwords, corrections, echo, evidence, guard, hindsight, house, scorecard, special, timing, value
 from . import routines as rt
-from .engine import ASLEEP, AWAY, HOME, LEAVING, UNKNOWN, Decision, parse_time
+from .engine import ASLEEP, AWAY, HOME, LEAVING, PROBABLY_AWAY, UNKNOWN, Decision, parse_time
 from .floorplan import validate_floorplan
 from .people import WEAK, PeopleStore, ledger, source_strength, visibility
-from .questions import Inbox
+from .questions import Inbox, qid
 from .routines import outcomes_from_decisions
 
 LOG = logging.getLogger(__name__)
@@ -63,6 +64,16 @@ class Brain:
         self.meta: dict[str, dict] = {}
         self.last_extra: dict = {}
         self._missing_reported: set[str] = set()
+        self.person_sleep: set[str] = set()  # 0.26.2: sleep switches of one person or a group (set by the service)
+        self.automated: set[str] = set()  # 0.26.2: entities last switched by an automation or a schedule
+        self.ev_recent: dict[str, datetime] = {}  # 0.26.2: last off edge / "in use" per evidence signal
+        self.gate_passed = False  # 0.26.2: release gate state (set by the service) – "probably away" becomes "away"
+        self.pets: str = "none"  # 0.26.2: pets setting and motion sensors pets cannot reach (set by the service)
+        self.pet_free: frozenset = frozenset()
+        try:  # 0.26.2: floor or zone presence groups – they never keep the night awake
+            self.floor_groups: frozenset = frozenset(x for x in json.loads(store.get_value("floor_groups") or "[]") if isinstance(x, str))
+        except (ValueError, TypeError):
+            self.floor_groups = frozenset()
         saved = store.get_obj("model", "house") or {}
         self.detector.model = saved
         r = store.get_obj("model", "routines")
@@ -75,9 +86,16 @@ class Brain:
         self.baseline = store.get_obj("model", "baseline") or {}
         self.value = store.get_obj("model", "value") or {}
         self.paths = store.get_obj("model", "paths") or {"areas": [], "cells": []}
+        self.learn_steps: dict[str, dict] = store.get_obj("model", "learn_steps") or {}  # 0.26.2: status per learning step
         self.last_door: datetime | None = None
         self._rare_seen: set[str] = set()
         self.last_openings: dict[str, dict] = {}
+
+    def pet_sensors(self) -> set[str]:
+        """Motion sensors pets reach (0.26.2): all motion sensors not marked "pets cannot get here"."""
+        if self.pets == "none":
+            return set()
+        return {e for e, m in self.meta.items() if m.get("category") == "motion" and e not in self.pet_free}
 
     # --- meta & identities ------------------------------------------------------------
     def set_meta(self, meta: dict[str, dict]) -> None:
@@ -130,9 +148,19 @@ class Brain:
         eid, kind = edge["entity_id"], edge["kind"]
         with self._lock:
             self.detector.feed(edge)
+            key = evidence.signal_key(edge, self.meta)
+            if key and key != eid:  # "on" edges already live in the detector
+                ts_ = _p(edge["ts"])
+                self.ev_recent[key] = ts_
+                cutoff = ts_ - evidence.WINDOW
+                self.ev_recent = {k: v for k, v in self.ev_recent.items() if v >= cutoff}
+            elif key == eid and edge.get("state") == "in_use":
+                self.ev_recent[key] = _p(edge["ts"])
             m = self.meta.get(eid, {})
             self._watch(edge, m)
-            if kind == "on" and m.get("category") == "motion" and self.detector.model.get("sides", {}).get(eid, {}).get("side") != "outside":
+            # 0.26.2: a pet at night, or a whole-floor presence group that stays on for minutes, does not wake the house
+            pet = (self.pets != "none" and eid not in self.pet_free) or eid in self.floor_groups
+            if kind == "on" and m.get("category") == "motion" and not pet and self.detector.model.get("sides", {}).get(eid, {}).get("side") != "outside":
                 self.motion_last = _p(edge["ts"])
             owner = self._tracker_owner().get(eid)
             if owner and kind in ("home", "away"):
@@ -255,7 +283,10 @@ class Brain:
         return evidence.unreliable(self.evidence)
 
     def _sleep_likely(self, states: dict[str, dict], now: datetime) -> float:
+        skip = set(getattr(self, "person_sleep", set())) | set(getattr(self, "automated", set()))  # 0.26.2
         for eid, m in self.meta.items():
+            if eid in skip:
+                continue  # a person's own sleep switch, or a mode switched by a timer/automation, is not the house asleep
             if m.get("category") == "mode_home" and any(w in (eid + " " + (m.get("name") or "")).lower() for w in ("sleep", "schlaf", "night", "nacht", "bett", "bed")):
                 if ((states.get(eid) or {}).get("state") or "").lower() == "on":
                     return 0.95
@@ -276,6 +307,9 @@ class Brain:
             for r in self.detector.recent:
                 if r["entity_id"] not in recent or r["_t"] > recent[r["entity_id"]]:
                     recent[r["entity_id"]] = r["_t"]
+            for key, t in self.ev_recent.items():  # 0.26.2: off edges and "in use" jumps vote too
+                if key not in recent or t > recent[key]:
+                    recent[key] = t
             trackers = {s: (states.get(s) or {}).get("state") for s, w in (self.evidence.get("weights") or {}).items() if "home" in w}
             trackers = {s: ("home" if v == "home" else "away" if v not in (None, "", "unavailable", "unknown") else None) for s, v in trackers.items()}
             pr = evidence.predict(self.evidence, recent, trackers, now, self.corrections_effective(now)["culprits"], evidence.mode_states(self.evidence, states))
@@ -295,8 +329,17 @@ class Brain:
         return {**split, "source": source, "parts": parts, "p_home": round(p_home, 4)}
 
     def _apply_evidence(self, d: Decision, prob: dict) -> Decision:
-        """The scale may only make Bifrost more careful – never turn a rule decision into "empty"."""
-        if prob.get("source") != "evidence" or d.state != AWAY:
+        """The scale makes Bifrost more careful about a rule "away". 0.26.2 (maintainer: "Bifrost learns by itself"):
+        when the rules cannot tell (unclear, leaving) and the learned scale is sure the house is empty, the state is
+        "probably away" – "away" only once the release gate is passed. Heimdall checks both like "away"."""
+        if prob.get("source") != "evidence":
+            return d
+        if d.state in (UNKNOWN, LEAVING) and not d.hard and prob.get("away", 0) >= self.SURE:
+            p = prob["away"]
+            state = AWAY if self.gate_passed else PROBABLY_AWAY
+            why = f"Learned from the house's signals: {p} % empty" + ("" if self.gate_passed else " – shown as “probably away” until the release gate is passed")
+            return replace(d, state=state, confidence=min(p, 95), reasons=[why, *d.reasons])
+        if d.state != AWAY:
             return d
         p_away = prob["away"]
         if p_away < 70:
@@ -324,6 +367,10 @@ class Brain:
         Arriving/leaving are short transitions and stay as they are."""
         if d.state not in (HOME, ASLEEP, AWAY) or not prob:
             return d
+        if d.hard and d.state in (HOME, ASLEEP):
+            return d  # 0.26.2: a hard rule (sleep switch by a person, guest mode, proof) is never demoted to "unclear"
+        if prob.get("source") != "evidence" and d.state in (HOME, ASLEEP):
+            return d  # 0.26.2: without the learned scale the rule decision stands; data health alone never makes "unclear"
         sure = {HOME: prob.get("home", 0) + prob.get("asleep", 0), ASLEEP: prob.get("asleep", 0), AWAY: prob.get("away", 0)}[d.state]
         if sure >= cls.SURE:
             return d
@@ -440,7 +487,7 @@ class Brain:
         # 0.8: the truth comes from hindsight facts and the owner – never from the live decision
         prev_sides = (self.detector.model or {}).get("sides", {})
         exceptions = {x["sensor"] for x in self.inbox.exceptions()}
-        hind = hindsight.label(events, self.meta, prev_sides, exceptions, self.corrections_effective(now)["labels"], echo.confirmed_on(own), proofs)
+        hind = hindsight.label(events, self.meta, prev_sides, exceptions, self.corrections_effective(now)["labels"], echo.confirmed_on(own), proofs, pet_sensors=self.pet_sensors())
         pseudo = hindsight.to_decisions(hind)
         model = blocks.learn(events, self.meta, pseudo)
         days = max(0.0, (now - _p(events[0]["ts"])).total_seconds() / 86400) if events else 0.0
@@ -469,7 +516,18 @@ class Brain:
         self.paths = baseline.paths(events, self.meta, model.get("sides", {}))
         self.store.put_obj("model", "paths", self.paths)
         self.store.put_obj("model", "evidence", self.evidence)
-        bedtimes = [t for g, t in outcomes_from_decisions(decisions, _p) if g == "bedtime"]
+        # 0.26.2: bedtimes from the facts (three quiet hours at night while hindsight says home), not from Bifrost's own
+        # "asleep" – no asleep in the past must not mean no sleep plans, and a sleep switch must not re-learn itself
+        segs = sorted(hind["segments"], key=lambda s: s["start"])
+
+        def label_at(t: datetime) -> str | None:
+            for s in segs:
+                if s["start"] <= t < s["end"]:
+                    return s["label"]
+            return None
+
+        quiet_skip = self.pet_sensors() | set(self.floor_groups)
+        bedtimes = rt.bedtimes_from_events(events, label_at, quiet_skip) or [t for g, t in outcomes_from_decisions(decisions, _p) if g == "bedtime"]
         outs = [("departure", t) for t in hind["departures"]] + [("arrival", t) for t in hind["arrivals"]] + [("bedtime", t) for t in bedtimes]
         outs.sort(key=lambda x: x[1])
         recent = now - timedelta(days=3)
@@ -494,24 +552,57 @@ class Brain:
         routine_days: dict[str, set] = {}
         for g, t in outs:
             routine_days.setdefault(g, set()).add(t.astimezone().date())
-        if self.options.get("learn_calendars", True) and calendars:
-            self.words = calwords.learn(calendars, pseudo, timelines, names, _p, routine_days)
-            spans = self.words.pop("spans", {})
-            self.store.put_obj("model", "calwords", {"words": self.words.get("words", {})})
-        else:
-            spans = {}
-        tok_owner = {}
-        for eid, (_pid, name) in owners.items():
-            tok_owner[f"{eid}:home"] = tok_owner[f"{eid}:away"] = name
-        for p in persons:
-            tok_owner[f"person:{p.id}:home"] = p.name
-        self.routines = rt.stabilise(rt.mine(events, outs, spans, tok_owner), self.routines, now)
-        self.store.put_obj("model", "routines", {"items": self.routines})
-        self.timing = timing.learn(person_events)
-        self.timing["_durations"] = timing.durations(decisions, _p)
-        self.store.put_obj("model", "timing", self.timing)
-        self._suggest(model, duplicates, now)
-        self.inbox.expire(now)
+        # 0.26.2: every step after the truth (hindsight) runs on its own – one failing step never stops the others,
+        # and the Suggestions show which step failed and since when
+        steps: dict[str, dict] = {}
+        spans: dict = {}
+
+        def step(name: str, fn) -> None:  # noqa: ANN001
+            try:
+                fn()
+                steps[name] = {"ok": True, "at": now.isoformat()}
+            except Exception as err:  # noqa: BLE001 – logged, shown in Setup, the next step still runs
+                LOG.exception("Learning step %s failed", name)
+                old = (self.learn_steps.get(name) or {}) if isinstance(self.learn_steps, dict) else {}
+                since = old.get("since") if not old.get("ok", True) else None
+                steps[name] = {"ok": False, "at": now.isoformat(), "since": since or now.isoformat(), "error": type(err).__name__}
+
+        def learn_words() -> None:
+            nonlocal spans
+            if self.options.get("learn_calendars", True) and calendars:
+                self.words = calwords.learn(calendars, pseudo, timelines, names, _p, routine_days)
+                spans = self.words.pop("spans", {})
+                self.store.put_obj("model", "calwords", {"words": self.words.get("words", {})})
+
+        def learn_routines() -> None:
+            tok_owner = {}
+            for eid, (_pid, name) in owners.items():
+                tok_owner[f"{eid}:home"] = tok_owner[f"{eid}:away"] = name
+            for p in persons:
+                tok_owner[f"person:{p.id}:home"] = p.name
+            need = {"departure": "home", "arrival": "empty", "bedtime": "home"}
+
+            def possible(goal: str, t: datetime) -> bool:
+                lab = label_at(t)
+                return lab is None or lab == need.get(goal, lab)  # unknown truth: do not punish the plan
+
+            cands: list[dict] = []
+            self.routines = rt.stabilise(rt.mine(events, outs, spans, tok_owner, possible, cands), self.routines, now)
+            self.store.put_obj("model", "routines", {"items": self.routines})
+            self.store.put_obj("model", "routine_candidates", {"items": cands[:20]})  # "almost there" (27.11.)
+
+        def learn_timing() -> None:
+            self.timing = timing.learn(person_events)
+            self.timing["_durations"] = timing.durations(decisions, _p)
+            self.store.put_obj("model", "timing", self.timing)
+
+        step("calendar_words", learn_words)
+        step("routines", learn_routines)
+        step("timing", learn_timing)
+        step("suggestions", lambda: self._suggest(model, duplicates, now))
+        step("inbox", lambda: self.inbox.expire(now))
+        self.learn_steps = steps
+        self.store.put_obj("model", "learn_steps", steps)
         return {
             "entrances": len(model["entrances"]),
             "routines": len(self.routines),
@@ -520,8 +611,14 @@ class Brain:
             "evidence_ready": self.evidence.get("ready", False),
         }
 
+    def _decided(self, qtype: str, key: str) -> bool:
+        cur = self.store.get_obj("question", qid(qtype, key))
+        return bool(cur and cur.get("status") == "answered" and cur.get("answer") in ("yes", "no"))
+
     def _suggest(self, model: dict, duplicates: list[dict], now: datetime) -> None:
-        for dup in duplicates[:3]:
+        # 0.26.2: answered items never use up the three places – the next open ones are asked
+        dups = [d for d in duplicates if not self._decided("duplicate", f"{d['a']}|{d['b']}")]
+        for dup in dups[:3]:
             self.inbox.ask("duplicate", f"{dup['a']}|{dup['b']}", dup, now)
         for door, role in model.get("roles", {}).items():
             if role.get("role") == "inside_only":
@@ -530,7 +627,8 @@ class Brain:
         for dist in model.get("disturbances", []):
             if dist["sensor"] not in known:
                 self.inbox.ask("disturbance", dist["sensor"], dist, now)
-        for prob in model.get("doctor", [])[:3]:
+        probs = [p for p in model.get("doctor", []) if not self._decided("sensor_problem", f"{p['entity_id']}|{p['problem']}")]
+        for prob in probs[:3]:
             self.inbox.ask("sensor_problem", f"{prob['entity_id']}|{prob['problem']}", prob, now)
 
     # --- answers & corrections -------------------------------------------------------------
@@ -594,7 +692,7 @@ class Brain:
             if actual == "asleep":
                 actual = lab["actual"] = "home"
             learned += [f"tracker:{t}" for t in p.trackers]
-        elif said == "away" and actual in ("home", "asleep"):
+        elif said in ("away", "probably_away") and actual in ("home", "asleep"):
             learned.append("balance:wrong_empty")
         elif said in ("home", "asleep", "arriving") and actual == "away":
             learned.append("balance:wrong_home")
@@ -611,7 +709,7 @@ class Brain:
             learned += [f"trust:{b['entity_id']}" for b in blame]
         self.store.put_obj("label", f"{now.isoformat()}_{secrets.token_hex(3)}", {**lab, "learned": learned})
         self._corr_cache = (None, None)
-        if not person and said == AWAY and actual != AWAY:
+        if not person and said in (AWAY, PROBABLY_AWAY) and actual != AWAY:
             # Bifrost said "empty" but somebody was there: somebody it does not know about is inside
             self.gs.unknown_min = max(self.gs.unknown_min, 1)
             self.store.put_obj("guard", "state", self.gs.to_dict())
