@@ -20,7 +20,7 @@
  button[aria-pressed="true"]{background:#00a8d6;border-color:#00a8d6;color:#fff}
  .slot{margin:18px 0 26px}
  .slot h2{font-size:14px;margin:0 0 6px;color:var(--muted);font-weight:600}
- .w1200{max-width:1200px}.w600{max-width:600px}.w390{max-width:390px}
+ .w2000{max-width:2000px}.w1200{max-width:1200px}.w600{max-width:600px}.w390{max-width:390px}
 </style>
 </head>
 <body>
@@ -35,6 +35,10 @@
  <button type="button" id="bridge">Bridge: ok</button></div>
 <div class="bar" id="prot"><span class="lbl">Alarmanlage</span>
  <button type="button" data-p="disarmed" aria-pressed="true">Aus</button><button type="button" data-p="armed_night">Hülle (Nacht)</button><button type="button" data-p="armed_away">Scharf (weg)</button><button type="button" data-p="triggered">Ausgelöst</button></div>
+<div class="bar" id="zoombar"><span class="lbl">Zoom-Start</span>
+ <button type="button" data-z="" aria-pressed="true">ohne (1×)</button><button type="button" data-z="2.5">zoom: 2.5</button><button type="button" id="zclear">Gespeicherten Zoom löschen</button></div>
+<p>Zoom: Knöpfe + / − und Prozent (ganze Karte) unten links in der Karte, Strg + Mausrad, zwei Finger. Gezoomt: ziehen zum Verschieben. Zoom und Ausschnitt bleiben pro Karte gespeichert.</p>
+<div class="slot w2000"><h2>Breit · 2000 px</h2><div id="s0"></div></div>
 <div class="slot w1200"><h2>Tablet · 1200 px</h2><div id="s1"></div></div>
 <div class="slot w600"><h2>Dashboard halb · 600 px</h2><div id="s2"></div></div>
 <div class="slot w390"><h2>Handy · 390 px</h2><div id="s3"></div></div>
@@ -48,9 +52,11 @@ const HOUSES = {
  beispiel: [{ name: "Erdgeschoss", level: 0,
   rooms: [["Wohnen", [[0,0,7,6]], "lrvCc"], ["Essen", [[7,0,4,4]], "lm"], ["Küche", [[11,0,5,4]], "lpes"], ["Flur", [[7,4,5,2]], "lp"],
    ["Arbeiten", [[12,4,4,6]], "lpR"], ["Bad", [[0,6,4,4]], "lpa"], ["Gast", [[4,6,3,4]], "r"], ["Eingang", [[7,6,5,4]], "pk"],
-   ["Terrasse", [[0.5,-3.2,10,3]], "l", 1], ["Garten", [[-3.6,0,3.2,10]], "", 1], ["Einfahrt", [[8.5,10.4,7.5,3]], "p", 1]],
-  marks: [{ kind: "window", x: 9, y: 0, r: 0, len: 2, entity_id: "binary_sensor.window_essen" }, { kind: "window", x: 3.25, y: 0, r: 0, len: 3.5, entity_id: "binary_sensor.window_wohnen" },
-   { kind: "window", x: 13.75, y: 0, r: 0, len: 2.5 }, { kind: "window", x: 1.9, y: 10, r: 0, len: 1.8, entity_id: "sensor.window_bad_handle" }, { kind: "window", x: 16, y: 7.3, r: 90, len: 2.6 },
+   ["Terrasse", [[0.5,-3.2,10,3]], "l", 1], ["Garten", [[-3.6,0,3.2,10]], "", 1], ["Einfahrt", [[8.5,10.4,7.5,3]], "p", 1], ["Pool", [[16.6,-2.5,10.5,7]], "", 1]],
+  /* windows with cover: blind drawn on that window (positions 0, 40, 100) */
+  marks: [{ kind: "window", x: 9, y: 0, r: 0, len: 2, entity_id: "binary_sensor.window_essen", cover: "cover.rollladen_essen" }, { kind: "window", x: 3.25, y: 0, r: 0, len: 3.5, entity_id: "binary_sensor.window_wohnen", cover: "cover.rollladen_wohnen" },
+   { kind: "window", x: 13.75, y: 0, r: 0, len: 2.5, cover: "cover.rollladen_kueche" }, { kind: "window", x: 1.9, y: 10, r: 0, len: 1.8, entity_id: "sensor.window_bad_handle", cover: "cover.rollladen_bad" }, { kind: "window", x: 16, y: 7.3, r: 90, len: 2.6, cover: "cover.rollladen_arbeiten" },
+   { kind: "window", x: 5.5, y: 10, r: 0, len: 1.2, cover: "cover.rollladen_gast" },
    { kind: "door", x: 9, y: 10, r: 0, len: 1.4, contact: "door", entity_id: "binary_sensor.front_door" }, { kind: "door", x: 5.5, y: 6, r: 0, len: 0.9, opening: "swing", hinge: "right", swing: "in", entity_id: "binary_sensor.door_gast" },
    { kind: "door", x: 4.6, y: 0, r: 0, len: 1.6, opening: "slide", entity_id: "binary_sensor.door_terrasse" }],
   devices: [{ id: "scanner_a", kind: "scanner", x: 0.3, y: 0.3 }, { id: "scanner_b", kind: "scanner", x: 15.7, y: 0.3 }, { id: "scanner_c", kind: "scanner", x: 11.7, y: 9.7 }, { id: "binary_sensor.kuche_motion", kind: "sensor", x: 11.4, y: 3.6 }],
@@ -59,7 +65,7 @@ const HOUSES = {
   { name: "Untergeschoss", level: -1,
    rooms: [["Technik", [[0.3,0.3,2.2,2.2]], "e"], ["Vorrat", [[0.3,2.5,2.2,2.3]], ""], ["Lager", [[2.6,0.3,1.9,3]], ""], ["Flur UG", [[2.6,3.3,4.7,1.5],[4.6,0.3,2.7,3]], "lp"],
     ["Büro & Hobby", [[7.5,0.3,4.3,3.4],[8.3,3.7,3.5,1.8]], "lp"], ["Waschküche", [[0.3,5.3,3,3.4]], "lpea"], ["Keller", [[3.5,5.3,2.6,3.4]], ""], ["Kino", [[6.3,5.6,5.5,3.1]], "lrvmC"]],
-   marks: [{ kind: "window", x: 2, y: 0.3, r: 0, len: 1.2 }, { kind: "window", x: 6, y: 0.3, r: 0, len: 1.2, entity_id: "sensor.window_flur_ug_handle" }, { kind: "window", x: 11.8, y: 7.2, r: 90, len: 1.4, entity_id: "binary_sensor.window_kino" }],
+   marks: [{ kind: "window", x: 2, y: 0.3, r: 0, len: 1.2, cover: "cover.rollladen_technik" }, { kind: "window", x: 6, y: 0.3, r: 0, len: 1.2, entity_id: "sensor.window_flur_ug_handle" }, { kind: "window", x: 11.8, y: 7.2, r: 90, len: 1.4, entity_id: "binary_sensor.window_kino" }],
    devices: [{ id: "s1", kind: "scanner", x: 0.6, y: 0.6 }, { id: "s2", kind: "scanner", x: 11.5, y: 8.4 }], stairs: [], open: [] },
   { name: "Erdgeschoss", level: 0,
    rooms: [["Spielraum", [[3.8,2.6,3.4,3.2]], "l"], ["Flur EG", [[7.2,2.6,3.3,3.2],[3.8,5.8,6.7,1.6]], "lp"], ["Wohnen & Essen", [[11.8,2.6,3.7,8.7],[10.5,2.6,1.3,5]], "lrvCc"],
@@ -67,7 +73,7 @@ const HOUSES = {
     ["Eingang aussen", [[0.6,5.3,2.6,1.6]], "p", 1], ["Zugang", [[0.6,8.3,1.7,13.5]], "", 1], ["Einfahrt", [[2.6,17.6,6.4,4.3]], "p", 1], ["Sitzplatz", [[9.5,11.6,5.8,3.2]], "l", 1],
     ["Garten", [[9.5,15.1,15.5,6.8]], "", 1], ["Poolgarten", [[15.7,0.5,9.3,14.2]], "l", 1], ["Pooltechnik", [[15.7,0.5,4.2,2]], "e", 1], ["Laube", [[15.7,2.8,4.2,6.4]], "l", 1]],
    marks: [{ kind: "door", x: 3.8, y: 6.6, r: 90, len: 1.1, contact: "door", entity_id: "binary_sensor.front_door" }, { kind: "window", x: 5.4, y: 2.6, r: 0, len: 1.6 }, { kind: "window", x: 8.8, y: 2.6, r: 0, len: 1.6 },
-    { kind: "window", x: 15.5, y: 6, r: 90, len: 2.2, entity_id: "binary_sensor.window_wohnen" }, { kind: "window", x: 13.5, y: 11.3, r: 0, len: 2.4 },
+    { kind: "window", x: 15.5, y: 6, r: 90, len: 2.2, entity_id: "binary_sensor.window_wohnen", cover: "cover.rollladen_wohnen" }, { kind: "window", x: 13.5, y: 11.3, r: 0, len: 2.4, cover: "cover.rollladen_essen" },
     { kind: "door", x: 5.8, y: 17.3, r: 0, len: 2.8, opening: "gate", entity_id: "cover.garage_door" }, { kind: "door", x: 11.6, y: 11.3, r: 0, len: 1.8, opening: "slide", entity_id: "binary_sensor.door_terrasse" },
     { kind: "door", x: 2.6, y: 13.4, r: 90, len: 0.9, hinge: "right", swing: "out" }, { kind: "window", x: 9.6, y: 11.3, r: 0, len: 1, entity_id: "sensor.window_bad_handle" }],
    devices: [{ id: "s3", kind: "scanner", x: 4.1, y: 2.9 }, { id: "s4", kind: "scanner", x: 15.2, y: 2.9 }, { id: "s5", kind: "scanner", x: 3, y: 17 }, { id: "ble_tag_1", kind: "ble", x: 7.8, y: 10.9 }],
@@ -127,6 +133,10 @@ function buildHouse() {
  states["sensor.window_bad_handle"] = { entity_id: "sensor.window_bad_handle", state: "tilted", attributes: { friendly_name: "Fenster Bad Griff" }, last_changed: iso(Date.now() - 300000) };
  states["sensor.window_flur_ug_handle"] = { entity_id: "sensor.window_flur_ug_handle", state: "closed", attributes: { friendly_name: "Fenster Flur Griff" }, last_changed: iso(Date.now() - 300000) };
  states["cover.garage_door"] = { entity_id: "cover.garage_door", state: "closed", attributes: { friendly_name: "Garagentor" }, last_changed: iso(Date.now() - 900000) };
+ /* blinds linked to windows: 0 = closed, 40, 100 = open; one without position (state only) */
+ [["cover.rollladen_kueche", "closed", 0], ["cover.rollladen_wohnen", "open", 40], ["cover.rollladen_essen", "open", 100], ["cover.rollladen_bad", "open", 40], ["cover.rollladen_arbeiten", "closed", 0], ["cover.rollladen_technik", "open", 40]]
+  .forEach(([e, st, pos]) => { states[e] = { entity_id: e, state: st, attributes: { friendly_name: "Rollladen " + e.split("_").pop(), current_position: pos }, last_changed: iso(Date.now() - 700000) }; });
+ states["cover.rollladen_gast"] = { entity_id: "cover.rollladen_gast", state: "closed", attributes: { friendly_name: "Rollladen Gast" }, last_changed: iso(Date.now() - 700000) };
  states["alarm_control_panel.demo"] = { entity_id: "alarm_control_panel.demo", state: prot, attributes: { friendly_name: "Alarmanlage" }, last_changed: iso(Date.now()) };
 }
 
@@ -145,6 +155,9 @@ function liveNow() {
  const f0 = HOUSES[house].find(f => f.level === 0);
  const ble = [{ x: 2.2, y: 2.4, icon: "tv", group: "entertainment", name: "Fernseher" }, { x: 2.5, y: 2.6, icon: "phone", group: "personal", name: "Handy Gast" }, { x: 2.4, y: 2.2, icon: "", group: "unknown", name: "" },
   { x: 13.5, y: 2.0, icon: "thermo", group: "sensors", name: "Thermometer" }, { x: 8.3, y: 8.4, icon: "", group: "tags", name: "Schlüssel-Tag" }, { x: 5.2, y: 8.6, icon: "", group: "unknown", name: "" }]
+  /* Bluetooth cluster in the small guest room: 8 + 7 devices about 1.2 m apart (bubbles merge when they would touch) */
+  .concat(Array.from({ length: 8 }, (_, i) => ({ x: 5.0 + (i % 3) * 0.2, y: 7.0 + Math.floor(i / 3) * 0.2, icon: "", group: i % 2 ? "personal" : "unknown", name: "Gerät " + (i + 1) })))
+  .concat(Array.from({ length: 7 }, (_, i) => ({ x: 5.6 + (i % 3) * 0.2, y: 8.2 + Math.floor(i / 3) * 0.2, icon: "", group: i % 2 ? "tags" : "unknown", name: "Tag " + (i + 1) })))
   .map(b => Object.assign({ floor: f0.name }, b));
  return { ts: iso(Date.now() - (staleLive ? 5 * 60000 : 0)), people, ble };
 }
@@ -174,12 +187,14 @@ function makeHass() {
 
 /* ---------- cards ---------- */
 const cards = [];
+let zoomStart = null;
+const cfgFor = i => Object.assign(i === 3 ? { style, hide: ["climate", "grid", "devices"] } : { style }, zoomStart ? { zoom: zoomStart } : {});
 function mountCards() {
  cards.length = 0;
- ["s1", "s2", "s3"].forEach((id, i) => {
+ ["s0", "s1", "s2", "s3"].forEach((id, i) => {
   const slot = document.getElementById(id); slot.innerHTML = "";
   const c = document.createElement("bifrost-floor-card");
-  c.setConfig(i === 2 ? { style, hide: ["climate", "grid", "devices"] } : { style });
+  c.setConfig(cfgFor(i));
   c.hass = makeHass(); slot.appendChild(c); cards.push(c);
  });
 }
@@ -197,6 +212,7 @@ setInterval(() => {
  if (tick % 4 === 0) setState("binary_sensor.window_wohnen", states["binary_sensor.window_wohnen"].state === "on" ? "off" : "on");
  if (tick % 5 === 0) setState("binary_sensor.front_door", states["binary_sensor.front_door"].state === "on" ? "off" : "on");
  if (tick % 6 === 0) setState("binary_sensor.door_terrasse", states["binary_sensor.door_terrasse"].state === "on" ? "off" : "on");
+ if (tick % 5 === 0) { const ps = [100, 40, 0], cur = states["cover.rollladen_essen"]; if (cur) { const n = ps[(ps.indexOf(cur.attributes.current_position) + 1) % 3]; setState("cover.rollladen_essen", n ? "open" : "closed", { current_position: n }); } }
  if (tick % 7 === 0 && states["cover.garage_door"]) setState("cover.garage_door", states["cover.garage_door"].state === "closed" ? "open" : "closed");
  Object.keys(states).filter(e => e.startsWith("cover.") && e.endsWith("_blind")).forEach(e => setState(e, "open", { current_position: (tick * 20) % 100 }, true));
  Object.keys(states).filter(e => e.endsWith("_power")).forEach((e, i) => setState(e, String(tick % 4 < 2 && i === 0 ? 2100 : 150), {}, true));
@@ -206,7 +222,9 @@ setInterval(() => { const live = liveNow(); subs.forEach(cb => cb({ live })); },
 
 /* ---------- controls ---------- */
 const press = (sel, el) => document.querySelectorAll(sel).forEach(b => b.setAttribute("aria-pressed", b === el ? "true" : "false"));
-document.querySelectorAll("[data-style]").forEach(b => b.onclick = () => { style = b.dataset.style; press("[data-style]", b); cards.forEach((c, i) => c.setConfig(i === 2 ? { style, hide: ["climate", "grid", "devices"] } : { style })); });
+document.querySelectorAll("[data-style]").forEach(b => b.onclick = () => { style = b.dataset.style; press("[data-style]", b); cards.forEach((c, i) => c.setConfig(cfgFor(i))); });
+document.querySelectorAll("#zoombar [data-z]").forEach(b => b.onclick = () => { zoomStart = b.dataset.z ? +b.dataset.z : null; press("#zoombar [data-z]", b); cards.forEach((c, i) => c.setConfig(cfgFor(i))); });
+document.getElementById("zclear").onclick = () => { try { Object.keys(localStorage).filter(k => k.startsWith("bifrost.zoom.")).forEach(k => localStorage.removeItem(k)); } catch (e) { /* storage blocked */ } mountCards(); };
 document.querySelectorAll("[data-house]").forEach(b => b.onclick = () => { house = b.dataset.house; press("[data-house]", b); buildHouse(); mountCards(); });
 document.getElementById("lang").onclick = function () { lang = lang === "de" ? "en" : "de"; this.textContent = "Sprache: " + (lang === "de" ? "Deutsch" : "Englisch"); pushHass(); };
 document.getElementById("dark").onclick = function () { dark = !dark; document.documentElement.dataset.dark = dark ? "1" : ""; this.textContent = "Dunkel: " + (dark ? "an" : "aus"); pushHass(); };
