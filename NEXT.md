@@ -1329,8 +1329,12 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 - *Drag and drop*: from the list into a room (mouse and touch). Dropped outside a room → back in the list. "Take off the map" puts a device back.
 - *Lamps*: kinds ceiling lamp, pendant, floor lamp, spot (symbol only). *LED strip*: a line with 2…20 points along walls, height ceiling / wall / floor; drawn as a glowing line in the light's colour, in the app map and in all card styles (3D: at its height on the wall).
 - Lights the owner does not want are "Not shown on the map" (fixes the "light on" question of 0.27.5 too).
+- *Furniture* (maintainer, 30.11.): a tab "Furniture" next to "Devices" with the most important pieces – kitchen row, kitchen island, dining table, sofa, bed, wardrobe, desk, bathtub, shower, WC, wash basin. Drag into a room, drag to move, corner handle for the size, "Rotate 90°", "Remove". Drawn as soft teal shapes; the name shows only while editing furniture or when selected, so the map stays calm. 3D styles: low blocks (kitchen 0.9 m, island 0.9 m, table 0.75 m, bed 0.5 m, wardrobe 2 m). Never counts for any logic.
+- *Open a wall* (maintainer: "hard today"): tool "Open wall", then tap the wall between two rooms – it opens (dashed); tap again to close. Only walls shared by two rooms react; they light up under the pointer. Doors and windows stay.
 
-**Open questions**: which layout (A/B/C)? Should "Place all in their room" stay? LED strips also in the 2D styles (Aurora, Glas, Rückblick) or only in 3D?
+**Open questions**: which layout (A/B/C)? Should "Place all in their room" stay? LED strips also in the 2D styles (Aurora, Glas, Rückblick) or only in 3D? More furniture kinds?
+
+**Review of the real maps** (maintainer: "no screenshots, look yourself"): this cloud session cannot reach HA. The laptop session (HA access) opens the dashboard and the app locally, compares each floor and style with this list and reports only findings – screenshots stay on the laptop, never in the repo.
 
 **Tests**: no sheet over the map (390 px and desktop); drop in a room → placed with that room; drop outside → stays unplaced; old maps keep their devices; LED strip points saved and validated (server, bridge `card.accept` limits); lamp colour and brightness from HA; light, dark, 390 px.
 
