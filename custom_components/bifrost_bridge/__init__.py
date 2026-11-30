@@ -19,9 +19,13 @@ from homeassistant.const import __version__ as HA_VERSION  # noqa: N812
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 
-from . import card, diff
+from . import card, diff, ents
 from .const import CONF_INTERVAL, DOMAIN, VERSION
+from .entity import expire_tick
+from .entity import publish as publish_entities
 from .source import ApiChangedError, read
+
+PLATFORMS = ["binary_sensor", "sensor"]  # 0.27.1: Bifrost's own entities through the bridge
 
 LOG = logging.getLogger(__name__)
 CARD_URL = "/bifrost_bridge/bifrost-floor-card.js"
@@ -55,6 +59,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         websocket_api.async_register_command(hass, ws_subscribe)
         websocket_api.async_register_command(hass, ws_card_publish)
         websocket_api.async_register_command(hass, ws_card_subscribe)
+        websocket_api.async_register_command(hass, ws_entities)
         hass.data[DOMAIN]["ws"] = True
     if not hass.data[DOMAIN].get("card_js"):  # 0.27: the dashboard card, served once per HA start
         await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, str(CARD_FILE), True)])
@@ -63,6 +68,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN].setdefault("card", {"map": None, "live": None, "subs": set()})
     hass.data[DOMAIN]["bridge"] = Bridge(float(entry.options.get(CONF_INTERVAL, diff.DEFAULT_INTERVAL)))
     entry.async_on_unload(entry.add_update_listener(_reload))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    @callback
+    def _expire(_now=None) -> None:  # noqa: ANN001
+        expire_tick(hass)
+
+    entry.async_on_unload(async_track_time_interval(hass, _expire, timedelta(seconds=5)))
     return True
 
 
@@ -76,7 +88,12 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         for unsub in list(bridge.unsubs):
             unsub()  # stops the timer of every open subscription
         bridge.unsubs.clear()
-    return True
+    ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    st = hass.data.get(DOMAIN, {}).get("ents")
+    if st:
+        st["objs"].clear()
+        st["adders"].clear()  # the rows stay: after a reload the platforms add them again
+    return ok
 
 
 def _bridge(hass: HomeAssistant) -> Bridge | None:
@@ -132,6 +149,21 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     connection.subscriptions[msg["id"]] = unsub
     connection.send_result(msg["id"])
     tick()  # the snapshot at once
+
+
+# --- 0.27.1: Bifrost's own entities -------------------------------------------------------------
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "bifrost_bridge/entities", vol.Optional("entities"): list, vol.Optional("remove"): list})
+@callback
+def ws_entities(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """The Bifrost app sends its entities (new values, new entities, entities to remove)."""
+    try:
+        rows, remove = ents.accept(msg)
+    except ents.EntityDataError as err:
+        connection.send_error(msg["id"], "invalid_format", str(err)[:80])
+        return
+    publish_entities(hass, rows, remove)
+    connection.send_result(msg["id"], {"accepted": len(rows), "removed": len(remove)})
 
 
 # --- 0.27: dashboard card ---------------------------------------------------------------------

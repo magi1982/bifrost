@@ -76,8 +76,11 @@ def label(  # noqa: C901
     def is_outside(eid: str) -> bool:
         return (sides.get(eid) or {}).get("side") == "outside"
 
-    doors = [e["_t"] for e in ev if e.get("kind") == "on" and cat(e["entity_id"]) == "openings"]
-    door_ev = [e for e in ev if e.get("kind") == "on" and cat(e["entity_id"]) == "openings"]
+    def is_door(eid: str) -> bool:  # 0.27.1: windows are safety only – no entry, no exit, no activity
+        return cat(eid) == "openings" and not (meta.get(eid) or {}).get("window")
+
+    doors = [e["_t"] for e in ev if e.get("kind") == "on" and is_door(e["entity_id"])]
+    door_ev = [e for e in ev if e.get("kind") == "on" and is_door(e["entity_id"])]
     outside = [e["_t"] for e in ev if e.get("kind") == "on" and cat(e["entity_id"]) == "motion" and is_outside(e["entity_id"])]
 
     # --- activity points inside: strong and weak (isolated motion)

@@ -83,12 +83,31 @@ def validate_cfg(body: object) -> dict:
     return out
 
 
-def recommend(state: str, empty_confirmed: bool, asleep_since: datetime | None, last_ground_motion: datetime | None, now: datetime) -> str:
-    """What Bifrost recommends for the alarm system right now."""
+SHELL_HOLD = timedelta(minutes=20)  # 0.27.1: a short wake-up at night (bathroom) keeps the shell
+
+
+def recommend(
+    state: str,
+    empty_confirmed: bool,
+    asleep_since: datetime | None,
+    last_ground_motion: datetime | None,
+    now: datetime,
+    prev: str | None = None,
+    awake_since: datetime | None = None,
+    morning: bool = False,
+) -> str:
+    """What Bifrost recommends for the alarm system right now.
+
+    0.27.1 (maintainer): "shell" only while Bifrost says "asleep" – never in the evening before. Once given, a short
+    wake-up at night keeps it: only ``SHELL_HOLD`` of continuous activity, somebody leaving or arriving, or the
+    morning (end of the learned sleep window) ends it."""
     if empty_confirmed:
         return ARMED
     if state == "asleep" and asleep_since and now - asleep_since >= timedelta(minutes=SHELL_SLEEP_MINUTES):
         if last_ground_motion is None or now - last_ground_motion >= timedelta(minutes=SHELL_QUIET_MINUTES):
+            return SHELL
+    if prev == SHELL and not morning and state in ("asleep", "home", "unknown"):
+        if state == "asleep" or awake_since is None or now - awake_since < SHELL_HOLD:
             return SHELL
     return OFF
 

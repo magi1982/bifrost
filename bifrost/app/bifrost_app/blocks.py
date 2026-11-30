@@ -264,6 +264,31 @@ def door_role(profile: dict[str, dict[str, int]]) -> dict:
     return {"role": "unknown", "why": "mixed use", **tot}
 
 
+OWNER_WEIGHT = 20  # 0.27.1: the owner's answer counts like 20 observations
+
+
+def with_owner_roles(roles: dict[str, dict], owner: list[dict]) -> dict[str, dict]:
+    """0.27.1 (maintainer): the owner's answer to a door question is a strong hint, not a fixed rule.
+
+    The answer stands until at least OWNER_WEIGHT new openings since the answer clearly show another role."""
+    out = dict(roles)
+    for o in owner or []:
+        door, role = o.get("door"), o.get("role")
+        if not door or role not in ("entrance", "inside_only"):
+            continue
+        cur = out.get(door) or {"role": "unknown"}
+        base = o.get("counts") or {}
+        new = {k: max(0, int(cur.get(k, 0)) - int(base.get(k, 0))) for k in (ENTRY, EXIT, INSIDE_ONLY, UNKNOWN)}
+        n_new = sum(new.values())
+        if n_new >= OWNER_WEIGHT:
+            fresh = door_role({"since_answer": new})
+            if fresh["role"] not in ("unknown", role):
+                out[door] = {**cur, "role": fresh["role"], "why": f"{fresh['why']} since your answer", "owner_role": role, "owner_outweighed": True}
+                continue
+        out[door] = {**cur, "role": role, "why": "your answer", "owner_role": role, "learned_role": cur.get("role")}
+    return out
+
+
 def house_map(model: dict) -> dict:
     """Nodes and links for the House tab (learned graph, no floor plan needed)."""
     nodes = []

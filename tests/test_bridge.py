@@ -79,7 +79,7 @@ def test_split_keeps_every_row_and_stays_small():
 
 def test_info_and_serialisation():
     i = diff.info("0.25.0", "2026.11.3", 4, 0.5)
-    assert i == {"version": "0.25.0", "protocol": 1, "ha_version": "2026.11.3", "scanners": 4, "interval": 0.5, "error": None}
+    assert i == {"version": "0.25.0", "protocol": 1, "ha_version": "2026.11.3", "scanners": 4, "interval": 0.5, "error": None, "entities": True}
     json.dumps(i)
 
 
@@ -118,7 +118,8 @@ def test_source_reports_a_changed_ha_api():
 
 def test_websocket_commands_need_admin_and_versions_match():
     init = (CC / "__init__.py").read_text(encoding="utf-8")
-    assert init.count("@websocket_api.require_admin") == 3  # info, subscribe, card_publish (0.27)
+    assert init.count("@websocket_api.require_admin") == 4  # info, subscribe, card_publish (0.27), entities (0.27.1)
+    assert '"bifrost_bridge/entities"' in init
     assert '"bifrost_bridge/info"' in init and '"bifrost_bridge/subscribe"' in init
     # 0.27: the card may be read by any logged-in user, only the app may publish
     pub = init.split("def ws_card_publish")[0].rsplit("@websocket_api.require_admin", 1)[1]

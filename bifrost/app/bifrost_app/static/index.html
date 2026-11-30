@@ -487,6 +487,8 @@ var STATE={home:["Home","var(--home)"],asleep:["Asleep","var(--asleep)"],away:["
 var ROLES=["Evidence","Trigger","Context","Blocker","Noise","Truth","Identity"];
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function api(path,body){return fetch(path,body?{method:"POST",headers:{"Content-Type":"application/json","X-Bifrost-Request":"1"},body:JSON.stringify(body)}:{}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();});}
+/* 0.27.1: a pattern entity shows the name and id the owner gave it in Home Assistant */
+function peName(id,slug){var hn=(window.V4&&V4.recog&&V4.recog.ha_names||{})[id];return hn?(hn.name?esc(hn.name)+" · ":"")+"<code>"+esc(hn.entity_id)+"</code>":"<code>binary_sensor.bifrost_"+esc(slug)+"</code>";}
 function catOf(id){var c=S.ents&&S.ents.categories[id];return c||{name:"No category",icon:"❓"};}
 /* 0.26.2: learning runs in the background – start it, then wait until the status says it is done (at most 5 min) */
 function learnNow(){return api("api/learn",{}).then(function(){var n=0;return new Promise(function(ok){(function poll(){n++;api("api/status").then(function(s){if(s&&s.work&&s.work.learning&&n<150)setTimeout(poll,2000);else ok(s);}).catch(function(){if(n<150)setTimeout(poll,2000);else ok(null);});})();});});}
@@ -634,6 +636,7 @@ var TX={
   opt_no_entrance:"Nach 7 Tagen kennt Bifrost noch keinen Eingang mit Richtung. Ohne ihn erkennt Bifrost kein sicheres Weggehen.",
   opt_no_pet_free_activity:"Haustiere sind eingestellt, aber kein Signal ist frei von Tieren (Licht, Medien, Tür, Melder ohne Tiere).",
   opt_health_low:"Zu viele Signale fehlen. Der Alarm wird erst mit 90 % freigegeben.",
+  opt_bridge_missing:"Die Bifrost Bridge fehlt oder ist zu alt. Bifrosts Entitäten kommen künftig nur über die Bridge – in dieser Version noch über MQTT als Reserve.",opt_eff_none_bridge_missing:"Installiere oder aktualisiere die Bifrost Bridge (HACS) und starte Home Assistant neu.",fx_mode:"Weg heute",
   opt_eff_entity:"Bifrost ändert die Einstellung dieses Signals.",opt_eff_floor_group:"Das Signal zählt weiter für „daheim“, aber nicht mehr für die Nachtruhe.",opt_eff_pets_floor:"Alle Bewegungsmelder dieses Stockwerks gelten als „hier kommen keine Tiere hin“.",
   opt_eff_none_learn_failed:"Bifrost startet den Schritt beim nächsten Lernen neu. Bleibt er rot, melde den Fehler.",opt_eff_none_source_never_home:"Ordne der Person im Tab „Leute“ ein besseres Gerät zu – oder entferne die Quelle.",opt_eff_none_timer_mode:"Nichts zu tun – Bifrost ignoriert den Zeitplan. Schalte ihn per Taster, zählt er wieder.",opt_eff_none_blocker_long:"Schalte den Modus in Home Assistant oder Loxone aus, wenn er vergessen wurde.",opt_eff_none_no_entrance:"Prüfe, ob Haustür und Melder dahinter eingeschaltet sind.",opt_eff_none_no_pet_free_activity:"Schalte Lichter, Medien oder Türen ein, oder markiere Melder ohne Tiere.",opt_eff_none_health_low:"Prüfe die fehlenden Signale in Home Assistant."},
  en:{status:"Status",people:"People",house:"House",recog:"Pattern recognition",dev:"Deviations",questions:"Questions",calendars:"Calendars",signals:"Signals",timeline:"Timeline",dashboard:"Dashboard",balance:"Balance",setup:"Setup",
@@ -672,6 +675,7 @@ var TX={
   opt_no_entrance:"After 7 days Bifrost knows no entrance with a direction. Without it, Bifrost sees no sure departure.",
   opt_no_pet_free_activity:"Pets are set, but no signal is free of pets (lights, media, doors, sensors pets cannot reach).",
   opt_health_low:"Too many signals are missing. The alarm is released only at 90 %.",
+  opt_bridge_missing:"The Bifrost Bridge is missing or too old. Bifrost's entities will come only through the bridge – in this version MQTT is still the fallback.",opt_eff_none_bridge_missing:"Install or update the Bifrost Bridge (HACS) and restart Home Assistant.",fx_mode:"Path today",
   opt_eff_entity:"Bifrost changes the setting of this signal.",opt_eff_floor_group:"The signal still counts for “home”, but no longer for the night quiet.",opt_eff_pets_floor:"Every motion sensor on this floor counts as “pets cannot get here”.",
   opt_eff_none_learn_failed:"Bifrost runs the step again at the next learning. If it stays red, report the error.",opt_eff_none_source_never_home:"Give the person a better device in the People tab – or remove the source.",opt_eff_none_timer_mode:"Nothing to do – Bifrost ignores the schedule. Switched by a button, it counts again.",opt_eff_none_blocker_long:"Switch the mode off in Home Assistant or Loxone if it was forgotten.",opt_eff_none_no_entrance:"Check that the front door and the sensor behind it are switched on.",opt_eff_none_no_pet_free_activity:"Switch on lights, media or doors, or mark sensors pets cannot reach.",opt_eff_none_health_low:"Check the missing signals in Home Assistant."}};
 function t(k){return (TX[LANG]&&TX[LANG][k])||TX.en[k]||k;}
@@ -779,7 +783,7 @@ function detectorCards(d){var h='<div class="sec">'+ic("dev")+' '+t("det_title")
   if(d.calendars){S.cals=d.calendars;h+=viewCalendars();}
   return h;}
 function entRow(p){var R=V4.recog||{},slug=(R.entities||{})[p.id],on=!!slug;
-  return '<div class="perow"><label class="pesw"><input type="checkbox" data-pent="'+esc(p.id)+'"'+(on?" checked":"")+'> <b>'+t("pe_title")+'</b></label><div class="meta">'+t("pe_hint")+'</div>'+(on?'<code>binary_sensor.bifrost_'+esc(slug)+'</code>':"")+'</div>';}
+  return '<div class="perow"><label class="pesw"><input type="checkbox" data-pent="'+esc(p.id)+'"'+(on?" checked":"")+'> <b>'+t("pe_title")+'</b></label><div class="meta">'+t("pe_hint")+'</div>'+(on?peName(p.id,slug):"")+'</div>';}
 
 var INC_IC={approach:"motion",access:"door",inside:"motion",identity:"person"},INC_C={approach:"--n-orange",access:"--n-blue",inside:"--n-lime",identity:"--n-teal"};
 function viewIncidents(){var d=V4.dev;if(!d)return '<div class="empty2">…</div>';V4.qs=d.questions;
@@ -1861,7 +1865,7 @@ function edSection(){var e=V4.ed;if(!e)return "";var names=e.names||{},showH=V4.
   return h;}
 /* 0.23: every everyday pattern can become an entity – the same switch as for routines */
 function edEntRow(p){var slug=((V4.ed||{}).entities||{})[p.id],on=!!slug;
-  return '<div class="perow"><label class="pesw"><input type="checkbox" data-pent="'+esc(p.id)+'"'+(on?" checked":"")+'> <b>'+t("pe_title")+'</b></label>'+(on?'<code>binary_sensor.bifrost_'+esc(slug)+'</code>':"")+'</div>';}
+  return '<div class="perow"><label class="pesw"><input type="checkbox" data-pent="'+esc(p.id)+'"'+(on?" checked":"")+'> <b>'+t("pe_title")+'</b></label>'+(on?peName(p.id,slug):"")+'</div>';}
 function edReload(){return api("api/everyday").then(function(x){V4.ed=x;render();});}
 function bindEd(){
   if(!V4.ed&&!V4.edLoading){V4.edLoading=true;api("api/everyday").then(function(x){V4.ed=x;V4.edLoading=false;render();}).catch(function(){V4.edLoading=false;});}

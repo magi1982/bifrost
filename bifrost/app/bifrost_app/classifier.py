@@ -40,6 +40,23 @@ class EntityInfo:
         return " ".join(parts).lower()
 
 
+_WINDOW_WORDS = re.compile(r"fenster|window|kipp|dachluke|skylight", re.I)
+_DOOR_WORDS = re.compile(r"t[üu]r|tuer|door|(?<![a-z])tor(?![a-z])|gate|garage", re.I)
+
+
+def is_window(entity_id: str, name: str | None, device_class: str | None) -> bool:
+    """0.27.1 (maintainer): windows are safety only – they never count for home / away. A contact is a window by
+    its device class "window", or by its name when the name says window and not door ("door and window contact"
+    stays a door)."""
+    dc = (device_class or "").lower()
+    if dc == "window":
+        return True
+    if dc in ("door", "garage_door", "garage", "lock"):
+        return False
+    text = f"{entity_id} {name or ''}"
+    return bool(_WINDOW_WORDS.search(text)) and not _DOOR_WORDS.search(text)
+
+
 @dataclass
 class Classification:
     """Result of the classifier for one entity."""

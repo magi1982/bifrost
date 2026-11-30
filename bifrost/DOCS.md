@@ -110,6 +110,16 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads only and creates no entities. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### New in 0.27.1
+- **Windows** are safety only. They never count for home or away. A window that opens while nobody is home is an incident (high) with a push. Bifrost switches nothing.
+- **Shell at night**: only while Bifrost says "asleep". A short wake-up (less than 20 min) keeps it; longer activity or the morning ends it.
+- **Mode "away"** switched on by a person is a strong hint for "empty". Activity after it makes Bifrost careful again.
+- **Door questions**: your answer counts as a strong hint. Many new openings that show another role can change it again.
+- **Entities through the Bifrost Bridge**: install the bridge 0.27.1 and restart Home Assistant. Bifrost moves its entities from MQTT to the bridge once; the entity ids stay. Without the bridge Bifrost shows a red suggestion.
+- **Pattern entities** keep their key when you rename them. Switched off in Bifrost, they disappear from Home Assistant.
+- **Arriving soon**: typical arrival times show in `sensor.bifrost_home_status` (attribute `arriving_soon`).
+- The option `use_learning` is gone – Bifrost always learns.
+
 ### New in 0.27
 - **Dashboard card** (needs the Bifrost Bridge 0.27): add a card with this YAML. Change the look with the gear in the card.
   ```yaml
@@ -267,6 +277,16 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest nur und legt keine Entitäten an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.27.1
+- **Fenster** sind nur Sicherheit. Sie zählen nie für daheim oder weg. Öffnet sich ein Fenster, während niemand daheim ist, ist das ein Vorfall (hoch) mit Push. Bifrost schaltet nichts.
+- **Hülle in der Nacht**: nur, solange Bifrost „schläft“ sagt. Ein kurzes Aufwachen (unter 20 Min.) hält sie; längere Aktivität oder der Morgen beenden sie.
+- **Modus „Abwesend“**, von einer Person eingeschaltet, ist ein starker Hinweis auf „leer“. Aktivität danach macht Bifrost wieder vorsichtig.
+- **Türfragen**: Deine Antwort zählt als starker Hinweis. Viele neue Öffnungen, die etwas anderes zeigen, können sie wieder ändern.
+- **Entitäten über die Bifrost Bridge**: Installiere die Bridge 0.27.1 und starte Home Assistant neu. Bifrost zieht seine Entitäten einmal von MQTT zur Bridge um; die Entitäts-IDs bleiben. Ohne Bridge zeigt Bifrost einen roten Vorschlag.
+- **Muster-Entitäten** behalten ihre Kennung, wenn du sie umbenennst. In Bifrost ausgeschaltet, verschwinden sie aus Home Assistant.
+- **Kommt bald heim**: typische Ankunftszeiten stehen in `sensor.bifrost_home_status` (Attribut `arriving_soon`).
+- Die Option `use_learning` ist weg – Bifrost lernt immer.
 
 ### Neu in 0.27
 - **Dashboard-Karte** (braucht die Bifrost Bridge 0.27): Füge eine Karte mit diesem YAML hinzu. Ändere das Aussehen mit dem Zahnrad in der Karte.
