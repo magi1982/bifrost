@@ -203,3 +203,72 @@ def test_width_is_used_by_every_map():
         assert html.count(key + ":") == 2  # German and English
     js = (CC / "frontend" / "bifrost-floor-card.js").read_text(encoding="utf-8")
     assert "len: num(m.len, 0.4, 6, defLen(m))" in js and 'm.contact === "garage_door" || m.opening === "gate") ? 2.5' in js
+
+
+# --- 0.27.2: a blind belongs to its window -------------------------------------------------------
+def test_window_cover_field_is_checked():
+    _, m = housemap.validate_map(body(marks=[{"kind": "window", "x": 2, "y": 0, "cover": "cover.rollladen_kueche"}]), FLOORS)
+    assert m["marks"][0]["cover"] == "cover.rollladen_kueche"
+    for bad in ("light.kueche", "cover.<x>", 5):
+        with pytest.raises(ValueError):
+            housemap.validate_map(body(marks=[{"kind": "window", "x": 2, "y": 0, "cover": bad}]), FLOORS)
+    p = cardfeed.map_payload([{"name": "Erdgeschoss", "level": 0, "map": m}], None, NOW)
+    assert card.clean_map(p)["floors"][0]["marks"][0]["cover"] == "cover.rollladen_kueche"
+    with pytest.raises(card.CardDataError):
+        card.clean_map({"floors": [{"name": "x", "w": 5, "h": 5, "marks": [{"kind": "window", "x": 1, "y": 1, "cover": "switch.x"}]}]})
+
+
+def test_covers_link_by_name_in_the_same_area():
+    assert housemap.norm_name("Fenster Küche") == housemap.norm_name("Rollladen Küche") == housemap.norm_name("Küche Fensterkontakt") == "kueche"
+    m = {
+        "rooms": [{"area": "Küche", "rects": [[0, 0, 4, 4]]}, {"area": "Wohnen", "rects": [[4, 0, 6, 4]]}],
+        "marks": [
+            {"kind": "window", "x": 2, "y": 0, "entity_id": "binary_sensor.fenster_kueche"},
+            {"kind": "window", "x": 6, "y": 0, "entity_id": "binary_sensor.fenster_wohnen"},
+        ],
+    }
+    names = {"binary_sensor.fenster_kueche": "Fenster Küche", "binary_sensor.fenster_wohnen": "Fenster Wohnen"}
+    covers = [{"id": "cover.rollladen_kueche", "name": "Rollladen Küche", "area": "Küche"}, {"id": "cover.rollladen_wohnen", "name": "Rollladen Wohnen", "area": "Bad"}]
+    links = housemap.link_covers(m, covers, names, {})
+    assert links == [{"cover": "cover.rollladen_kueche", "mark": "binary_sensor.fenster_kueche"}]
+    assert "cover" not in m["marks"][1]  # same name, but another area
+    assert housemap.link_covers(m, covers, names, {}) == []  # nothing twice
+
+
+def test_old_blind_devices_move_onto_the_nearest_window():
+    m = {
+        "rooms": [{"area": "Küche", "rects": [[0, 0, 4, 4]]}, {"area": "Wohnen", "rects": [[4, 0, 6, 4]]}],
+        "marks": [{"kind": "window", "x": 2, "y": 0}, {"kind": "window", "x": 4.6, "y": 0}],
+        "devices": [
+            {"id": "cover.a", "kind": "sensor", "x": 2.4, "y": 0.3},
+            {"id": "cover.b", "kind": "sensor", "x": 8, "y": 3},  # no window within 1 m: stays a device
+            {"id": "binary_sensor.motion", "kind": "sensor", "x": 1, "y": 1},
+        ],
+    }
+    attached, kept = housemap.attach_cover_devices(m, {"cover.a", "cover.b"})
+    assert attached == ["cover.a"] and kept == ["cover.b"]
+    assert m["marks"][0]["cover"] == "cover.a" and "cover" not in m["marks"][1]
+    assert [d["id"] for d in m["devices"]] == ["cover.b", "binary_sensor.motion"]
+
+
+def test_service_moves_blinds_to_windows_and_shows_devices_in_their_room(tmp_path, monkeypatch):
+    from demo import build
+
+    svc = build(str(tmp_path / "h.db"))
+    v = svc.live_view()
+    floor = next(f for f in v["floors"] if len(f["areas"]) >= 2)
+    a1, a2 = floor["areas"][0]["name"], floor["areas"][1]["name"]
+    assert any(d.get("auto") for lay in v["layouts"].values() for d in lay["map"]["devices"])  # sensors with an area show up
+    monkeypatch.setattr(svc, "_covers", lambda: [{"id": "cover.rollladen_a", "name": "Rollladen A", "area": a1}, {"id": "cover.b", "name": "Storen B", "area": a2}])
+    monkeypatch.setattr(svc, "_contacts", lambda: [{"id": "binary_sensor.fenster_b", "area": a2, "contact": "window", "name": "Fenster B"}])
+    svc.set_map({
+        "floor": floor["name"], "w": 10, "h": 8,
+        "rooms": [{"area": a1, "rects": [[0, 0, 4, 4]]}, {"area": a2, "rects": [[4, 0, 6, 4]]}],
+        "marks": [{"kind": "window", "x": 2, "y": 0}, {"kind": "window", "x": 7, "y": 0, "entity_id": "binary_sensor.fenster_b"}],
+        "devices": [{"id": "cover.rollladen_a", "kind": "sensor", "x": 2.2, "y": 0.4}],
+    })
+    assert svc.migrate_covers(floor["name"]) is True
+    m = svc._maps()[floor["name"]]
+    assert [mk.get("cover") for mk in m["marks"]] == ["cover.rollladen_a", "cover.b"]
+    assert not [d for d in m["devices"] if d["id"].startswith("cover.")]
+    assert svc.migrate_covers(floor["name"]) is False  # nothing new: no new version

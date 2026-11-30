@@ -98,7 +98,7 @@ def test_service_map_round_trip(tmp_path):
     assert lay["map_saved"] and lay["map"]["devices"][0]["id"] == sid and len(lay["map"]["rooms"][0]["rects"]) == 2
     svc.reset_map(floor["name"])  # 0.18: no longer deletes – the suggestion becomes a new version
     lay = svc.live_view()["layouts"][floor["name"]]
-    assert lay["map_saved"] and not lay["map"]["devices"]
+    assert lay["map_saved"] and not [x for x in lay["map"]["devices"] if not x.get("auto")]  # 0.27.2: devices with an area show in their room
     assert [v["source"] for v in svc.map_versions(floor["name"])["versions"]][:2] == ["suggestion", "save"]
     with pytest.raises(ValueError):
         svc.reset_map("nope")

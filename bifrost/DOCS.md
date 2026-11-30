@@ -134,7 +134,10 @@ The bridge reads only and creates no entities. It sends nothing out of Home Assi
   The card reads lights, motion, windows, doors, covers, media, climate, power and alarm sensors from HA by area. Bifrost sends only the map and the dots of people and Bluetooth devices. The card shows no floor plan picture.
 - **Tablet**: the House tab uses the full width; one floor per row; switches "Grid", "Floors side by side" and "Full screen".
 - **Editor**: grid 10/25/50 cm or free, magnet 15 cm, arrow keys 1 cm (Shift 10 cm), "close small gaps", door type, floor position, open walls.
-- **Width per door and window**: select it in the plan editor and enter the width in cm. All maps and the dashboard card draw it at that width.
+- **Width per door and window**: select a single item in the plan editor. Enter the width in cm or drag the handles at both ends. All maps and the dashboard card draw it at that width.
+- **Blinds on their window**: pick the blind in the window's settings. A blind with the same name as the window contact is linked by itself.
+- **Devices appear in their room** when they have an HA area. Drag them to the exact place and save.
+- **Dashboard card zoom**: + / −, pinch, Ctrl + wheel, fit. Option `zoom:` sets the start value.
 
 ### New in 0.26.2
 - **Suggestions in two kinds** (Setup → Suggestions): red **"Blocks Bifrost"** first (a setting or sensor that makes "away", "asleep", learning or the alarm impossible), then **"Improve"**. Every card names the room, what Bifrost saw (numbers, time span) and what happens when you apply it.
@@ -303,7 +306,10 @@ Die Bridge liest nur und legt keine Entitäten an. Sie sendet nichts aus Home As
   Die Karte liest Licht, Bewegung, Fenster, Türen, Rollläden, Medien, Klima, Strom und Alarm-Sensoren pro Bereich aus HA. Bifrost sendet nur die Karte und die Punkte von Personen und Bluetooth-Geräten. Die Karte zeigt kein Grundriss-Bild.
 - **Tablet**: Der Tab Haus nutzt die volle Breite; ein Stockwerk pro Zeile; Schalter „Raster“, „Stockwerke nebeneinander“ und „Vollbild“.
 - **Editor**: Raster 10/25/50 cm oder frei, Magnet 15 cm, Pfeiltasten 1 cm (Umschalt 10 cm), „Kleine Lücken schliessen“, Öffnungsart der Tür, Lage der Stockwerke, offene Wände.
-- **Breite pro Tür und Fenster**: Wähle sie im Plan-Editor aus und gib die Breite in cm ein. Alle Karten und die Dashboard-Karte zeichnen sie in dieser Breite.
+- **Breite pro Tür und Fenster**: Wähle ein einzelnes Element im Plan-Editor aus. Gib die Breite in cm ein oder zieh die Griffe an beiden Enden. Alle Karten und die Dashboard-Karte zeichnen es in dieser Breite.
+- **Rollläden am Fenster**: Wähle den Rollladen in den Einstellungen des Fensters. Ein Rollladen mit dem gleichen Namen wie der Fensterkontakt wird selbst verbunden.
+- **Geräte stehen in ihrem Raum**, wenn sie einen HA-Bereich haben. Zieh sie an die genaue Stelle und speichere.
+- **Zoom in der Dashboard-Karte**: + / −, zwei Finger, Strg + Mausrad, Einpassen. Die Option `zoom:` setzt den Startwert.
 
 ### Neu in 0.26.2
 - **Vorschläge in zwei Arten** (Setup → Vorschläge): zuerst rot **„Blockiert Bifrost“** (eine Einstellung oder ein Sensor macht „weg“, „schläft“, das Lernen oder den Alarm unmöglich), dann **„Verbessern“**. Jede Karte nennt den Raum, was Bifrost gesehen hat (Zahlen, Zeitraum) und was beim Übernehmen passiert.
