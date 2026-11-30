@@ -20,7 +20,8 @@ const TX = {
   missing: "Bifrost Bridge 0.27 fehlt", missingSub: "Diese Karte braucht die Integration Bifrost Bridge ab Version 0.27. Bitte aktualisieren und Home Assistant neu starten.",
   failed: "Keine Verbindung zu Bifrost", failedSub: "Neuer Versuch in Kürze …", noFloors: "Die Hauskarte hat noch keine Stockwerke.",
   errConfig: "Ungültige Konfiguration", errType: "Falscher Typ für „{k}“", errStyle: "Unbekannter Stil „{v}“. Erlaubt: aurora, glas, modell, stockwerke, rueckblick",
-  errColor: "color muss auto, light oder dark sein", errRotate: "rotate muss 0 oder 90 sein", errEntity: "protection muss eine Entitäts-ID sein",
+  errColor: "color muss auto, light oder dark sein", errRotate: "rotate muss 0 oder 90 sein", errEntity: "protection muss eine Entitäts-ID sein", errZoom: "zoom muss eine Zahl von 1 bis 6 sein",
+  zoomIn: "Vergrössern", zoomOut: "Verkleinern", zoomFit: "Ganze Karte zeigen ({v} %)",
   person1: "{n} Person", personN: "{n} Personen", light1: "{n} Licht", lightN: "{n} Lichter", openN: "{n} offen", allClosed: "Alles zu", kw: "{v} kW", stale: "Daten veraltet",
   alarmIn: "Alarm: {a} · {r}", alarmOnly: "Alarm: {a}", prot1: "Hülle geschützt", prot2: "Scharf · weg", trig: "Alarm ausgelöst",
   fire: "Feuer", water: "Wasser", gas: "Gas", burglar: "Einbruch",
@@ -74,7 +75,8 @@ const TX = {
   missing: "Bifrost Bridge 0.27 is missing", missingSub: "This card needs the Bifrost Bridge integration 0.27 or newer. Please update it and restart Home Assistant.",
   failed: "No connection to Bifrost", failedSub: "Trying again shortly …", noFloors: "The house map has no floors yet.",
   errConfig: "Invalid configuration", errType: "Wrong type for \"{k}\"", errStyle: "Unknown style \"{v}\". Allowed: aurora, glas, modell, stockwerke, rueckblick",
-  errColor: "color must be auto, light or dark", errRotate: "rotate must be 0 or 90", errEntity: "protection must be an entity ID",
+  errColor: "color must be auto, light or dark", errRotate: "rotate must be 0 or 90", errEntity: "protection must be an entity ID", errZoom: "zoom must be a number from 1 to 6",
+  zoomIn: "Zoom in", zoomOut: "Zoom out", zoomFit: "Show the whole map ({v} %)",
   person1: "{n} person", personN: "{n} people", light1: "{n} light", lightN: "{n} lights", openN: "{n} open", allClosed: "All closed", kw: "{v} kW", stale: "Data is stale",
   alarmIn: "Alarm: {a} · {r}", alarmOnly: "Alarm: {a}", prot1: "Perimeter armed", prot2: "Armed · away", trig: "Alarm triggered",
   fire: "Fire", water: "Water", gas: "Gas", burglar: "Break-in",
@@ -253,12 +255,15 @@ function cleanFloor(f) {
  }
  const al = f.align && typeof f.align === "object" ? f.align : {};
  const turn = ((Math.round(num(al.turn, -3600, 3600, 0) / 90) * 90) % 360 + 360) % 360;
+ /* width of a door or window in metres when none is set – the same defaults as the app (housemap.default_len) */
+ const defLen = m => m.kind === "window" ? 1.2 : (m.contact === "garage_door" || m.opening === "gate") ? 2.5 : m.opening === "double" ? 1.6 : 0.9;
  const marks = (Array.isArray(f.marks) ? f.marks : []).slice(0, 120).filter(m => m && typeof m === "object").map(m => ({
   kind: m.kind === "window" ? "window" : "door", x: CO(m.x), y: CO(m.y), r: num(m.r, -360, 360, 0),
-  len: num(m.len, 0.2, 12, m.kind === "window" ? 1.2 : 0.9),
+  len: num(m.len, 0.4, 6, defLen(m)),
   opening: ["swing", "slide", "double", "gate"].includes(m.opening) ? m.opening : "swing",
   hinge: m.hinge === "right" ? "right" : "left", swing: m.swing === "out" ? "out" : "in",
-  entity_id: validEid(m.entity_id), contact: str(m.contact, 20)
+  entity_id: validEid(m.entity_id), contact: str(m.contact, 20),
+  cover: (c => c && c.startsWith("cover.") ? c : null)(validEid(m.cover))
  }));
  const devices = (Array.isArray(f.devices) ? f.devices : []).slice(0, 240).filter(d => d && typeof d === "object" && ["scanner", "sensor", "ble"].includes(d.kind)).map(d => ({ id: str(d.id, 255), kind: d.kind, x: CO(d.x), y: CO(d.y) }));
  const stairs = (Array.isArray(f.stairs) ? f.stairs : []).slice(0, 40).filter(q => Array.isArray(q) && q.length >= 4).map(q => [CO(q[0]), CO(q[1]), SZ(q[2]), SZ(q[3])]);
@@ -337,7 +342,7 @@ function buildFloor(fd, fi) {
  f.bleFix = fd.devices.filter(d => d.kind === "ble");
  f.place = new Map(); fd.devices.filter(d => d.kind === "sensor" && d.id).forEach(d => f.place.set(d.id, [d.x, d.y]));
  f.marks = fd.marks.map((mk, i) => {
-  const m = { id: "f" + fi + "m" + i, i, x: mk.x, y: mk.y, r: mk.r, eid: mk.entity_id, len: mk.len, swing: mk.swing, hinge: mk.hinge === "right" ? "r" : "l" };
+  const m = { id: "f" + fi + "m" + i, i, x: mk.x, y: mk.y, r: mk.r, eid: mk.entity_id, cov: mk.cover, len: mk.len, swing: mk.swing, hinge: mk.hinge === "right" ? "r" : "l" };
   m.k = mk.kind === "window" ? "window" : ({ swing: "door", slide: "slide", double: "double", gate: "gate" }[mk.opening] || "door");
   const a = m.r * Math.PI / 180, d = [Math.cos(a), Math.sin(a)], n1 = [-d[1], d[0]]; m.d = d;
   const ins = p => f.inside.some(r => r.rects.some(q => inRe(p[0], p[1], q)));
@@ -389,9 +394,17 @@ function protOf(s) {
  if (/^armed(_away|_vacation)?$/.test(st) || /scharf|armed/.test(st)) return { p: 2, trig: false };
  return { p: 0, trig: false };
 }
+/* blind position from a cover state: 100 = open, 0 = closed; "closed" without a position counts as 0 */
+function covPos(s) {
+ if (!s || typeof s !== "object") return null;
+ const st = lc(s.state), at = s.attributes && typeof s.attributes === "object" ? s.attributes : {};
+ if (st === "unavailable" || st === "unknown") return null;
+ if (typeof at.current_position === "number" && Number.isFinite(at.current_position)) return clamp(Math.round(at.current_position), 0, 100);
+ return st === "closed" ? 0 : (st === "open" || st === "opening" || st === "closing") ? 100 : null;
+}
 const ROOM0 = Object.freeze({ lights: [], lightOn: false, bri: 0, col: "#ffbf66", rgb: false, motion: null, presence: null, covers: [], media: [], temp: null, hum: null, kw: 0, robot: null, lock: null });
 function deriveAll(k, getS, now) {
- const D = { rooms: {}, marks: {}, alarms: [], prot: 0, trig: false, now };
+ const D = { rooms: {}, marks: {}, covers: {}, alarms: [], prot: 0, trig: false, now };
  for (const f of k.floors) {
   for (const r of f.rooms) {
    const ids = k.roomEnts[r.id]; if (!ids || !ids.length) continue;
@@ -427,7 +440,10 @@ function deriveAll(k, getS, now) {
    if (D.alarms.length > 40) D.alarms.length = 40;
    D.rooms[r.id] = R;
   }
-  for (const m of f.marks) { if (!m.eid) continue; const s = getS(m.eid); D.marks[m.id] = { st: markSt(m.eid, s), since: s ? Date.parse(s.last_changed) || 0 : 0 }; }
+  for (const m of f.marks) {
+   if (m.cov) { const pos = covPos(getS(m.cov)); if (pos != null) D.covers[m.id] = { eid: m.cov, pos }; }
+   if (!m.eid) continue; const s = getS(m.eid); D.marks[m.id] = { st: markSt(m.eid, s), since: s ? Date.parse(s.last_changed) || 0 : 0 };
+  }
  }
  if (k.protEid) { const p = protOf(getS(k.protEid)); D.prot = p.p; D.trig = p.trig; }
  return D;
@@ -447,15 +463,35 @@ function proj(style, L) {
  if (!iso) { s = clamp(1000 / Math.max(W, Hh, 6), 26, 90); P = (x, y) => { const q = rot(x, y); return [q[0] * s, q[1] * s]; }; }
  else { s = clamp(1150 / (Math.max(W + Hh, 4) * 0.866), 12, 60); P = (x, y, z) => { const q = rot(x, y); return [(q[0] - q[1]) * s * 0.866, (q[0] + q[1]) * s * 0.5 - (z || 0) * s]; }; }
  const pp = raw.map(p => P(p[0], p[1], 0)), x0 = Math.min(...pp.map(p => p[0])), x1 = Math.max(...pp.map(p => p[0])), y0 = Math.min(...pp.map(p => p[1])), y1 = Math.max(...pp.map(p => p[1]));
- const pad = iso ? 40 : Math.max(40, s * 1.05), top = iso ? 1.7 * s + 30 : pad;
- return X.pc[key] = { s, iso, stack, P, rot, vb: [Math.round(x0 - pad), Math.round(y0 - top), Math.round(x1 - x0 + 2 * pad), Math.round(y1 - y0 + top + pad)] };
+ /* cb = everything that is drawn: rooms, outdoor areas, the floor below, icons above the walls and just outside the walls */
+ const pad = iso ? 24 : s * 0.9, top = iso ? 1.5 * s + 16 : pad, bot = pad + (stack ? 26 : 0);
+ const cb = [x0 - pad, y0 - top, x1 - x0 + 2 * pad, y1 - y0 + top + bot];
+ return X.pc[key] = { s, iso, stack, P, rot, cb, vb: [Math.round(cb[0] - 10), Math.round(cb[1] - 10), Math.round(cb[2] + 20), Math.round(cb[3] + 20)] };
 }
 
 /* ================= drawing helpers ================= */
 const FONT = "system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif";
 const MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
 const pts = a => a.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
-const disc = (x, y, r, f, g, extra) => { r *= ICS; return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"${extra || ""}><circle r="${r.toFixed(1)}" fill="${f}"/>${g ? glyph(g, r * 1.25) : ""}</g>`; };
+/* occupancy while the dynamic layer draws: every disc and label adds its box, labels only go where nothing is */
+const ovl = (a, b) => a[0] < b[0] + b[2] && a[0] + a[2] > b[0] && a[1] < b[1] + b[3] && a[1] + a[3] > b[1];
+const occAdd = b => { if (X && X.occ && X.occ.length < 2000) X.occ.push(b); };
+const occFree = b => { const v = X && X.vis; if (v && (b[0] < v[0] || b[1] < v[1] || b[0] + b[2] > v[0] + v[2] || b[1] + b[3] > v[1] + v[3])) return false; return !(X && X.occ && X.occ.some(q => ovl(b, q))); };
+/* a text label next to an icon at p (icon radius r): tried right/left/below/above, dropped when no side is free */
+const lab = (p, r, t, col, o) => { if (t && X && X.labs && X.labs.length < 300) X.labs.push(Object.assign({ p, r, t: String(t), col, s: 11 }, o || {})); };
+function placeLabels() {
+ let out = "";
+ for (const L of X.labs || []) {
+  const sz = L.s * ICS, w = L.t.length * sz * 0.62 + 2 * ICS, hh = sz * 1.3, g = (L.r + 4) * ICS, x = L.p[0], y = L.p[1];
+  const side = [[x + g, y - hh / 2], [x - g - w, y - hh / 2]], c4 = (L.left ? side.reverse() : side).concat([[x - w / 2, y + g], [x - w / 2, y - g - hh]]);
+  const pick = c4.map(q => [q[0], q[1], w, hh]).find(b => occFree(b) && (!L.within || (b[0] >= L.within[0] && b[1] >= L.within[1] && b[0] + b[2] <= L.within[0] + L.within[2] && b[1] + b[3] <= L.within[1] + L.within[3])));
+  if (!pick) continue;
+  occAdd(pick);
+  out += T(pick[0] + 1 * ICS, pick[1] + hh * 0.78, L.t, { s: L.s, w: 700, c: L.col, f: L.f });
+ }
+ return out;
+}
+const disc = (x, y, r, f, g, extra) => { r *= ICS; occAdd([x - r, y - r, 2 * r, 2 * r]); return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"${extra || ""}><circle r="${r.toFixed(1)}" fill="${f}"/>${g ? glyph(g, r * 1.25) : ""}</g>`; };
 const T = (x, y, s, o) => { o = o || {}; return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="${o.f || FONT}" font-size="${((o.s || 12) * ICS).toFixed(1)}" font-weight="${o.w || 600}" fill="${o.c}"${o.a ? ` text-anchor="${o.a}"` : ""}>${esc(s)}</text>`; };
 const tempCol = (v, c) => v < 18 ? c.blue : v < 20.5 ? c.cyan : v < 22.5 ? c.lime : v < 24 ? c.orange : c.red;
 const quad = (P, q, z) => [P(q[0], q[1], z), P(q[0] + q[2], q[1], z), P(q[0] + q[2], q[1] + q[3], z), P(q[0], q[1] + q[3], z)];
@@ -467,15 +503,18 @@ const autoPos = {
  spk: b => [b[0] + Math.min(1.3, b[2] * 0.22), b[1] + b[3] - 0.45], app: b => [b[0] + 0.5, b[1] + b[3] - 0.55], thermo: b => [b[0] + 0.45, b[1] + b[3] * 0.5]
 };
 const motionAge = (M, now) => !M ? 1e9 : M.on ? 0 : (M.since ? Math.max(0, (now - M.since) / 1000) : 1e9);
-/* covers: a mark's own cover entity first, then the room's other covers on its windows in order */
+/* covers: the cover linked to a mark (mark.cover) first, then a mark whose own entity is a cover,
+   then the room's other covers on its free windows in order. Linked covers never show up twice. */
 function coverMap(F, V) {
  const map = new Map(), loose = [];
  const D = V.D; if (!D) return { map, loose };
  const used = new Set();
- F.marks.forEach(m => { if (m.eid && m.eid.startsWith("cover.") && m.room) { const c = RD(V, m.room).covers.find(x => x.eid === m.eid); if (c) { map.set(m.id, c); used.add(c.eid); } } });
+ X.floors.forEach(f => f.marks.forEach(m => { if (m.cov) used.add(m.cov); }));
+ F.marks.forEach(m => { const c = m.cov && D.covers && D.covers[m.id]; if (c) map.set(m.id, c); });
+ F.marks.forEach(m => { if (!map.has(m.id) && !m.cov && m.eid && m.eid.startsWith("cover.") && m.room && !used.has(m.eid)) { const c = RD(V, m.room).covers.find(x => x.eid === m.eid); if (c) { map.set(m.id, c); used.add(c.eid); } } });
  F.rooms.forEach(r => {
   const cs = RD(V, r.id).covers.filter(c => !used.has(c.eid)); if (!cs.length) return;
-  const wins = F.marks.filter(m => m.room === r.id && m.k === "window" && !map.has(m.id));
+  const wins = F.marks.filter(m => m.room === r.id && m.k === "window" && !map.has(m.id) && !m.cov);
   cs.forEach((c, i) => { if (wins[i]) map.set(wins[i].id, c); else loose.push({ r, c, i: i - wins.length }); });
  });
  return { map, loose };
@@ -519,10 +558,16 @@ function slatsSVG(m, pos, pr, c) {
  let h = cover > 0.01 ? `<polygon points="${pts([P(a[0], a[1], z0), P(b[0], b[1], z0), P(b[0], b[1], z1), P(a[0], a[1], z1)])}" fill="${c.violet}" fill-opacity=".6"/>` : "";
  for (let z = z1 - 0.06; z > z0; z -= 0.07) h += line(P(a[0], a[1], z), P(b[0], b[1], z), `stroke="#ffffff" stroke-opacity=".5" stroke-width="1"`);
  const cen = P((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 1.35);
- return h + disc(cen[0], cen[1], 10, c.violet, "blind") + T(cen[0] + 14 * ICS, cen[1] + 4, pos + " %", { s: 11, w: 700, c: c.violet });
+ h += disc(cen[0], cen[1], 10, c.violet, "blind");
+ if (pos < 100 && !X.small) lab(cen, 10, pos + " %", c.violet);
+ return h;
 }
 function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
  const F = X.F, P = pr.P, at = (x, y, z) => P(x, y, z || 0), up = z => pr.iso ? z : 0, gap = bg === "#ffffff" ? "#ffffff" : "#1a1d2e"; let h = "";
+ /* projected box of a room (its biggest rectangle), a little inside the walls: cover labels stay in their room */
+ const boxOf = r => { const q = quad(P, r.big, 0), xs = q.map(p => p[0]), ys = q.map(p => p[1]), e = 5 * ICS; return [Math.min(...xs) + e, Math.min(...ys) + e, Math.max(...xs) - Math.min(...xs) - 2 * e, Math.max(...ys) - Math.min(...ys) - 2 * e]; };
+ const pctTx = pos => pos < 100 && !X.small ? pos + " %" : "";
+ if (!pr.iso) F.marks.forEach(m => { const a = at(m.a[0], m.a[1]), b = at(m.b[0], m.b[1]), e = 6; occAdd([Math.min(a[0], b[0]) - e, Math.min(a[1], b[1]) - e, Math.abs(a[0] - b[0]) + 2 * e, Math.abs(a[1] - b[1]) + 2 * e]); });
  F.marks.forEach(m => {
   const ms = V.D && V.D.marks[m.id], st = ms ? ms.st : "closed", wa = V.wa[m.id] != null ? V.wa[m.id] : (st !== "closed" ? 1 : 0);
   const tilt = st === "tilt" || (st === "closed" && V.lastSt[m.id] === "tilt"), col = mixHex(c.shut, tilt ? c.orange : c.red, wa), isDoor = m.k !== "window";
@@ -547,11 +592,26 @@ function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
   }
   const cv = covers.map.get(m.id);
   if (L.covers && cv) {
-   if (pr.iso) h += slatsSVG(m, cv.pos, pr, c);
-   else { const o = at(B[0] + m.n[0] * 0.55 + m.d[0] * 0.45, B[1] + m.n[1] * 0.55 + m.d[1] * 0.45); h += disc(o[0], o[1], 11, c.violet, "blind") + T(o[0] + 15 * ICS, o[1] + 4, cv.pos + " %", { s: 11, w: 700, c: c.violet }); hit(o, 14, "ent", { eid: cv.eid, rid: m.room }); }
+   const ref = { eid: cv.eid, rid: m.room };
+   if (pr.iso) { h += slatsSVG(m, cv.pos, pr, c); hit(P(cen[0], cen[1], 1.35), 14, "ent", ref); }
+   else {
+    /* flat: a thin violet band on the inner side of the window; its length shows how far the blind is closed */
+    const shut = (100 - cv.pos) / 100, off = 7 / pr.s;
+    if (shut > 0.01) { const a0 = [A[0] + m.n[0] * off, A[1] + m.n[1] * off], b0 = [a0[0] + m.d[0] * m.len * shut, a0[1] + m.d[1] * m.len * shut]; h += line(at(a0[0], a0[1]), at(b0[0], b0[1]), `stroke="${c.violet}" stroke-width="4" stroke-linecap="round"`); }
+    /* the blind icon sits next to its window, on the first free spot */
+    const rr = 11 * ICS, dm = (rr + 9) / pr.s, cands = [[0, dm], [-m.len / 3, dm], [m.len / 3, dm], [0, dm * 2.2], [0, -dm]];
+    let o = null;
+    for (const [u, v] of cands) { const q = at(cen[0] + m.d[0] * u + m.n[0] * v, cen[1] + m.d[1] * u + m.n[1] * v); if (occFree([q[0] - rr, q[1] - rr, 2 * rr, 2 * rr])) { o = q; break; } }
+    if (o) { h += disc(o[0], o[1], 11, c.violet, "blind"); lab(o, 11, pctTx(cv.pos), c.violet, { within: m.room && F.byId[m.room] ? boxOf(F.byId[m.room]) : null }); hit(o, 14, "ent", ref); }
+    else hit(at(cen[0], cen[1]), 14, "ent", ref);
+   }
   }
  });
- if (L.covers) covers.loose.forEach(({ r, c: cv, i }) => { const b = r.big, o = at(b[0] + Math.min(0.6 + i * 1.2, b[2] - 0.4), b[1] + 0.5, up(1)); h += disc(o[0], o[1], 10, c.violet, "blind") + T(o[0] + 14 * ICS, o[1] + 4, cv.pos + " %", { s: 11, w: 700, c: c.violet }); hit(o, 14, "ent", { eid: cv.eid, rid: r.id }); });
+ if (L.covers) covers.loose.forEach(({ r, c: cv, i }) => {
+  const b = r.big, rr = 10 * ICS, spots = [];
+  for (let yy = 0.5; yy < b[3] - 0.3 && spots.length < 24; yy += 0.9) for (let xx = 0.6 + i * 1.2; xx < b[2] - 0.3 && spots.length < 24; xx += 1.2) spots.push(at(b[0] + xx, b[1] + yy, up(1)));
+  const o = spots.find(q => occFree([q[0] - rr, q[1] - rr, 2 * rr, 2 * rr])); if (!o) return;
+  h += disc(o[0], o[1], 10, c.violet, "blind"); lab(o, 10, pctTx(cv.pos), c.violet, { within: pr.iso ? null : boxOf(r) }); hit(o, 14, "ent", { eid: cv.eid, rid: r.id }); });
  return h;
 }
 /* ================= protection and alarms ================= */
@@ -604,7 +664,7 @@ function renderStatic(style, c, L, id) {
  h += `<radialGradient id="${id}halo"><stop offset="0" stop-color="${c.teal}" stop-opacity=".4"/><stop offset="1" stop-color="${c.teal}" stop-opacity="0"/></radialGradient><radialGradient id="${id}pres"><stop offset="0" stop-color="${c.lime}" stop-opacity=".28"/><stop offset="1" stop-color="${c.lime}" stop-opacity="0"/></radialGradient><radialGradient id="${id}tvg"><stop offset="0" stop-color="${c.mag}" stop-opacity=".45"/><stop offset="1" stop-color="${c.mag}" stop-opacity="0"/></radialGradient>`;
  h += `<filter id="${id}sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="${c.shade}"/></filter><filter id="${id}bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>`;
  if (st.glassy) h += `<filter id="${id}blob" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="80"/></filter>`;
- h += `</defs><rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="${c.ground}"/>`;
+ h += `</defs><rect x="${vb[0] - 4 * vb[2]}" y="${vb[1] - 4 * vb[3]}" width="${9 * vb[2]}" height="${9 * vb[3]}" fill="${c.ground}"/>`;
  if (st.glassy) { const cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2, R0 = Math.max(vb[2], vb[3]) * 0.3; h += `<g filter="url(#${id}blob)" opacity="${c.mode === "dark" ? .7 : .6}"><circle cx="${(cx - vb[2] * 0.28).toFixed(0)}" cy="${(cy - vb[3] * 0.2).toFixed(0)}" r="${R0.toFixed(0)}" fill="${c.blobA}"/><circle cx="${(cx + vb[2] * 0.3).toFixed(0)}" cy="${(cy - vb[3] * 0.1).toFixed(0)}" r="${(R0 * 0.9).toFixed(0)}" fill="${c.blobB}"/><circle cx="${cx.toFixed(0)}" cy="${(cy + vb[3] * 0.3).toFixed(0)}" r="${R0.toFixed(0)}" fill="${c.blobC}"/></g>`; }
  if (pr.stack) {
   const bf = belowOf(F);
@@ -652,7 +712,8 @@ function robotPos(r, t) {
 function renderDyn(style, c, L, id, V) {
  const F = X.F, st = STYLES[style], pr = proj(style, L), P = pr.P, s = pr.s, t = V.t, vb = pr.vb, now = V.now; let h = "";
  const vis = F.rooms.filter(r => !r.out || L.outdoor), visSet = new Set(vis.map(r => r.id)), shown = rid => visSet.has(rid), at = (x, y, z) => P(x, y, z || 0), sq = pr.iso ? 0.58 : 1, up = z => pr.iso ? z : 0;
- const off = c.mode === "dark" ? "#2a2f45" : "#c9cedb", bg = c.mode === "dark" ? "#0b0d17" : "#ffffff", right = p => p[0] > vb[0] + vb[2] / 2;
+ const off = c.mode === "dark" ? "#2a2f45" : "#c9cedb", bg = c.mode === "dark" ? "#0b0d17" : "#ffffff", vv = (id === "m" && X.vis) || vb, right = p => p[0] > vv[0] + vv[2] / 2;
+ X.occ = id === "m" && X.seed ? X.seed.slice() : []; X.labs = [];
  const hit = (p, r, kind, ref) => { if (id === "m" && X.hits.length < 600) X.hits.push({ x: p[0], y: p[1], r: Math.max(r, 12) * ICS, kind, ref }); };
  const inView = (x, y) => { const r = roomAtF(F, x, y); return r && shown(r); };
  if (L.climate) vis.forEach(r => { const tv = RD(V, r.id).temp; if (!tv) return; r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${tempCol(tv.v, c)}" fill-opacity=".09"/>`; }); });
@@ -689,7 +750,7 @@ function renderDyn(style, c, L, id, V) {
   if (age < 120) { const a = Math.max(0.15, 1 - age / 120); r.outl.forEach(g => { h += line(at(g[0], g[1]), at(g[2], g[3]), `stroke="${c.lime}" stroke-width="${on ? 4 : 2.5}" stroke-opacity="${a.toFixed(2)}" stroke-linecap="round"`); }); }
   if (on) { const a = (t * 0.8) % 1; h += `<ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${(12 + a * 48).toFixed(1)}" ry="${((12 + a * 48) * sq).toFixed(1)}" fill="none" stroke="${c.lime}" stroke-width="2.5" opacity="${(0.8 * (1 - a)).toFixed(2)}" clip-path="url(#${id}c${r.id})"/>`; }
   h += disc(p[0], p[1], 11, on ? c.lime : off, "motion"); hit(p, 14, "ent", { eid: M.eids[0], rid: r.id });
-  if (age < 120) { const rt = right(p); h += T(p[0] + (rt ? -16 : 16) * ICS, p[1] + 4, agoTxt(age), { a: rt ? "end" : "start", s: 11, w: 700, c: c.lime }); }
+  if (age < 120) lab(p, 11, agoTxt(age), c.lime, { left: right(p) });
  });
  const covers = coverMap(F, V);
  const ops = openingsSVG(c, L, pr, t, id, bg, V, covers, hit); if (!pr.iso) h += ops;
@@ -701,7 +762,7 @@ function renderDyn(style, c, L, id, V) {
    const q = autoPos.tv(r.big), tvp = at(q[0], q[1], up(1));
    if (tvm.playing) { const fl = 0.45 + 0.55 * Math.abs(Math.sin(t * 6.1) * Math.sin(t * 1.7)), pp = at(q[0], q[1]), rd = Math.max(r.big[2], 3) * s * 0.5; h += `<g clip-path="url(#${id}c${r.id})" opacity="${(fl * 0.5).toFixed(2)}"><ellipse cx="${pp[0].toFixed(1)}" cy="${pp[1].toFixed(1)}" rx="${rd.toFixed(0)}" ry="${(rd * 0.6 * sq).toFixed(0)}" fill="url(#${id}tvg)"/></g>`; }
    h += disc(tvp[0], tvp[1], 13, tvm.playing ? c.mag : off, "tv"); hit(tvp, 15, "ent", { eid: tvm.eid, rid: r.id });
-   if (tvm.playing) h += `<g transform="translate(${(tvp[0] + 12 * ICS).toFixed(1)},${(tvp[1] - 11 * ICS).toFixed(1)})"><circle r="${(7 * ICS).toFixed(1)}" fill="${bg}"/>${glyph("play", 9.5 * ICS, c.mag)}</g>` + T(tvp[0] + 22 * ICS, tvp[1] + 4, tx("running"), { s: 11, w: 700, c: c.mag });
+   if (tvm.playing) { h += `<g transform="translate(${(tvp[0] + 12 * ICS).toFixed(1)},${(tvp[1] - 11 * ICS).toFixed(1)})"><circle r="${(7 * ICS).toFixed(1)}" fill="${bg}"/>${glyph("play", 9.5 * ICS, c.mag)}</g>`; occAdd([tvp[0] + 5 * ICS, tvp[1] - 18 * ICS, 14 * ICS, 14 * ICS]); lab(tvp, 19, tx("running"), c.mag, { left: right(tvp) }); }
   }
   if (mus) {
    const q = autoPos.spk(r.big), sp = at(q[0], q[1], up(0.6));
@@ -710,8 +771,8 @@ function renderDyn(style, c, L, id, V) {
   }
  });
  /* energy: badge only while something draws at least 300 W */
- if (L.energy) vis.forEach(r => { const kw = RD(V, r.id).kw; if (kw < 0.3) return; const q = autoPos.app(r.big), p = at(q[0], q[1], up(0.7)), rt = right(p); h += disc(p[0], p[1], 11, c.yellow, "bolt") + T(p[0] + (rt ? -15 : 15) * ICS, p[1] + 4, tx("kw", { v: f1(kw) }), { a: rt ? "end" : "start", s: 11, w: 700, c: c.yellow, f: MONO }); hit(p, 14, "room", r); });
- if (L.climate) vis.forEach(r => { const tv = RD(V, r.id).temp; if (!tv) return; const b = r.big; if (b[2] < 1.6 || b[3] < 1.6) return; const q = posOf(F, [tv.eid], autoPos.thermo(b)), p = at(q[0], q[1], 0), col = tempCol(tv.v, c); h += disc(p[0], p[1], 10, col, "thermo") + T(p[0] + 14 * ICS, p[1] + 4, f1(tv.v) + "°", { s: 11.5, w: 700, c: col }); hit(p, 14, "ent", { eid: tv.eid, rid: r.id }); });
+ if (L.energy) vis.forEach(r => { const kw = RD(V, r.id).kw; if (kw < 0.3) return; const q = autoPos.app(r.big), p = at(q[0], q[1], up(0.7)), rt = right(p); h += disc(p[0], p[1], 11, c.yellow, "bolt"); lab(p, 11, tx("kw", { v: f1(kw) }), c.yellow, { f: MONO, left: rt }); hit(p, 14, "room", r); });
+ if (L.climate) vis.forEach(r => { const tv = RD(V, r.id).temp; if (!tv) return; const b = r.big; if (b[2] < 1.6 || b[3] < 1.6) return; const q = posOf(F, [tv.eid], autoPos.thermo(b)), p = at(q[0], q[1], 0), col = tempCol(tv.v, c); h += disc(p[0], p[1], 10, col, "thermo"); lab(p, 10, f1(tv.v) + "°", col, { s: 11.5 }); hit(p, 14, "ent", { eid: tv.eid, rid: r.id }); });
  if (L.gateways) F.gw.forEach(g => { if (!inView(g.x, g.y) && !L.outdoor) return; const p = at(g.x, g.y, up(1.3)); h += disc(p[0], p[1], 10, c.blue, "bt"); hit(p, 13, "gw", g); });
  /* Bluetooth devices: close ones form one bubble with a number */
  const fade = V.stale ? ` opacity=".4"` : "";
@@ -719,12 +780,24 @@ function renderDyn(style, c, L, id, V) {
   let g0 = "";
   F.bleFix.forEach(d => { const p = at(d.x, d.y, up(0.9)); g0 += disc(p[0], p[1], 9, c.lime, "bt"); hit(p, 12, "blefix", d); });
   const dots = V.ble.filter(b => b.floor === F.name && inView(b.x, b.y));
-  bleGroups(dots).forEach(g => {
-   const x = g.reduce((a, d) => a + d.x, 0) / g.length, y = g.reduce((a, d) => a + d.y, 0) / g.length, p = at(x, y, up(0.8)), colOf = d => BLE_COL[d.group] ? c[BLE_COL[d.group]] : "#ffffff";
+  /* close devices form one bubble; bubbles that would touch on screen merge as well */
+  const cen = g => { const x = g.reduce((a, d) => a + d.x, 0) / g.length, y = g.reduce((a, d) => a + d.y, 0) / g.length; return at(x, y, up(0.8)); };
+  const gs = bleGroups(dots).slice(0, 120).map(g => ({ g, p: cen(g) }));
+  for (let again = true, n = 0; again && n < 200; n++) {
+   again = false;
+   for (let i = 0; i < gs.length && !again; i++) for (let j = i + 1; j < gs.length; j++) {
+    const lim = ((gs[i].g.length > 1 ? 21 : 11) + (gs[j].g.length > 1 ? 21 : 11) + 4) * ICS;
+    if (Math.hypot(gs[i].p[0] - gs[j].p[0], gs[i].p[1] - gs[j].p[1]) < lim) { const g = gs[i].g.concat(gs[j].g); gs[i] = { g, p: cen(g) }; gs.splice(j, 1); again = true; break; }
+   }
+  }
+  gs.forEach(({ g, p }) => {
+   const colOf = d => BLE_COL[d.group] ? c[BLE_COL[d.group]] : "#ffffff";
    hit(p, 15, "ble", g);
-   if (g.length === 1) { const d = g[0]; g0 += d.group !== "unknown" && own(GL, d.icon) ? disc(p[0], p[1], 11, colOf(d), d.icon) : `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(7 * ICS).toFixed(1)}" fill="${colOf(d)}" stroke="${d.group === "unknown" ? c.grey : bg}" stroke-width="1.5"/>`; return; }
+   if (g.length === 1) { const d = g[0]; if (!(d.group !== "unknown" && own(GL, d.icon))) occAdd([p[0] - 8 * ICS, p[1] - 8 * ICS, 16 * ICS, 16 * ICS]); g0 += d.group !== "unknown" && own(GL, d.icon) ? disc(p[0], p[1], 11, colOf(d), d.icon) : `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(7 * ICS).toFixed(1)}" fill="${colOf(d)}" stroke="${d.group === "unknown" ? c.grey : bg}" stroke-width="1.5"/>`; return; }
    g.slice(0, 3).forEach((d, k) => { const a = -Math.PI / 2 + k * 2.1; g0 += `<circle cx="${(p[0] + 15 * ICS * Math.cos(a)).toFixed(1)}" cy="${(p[1] + 15 * ICS * Math.sin(a)).toFixed(1)}" r="${(6 * ICS).toFixed(1)}" fill="${colOf(d)}" stroke="${d.group === "unknown" ? c.grey : bg}" stroke-width="1.5"/>`; });
-   g0 += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(13 * ICS).toFixed(1)}" fill="${c.violet}" stroke="${bg}" stroke-width="2"/>` + T(p[0], p[1] + 4.5, String(g.length), { a: "middle", s: 13, w: 700, c: "#fff" }) + T(p[0] + (right(p) ? -22 : 22) * ICS, p[1] + 4, tx("devicesN", { n: g.length }), { a: right(p) ? "end" : "start", s: 11, w: 700, c: c.violet });
+   g0 += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(13 * ICS).toFixed(1)}" fill="${c.violet}" stroke="${bg}" stroke-width="2"/>` + T(p[0], p[1] + 4.5 * ICS, String(g.length), { a: "middle", s: 13, w: 700, c: "#fff" });
+   occAdd([p[0] - 21 * ICS, p[1] - 21 * ICS, 42 * ICS, 42 * ICS]);
+   lab(p, 21, tx("devicesN", { n: g.length }), c.violet, { left: right(p) });
   });
   if (g0) h += `<g${fade}>${g0}</g>`;
  }
@@ -749,20 +822,25 @@ function renderDyn(style, c, L, id, V) {
    if (st.glow) g0 += `<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="${(38 * ICS).toFixed(1)}" fill="url(#${id}halo)"/>`;
    const dg = w.dev === "watch" ? "watch" : w.dev === "tablet" ? "tablet" : "phone", lw = clamp(w.name.length * 6.8 + 16, 36, 140);
    g0 += disc(hd[0], hd[1], 17, c.teal, "person") + `<g transform="translate(${(hd[0] + 14 * ICS).toFixed(1)},${(hd[1] - 13 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><circle r="9" fill="${bg}" stroke="${c.teal}" stroke-width="1.5"/>${glyph(dg, 12, c.teal)}</g>`;
+   occAdd([hd[0] + 5 * ICS, hd[1] - 22 * ICS, 18 * ICS, 18 * ICS]); occAdd([hd[0] - lw / 2 * ICS, hd[1] + 21 * ICS, lw * ICS, 19 * ICS]);
    g0 += `<g transform="translate(${hd[0].toFixed(1)},${(hd[1] + 31 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><rect x="${(-lw / 2).toFixed(1)}" y="-10" width="${lw.toFixed(1)}" height="19" rx="9.5" fill="${c.glass}" stroke="${c.glassline}"/><text x="0" y="3.5" font-family="${FONT}" font-size="11.5" font-weight="700" fill="${c.text}" text-anchor="middle">${esc(w.name)}</text></g>`;
    hit(hd, 20, "person", w);
   });
   if (g0) h += `<g${fade}>${g0}</g>`;
  }
  h += alarmSVG(c, pr, t, V);
+ h += placeLabels();
+ X.occ = null; X.labs = null;
  return h;
 }
 
 /* ================= room chips: no overlaps, shrink or hide ================= */
-function chipsHTML(style, c, L, cw, ch, V, railBox) {
- const F = X.F, pr = proj(style, L), vb = pr.vb; if (!L.chips || !cw || !ch) return "";
- const k = Math.min(cw / vb[2], ch / vb[3]) || 1, ox = (cw - vb[2] * k) / 2, oy = (ch - vb[3] * k) / 2, toPx = p => [ox + (p[0] - vb[0]) * k, oy + (p[1] - vb[1]) * k];
- const vis = F.rooms.filter(r => !r.out || L.outdoor), placed = railBox ? [railBox.slice()] : [], out = [], hitB = b => placed.some(q => b[0] < q[0] + q[2] + 3 && b[0] + b[2] + 3 > q[0] && b[1] < q[1] + q[3] + 3 && b[1] + b[3] + 3 > q[1]);
+/* vw = the current view (map units → pixels: (p - [vx, vy]) * k), keep = boxes in pixels that chips must leave free.
+   Returns the HTML and the chip boxes in pixels. Chips that leave the visible area are not shown. */
+function chipsHTML(style, c, L, cw, ch, V, keep, vw) {
+ const F = X.F, pr = proj(style, L); if (!L.chips || !cw || !ch) return { html: "", boxes: [] };
+ const k = vw.k, toPx = p => [(p[0] - vw.vx) * k, (p[1] - vw.vy) * k];
+ const vis = F.rooms.filter(r => !r.out || L.outdoor), placed = keep.map(b => b.slice()), nKeep = placed.length, out = [], hitB = b => placed.some(q => b[0] < q[0] + q[2] + 3 && b[0] + b[2] + 3 > q[0] && b[1] < q[1] + q[3] + 3 && b[1] + b[3] + 3 > q[1]);
  const small = cw < 560, alarms = V.D ? V.D.alarms.filter(a => a.fi === F.fi) : [];
  vis.slice().sort((a, b) => (a.out - b.out) || (F.area(a) - F.area(b))).forEach(r => {
   const q4 = quad(pr.P, r.big, 0).map(toPx), x0 = Math.min(...q4.map(p => p[0])), x1 = Math.max(...q4.map(p => p[0])), y0 = Math.min(...q4.map(p => p[1])), y1 = Math.max(...q4.map(p => p[1])), rw = x1 - x0, rh = y1 - y0;
@@ -772,8 +850,8 @@ function chipsHTML(style, c, L, cw, ch, V, railBox) {
   const rowOK = !small && !pr.iso && rh > 78 && rw > 110;
   const tries = [], add = (w, hh, mode) => { const cand = pr.iso ? [[(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - hh / 2], [(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - hh / 2 - hh - 4], [(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 + hh / 2 + 4]] : [[x0 + 6, y0 + 6], [x1 - w - 6, y0 + 6], [x0 + 6, y1 - hh - 6], [x1 - w - 6, y1 - hh - 6], [(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - hh / 2]]; cand.forEach(p => tries.push({ x: p[0], y: p[1], w, h: hh, mode })); };
   if (rowOK) add(Math.min(fullW + 40, rw - 12), 44, "full");
-  add(Math.min(miniW, pr.iso ? 160 : Math.max(46, rw - 10)), 22, "mini");
-  const pick = tries.find(b => (pr.iso || (b.w <= rw - 8 && b.h <= rh - 8) || b.mode === "mini") && !hitB([b.x, b.y, b.w, b.h]) && b.x >= 0 && b.y >= 0 && b.x + b.w <= cw && b.y + b.h <= ch);
+  add(Math.min(miniW, pr.iso ? 160 : Math.max(46, rw - 10)), 28, "mini");
+  const pick = tries.find(b => (pr.iso || (b.w <= rw - 8 && b.h <= rh - 8) || b.mode === "mini") && !hitB([b.x, b.y, b.w, b.h]) && b.x >= 4 && b.y >= 4 && b.x + b.w <= cw - 4 && b.y + b.h <= ch - 4);
   if (!pick) return;
   placed.push([pick.x, pick.y, pick.w, pick.h]);
   let row = "";
@@ -786,9 +864,9 @@ function chipsHTML(style, c, L, cw, ch, V, railBox) {
    if (L.media && pm) row += `<span style="color:${c.mag}">${icoSVG(pm.kind === "tv" ? "tv" : "music")}${esc(tx("playing"))}</span>`;
   }
   const dots = dw ? `<span class="dots">${ppl.slice(0, 5).map(() => `<i style="background:${c.teal}">${icoSVG("person", "#fff")}</i>`).join("")}</span>` : "";
-  out.push(`<div class="rchip${pick.mode === "mini" ? " mini" : ""}${r.out ? " out" : ""}${al ? " alert" : ""}" title="${esc(r.name)}" style="left:${pick.x.toFixed(0)}px;top:${pick.y.toFixed(0)}px;max-width:${(pick.w + (pick.mode === "full" ? 60 : 0)).toFixed(0)}px"><b><span class="nm">${esc(nm)}</span>${dots}</b>${row ? `<div class="row">${row}</div>` : ""}</div>`);
+  out.push(`<div class="rchip${pick.mode === "mini" ? " mini" : ""}${r.out ? " out" : ""}${al ? " alert" : ""}" title="${esc(r.name)}" style="left:${pick.x.toFixed(0)}px;top:${pick.y.toFixed(0)}px;max-width:${pick.w.toFixed(0)}px"><b><span class="nm">${esc(nm)}</span>${dots}</b>${row ? `<div class="row">${row}</div>` : ""}</div>`);
  });
- return out.join("");
+ return { html: out.join(""), boxes: placed.slice(nKeep) };
 }
 
 /* ================= floor rail and floor previews ================= */
@@ -816,9 +894,9 @@ const CSS = `
 *{box-sizing:border-box}
 :host(:fullscreen){background:#000;overflow:auto}
 :host(:fullscreen) .fcard{min-height:100vh;border-radius:0;border:0}
-:host(:fullscreen) .mapbox{aspect-ratio:auto!important;height:calc(100vh - 96px)}
+:host(:fullscreen) .mapbox{height:calc(100vh - 96px)!important}
 button{font:600 14px/1 var(--body);min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--c-line);background:var(--c-chip);color:var(--c-text);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;-webkit-tap-highlight-color:transparent}
-button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--c-cyan);outline-offset:2px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--c-cyan);outline-offset:2px}
 .fcard{position:relative;width:100%;border-radius:var(--ha-card-border-radius,22px);overflow:hidden;background:var(--c-card,#0b0d17);color:var(--c-text,#eef1ff);border:1px solid var(--c-line,rgba(255,255,255,.09));font:400 14px/1.4 var(--body);max-width:100%}
 .fhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px 14px 6px 18px;min-width:0}
 .fhead h3{font:600 19px/1.1 var(--display);margin:0 6px 0 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
@@ -839,9 +917,16 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid va
 .msg{margin:6px 14px 16px;padding:22px 18px;border-radius:16px;background:var(--c-chip);border:1px solid var(--c-line);display:flex;flex-direction:column;gap:6px}
 .msg[hidden]{display:none}
 .msg b{font:600 16px/1.3 var(--display)}.msg span{color:var(--c-sec);font-size:13.5px}
-.mapbox{position:relative;margin:4px 10px 12px;border-radius:16px;overflow:hidden;background:var(--c-ground)}
+.mapbox{position:relative;margin:4px 10px 12px;border-radius:16px;overflow:hidden;background:var(--c-ground);height:320px}
 .mapbox[hidden]{display:none}
-.mapbox svg.map{display:block;width:100%;height:100%;touch-action:manipulation}
+.mapbox svg.map{display:block;width:100%;height:100%;touch-action:pan-x pan-y;-webkit-user-select:none;user-select:none}
+.mapbox svg.map.zoomed{touch-action:none;cursor:grab}
+.mapbox svg.map.zoomed.drag{cursor:grabbing}
+.zbar{position:absolute;left:8px;bottom:8px;z-index:4;display:flex;gap:4px;padding:3px;border-radius:15px;background:var(--c-glass);border:1px solid var(--c-glassline);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.zbar button{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:12px;border:0;background:transparent;color:var(--c-text);font:700 20px/1 var(--body)}
+.zbar button.zfit{width:auto;min-width:64px;padding:0 8px;font:700 12.5px/1 var(--mono);font-variant-numeric:tabular-nums}
+.zbar button:disabled{opacity:.35;cursor:default}
+.zbar button:focus-visible{outline-offset:-3px}
 .over{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .rchip{position:absolute;display:flex;flex-direction:column;gap:4px;padding:7px 9px 8px;border-radius:12px;background:var(--c-glass);border:1px solid var(--c-glassline);backdrop-filter:blur(12px) saturate(1.3);-webkit-backdrop-filter:blur(12px) saturate(1.3);color:var(--c-text);font:600 11.5px/1.2 var(--body);box-shadow:0 6px 20px rgba(0,0,0,.18);max-width:44%}
 .rchip b{font:600 12.5px/1.15 var(--body);display:flex;align-items:center;gap:6px;white-space:nowrap;min-width:0}
@@ -849,7 +934,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid va
 .rchip.mini{padding:3px 7px;border-radius:9px}
 .rchip.mini b{font-size:11px}
 .rchip.mini .row{display:none}
-.rchip .row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;color:var(--c-sec);font-variant-numeric:tabular-nums}
+.rchip .row{display:flex;flex-wrap:wrap;max-height:16px;overflow:hidden;gap:4px 8px;align-items:center;color:var(--c-sec);font-variant-numeric:tabular-nums}
 .rchip .row span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 .rchip .row svg{width:13px;height:13px;flex:0 0 auto}
 .rchip.out{border-style:dashed}
@@ -911,7 +996,8 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid va
 .stabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0 14px;padding:4px;border-radius:14px;background:var(--c-chip)}
 .stabs button{min-height:40px;border:0;border-radius:11px;background:transparent;color:var(--c-sec);font-size:14px;padding:0 6px}
 .stabs button[aria-selected="true"]{background:var(--c-card);color:var(--c-text);box-shadow:0 2px 8px rgba(0,0,0,.15)}
-.sbody{flex:1 1 auto;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:14px}
+.sbody{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:14px;display:flex;flex-direction:column;gap:14px;overscroll-behavior:contain}
+.sbody>*{flex:0 0 auto}
 .sbody[hidden]{display:none}
 .sbody h5{margin:4px 2px 0;font:700 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--c-sec)}
 .scards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -929,9 +1015,13 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid va
 .mseg button[aria-pressed="true"]{background:var(--c-card);color:var(--c-text);box-shadow:0 2px 8px rgba(0,0,0,.15)}
 .presets{display:flex;flex-wrap:wrap;gap:6px}
 .presets button{min-height:38px;padding:0 14px;font-size:13px}
-.lgroup{display:flex;flex-direction:column;border-radius:14px;background:var(--c-chip);border:1px solid var(--c-line);overflow:hidden}
-.lrow{display:flex;align-items:center;gap:12px;min-height:54px;padding:6px 12px;border-top:1px solid var(--c-line);cursor:pointer}
-.lrow:first-child{border-top:0}
+.lgroup{display:flex;flex-direction:column;flex:0 0 auto;border-radius:14px;background:var(--c-chip);border:1px solid var(--c-line)}
+.lrow{display:flex;flex:0 0 auto;align-items:center;gap:12px;min-height:54px;padding:8px 12px;border-top:1px solid var(--c-line);cursor:pointer;border-radius:0}
+.lrow:first-child{border-top:0;border-radius:13px 13px 0 0}
+.lrow:last-child{border-radius:0 0 13px 13px}
+.lrow:only-child{border-radius:13px}
+.lrow:has(:focus-visible){outline:3px solid var(--c-cyan);outline-offset:-3px}
+.lrow .sw:focus-visible{outline:0}
 .lrow .ic{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 .lrow .ic svg{width:18px;height:18px}
 .lrow .tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
@@ -963,10 +1053,11 @@ class BifrostFloorCard extends HTMLElement {
   this.attachShadow({ mode: "open" });
   this._yaml = { style: "aurora" };
   this._ov = null;
-  this._k = { lang: "en", floors: [], F: null, mapv: 0, pc: {}, rot: 0, style: "aurora", color: "auto", layers: {}, C: null, D: null, wa: {}, lb: {}, lastSt: {}, pp: new Map(), live: null, ev: [], hist: [], haHist: null, hc: null, scrub: 1000, playing: false, roomEnts: {}, eidInfo: {}, protEid: null, hits: [] };
+  this._k = { lang: "en", floors: [], F: null, mapv: 0, pc: {}, rot: 0, style: "aurora", color: "auto", layers: {}, C: null, D: null, wa: {}, lb: {}, lastSt: {}, pp: new Map(), live: null, ev: [], hist: [], haHist: null, hc: null, scrub: 1000, playing: false, roomEnts: {}, eidInfo: {}, protEid: null, hits: [], small: true, occ: null, labs: null, seed: null, vis: null };
   this._status = "wait";
   this._built = false;
   this._sheetTab = "look";
+  this._zs = null; this._vw = null; this._moved = 0;
   this._lastChip = 0; this._lastRail = ""; this._lastTicks = 0; this._lastPrev = 0;
   this._reduced = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   this._onVis = () => { if (!document.hidden) this._startLoop(); };
@@ -991,10 +1082,13 @@ class BifrostFloorCard extends HTMLElement {
    if (config.hide != null) { if (!Array.isArray(config.hide) || config.hide.some(h => typeof h !== "string")) fail("errType", { k: "hide" }); c.hide = config.hide.filter(h => LAYKEYS.includes(h)); } else c.hide = DEF_HIDE.slice();
    if (config.protection != null) { if (!validEid(config.protection)) fail("errEntity"); c.protection = config.protection; }
    if (config.title != null) { if (typeof config.title !== "string") fail("errType", { k: "title" }); c.title = config.title.slice(0, 80); }
+   if (config.zoom != null) { if (typeof config.zoom !== "number" || !Number.isFinite(config.zoom) || config.zoom < 1 || config.zoom > 6) fail("errZoom"); c.zoom = config.zoom; }
+   if (config.id != null) { if (typeof config.id !== "string" && !(typeof config.id === "number" && Number.isFinite(config.id))) fail("errType", { k: "id" }); c.id = String(config.id).slice(0, 60); }
    this._yaml = c;
   } finally { X = p; }
   this._loadOv();
   this._applyCfg();
+  this._zs = null;
   if (this._built) this._render();
  }
  _storeKey() { const f = this._yaml.floor || this._defFloorName || ""; return f ? "bifrost.card." + f : null; }
@@ -1055,6 +1149,7 @@ class BifrostFloorCard extends HTMLElement {
   document.addEventListener("keydown", this._onKey);
   if (!this._snapT) this._snapT = setInterval(() => this._snapshot(), SNAP_MS);
   if (this._ro && this.$) this._ro.observe(this.$("#card"));
+  this._idx = this._cardIndex(); this._zs = null;
   this._startLoop();
  }
  disconnectedCallback() {
@@ -1065,6 +1160,7 @@ class BifrostFloorCard extends HTMLElement {
   if (this._snapT) { clearInterval(this._snapT); this._snapT = null; }
   if (this._retryT) { clearTimeout(this._retryT); this._retryT = null; }
   if (this._ro) this._ro.disconnect();
+  this._flushZoom();
  }
 
  /* ---------- bridge subscription ---------- */
@@ -1163,7 +1259,7 @@ class BifrostFloorCard extends HTMLElement {
   if (this._tracked) return this._tracked;
   const k = this._k, s = new Set();
   for (const rid in k.roomEnts) k.roomEnts[rid].forEach(e => s.add(e));
-  k.floors.forEach(f => f.marks.forEach(m => { if (m.eid) s.add(m.eid); }));
+  k.floors.forEach(f => f.marks.forEach(m => { if (m.eid) s.add(m.eid); if (m.cov) s.add(m.cov); }));
   if (k.protEid) s.add(k.protEid);
   this._tracked = [...s]; this._trackRefs = null;
   return this._tracked;
@@ -1355,7 +1451,7 @@ class BifrostFloorCard extends HTMLElement {
   <button type="button" class="ibtn" id="fs" aria-label="${esc(tx("fullscreen"))}" title="${esc(tx("fullscreen"))}">${ICO.fs}</button>
   <button type="button" class="ibtn" id="gear" aria-label="${esc(tx("settings"))}" title="${esc(tx("settings"))}" aria-expanded="false" aria-controls="sheet">${ICO.gear}</button></div>
  <div class="msg" id="msg" hidden><b id="msgT"></b><span id="msgS"></span></div>
- <div class="mapbox" id="mapbox"><svg class="map" id="map" role="img" xmlns="http://www.w3.org/2000/svg"><g id="gS"></g><g id="gD"></g></svg><div class="over" id="over"></div><div class="rail" id="rail" role="group" aria-label="${esc(tx("floorsAria"))}" hidden></div><div class="pop" id="pop" role="dialog" hidden></div></div>
+ <div class="mapbox" id="mapbox"><svg class="map" id="map" role="img" xmlns="http://www.w3.org/2000/svg"><g id="gS"></g><g id="gD"></g></svg><div class="over" id="over"></div><div class="zbar" id="zbar"><button type="button" id="zout" aria-label="${esc(tx("zoomOut"))}" title="${esc(tx("zoomOut"))}">−</button><button type="button" class="zfit" id="zfit" aria-label="${esc(tx("zoomFit", { v: 100 }))}" title="${esc(tx("zoomFit", { v: 100 }))}">100 %</button><button type="button" id="zin" aria-label="${esc(tx("zoomIn"))}" title="${esc(tx("zoomIn"))}">+</button></div><div class="rail" id="rail" role="group" aria-label="${esc(tx("floorsAria"))}" hidden></div><div class="pop" id="pop" role="dialog" hidden></div></div>
  <div class="tline" id="tline" hidden>
   <div class="trow"><button type="button" class="tbtn" id="rplay" aria-pressed="false">${esc(tx("play"))}</button><input type="range" id="scrub" min="0" max="1000" value="1000" aria-label="${esc(tx("scrubAria"))}"><span class="lbl2" id="scrubLbl">${esc(tx("live"))}</span></div>
   <div class="ticks" id="ticks" aria-hidden="true"></div>
@@ -1403,6 +1499,7 @@ class BifrostFloorCard extends HTMLElement {
   $("#rail").onclick = e => { const b = e.target.closest("button[data-f]"); if (b) this._setFloor(+b.dataset.f); };
   $("#ftabs").onclick = e => { const b = e.target.closest("button[data-f]"); if (b) this._setFloor(+b.dataset.f); };
   $("#map").addEventListener("click", e => this._tap(e));
+  this._zoomEvents();
   $("#pop").addEventListener("click", e => { if (e.target.closest(".px")) this._closePop(); });
   if (window.ResizeObserver) {
    if (this._ro) this._ro.disconnect();
@@ -1421,6 +1518,9 @@ class BifrostFloorCard extends HTMLElement {
   y += hide.length ? `hide:\n${hide.map(l => "  - " + l).join("\n")}\n` : `hide: []\n`;
   if (this._yaml.protection) y += `protection: ${this._yaml.protection}\n`;
   if (this._yaml.title) y += `title: ${q(this._yaml.title)}\n`;
+  const z = this._zs ? this._zs.z : (this._yaml.zoom || 1);
+  if (z > 1.001 || this._yaml.zoom) y += `zoom: ${Math.round(z * 10) / 10}\n`;
+  if (this._yaml.id) y += `id: ${q(this._yaml.id)}\n`;
   return y;
  }
  _copyYaml(btn) {
@@ -1452,7 +1552,7 @@ class BifrostFloorCard extends HTMLElement {
   this._startLoop();
  }
  _mode() { const k = this._k; if (k.color === "light" || k.color === "dark") return k.color; const h = this._hass; if (h && h.themes && typeof h.themes.darkMode === "boolean") return h.themes.darkMode ? "dark" : "light"; return window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
- _setFloor(fi) { const k = this._k; if (!k.floors[fi] || (k.F && k.F.fi === fi)) return; k.F = k.floors[fi]; this._closePop(); this._lastRail = ""; this._full(); }
+ _setFloor(fi) { const k = this._k; if (!k.floors[fi] || (k.F && k.F.fi === fi)) return; this._flushZoom(); k.F = k.floors[fi]; this._closePop(); this._lastRail = ""; this._full(); }
  _full() {
   if (!this._ok()) return;
   const k = this._k;
@@ -1460,9 +1560,8 @@ class BifrostFloorCard extends HTMLElement {
    const c = k.C = tok(k.style, this._mode()), card = this.$("#card");
    for (const n of ["card", "text", "sec", "chip", "line", "glass", "glassline", "pop", "teal", "orange", "cyan", "mag", "red", "blue", "yellow", "lime", "violet", "ground"]) card.style.setProperty("--c-" + n, c[n]);
    const pr = proj(k.style, k.layers), svg = this.$("#map"), vb = pr.vb;
-   svg.setAttribute("viewBox", vb.join(" ")); svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+   svg.setAttribute("preserveAspectRatio", "xMidYMid meet"); void vb;
    svg.setAttribute("aria-label", tx("mapLabel", { f: k.F.name }));
-   this.$("#mapbox").style.aspectRatio = String(clamp(vb[2] / vb[3], 0.75, 2.4));
    this.$("#gS").innerHTML = renderStatic(k.style, c, k.layers, "m");
    this.$("#ftitle").textContent = this._yaml.title || k.F.name;
    const railOn = k.layers.floors && k.floors.length > 1, ft = this.$("#ftabs");
@@ -1479,18 +1578,27 @@ class BifrostFloorCard extends HTMLElement {
   if (!this._ok()) return;
   const k = this._k;
   this._with(() => {
-   const L = k.layers, V = this._view(), pr = proj(k.style, L), mb = this.$("#mapbox"), w = Math.max(200, mb.clientWidth || 600);
-   ICS = clamp(pr.vb[2] / w * 0.75, 1, 2.6); k.hits = [];
-   try { this.$("#gD").innerHTML = renderDyn(k.style, k.C, L, "m", V); } finally { ICS = 1; }
-   const now = performance.now();
-   if (force || now - this._lastChip > 500) {
+   const L = k.layers, V = this._view(), pr = proj(k.style, L), mb = this.$("#mapbox");
+   const now = performance.now(), due = force || now - this._lastChip > 500;
+   if (due) this._renderRail();
+   const vw = this._layout(pr);
+   if (due) {
     this._lastChip = now;
-    this._renderRail();
-    const rail = this.$("#rail"); let rb = null;
-    if (!rail.hidden) { const r = rail.getBoundingClientRect(), m = mb.getBoundingClientRect(); rb = [r.left - m.left, r.top - m.top, r.width, r.height]; }
+    /* rail, zoom buttons and the replay pill stay free of chips and labels */
+    const m = mb.getBoundingClientRect(), keep = [];
+    ["#rail", "#zbar"].forEach(sel => { const el = this.$(sel); if (el.hidden) return; const r = el.getBoundingClientRect(); keep.push([r.left - m.left, r.top - m.top, r.width, r.height]); });
     let pill = "";
-    if (k.style === "replay" && k.scrub < 1000) pill = `<div class="rpill">${esc(tx("replay"))} · ${esc(V.noRec ? tx("noRec") : this._scrubText())}</div>`;
-    this.$("#over").innerHTML = chipsHTML(k.style, k.C, L, mb.clientWidth, mb.clientHeight, V, rb) + pill;
+    if (k.style === "replay" && k.scrub < 1000) { pill = `<div class="rpill">${esc(tx("replay"))} · ${esc(V.noRec ? tx("noRec") : this._scrubText())}</div>`; keep.push([vw.cw / 2 - 110, 4, 220, 36]); }
+    const res = chipsHTML(k.style, k.C, L, vw.cw, vw.ch, V, keep, vw);
+    this.$("#over").innerHTML = res.html + pill;
+    /* the real chip boxes (fonts differ a little from the estimate) */
+    this._keepPx = keep.concat([...this.$("#over").querySelectorAll(".rchip")].map(el => { const r = el.getBoundingClientRect(); return [r.left - m.left - 2, r.top - m.top - 2, r.width + 4, r.height + 4]; }));
+   }
+   ICS = clamp(0.75 / vw.k0, 1, 2.6) / Math.sqrt(vw.z); k.hits = [];
+   X.seed = (this._keepPx || []).map(b => [vw.vx + b[0] / vw.k, vw.vy + b[1] / vw.k, b[2] / vw.k, b[3] / vw.k]);
+   X.vis = [vw.vx, vw.vy, vw.cw / vw.k, vw.ch / vw.k]; X.small = vw.cw < 560;
+   try { this.$("#gD").innerHTML = renderDyn(k.style, k.C, L, "m", V); } finally { ICS = 1; X.seed = null; X.vis = null; X.small = true; X.occ = null; X.labs = null; }
+   if (due) {
     this._headChips(V);
     if (k.style === "replay" && (force || now - this._lastTicks > 1000)) { this._lastTicks = now; this._ticks(); }
     if (!this.$("#sheet").hidden && this._sheetTab === "look" && now - this._lastPrev > 1000) { this._lastPrev = now; this._renderPreviews(); }
@@ -1553,9 +1661,114 @@ class BifrostFloorCard extends HTMLElement {
   if (!this._k.playing) this._syncScrub();
  }
 
+ /* ---------- zoom and pan ---------- */
+ /* index of this card among the Bifrost cards in the same dashboard part (best effort) */
+ _cardIndex() { try { const root = this.getRootNode(); if (!root || typeof root.querySelectorAll !== "function") return null; const all = [...root.querySelectorAll(CARD_TAG)], i = all.indexOf(this); return i >= 0 ? i : null; } catch (e) { return null; } }
+ _zkey() {
+  const k = this._k, f = (k.F && k.F.name) || this._yaml.floor || ""; if (!f) return null;
+  return "bifrost.zoom." + f + (this._yaml.id ? "|id:" + this._yaml.id : this._idx != null ? "|" + k.style + "|" + this._idx : "");
+ }
+ /* zoom state of the current floor and style: z (1–6) and the map point in the middle of the view */
+ _zoom(pr) {
+  const key = this._zkey(), cb = pr.cb, mid = [cb[0] + cb[2] / 2, cb[1] + cb[3] / 2];
+  if (!this._zs || this._zs.key !== key) {
+   this._flushZoom();
+   let o = null;
+   try { o = key ? JSON.parse(localStorage.getItem(key) || "null") : null; } catch (e) { o = null; }
+   const z = o && typeof o === "object" ? num(o.z, 1, 6, NaN) : NaN;
+   if (Number.isFinite(z)) this._zs = { key, z, cx: num(o.cx, -1e6, 1e6, mid[0]), cy: num(o.cy, -1e6, 1e6, mid[1]) };
+   else this._zs = { key, z: this._yaml.zoom || 1, cx: mid[0], cy: mid[1] };
+  }
+  const Z = this._zs;
+  if (Z.z <= 1.001) { Z.z = 1; Z.cx = mid[0]; Z.cy = mid[1]; }
+  else { Z.cx = clamp(Z.cx, cb[0], cb[0] + cb[2]); Z.cy = clamp(Z.cy, cb[1], cb[1] + cb[3]); }
+  return Z;
+ }
+ _saveZoom() { if (this._zsT) clearTimeout(this._zsT); this._zsT = setTimeout(() => this._flushZoom(), 400); }
+ _flushZoom() {
+  if (!this._zsT) return; clearTimeout(this._zsT); this._zsT = null;
+  const Z = this._zs; if (!Z || !Z.key) return;
+  try { if (Z.z > 1.001) localStorage.setItem(Z.key, JSON.stringify({ z: Math.round(Z.z * 100) / 100, cx: Math.round(Z.cx * 10) / 10, cy: Math.round(Z.cy * 10) / 10 })); else localStorage.removeItem(Z.key); } catch (e) { /* storage blocked */ }
+ }
+ /* fit: the whole drawing into the map box, minus the floor rail and the zoom buttons; sets the SVG viewBox */
+ _layout(pr) {
+  const mb = this.$("#mapbox"), svg = this.$("#map"), card = this.$("#card"), cw = Math.max(200, mb.clientWidth || 600);
+  const railOn = !this.$("#rail").hidden, rr = railOn ? (card.dataset.size === "xs" ? 58 : 92) + 16 : 0, bb = 56, pad = 10;
+  const cb = pr.cb, cbw = Math.max(1, cb[2]), cbh = Math.max(1, cb[3]);
+  if (document.fullscreenElement !== this) {
+   const want = (cw - rr - 2 * pad) * cbh / cbw + bb + 2 * pad, maxH = Math.min(cw / 0.75, Math.max(320, (window.innerHeight || 800) * 0.85));
+   const hh = Math.round(clamp(want, Math.min(maxH, Math.max(220, cw / 2.6)), maxH));
+   if (Math.abs(mb.offsetHeight - hh) > 1) mb.style.height = hh + "px";
+  }
+  const ch = Math.max(160, mb.clientHeight || 320), aw = cw - rr, ah = ch - bb;
+  const k0 = Math.max(1e-4, Math.min(Math.max(20, aw - 2 * pad) / cbw, Math.max(20, ah - 2 * pad) / cbh));
+  const Z = this._zoom(pr), kk = k0 * Z.z, A = [aw / 2, ah / 2];
+  const vx = Z.cx - A[0] / kk, vy = Z.cy - A[1] / kk, vbs = [vx, vy, cw / kk, ch / kk].map(v => v.toFixed(2)).join(" ");
+  if (svg.getAttribute("viewBox") !== vbs) svg.setAttribute("viewBox", vbs);
+  svg.classList.toggle("zoomed", Z.z > 1.001);
+  const pc = Math.round(Z.z * 100), fit = this.$("#zfit");
+  if (fit.dataset.pc !== String(pc)) {
+   fit.dataset.pc = String(pc); fit.textContent = pc + " %";
+   const lb = tx("zoomFit", { v: pc }); fit.setAttribute("aria-label", lb); fit.title = lb;
+   this.$("#zout").disabled = Z.z <= 1.001; this.$("#zin").disabled = Z.z >= 5.999;
+  }
+  return this._vw = { vx, vy, k: kk, k0, z: Z.z, cw, ch, A };
+ }
+ /* zoom by factor f around the pixel point (sx, sy) of the map box */
+ _zoomAt(f, sx, sy) {
+  const vw = this._vw, Z = this._zs; if (!vw || !Z || !Number.isFinite(f)) return;
+  const z2 = clamp(Z.z * f, 1, 6); if (Math.abs(z2 - Z.z) < 1e-4) return;
+  const q = [vw.vx + sx / vw.k, vw.vy + sy / vw.k], k2 = vw.k0 * z2;
+  Z.z = z2; Z.cx = q[0] - (sx - vw.A[0]) / k2; Z.cy = q[1] - (sy - vw.A[1]) / k2;
+  this._zoomChanged();
+ }
+ _panBy(dx, dy) { const vw = this._vw, Z = this._zs; if (!vw || !Z || Z.z <= 1.001) return; Z.cx -= dx / vw.k; Z.cy -= dy / vw.k; this._zoomChanged(); }
+ _zoomChanged() {
+  /* keep the view in step at once, so quick inputs before the next frame build on each other */
+  const vw = this._vw, Z = this._zs;
+  if (vw && Z) { vw.z = Z.z; vw.k = vw.k0 * Z.z; vw.vx = Z.cx - vw.A[0] / vw.k; vw.vy = Z.cy - vw.A[1] / vw.k; }
+  this._saveZoom(); this._closePop();
+  if (!this._zraf) this._zraf = requestAnimationFrame(() => { this._zraf = 0; this._frame(true); if (!this.$("#sheet").hidden) { const y = this._yamlText(); this.shadowRoot.querySelectorAll("pre.yaml").forEach(p => { p.textContent = y; }); } });
+ }
+ _zoomFit() {
+  const Z = this._zs; if (Z) { Z.z = 1; }
+  if (this._zsT) { clearTimeout(this._zsT); this._zsT = null; }
+  try { const key = this._zkey(); if (key) localStorage.removeItem(key); } catch (e) { /* storage blocked */ }
+  this._zoomChanged(); if (this._zsT) { clearTimeout(this._zsT); this._zsT = null; }
+ }
+ _zoomEvents() {
+  const svg = this.$("#map"), mb = this.$("#mapbox"), ptr = new Map();
+  const rel = e => { const r = mb.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const mid = () => { const a = [...ptr.values()]; return [(a[0][0] + a[1][0]) / 2, (a[0][1] + a[1][1]) / 2, Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1])]; };
+  const centre = () => this._vw ? this._vw.A : [mb.clientWidth / 2, mb.clientHeight / 2];
+  this.$("#zin").onclick = () => { const c = centre(); this._zoomAt(1.5, c[0], c[1]); };
+  this.$("#zout").onclick = () => { const c = centre(); this._zoomAt(1 / 1.5, c[0], c[1]); };
+  this.$("#zfit").onclick = () => this._zoomFit();
+  svg.addEventListener("wheel", e => { if (!e.ctrlKey || !this._ok()) return; e.preventDefault(); const p = rel(e); this._zoomAt(Math.exp(-clamp(e.deltaY, -120, 120) * 0.004), p[0], p[1]); }, { passive: false });
+  svg.addEventListener("pointerdown", e => {
+   if (e.pointerType === "mouse" && e.button !== 0) return;
+   ptr.set(e.pointerId, rel(e)); if (ptr.size === 1) this._moved = 0;
+   if (ptr.size >= 2 || (this._zs && this._zs.z > 1.001)) { try { svg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } svg.classList.add("drag"); }
+  });
+  svg.addEventListener("pointermove", e => {
+   if (!ptr.has(e.pointerId)) return;
+   const p = rel(e), old = ptr.get(e.pointerId);
+   if (ptr.size >= 2) {
+    const a = mid(); ptr.set(e.pointerId, p); const b = mid();
+    if (a[2] > 10 && b[2] > 10) { this._zoomAt(b[2] / a[2], b[0], b[1]); this._panBy(b[0] - a[0], b[1] - a[1]); this._moved += 10; }
+    e.preventDefault(); return;
+   }
+   ptr.set(e.pointerId, p);
+   if (this._zs && this._zs.z > 1.001) { const dx = p[0] - old[0], dy = p[1] - old[1]; this._moved += Math.abs(dx) + Math.abs(dy); this._panBy(dx, dy); e.preventDefault(); }
+  });
+  const up = e => { ptr.delete(e.pointerId); if (!ptr.size) svg.classList.remove("drag"); };
+  svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up); svg.addEventListener("lostpointercapture", up);
+ }
+
  /* ---------- tap: small detail popup ---------- */
  _tap(e) {
   if (!this._ok()) return;
+  if (this._moved > 6) { this._moved = 0; return; }
   const svg = this.$("#map"), k = this._k; let p;
   try { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; p = pt.matrixTransform(svg.getScreenCTM().inverse()); } catch (err) { return; }
   let best = null, bd = 1e9;

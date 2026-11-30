@@ -2,6 +2,24 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.27.2] – 2026-11-30
+
+### Added
+- **Width per door and window**: select a single door, window, garage door, sliding door or gate in the plan editor. Enter its width in cm (40–600 cm) or drag the handles at both ends; the width snaps to the editor grid. A new item starts with door 90 cm, window 120 cm, double door 160 cm, garage door or gate 250 cm.
+- The live map, the plan editor and the dashboard card (all five styles) draw every door and window at its own width. The app sends the width to the card through the Bifrost Bridge.
+- **Blinds belong to their window**: pick the blind (cover) in the window's settings. A blind with the same name as the window contact in the same area is linked by itself. The blind shows on its window in every map.
+- **Dashboard card zoom**: buttons + and −, pinch, Ctrl + wheel and a fit button; drag to move when zoomed in. Each card remembers its zoom in this browser. Option `zoom:` sets the start value.
+
+### Changed
+- Blinds that were placed as own devices move onto the nearest window in the same room (within 1 m). The others stay and can be linked in the window's settings.
+- Sensors, lights, media and climate devices with an HA area appear in their room by themselves. Drag a device to the exact place and save. The place buttons are only left for gateways, doors and windows, and blinds.
+- The device list in the plan editor shows only the devices of the floor you edit. "Show all" shows the others.
+
+### Fixed
+- Dashboard card: the "Content" tab of the settings showed rows cut off; the whole sheet scrolls now.
+- Dashboard card: outdoor areas and their names were cut off at the right edge; the whole drawing fits into the card.
+- Dashboard card: Bluetooth bubbles and blind labels no longer overlap each other or room names.
+
 ## [0.27.1] – 2026-11-30
 
 ### Changed

@@ -146,7 +146,11 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
                     raise ValueError(f"{key}: {', '.join(allowed)}")
                 item[key] = m[key]
         if m.get("len") is not None:
-            item["len"] = _num(m.get("len"), 0.4, 6, "length")
+            item["len"] = _num(m.get("len"), *MARK_LEN, "width")
+        if m.get("cover") is not None:  # 0.27.2: the blind/cover that belongs to this window or door
+            if not isinstance(m["cover"], str) or not _COVER.match(m["cover"]):
+                raise ValueError("cover: a cover entity id")
+            item["cover"] = m["cover"]
         eid = m.get("entity_id")
         if eid is not None:
             if not isinstance(eid, str) or len(eid) > 120 or not _ID.match(eid):
@@ -168,6 +172,30 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
     out["align"] = validate_align(body.get("align"))
     out["open"] = clean_open(out, validate_open(body.get("open"), w, h))
     return floor, out
+
+
+_COVER = re.compile(r"^cover\.[a-z0-9_]{1,120}$")
+# kind words are cut out anywhere (German compounds: "Fensterkontakt", "Rollladenaktor")
+_KIND_WORDS = re.compile(
+    r"fensterkontakt|kontakt|contact|fenster|window|rollladen|rolladen|rollo|storen|jalousien|jalousie|raffstore|lamellen|"
+    r"blinds|blind|shutter|cover|sensor|öffnung|opening|tür|tuer|door"
+)
+MARK_LEN = (0.4, 6.0)  # width of a door or window in metres
+
+
+def default_len(m: dict) -> float:
+    """Width of a door or window when the owner set none: door 0.9 m, window 1.2 m, double door 1.6 m, garage door or gate 2.5 m."""
+    if m.get("kind") == "window":
+        return 1.2
+    if m.get("contact") == "garage_door" or m.get("opening") == "gate":
+        return 2.5
+    return 1.6 if m.get("opening") == "double" else 0.9
+
+
+def mark_len(m: dict) -> float:
+    """The width a renderer uses: the stored width, else the default."""
+    v = m.get("len")
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and MARK_LEN[0] <= v <= MARK_LEN[1] else default_len(m)
 
 
 def validate_align(a: object) -> dict:
@@ -337,3 +365,64 @@ def clean(m: dict, areas: list[str]) -> dict:
 def layer_key(floor_key: str, n: int) -> str:
     """Store key of a floor plan picture: layer 0 keeps the 0.9 key, more layers get a suffix."""
     return floor_key if n == 0 else f"{floor_key[:37]}_l{n}"
+
+
+# --- 0.27.2: a blind/cover belongs to its window --------------------------------------------------
+def norm_name(name: object) -> str:
+    """Name for comparing a window (or its contact) with a cover: lower case, without kind words and punctuation."""
+    s = _KIND_WORDS.sub(" ", str(name or "").lower())
+    s = s.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+    return re.sub(r"[^a-z0-9]+", "", s)
+
+
+def mark_rooms(m: dict, mk: dict, d: float = 0.3) -> set[str]:
+    """The inside rooms on both sides of a door or window."""
+    out = set()
+    for dx, dy in ((d, 0), (-d, 0), (0, d), (0, -d)):
+        a = room_at(m, mk["x"] + dx, mk["y"] + dy)
+        if a:
+            out.add(a)
+    return out
+
+
+def link_covers(m: dict, covers: list[dict], names: dict[str, str], area_of: dict[str, str]) -> list[dict]:
+    """Link covers to windows/doors by the same name (normalised) in the same HA area. Changes m; returns the links.
+
+    covers: [{id, name, area}]; names: entity id → name of the window contact; area_of: entity id → HA area."""
+    taken = {mk.get("cover") for mk in m.get("marks", []) if mk.get("cover")}
+    links = []
+    for mk in m.get("marks", []):
+        if mk.get("cover") or not mk.get("entity_id"):
+            continue
+        key = norm_name(names.get(mk["entity_id"]))
+        if not key:
+            continue
+        areas = mark_rooms(m, mk) | ({area_of[mk["entity_id"]]} if area_of.get(mk["entity_id"]) else set())
+        hit = [c for c in covers if c["id"] not in taken and norm_name(c.get("name")) == key and c.get("area") in areas]
+        if len(hit) == 1:
+            mk["cover"] = hit[0]["id"]
+            taken.add(hit[0]["id"])
+            links.append({"cover": hit[0]["id"], "mark": mk.get("entity_id")})
+    return links
+
+
+def attach_cover_devices(m: dict, cover_ids: set[str], max_dist: float = 1.0) -> tuple[list[str], list[str]]:
+    """Before 0.27.2 a blind was a device placed on top of its window. Attach each to the nearest window in the same
+    room (within max_dist); the rest stays a device. Changes m; returns (attached ids, kept ids)."""
+    attached, kept = [], []
+    for d in [d for d in m.get("devices", []) if d.get("id") in cover_ids]:
+        room = room_at(m, d["x"], d["y"])
+        best, bd = None, max_dist + 1e-9
+        for mk in m.get("marks", []):
+            if mk.get("kind") != "window" or mk.get("cover"):
+                continue
+            dist = ((mk["x"] - d["x"]) ** 2 + (mk["y"] - d["y"]) ** 2) ** 0.5
+            if dist <= bd and (room is None or room in mark_rooms(m, mk)):
+                best, bd = mk, dist
+        if best is None:
+            kept.append(d["id"])
+            continue
+        best["cover"] = d["id"]
+        attached.append(d["id"])
+    m["devices"] = [d for d in m.get("devices", []) if d.get("id") not in set(attached)]
+    return attached, kept

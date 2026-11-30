@@ -94,6 +94,7 @@ class HouseMixin:
         gaps += [{"kind": "signal_without_area", "entity_id": x["entity_id"]} for x in areas.get(None, [])]
         led = (self.extra or {}).get("ledger") or {}
         layouts = {}
+        auto_skip = {d["id"] for m0 in self._maps().values() for d in m0.get("devices", [])}  # placed on some floor
         for f in floor_list:
             key = house_mod.floor_key(f["name"])
             names_f = [a["name"] for a in f["areas"]]
@@ -101,8 +102,11 @@ class HouseMixin:
             cells = {k: v for k, v in (saved or {}).items() if v in names_f} if saved else house_mod.auto_layout(names_f, self.brain.paths)
             if self.migrate_contacts(f["name"] or ""):
                 LOG.info("Door/window contacts of %s are now contacts on walls", f["name"])
+            if self.migrate_covers(f["name"] or ""):
+                LOG.info("Blinds of %s now belong to their windows", f["name"])
             stored = self.store.get_obj("map", key)
             hmap = _clean_map(stored, names_f) if stored else _housemap.from_cells(cells)
+            hmap = self._auto_devices(f["name"] or "", hmap, auto_skip)
             layouts[f["name"] or ""] = {
                 "key": key,
                 "cells": cells,
@@ -143,6 +147,7 @@ class HouseMixin:
             "names": names,
             "people_inside_min": (self.extra or {}).get("people_inside_min", 0),
             "placeable": self._placeable(ents),
+            "covers": self._covers(),  # 0.27.2: blinds to link to a window
             "ble": [r for r in self._ble_rows if r["pos"] and not r["hidden"]],
             "ble_check": self.ble.check([r for r in self._ble_rows if not r["hidden"]]),  # 0.25.4
             "ble_moves": self.ble.moves,
@@ -423,6 +428,54 @@ class HouseMixin:
         self._save_map(floor, new, "migrate")
         return True
 
+    # --- 0.27.2: blinds belong to their windows; devices with an HA area appear in their room ------------
+    AUTO_KINDS = ("motion", "presence", "buttons", "lights", "access", "media", "climate")
+
+    def _covers(self) -> list[dict]:
+        """Blinds/covers in use (not garage doors or gates – those are doors on the map): id, name, area."""
+        with self._lock:
+            ents = [(eid, e) for eid, e in self.snap.entities.items() if e.info.domain == "cover"]
+        return [{"id": eid, "name": e.info.name or eid, "area": e.info.area} for eid, e in ents if (e.info.device_class or "") not in ("garage", "gate")]
+
+    def _link_covers(self, m: dict) -> list[dict]:
+        names = {c["id"]: c["name"] for c in self._contacts()}
+        with self._lock:
+            area_of = {eid: e.info.area for eid, e in self.snap.entities.items() if e.info.area}
+        return _housemap.link_covers(m, self._covers(), names, area_of)
+
+    def migrate_covers(self, floor: str) -> bool:
+        """Blinds placed as own devices (before 0.27.2) are attached to the nearest window; covers with the same
+        name as a window contact are linked to it. Saves a new version only when something changed."""
+        key = _house.floor_key(floor)
+        stored = self.store.get_obj("map", key)
+        if not stored:
+            return False
+        cur = _clean_map(stored, self._floor_areas().get(floor, []))
+        attached, _kept = _housemap.attach_cover_devices(cur, {c["id"] for c in self._covers()})
+        links = self._link_covers(cur)
+        if not attached and not links:
+            return False
+        try:
+            _, new = _housemap.validate_map({"floor": floor, **cur}, self._floor_areas())
+        except ValueError:
+            LOG.warning("Could not attach the blinds of %s to their windows", floor)
+            return False
+        self._save_map(floor, new, "migrate")
+        return True
+
+    def _auto_devices(self, floor: str, m: dict, skip: set[str]) -> dict:
+        """Devices with an HA area on this floor that are not on any map yet: shown in their room (not saved until
+        the owner saves the plan). They carry "auto": true."""
+        if not floor or not m.get("rooms"):
+            return m
+        here = set(self._floor_areas().get(floor, []))
+        items = [i for k in self.AUTO_KINDS for i in self._place_items(k)[0] if i.get("area") in here and i["id"] not in skip]
+        if not items:
+            return m
+        res = _mv.place(m, items)
+        new = {d["id"] for d in res["devices"]} - {d["id"] for d in m.get("devices", [])}
+        return {**m, "devices": m.get("devices", []) + [{**d, "auto": True} for d in res["devices"] if d["id"] in new]}
+
     def device_info(self) -> dict:
         """Name, entity, HA area, kind and state of everything placed on a map – for the info strip and the list."""
         names = self._names()
@@ -433,7 +486,8 @@ class HouseMixin:
         gw_lbl = self.ble.labels(list(scanners.values()))
         out = {}
         placeable = [eid for eid, e in ents.items() if e.status == STATUS_INCLUDED and (e.category in ("motion", "openings", "manual", "access", "media", "climate") or e.info.domain == "cover")]
-        on_maps = [i for m in self._maps().values() for i in [d["id"] for d in m.get("devices", [])] + [k["entity_id"] for k in m.get("marks", []) if k.get("entity_id")]]
+        on_maps = [i for m in self._maps().values() for i in [d["id"] for d in m.get("devices", [])] + [k[f] for k in m.get("marks", []) for f in ("entity_id", "cover") if k.get(f)]]
+        placeable += [c["id"] for c in self._covers()]  # 0.27.2: every blind can belong to a window
         for eid in on_maps + list(scanners) + placeable:  # also what is not placed yet – the editor names it right away
             if eid in out:
                 continue
@@ -455,6 +509,9 @@ class HouseMixin:
                 "state": st.get("state"),
                 "since": st.get("last_changed"),
             }
+            if eid.startswith("cover."):  # 0.27.2: blind position (100 = open) for the window on the map
+                pos = (st.get("attributes") or {}).get("current_position")
+                out[eid]["pos"] = pos if isinstance(pos, (int, float)) and not isinstance(pos, bool) else (0 if st.get("state") == "closed" else 100 if st.get("state") == "open" else None)
         return out
 
     def place_devices(self, body: object) -> dict:
@@ -481,6 +538,19 @@ class HouseMixin:
         only = body.get("ids")
         if only is not None and (not isinstance(only, list) or len(only) > 200 or not all(isinstance(x, str) for x in only)):
             raise ValueError("ids: list of entity ids")
+        if kind == "covers":
+            links = self._link_covers(cur)
+            linked = {mk.get("cover") for mk in cur.get("marks", []) if mk.get("cover")}
+            res = {
+                "devices": cur.get("devices", []),
+                "marks": cur.get("marks", []),
+                "placed": [{"id": x["cover"], "name": x["cover"]} for x in links],
+                "cannot": [{"id": c["id"], "name": c["name"], "reason": "no_window"} for c in self._covers() if c["id"] not in linked and c.get("area") in set(self._floor_areas().get(floor, []))],
+            }
+            if body.get("preview", True) is not False or not links:
+                return {"floor": floor, "kind": kind, **res, "preview": True}
+            _, new = _housemap.validate_map({"floor": floor, **cur}, self._floor_areas())
+            return {"floor": floor, "kind": kind, **res, "version": self._save_map(floor, new, "auto_place")}
         if kind == "openings":
             res = self._place_contacts(cur, floor, replace_placed, set(only) if only else None)
             if body.get("preview", True) is not False:

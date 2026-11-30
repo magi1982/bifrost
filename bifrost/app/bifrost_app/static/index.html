@@ -452,6 +452,10 @@ body.hmfs-on{overflow:hidden}
 .hmopts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 2px}
 .hmgrid.live line{stroke:var(--n-blue);opacity:.22}.hmgrid.live line.mn{opacity:.1}
 .hmgrid line.fn{opacity:.12}
+.hmmark .sh line,.hmmark .sh path,.hmmark .sh rect{vector-effect:non-scaling-stroke}
+.hmmark .mcov{fill:var(--n-violet);opacity:.85}
+.hmmark .mcovt{font-size:9px;font-weight:700;fill:var(--n-violet);paint-order:stroke;stroke:var(--card);stroke-width:3px}
+.hmmh{fill:var(--card);stroke:var(--n-cyan);stroke-width:2.5;cursor:ew-resize}
 .hmopenw line{stroke:var(--n-cyan);stroke-width:calc(2 * var(--u));stroke-dasharray:calc(2 * var(--u)) calc(5 * var(--u));stroke-linecap:round;opacity:.85}
 .hmwp line.hit{stroke:transparent;stroke-width:calc(18 * var(--u));cursor:pointer}
 .hmwp line.vis{stroke:var(--n-orange);stroke-width:calc(5 * var(--u));pointer-events:none}
@@ -933,8 +937,9 @@ function hmMark(d,p,pi,E,k,live,m){var rot=hmMarkRot(m,p);var c=p.contact||(p.ki
   else if(c==="window")shape=open?'<line class="pane" x1="-13" y1="-2.5" x2="13" y2="-2.5"/><line class="pane" x1="-13" y1="2.5" x2="0" y2="2.5"/><line class="pane" x1="0" y1="2.5" x2="9" y2="10"/>':'<line class="pane" x1="-13" y1="-2.5" x2="13" y2="-2.5"/><line class="pane" x1="-13" y1="2.5" x2="13" y2="2.5"/><line class="cap" x1="-13" y1="-3.5" x2="-13" y2="3.5"/><line class="cap" x1="13" y1="-3.5" x2="13" y2="3.5"/>';
   else shape='<rect class="bar" x="-12" y="-3" width="24" height="6" rx="3"/>';
   if(c==="door")shape='<g transform="'+hmDoorFlip(p)+'">'+shape+'</g>';
+  var L=hmMarkLen(p),sc=L*k/hmMarkBase(c,p);shape='<g class="sh" transform="scale('+sc.toFixed(3)+')">'+shape+'</g>'+hmCoverSvg(d,p,L*k)+(sel&&E?hmWidthHandles(L*k):"");
   var label=(E&&E.names||live&&open)&&p.entity_id?'<g style="transform:rotate('+(-rot)+'deg)">'+(E&&E.names?'<text class="mkname" y="22" text-anchor="middle">'+esc(shortName(devName(d,p.entity_id)))+'</text>':"")+(live&&open?'<text class="mkopen" y="-14" text-anchor="middle">'+esc(t("mk_open"))+'</text>':"")+'</g>':"";
-  return '<g class="hmmark c-'+c+(open?" open":"")+(na&&p.entity_id?" na":"")+(sel?" sel":"")+'" data-mk="'+pi+'" style="--mc:'+MK_COL[c]+';transform:translate('+p.x*k+'px,'+p.y*k+'px) rotate('+rot+'deg) scale(var(--u))"><title>'+esc(p.entity_id?devName(d,p.entity_id)+" · "+p.entity_id:t("mk_"+c))+'</title><rect class="mkhit" x="-20" y="-14" width="40" height="28" rx="8"/>'+shape+label+'</g>';}
+  return '<g class="hmmark c-'+c+(open?" open":"")+(na&&p.entity_id?" na":"")+(sel?" sel":"")+'" data-mk="'+pi+'" style="--mc:'+MK_COL[c]+';transform:translate('+p.x*k+'px,'+p.y*k+'px) rotate('+rot+'deg)"><title>'+esc(p.entity_id?devName(d,p.entity_id)+" · "+p.entity_id:t("mk_"+c)+" · "+Math.round(L*100)+" cm")+'</title><rect class="mkhit" x="'+(-L*k/2-4)+'" y="-8" width="'+(L*k+8)+'" height="16" rx="6"/><g style="transform:scale(var(--u))"><rect class="mkhit" x="-20" y="-14" width="40" height="28" rx="8"/>'+label+'</g>'+shape+'</g>';}
 function hmDevIcon(d,v,sel,m){var nm0=HM_SHOWNAMES?shortName(devName(d,v.id)):"";var kind=v.kind==="scanner"?"gw":v.kind==="ble"?"ble":({openings:"door",access:"key"}[hmCat(d,v.id)]||"motion");
   /* 0.25.3: gateways at most 0.5 m apart count as one place – the map shows how many share it */
   var near=kind==="gw"&&m?m.devices.filter(function(o){return o.kind==="scanner"&&Math.hypot(o.x-v.x,o.y-v.y)<=0.5;}):[v],n=near[0]===v?near.length:1;  /* the badge only once per place */
@@ -1018,7 +1023,8 @@ function hmSvg(d,F,fl,m,mode,E,px){HM_SHOWNAMES=!!(E&&E.names);var k=HM_PX,W=m.w
   var heat=grey?hmHeat(m,k):"";
   return '<svg class="hmsvg'+(E?" edit tool-"+E.tool:"")+((lay.plans||[]).length?" hasplan":"")+'" id="'+(E?"hmSvg":"hmv_"+hmFid(fl))+'" style="--u:'+u+'" viewBox="-8 -8 '+(W+16)+' '+(H+16)+'" role="img" aria-label="'+esc(t("hg_title")+" "+(fl.name||""))+'">'+defs+'</defs>'+
    '<rect class="hmground'+(grey?" grey":"")+'" x="-8" y="-8" width="'+(W+16)+'" height="'+(H+16)+'" rx="14"/>'+plans+hullSvg+rooms+stairs+heat+grid+hmOpenSvg(m,k,E)+zones+hullHit+marks+labels+devs+bles+people+(mode==="signal"&&!E?hmCalSvg(d,fl,k):"")+(E&&E.measure&&E.measure.line?(function(){var L0=E.measure.line,len=Math.hypot(L0[2]-L0[0],L0[3]-L0[1]);return '<g class="pe-mline"><line x1="'+L0[0]*k+'" y1="'+L0[1]*k+'" x2="'+L0[2]*k+'" y2="'+L0[3]*k+'"/><circle cx="'+L0[0]*k+'" cy="'+L0[1]*k+'" r="5"/><circle cx="'+L0[2]*k+'" cy="'+L0[3]*k+'" r="5"/><text x="'+((L0[0]+L0[2])/2*k)+'" y="'+((L0[1]+L0[3])/2*k-8)+'" text-anchor="middle">'+len.toFixed(2)+' m</text></g>';})():"")+'<rect id="hmPrev" class="hmprev" x="0" y="0" width="0" height="0"/></svg>';}
-function hmPanel(d,F,E){var P=d.placeable||{},tab=E.tab||"scanners",list=P[tab]||[],here={},other={};
+function hmPanel(d,F,E){var P=d.placeable||{},tab=E.tab||"scanners",here={},other={},flo=hmFloorAreas(d,F,E),all0=P[tab]||[],
+    list=all0.filter(function(x){return E.devAll||!x.area||flo.indexOf(x.area)>=0||(x.alias||[]).concat([x.id]).some(function(i){return E.m.devices.some(function(v){return v.id===i;});});});
   Object.keys(d.layouts||{}).forEach(function(fn){((d.layouts[fn].map||{}).devices||[]).forEach(function(v){other[v.id]=fn;});});
   E.m.devices.forEach(function(v){here[v.id]=1;});
   var tabs=[["scanners",t("hm_tab_scanners")],["sensors",t("hm_tab_sensors")],["ble",t("hm_tab_ble")]].map(function(x){return '<button type="button" class="ch'+(tab===x[0]?" on":"")+'" data-hmtab="'+x[0]+'">'+x[1]+' '+(P[x[0]]||[]).length+'</button>';}).join("");
@@ -1028,9 +1034,11 @@ function hmPanel(d,F,E){var P=d.placeable||{},tab=E.tab||"scanners",list=P[tab]|
   var unplaced=(P.scanners||[]).filter(function(x){return !onHere(x)&&!onOther(x);}).length;
   var rows=list.length?list.map(function(x){var oth=onOther(x),stt=onHere(x)?'<span class="pill" style="--c:var(--n-lime)">'+t("hm_placed")+'</span>':oth&&oth!==(E.floor||"")?'<span class="pill" style="--c:var(--sec)">'+esc(oth)+'</span>':"";
     return '<button type="button" class="hmitem'+(E.dev===x.id?" on":"")+'" data-hmdev="'+esc(x.id)+'"><span class="grow"><b>'+esc(x.name)+'</b><span class="meta">'+esc([x.model,x.area].filter(Boolean).join(" · ")||x.id)+'</span></span>'+stt+'</button>';}).join(""):'<div class="meta">'+t(tab==="ble"?"hm_ble_soon":"hm_none_"+tab)+'</div>';
+  var more=all0.length-list.length;tabs+=(more||E.devAll)?'<button type="button" class="ch sm" data-hmdevall="1" aria-pressed="'+!!E.devAll+'">'+(E.devAll?t("pe_floor_only"):fmtK("pe_show_all",{n:more}))+'</button>':"";
   return '<div class="hmpanel"><div class="frow">'+tabs+'</div>'+(unplaced?'<div class="meta" style="color:var(--n-orange)">'+fmtK("hm_unplaced",{n:unplaced})+'</div>':"")+'<div class="hmlist">'+rows+'</div></div>';}
 /* ---------- 0.18: Bifrost's suggestion never breaks anything; one button per kind of device ---------- */
-var PL_KINDS=["gateways","motion","presence","openings","buttons","lights","covers","access","media","climate"];
+/* 0.27.2: sensors, lights and media with an HA area appear in their room by themselves – only these need a button */
+var PL_KINDS=["gateways","openings","covers"];
 function sumText(sm){var k=Object.keys(sm||{});if(!k.length)return t("sum_none");return k.map(function(x){return fmtK("sum_"+x,{n:sm[x]});}).join(" · ");}
 function hmRoomAt(m,x,y){var hit=null;(m.rooms||[]).forEach(function(r){if(!hit&&r.rects.some(function(q){return x>=q[0]-0.01&&x<=q[0]+q[2]+0.01&&y>=q[1]-0.01&&y<=q[1]+q[3]+0.01;}))hit=r.area;});return hit;}
 function kindName(k){return t("dk_"+k)===("dk_"+k)?trText(k||""):t("dk_"+k);}
@@ -1100,6 +1108,7 @@ function peSheet(d,F,fl,m,E){
       (isRoom&&!(ro&&ro.outside&&fl.areas.every(function(a){return a.name!==ro.area;}))?btn(t("pe_add_rect"),'data-peaddrect="'+esc(E.sel.a)+'"','sm','plus')+'<label class="ch hmsnap"><input type="checkbox" id="peAsOut"'+(ro&&ro.outside?" checked":"")+'> '+t("hm_as_out")+'</label>':"")+
       '<button type="button" class="ch" id="hmDel">'+ic("trash")+' '+t(isRoom?"pe_del_rect":"hm_delete")+'</button></div>'+
       (["r","m","d"].indexOf(E.sel.t)>=0?'<div class="pe-nudge" role="group" aria-label="'+esc(t("pe_nudge"))+'"><span class="meta">'+t("pe_nudge")+'</span>'+[["l","←"],["u","↑"],["d","↓"],["r","→"]].map(function(x){return '<button type="button" class="ib" data-penudge="'+x[0]+'" aria-label="'+esc(t("pe_nudge_"+x[0]))+'">'+x[1]+'</button>';}).join("")+'<span class="meta">'+t("pe_nudge_hint")+'</span></div>':"")+
+      (E.sel.t==="m"&&m.marks[E.sel.i]?hmWidthRow(m.marks[E.sel.i])+hmCoverRow(d,F,E,m.marks[E.sel.i]):"")+
       (E.sel.t==="m"&&m.marks[E.sel.i]&&m.marks[E.sel.i].kind==="door"?hmDoorPicker(m.marks[E.sel.i]):"");
     return peSheetWrap(title,body,'data-pesel=""');}
   return "";}
@@ -1362,7 +1371,7 @@ var HM_GRID=0.25;
     render();};});
   function redraw(){box.innerHTML=hmSvg(d,F,fl,m,"config",E,hmPx(1));}
   function pt(e){var svg=svgEl(),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;var c=p.matrixTransform(svg.getScreenCTM().inverse());return [clamp(c.x/HM_PX,0,m.w),clamp(c.y/HM_PX,0,m.h)];}
-  function hitOf(e){var el=e.target;if(!el||!el.closest)return null;
+  function hitOf(e){var el=e.target;if(!el||!el.closest)return null;var mh=el.closest("[data-mh]");if(mh)return {t:"mh",end:mh.getAttribute("data-mh")};
     var dv=el.closest("[data-dv]");if(dv)return {t:"d",id:dv.getAttribute("data-dv")};var mk=el.closest("[data-mk]");if(mk)return {t:"m",i:+mk.getAttribute("data-mk")};
     if(el.getAttribute("data-hd"))return {t:"hd"};var r=el.getAttribute("data-r");if(r){var p=r.split(":");return {t:"r",a:m.rooms[+p[0]].area,i:+p[1]};}
     var z1=el.getAttribute("data-z");if(z1){var zp=z1.split(":");return {t:"z",i:+zp[0],j:+zp[1]};}
@@ -1379,6 +1388,7 @@ var HM_GRID=0.25;
     if(E.tool==="device"){if(!E.dev){toast(t("hm_pick_dev"));return;}snapshot();m.devices=m.devices.filter(function(v){return v.id!==E.dev;});m.devices.push({id:E.dev,kind:hmKind(d,E.dev),x:r1(p[0]),y:r1(p[1])});E.sel={t:"d",id:E.dev};E.dev=null;E.tool="select";render();return;}
     if(E.tool==="plan"&&E.measure&&E.measure.on){E.measure.line=[p[0],p[1],p[0],p[1]];drag={mode:"measure"};try{box.setPointerCapture(e.pointerId);}catch(er){}redraw();return;}
     if(E.tool==="plan"){var l=m.layers.filter(function(x){return x.n===E.lay;})[0];if(!l)return;snapshot();drag={mode:"layer",l:l,p0:p,o:[l.x,l.y]};try{box.setPointerCapture(e.pointerId);}catch(er){}return;}
+    if(hit&&hit.t==="mh"&&E.sel&&E.sel.t==="m"){var mk0=m.marks[E.sel.i];if(mk0){snapshot();drag=hmWidthDrag(m,mk0,hit.end);try{box.setPointerCapture(e.pointerId);}catch(er){}}return;}
     if(E.tool==="select"||(E.tool==="hull"&&hit&&(hit.t==="h"||hit.t==="hd"))){
       if(hit&&hit.t==="hd"&&E.sel){var r0=rectOf(E.sel);if(r0){snapshot();drag={mode:"resize",r:r0,p0:p};}}
       else if(hit){if(hit.t==="r"){var rr0=roomOf(hit.a);if(rr0&&rr0.outside)E.oroom=hit.a;else E.room=hit.a;}E.sel=hit;snapshot();var rr=rectOf(hit),dv=hit.t==="d"?m.devices.filter(function(v){return v.id===hit.id;})[0]:hit.t==="m"?m.marks[hit.i]:null;drag={mode:"move",r:rr,dv:dv,mk:hit.t==="m",p0:p,o:rr?rr.slice():dv?[dv.x,dv.y]:null};redraw();}
@@ -1388,6 +1398,7 @@ var HM_GRID=0.25;
     if(E.tool==="room"||E.tool==="outside"||E.tool==="stairs"||E.tool==="hull"||E.tool==="zone"){if(E.tool==="outside"&&!E.oroom){toast(t("hm_out_pick"));return;}if(E.tool==="zone"&&!E.zname){toast(t("hm_zone_pick"));return;}drag={mode:"draw",p0:[q(p[0]),q(p[1])]};try{box.setPointerCapture(e.pointerId);}catch(er){}}});
   box.addEventListener("pointermove",function(e){if(!drag)return;var p=pt(e);
     if(drag.mode==="walls"){var el=document.elementFromPoint(e.clientX,e.clientY),wi=el&&el.getAttribute&&el.getAttribute("data-wp");if(wi!=null){var pc2=hmWallPieces(m)[+wi];if(pc2&&hmIsOpen(m,pc2)!==drag.paint){hmSetPiece(m,pc2,drag.paint);redraw();}}return;}
+    if(drag.mode==="mwidth"){hmWidthMove(drag,p,q);drag.moved=true;redraw();return;}
     if(drag.mode==="measure"){E.measure.line[2]=p[0];E.measure.line[3]=p[1];redraw();return;}
     if(drag.mode==="draw"){var x=Math.min(drag.p0[0],q(p[0])),y=Math.min(drag.p0[1],q(p[1])),w=Math.abs(q(p[0])-drag.p0[0]),h=Math.abs(q(p[1])-drag.p0[1]);drag.cur=[x,y,w,h];
       var pv=box.querySelector("#hmPrev");if(pv){pv.setAttribute("x",x*HM_PX);pv.setAttribute("y",y*HM_PX);pv.setAttribute("width",w*HM_PX);pv.setAttribute("height",h*HM_PX);pv.style.setProperty("--rc",E.tool==="room"?hgCol(names,E.room):E.tool==="outside"?"var(--n-teal)":"var(--sec)");}return;}
@@ -2320,9 +2331,9 @@ Object.assign(TX.de,{sug_title:"Vorschlag von Bifrost",sug_hint:"Bifrost ordnet 
   sug_done:"Vorschlag eingesetzt – mit ↶ rückgängig oder mit „Fertig“ speichern.",
   sum_none:"keine Änderung",sum_rooms_added:"{n} Raum/Räume neu",sum_rooms_removed:"{n} Raum/Räume entfernt",sum_rooms_changed:"{n} Raum/Räume geändert",sum_devices_added:"{n} Gerät(e) gesetzt",sum_devices_removed:"{n} Gerät(e) entfernt",sum_devices_moved:"{n} Gerät(e) verschoben",
   sum_zones_changed:"{n} Zone(n) geändert",sum_marks_changed:"Türen/Fenster geändert",sum_shape_changed:"Grösse, Hülle oder Treppe geändert",sum_plans_changed:"Grundriss-Bilder verschoben",
-  pl_open:"Geräte setzen",pl_title:"Geräte in ihre Bereiche setzen",pl_hint:"Ein Knopf pro Art: Bifrost setzt die Geräte nach ihrem Bereich in Home Assistant in den passenden Raum – danach nur noch etwas verschieben. Bereits gesetzte Geräte bleiben, wo sie sind. Mit „Fertig“ speichern.",
+  pl_open:"Geräte setzen",pl_title:"Geräte in ihre Bereiche setzen",pl_hint:"Geräte mit einem Bereich in Home Assistant stehen schon in ihrem Raum. Zieh sie an die genaue Stelle. Mit „Speichern“ bleiben sie dort.",
   pl_all:"Auch bereits gesetzte neu setzen",pl_gateways:"Gateways setzen ({n})",pl_motion:"Bewegungsmelder setzen ({n})",pl_presence:"Präsenzmelder setzen ({n})",pl_openings:"Türen & Fenster setzen ({n})",pl_buttons:"Taster setzen ({n})",pl_lights:"Lichter setzen ({n})",
-  pl_covers:"Storen setzen ({n})",pl_access:"Zugang setzen ({n})",pl_media:"Medien setzen ({n})",pl_climate:"Klima-Sensoren setzen ({n})",pl_done:"{n} gesetzt",pl_other:"{n} gehören auf ein anderes Stockwerk",pl_cannot:"{n} nicht platzierbar",
+  pl_covers:"Rollläden mit Fenstern verbinden ({n})",pl_why_no_window:"kein Fenster mit gleichem Namen – im Fenster auswählen",pl_access:"Zugang setzen ({n})",pl_media:"Medien setzen ({n})",pl_climate:"Klima-Sensoren setzen ({n})",pl_done:"{n} gesetzt",pl_other:"{n} gehören auf ein anderes Stockwerk",pl_cannot:"{n} nicht platzierbar",
   pl_why_no_area:"kein Bereich in Home Assistant",pl_why_area_not_drawn:"Bereich ist auf dieser Karte noch nicht gezeichnet",pl_why_room_full:"Raum ist voll – von Hand setzen",
   ver_btn:"Versionen",ver_title:"Versionen · {f}",ver_hint:"Jede Änderung ist eine Version. Die letzten {n} bleiben, angeheftete immer. Wiederherstellen legt eine neue Version an – es geht nichts verloren.",ver_none:"Noch keine Version – sie entsteht beim nächsten Speichern.",
   ver_now:"Aktuell",ver_pin:"Anheften",ver_unpin:"Angeheftet",ver_name_ph:"Name, z. B. vor dem Umbau",ver_preview:"Vorschau",ver_hide:"Vorschau zu",ver_restore:"Wiederherstellen",ver_restore_sure:"Wirklich wiederherstellen",
@@ -2337,9 +2348,9 @@ Object.assign(TX.en,{sug_title:"Bifrost's suggestion",sug_hint:"Bifrost arranges
   sug_done:"Suggestion applied – undo with ↶ or save with “Done”.",
   sum_none:"no change",sum_rooms_added:"{n} room(s) added",sum_rooms_removed:"{n} room(s) removed",sum_rooms_changed:"{n} room(s) changed",sum_devices_added:"{n} device(s) placed",sum_devices_removed:"{n} device(s) removed",sum_devices_moved:"{n} device(s) moved",
   sum_zones_changed:"{n} zone(s) changed",sum_marks_changed:"doors/windows changed",sum_shape_changed:"size, hull or stairs changed",sum_plans_changed:"floor plan pictures moved",
-  pl_open:"Place devices",pl_title:"Put devices into their areas",pl_hint:"One button per kind: Bifrost puts the devices into the room of their Home Assistant area – then just move them a little. Devices already placed stay where they are. Save with “Done”.",
+  pl_open:"Place devices",pl_title:"Put devices into their areas",pl_hint:"Devices with an area in Home Assistant already stand in their room. Drag them to the exact place. Save to keep them there.",
   pl_all:"Also re-place devices already placed",pl_gateways:"Place gateways ({n})",pl_motion:"Place motion sensors ({n})",pl_presence:"Place presence sensors ({n})",pl_openings:"Place doors & windows ({n})",pl_buttons:"Place buttons ({n})",pl_lights:"Place lights ({n})",
-  pl_covers:"Place blinds ({n})",pl_access:"Place access ({n})",pl_media:"Place media ({n})",pl_climate:"Place climate sensors ({n})",pl_done:"{n} placed",pl_other:"{n} belong to another floor",pl_cannot:"{n} cannot be placed",
+  pl_covers:"Link blinds to windows ({n})",pl_why_no_window:"no window with the same name – pick it in the window",pl_access:"Place access ({n})",pl_media:"Place media ({n})",pl_climate:"Place climate sensors ({n})",pl_done:"{n} placed",pl_other:"{n} belong to another floor",pl_cannot:"{n} cannot be placed",
   pl_why_no_area:"no area in Home Assistant",pl_why_area_not_drawn:"area not drawn on this map yet",pl_why_room_full:"room is full – place by hand",
   ver_btn:"Versions",ver_title:"Versions · {f}",ver_hint:"Every change is a version. The last {n} are kept, pinned ones always. Restoring creates a new version – nothing is lost.",ver_none:"No version yet – it is created with the next save.",
   ver_now:"Current",ver_pin:"Pin",ver_unpin:"Pinned",ver_name_ph:"Name, e.g. before the rebuild",ver_preview:"Preview",ver_hide:"Close preview",ver_restore:"Restore",ver_restore_sure:"Really restore",
@@ -2456,13 +2467,13 @@ Object.assign(TX.de,{hm_grid:"Raster",hm_side:"Stockwerke nebeneinander",hm_full
   pe_walls:"Wände bearbeiten",pe_walls_hint:"Tippe oder ziehe über eine Innenwand. Jedes Stück (0,5 m) wechselt zwischen offen und zu.",pe_walls_all:"Alle Wände zeigen",pe_walls_n:"Offene Wandstücke: {n}",
   pe_gaps:"Kleine Lücken (unter 15 cm): {n}",pe_gaps_close:"Alle schliessen",pe_gaps_done:"Geschlossene Lücken: {n}",
   pe_align:"Lage der Stockwerke",pe_align_hint:"Dreh und verschieb dieses Stockwerk, bis es über dem Stockwerk darunter liegt.",pe_align_below:"Gestrichelt: {n}",pe_align_none:"Kein Stockwerk darunter.",pe_align_turn:"90° drehen",pe_align_reset:"Zurücksetzen",pe_align_step:"Pfeile: 0,5 m. Mit Umschalt: 10 cm.",
-  pe_door:"Öffnungsart",pe_door_swing:"Drehtür",pe_door_slide:"Schiebetür",pe_door_double:"Doppeltür",pe_door_gate:"Tor",pe_hinge_left:"Angel links",pe_hinge_right:"Angel rechts",pe_swing_in:"Öffnet nach innen",pe_swing_out:"Öffnet nach aussen",pe_door_len:"Breite (m)"});
+  pe_door:"Öffnungsart",pe_door_swing:"Drehtür",pe_door_slide:"Schiebetür",pe_door_double:"Doppeltür",pe_door_gate:"Tor",pe_hinge_left:"Angel links",pe_hinge_right:"Angel rechts",pe_swing_in:"Öffnet nach innen",pe_swing_out:"Öffnet nach aussen",pe_door_len:"Breite der Tür (cm)",pe_win_len:"Breite des Fensters (cm)",pe_len_hint:"40 bis 600 cm.",pe_len_bad:"Gib eine Breite von 40 bis 600 cm ein."});
 Object.assign(TX.en,{hm_grid:"Grid",hm_side:"Floors side by side",hm_full:"Full screen",hmfs_prev:"Previous floor",hmfs_next:"Next floor",hmfs_close:"Close full screen",hmfs_now:"Now",hmfs_min:"{n} min ago",hmfs_hint:"Swipe or tap the arrows for another floor.",
   pe_grid:"Grid",pe_grid_free:"Free",pe_magnet:"Snap to walls (15 cm)",pe_nudge_hint:"Arrow keys: 1 cm. With Shift: 10 cm.",
   pe_walls:"Edit walls",pe_walls_hint:"Tap or drag over an inner wall. Each piece (0.5 m) changes between open and closed.",pe_walls_all:"Show all walls",pe_walls_n:"Open wall pieces: {n}",
   pe_gaps:"Small gaps (under 15 cm): {n}",pe_gaps_close:"Close all",pe_gaps_done:"Gaps closed: {n}",
   pe_align:"Floor position",pe_align_hint:"Turn and move this floor until it lies over the floor below.",pe_align_below:"Dashed: {n}",pe_align_none:"No floor below.",pe_align_turn:"Turn 90°",pe_align_reset:"Reset",pe_align_step:"Arrows: 0.5 m. With Shift: 10 cm.",
-  pe_door:"Opening type",pe_door_swing:"Swing door",pe_door_slide:"Sliding door",pe_door_double:"Double door",pe_door_gate:"Gate",pe_hinge_left:"Hinge left",pe_hinge_right:"Hinge right",pe_swing_in:"Opens inwards",pe_swing_out:"Opens outwards",pe_door_len:"Width (m)"});
+  pe_door:"Opening type",pe_door_swing:"Swing door",pe_door_slide:"Sliding door",pe_door_double:"Double door",pe_door_gate:"Gate",pe_hinge_left:"Hinge left",pe_hinge_right:"Hinge right",pe_swing_in:"Opens inwards",pe_swing_out:"Opens outwards",pe_door_len:"Door width (cm)",pe_win_len:"Window width (cm)",pe_len_hint:"40 to 600 cm.",pe_len_bad:"Enter a width from 40 to 600 cm."});
 var HM_MAGNET=0.15,HM_GAP=0.15;
 function hmR2(v){return Math.round(v*100)/100;}
 /* grid: live map 1 m + 0.5 m; editor 1 m + 0.5 m, plus the chosen step (10/25 cm) when zoomed in */
@@ -2510,8 +2521,11 @@ function hmDoorPicker(mk){var seg=function(key,opts,cur){return '<div class="pe-
   return '<div class="pe-door"><div class="prow">'+hmDoorPrev(mk)+'<b class="grow">'+t("pe_door")+'</b></div>'+
     seg("opening",[["swing","pe_door_swing"],["slide","pe_door_slide"],["double","pe_door_double"],["gate","pe_door_gate"]],op)+
     (op==="swing"||op==="slide"?seg("hinge",[["left","pe_hinge_left"],["right","pe_hinge_right"]],mk.hinge||"left"):"")+
-    (op==="swing"||op==="double"?seg("swing",[["in","pe_swing_in"],["out","pe_swing_out"]],mk.swing||"in"):"")+
-    '<label class="hmsize">'+t("pe_door_len")+' <input class="inp" id="peDoorLen" type="number" min="0.4" max="6" step="0.05" inputmode="decimal" value="'+(mk.len||(op==="gate"?2.5:op==="double"?1.6:0.9))+'"></label></div>';}
+    (op==="swing"||op==="double"?seg("swing",[["in","pe_swing_in"],["out","pe_swing_out"]],mk.swing||"in"):"")+'</div>';}
+/* 0.27.2: every door and window has its own width (cm); the maps draw it at that width */
+function hmMarkLen(p){var v=p&&p.len;if(typeof v==="number"&&v>=0.4&&v<=6)return v;if(!p||p.kind==="window")return 1.2;if(p.contact==="garage_door"||p.opening==="gate")return 2.5;return p.opening==="double"?1.6:0.9;}
+function hmMarkBase(c,p){if(c==="window")return 26;if(c==="garage_door"||(p&&p.opening==="gate"))return 32;if(p&&p.opening==="double")return 26;return 24;}
+function hmWidthRow(mk){return '<div class="frow"><label class="hmsize">'+t(mk.kind==="window"?"pe_win_len":"pe_door_len")+' <input class="inp" id="peMarkLen" type="number" min="40" max="600" step="1" inputmode="numeric" value="'+Math.round(hmMarkLen(mk)*100)+'" aria-describedby="peMarkLenHint"></label><span class="meta" id="peMarkLenHint">'+t("pe_len_hint")+'</span></div>';}
 /* editor grid steps and the magnet */
 function hmStepRow(E){var cur=E.snap?(E.grid||0.25):0;
   return '<div class="frow" role="group" aria-label="'+esc(t("pe_grid"))+'"><span class="meta">'+t("pe_grid")+'</span>'+[[0.1,"10 cm"],[0.25,"25 cm"],[0.5,"50 cm"],[0,t("pe_grid_free")]].map(function(x){return '<button type="button" class="ch sm'+(cur===x[0]?" on":"")+'" data-pegrid="'+x[0]+'" aria-pressed="'+(cur===x[0])+'">'+x[1]+'</button>';}).join("")+'</div>';}
@@ -2554,10 +2568,12 @@ function hmBindEditExtras(E,m,d,F,fl,snapshot,box){
   document.querySelectorAll("[data-penudge],[data-pealign]").forEach(function(b){b.addEventListener("pointerdown",function(e){V4.hmShift=!!e.shiftKey;});});
   document.querySelectorAll("[data-pedoor]").forEach(function(b){b.onclick=function(){var mk=E.sel&&E.sel.t==="m"&&m.marks[E.sel.i];if(!mk)return;var kv=b.dataset.pedoor.split(":");snapshot();
     if(kv[0]==="opening"&&kv[1]==="swing")delete mk.opening;else mk[kv[0]]=kv[1];if(kv[0]==="hinge"&&kv[1]==="left")delete mk.hinge;if(kv[0]==="swing"&&kv[1]==="in")delete mk.swing;render();};});
-  var dl=document.getElementById("peDoorLen");if(dl)dl.onchange=function(){var mk=E.sel&&E.sel.t==="m"&&m.marks[E.sel.i],v=parseFloat(String(dl.value).replace(",","."));if(!mk||!(v>=0.4&&v<=6))return;snapshot();mk.len=hmR2(v);render();};
+  var dl=document.getElementById("peMarkLen");if(dl)dl.onchange=function(){var mk=E.sel&&E.sel.t==="m"&&m.marks[E.sel.i],v=parseFloat(String(dl.value).replace(",","."));if(!mk)return;if(!(v>=40&&v<=600)){toast(t("pe_len_bad"),true);dl.value=Math.round(hmMarkLen(mk)*100);return;}snapshot();mk.len=hmR2(v/100);render();};
   document.querySelectorAll("[data-pealign]").forEach(function(b){b.onclick=function(){var a=b.dataset.pealign,al=m.align=m.align||{turn:0,dx:0,dy:0},st=V4.hmShift?0.1:0.5;snapshot();
     if(a==="turn")al.turn=(al.turn+90)%360;if(a==="l")al.dx=hmR2(Math.max(-80,al.dx-st));if(a==="r")al.dx=hmR2(Math.min(80,al.dx+st));if(a==="u")al.dy=hmR2(Math.max(-80,al.dy-st));if(a==="d")al.dy=hmR2(Math.min(80,al.dy+st));
     if(a==="reset"){al.turn=0;al.dx=0;al.dy=0;}V4.hmShift=false;render();var nb=document.querySelector('[data-pealign="'+a+'"]');if(nb)nb.focus();};});
+  var cv=document.getElementById("peMarkCover");if(cv)cv.onchange=function(){var mk=E.sel&&E.sel.t==="m"&&m.marks[E.sel.i];if(!mk)return;snapshot();if(cv.value)mk.cover=cv.value;else delete mk.cover;render();};
+  document.querySelectorAll("[data-hmdevall]").forEach(function(b){b.onclick=function(){E.devAll=!E.devAll;render();};});
   var gc=document.getElementById("peGapsClose");if(gc)gc.onclick=function(){snapshot();var n=hmCloseGaps(m);toast(fmtK("pe_gaps_done",{n:n}));render();};
   var wa=document.getElementById("peWallsAll");if(wa)wa.onclick=function(){if(!(m.open||[]).length)return;snapshot();m.open=[];render();};
   if(!V4.hmKeys){V4.hmKeys=true;document.addEventListener("keydown",hmKey);}}
@@ -2602,6 +2618,22 @@ function hmBindLive(){var d=V4.house;if(!d)return;
 document.addEventListener("visibilitychange",function(){if(V4.hmFs&&document.visibilityState==="visible")hmWake(true);});
 var _render4=render;
 render=function(){_render4();document.body.classList.toggle("hwide",S.view==="house");document.body.classList.toggle("hmfs-on",!!V4.hmFs&&S.view==="house");if(S.view==="house")hmBindLive();if(!V4.hmFs)V4.hmFsFocus=false;};
+
+/* ---------- 0.27.2: blind on its window, width handles, device list per floor ---------- */
+Object.assign(TX.de,{pe_cover:"Rollladen",pe_cover_none:"Kein Rollladen",pe_cover_auto:"Gleicher Name wie das Fenster: Bifrost verbindet beide selbst.",pe_show_all:"Alle zeigen (+{n})",pe_floor_only:"Nur dieses Stockwerk"});
+Object.assign(TX.en,{pe_cover:"Blind",pe_cover_none:"No blind",pe_cover_auto:"Same name as the window: Bifrost links both by itself.",pe_show_all:"Show all (+{n})",pe_floor_only:"This floor only"});
+function hmFloorAreas(d,F,E){var fl=(F.all||[]).filter(function(f){return (f.name||"")===E.floor;})[0]||{areas:[]};return (fl.areas||[]).map(function(a){return a.name;}).concat((E.m.rooms||[]).map(function(r){return r.area;}));}
+function hmCoverSvg(d,p,w){if(!p.cover)return "";var inf=(d.devinfo||{})[p.cover]||{},pos=typeof inf.pos==="number"?Math.max(0,Math.min(100,inf.pos)):null,closed=pos==null?0:(100-pos)/100,x0=-w/2;
+  return '<rect class="mcov" x="'+x0.toFixed(1)+'" y="3" width="'+Math.max(0,w*closed).toFixed(1)+'" height="4" rx="1"/>'+(pos!=null&&pos<100?'<g style="transform:translate('+(w/2+3).toFixed(1)+'px,10px) scale(var(--u))"><text class="mcovt">'+Math.round(pos)+' %</text></g>':"");}
+function hmWidthHandles(w){return ["a","b"].map(function(e){return '<g style="transform:translate('+(e==="a"?-w/2:w/2).toFixed(1)+'px,0) scale(var(--u))"><circle class="hmmh" data-mh="'+e+'" r="7"/></g>';}).join("");}
+function hmWidthDrag(m,mk,end){var a=hmMarkRot(m,mk)*Math.PI/180,dir=[Math.cos(a),Math.sin(a)],L=hmMarkLen(mk),s=end==="a"?1:-1;
+  return {mode:"mwidth",mk:mk,dir:dir,s:s,fixed:[mk.x+s*dir[0]*L/2,mk.y+s*dir[1]*L/2]};}
+function hmWidthMove(dg,p,q){var t=((dg.fixed[0]-p[0])*dg.dir[0]+(dg.fixed[1]-p[1])*dg.dir[1])*dg.s,L=Math.max(0.4,Math.min(6,q(Math.abs(t))));
+  dg.mk.len=hmR2(L);dg.mk.x=hmR2(dg.fixed[0]-dg.s*dg.dir[0]*L/2);dg.mk.y=hmR2(dg.fixed[1]-dg.s*dg.dir[1]*L/2);}
+function hmCoverRow(d,F,E,mk){var flo=hmFloorAreas(d,F,E),taken={};E.m.marks.forEach(function(x){if(x.cover&&x!==mk)taken[x.cover]=1;});
+  var cs=(d.covers||[]).filter(function(c){return c.id===mk.cover||(!taken[c.id]&&(E.devAll||!c.area||flo.indexOf(c.area)>=0));});
+  if(!cs.length&&!mk.cover)return "";
+  return '<div class="frow"><label class="hmsize">'+t("pe_cover")+' <select class="inp" id="peMarkCover"><option value="">'+esc(t("pe_cover_none"))+'</option>'+cs.map(function(c){return '<option value="'+esc(c.id)+'"'+(c.id===mk.cover?" selected":"")+'>'+esc(c.name+(c.area?" · "+c.area:""))+'</option>';}).join("")+'</select></label><span class="meta">'+t("pe_cover_auto")+'</span></div>';}
 
 function navFromHash(){var h=(location.hash||"").replace(/^#/,"");go(h||"status/now");}
 window.addEventListener("hashchange",function(){var h=(location.hash||"").replace(/^#/,"");if(h&&h!==S.nav+"/"+S.sub)go(h);});

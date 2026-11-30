@@ -75,12 +75,13 @@ def _mark(m: object) -> dict:
         if w:
             out[key] = w
     if m.get("len") is not None:
-        out["len"] = _f(m["len"], 0.2, 10)
-    eid = m.get("entity_id")
-    if eid is not None:
-        if not isinstance(eid, str) or not _ENTITY.match(eid):
-            raise CardDataError("invalid entity id")
-        out["entity_id"] = eid
+        out["len"] = _f(m["len"], 0.4, 6)  # width in metres, as the app checks it
+    for key in ("entity_id", "cover"):  # cover (0.27.2): the blind that belongs to this window or door
+        eid = m.get(key)
+        if eid is not None:
+            if not isinstance(eid, str) or not _ENTITY.match(eid) or (key == "cover" and not eid.startswith("cover.")):
+                raise CardDataError("invalid entity id")
+            out[key] = eid
     return out
 
 

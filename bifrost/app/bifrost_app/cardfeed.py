@@ -15,6 +15,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from .bleicons import group_of
+from .housemap import mark_len
 
 MAP_VERSION = 1
 MAX_FLOORS = 8
@@ -43,7 +44,7 @@ def map_payload(floors: list[dict], protection: str | None, now: datetime) -> di
                 "h": m.get("h"),
                 "rooms": [{"area": r["area"], "rects": r["rects"], **({"outside": True} if r.get("outside") else {})} for r in rooms],
                 "stairs": m.get("stairs") or [],
-                "marks": m.get("marks") or [],
+                "marks": [{**mk, "len": mark_len(mk)} for mk in m.get("marks") or []],  # every mark with its width
                 "devices": [d for d in m.get("devices") or [] if d.get("kind") in ("scanner", "sensor", "ble")],
                 "open": m.get("open") or [],
                 "align": m.get("align") or {"turn": 0, "dx": 0.0, "dy": 0.0},
