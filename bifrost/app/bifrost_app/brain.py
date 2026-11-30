@@ -215,6 +215,7 @@ class Brain:
             can_dir = any(e.get("direction") for e in self.detector.model.get("entrances", []))
             prob = self.probabilities(d, states, now)
             d = self._apply_evidence(d, prob)
+            d = self._derive_sleep(d, prob)
             d = self._apply_certainty(d, prob)
             warming = now - self.started_at < guard.STARTUP_HOLD
             d2, checks = guard.apply(d, led, self.gs, now, can_dir, warming_up=warming)
@@ -303,6 +304,18 @@ class Brain:
         return replace(d, confidence=min(d.confidence, p_away))
 
     SURE = 70  # % – below this Bifrost names no state: "unclear"
+
+    @classmethod
+    def _derive_sleep(cls, d: Decision, prob: dict) -> Decision:
+        """0.26: "home" at night becomes "asleep" without a sleep switch – when the learned sleep window and 30 min
+        without indoor motion make "asleep" the likely state (at least SURE %). Motion inside wakes the house again
+        (the sleep probability drops), and a sleep switch still works as before."""
+        if d.state != HOME or not prob:
+            return d
+        asleep, awake = prob.get("asleep", 0), prob.get("home", 0)
+        if asleep < cls.SURE or asleep <= awake:
+            return d
+        return replace(d, state=ASLEEP, reasons=["Night time and no motion inside for 30 min – everybody home is asleep", *d.reasons])
 
     @classmethod
     def _apply_certainty(cls, d: Decision, prob: dict) -> Decision:
