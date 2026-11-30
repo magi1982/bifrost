@@ -131,6 +131,8 @@ for _r in RULES:
 def group_of(icon: str) -> str:
     """Colour group of a symbol; "brand" and "bt" (nothing known) → "unknown"."""
     return GROUPS.get(icon, "unknown")
+
+
 _RX = [(r[0], re.compile(r[2], re.I)) for r in RULES]
 
 

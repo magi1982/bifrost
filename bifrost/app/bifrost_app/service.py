@@ -38,8 +38,8 @@ from .preprocess import DuplicateDetector, Edge, EdgeFilter
 from .routines import outcomes_from_decisions
 from .store import Store
 from .svc_ble import BleMixin
-from .svc_card import CardMixin
 from .svc_blefresh import BleFreshMixin
+from .svc_card import CardMixin
 from .svc_const import REGISTRY_WAIT_S, STATE_LABEL
 from .svc_house import HouseMixin
 from .svc_publish import PublishMixin

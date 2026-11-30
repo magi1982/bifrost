@@ -32,6 +32,7 @@ HINGES, SWINGS = ("left", "right"), ("in", "out")
 TURNS = (0, 90, 180, 270)
 MAX_OPEN = 200  # open wall pieces per floor
 ALIGN_MAX = 80.0
+NO_ALIGN = {"turn": 0, "dx": 0.0, "dy": 0.0}
 _ID = re.compile(r"^(?:[a-z_]+\.[a-z0-9_]+|dev:[A-Za-z0-9_-]{1,64}|ble:[0-9A-F:]{2,40})$")
 
 
@@ -257,7 +258,19 @@ def from_cells(cells: dict[str, str], cols: int = 36, rows: int = 24) -> dict:
                 for i in range(x, x2 + 1):
                     left.pop(f"{i},{j}", None)
             by_area.setdefault(a, []).append([x * CELL_M, y * CELL_M, (x2 - x + 1) * CELL_M, (y2 - y + 1) * CELL_M])
-    return {"w": cols * CELL_M, "h": rows * CELL_M, "rooms": [{"area": a, "rects": r} for a, r in by_area.items()], "stairs": [], "marks": [], "devices": [], "hull": [], "layers": [], "zones": [], "align": {"turn": 0, "dx": 0.0, "dy": 0.0}, "open": []}
+    return {
+        "w": cols * CELL_M,
+        "h": rows * CELL_M,
+        "rooms": [{"area": a, "rects": r} for a, r in by_area.items()],
+        "stairs": [],
+        "marks": [],
+        "devices": [],
+        "hull": [],
+        "layers": [],
+        "zones": [],
+        "align": dict(NO_ALIGN),
+        "open": [],
+    }
 
 
 def room_at(m: dict, x: float, y: float) -> str | None:
