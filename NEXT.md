@@ -1315,6 +1315,25 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
+### Version 0.27.1 · Decisions on the open points (30.11., maintainer) – waiting for "mach es"
+**Decided**
+1. **Windows (Q9): safety only.** Windows never count for home / away. A window that opens while the house is empty creates an incident (high). Bifrost switches nothing. Doors stay as they are.
+2. **Shell at night (Q11): hold it.** A short motion at night (bathroom) does not change the recommendation. Only longer activity or the morning ends "shell". The recommendation is a safety entity (fail-safe, expiry – built in 0.26.2).
+3. **Shell in the evening: no.** "Shell" only while Bifrost says "asleep".
+4. **Mode "away" (Q10): a strong hint.** Switched by a person, it is a strong sign for "empty" (learned scale and rules). Motion after it makes Bifrost careful again. Never a proof.
+5. **Door roles (Q5): the answer is a strong hint.** The owner's answer counts strongly, but much new data may change it again.
+6. **Pattern entities (Q13):**
+   - Every pattern entity gets a fixed id (`unique_id` from the pattern id, not from the name). Renaming in Bifrost or in HA keeps the same entity.
+   - Switched off in Bifrost: the entity is removed from HA.
+   - Renamed in HA: Bifrost reads the name from the HA registry and shows it.
+7. **Timing (Q14): use it for "arriving soon".** Bifrost shows "probably home in 10 min" and may show "arriving" earlier. Never used for "empty".
+8. **Option `use_learning` (Q12): remove it.** Bifrost always learns.
+9. **Entities only through the Bifrost Bridge.** MQTT goes away (after one migration release). Entity ids stay the same. Without the bridge Bifrost shows a red suggestion "Bridge missing" and publishes nothing – fail closed.
+10. **GitHub releases with every version**, so HACS and HA show the version number and the changes.
+
+**Order (proposal)**: 1 + 2 (safety) → 6 + 9 (entities, one migration) → 4 + 5 → 7 → 8 → 10 with the next release.
+**Tests**: window opens while empty → incident, no state change; bathroom at night keeps "shell"; mode "away" by a person → stronger "empty", motion after it → careful; door answer outweighed only by many new observations; pattern entity off → removed; renamed in HA → name in Bifrost; no bridge → red suggestion, no entities; ids unchanged after the migration.
+
 ### Version 0.26.2 · Full review: does Bifrost do what we decided? (30.11., code and live data) – built in 0.26.2 (core); still open: see "Not built yet" at the end of this section
 **Built in 0.26.2**: B1–B3 · C1, C3 (pets in hindsight), C2 only partly (bedtimes from facts) · D1–D4, D6 (person-switched modes), D7 (back-off, bad event) · E1, E3, E5 · F1, F2, F3 (door roles not yet), F4 (people without a device as a guard change; person source never home, timer mode, floor group, stuck motion, pets everywhere, no entrance, no pet-free signal, data health), F5 (red / improve) · G1–G4 (bedtimes), G2 with "almost" candidates · H1, H2, H3, H5, H6, H8 (echo record) · I1, I2, I4, I5 · 0.26.1 #1, #2 (floor group: no night wake-up), #3, #6, low "expected_return", low "tzset" · Q1, Q3, Q16 decisions · pets proposal 1–5 (per floor in the API and the red suggestion; per-sensor UI stays).
 Scope: the whole app (decision, learning, patterns, everyday, suggestions, publishing), checked against the decisions in this file and against 4 days of live data (26.–30.11.).
