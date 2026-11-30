@@ -2403,13 +2403,13 @@ Object.assign(TX.de,{hm_grid:"Raster",hm_side:"Stockwerke nebeneinander",hm_full
   pe_walls:"Wände bearbeiten",pe_walls_hint:"Tippe oder ziehe über eine Innenwand. Jedes Stück (0,5 m) wechselt zwischen offen und zu.",pe_walls_all:"Alle Wände zeigen",pe_walls_n:"Offene Wandstücke: {n}",
   pe_gaps:"Kleine Lücken (unter 15 cm): {n}",pe_gaps_close:"Alle schliessen",pe_gaps_done:"Geschlossene Lücken: {n}",
   pe_align:"Lage der Stockwerke",pe_align_hint:"Dreh und verschieb dieses Stockwerk, bis es über dem Stockwerk darunter liegt.",pe_align_below:"Gestrichelt: {n}",pe_align_none:"Kein Stockwerk darunter.",pe_align_turn:"90° drehen",pe_align_reset:"Zurücksetzen",pe_align_step:"Pfeile: 0,5 m. Mit Umschalt: 10 cm.",
-  pe_door:"Tür",pe_door_swing:"Drehtür",pe_door_slide:"Schiebetür",pe_door_double:"Doppeltür",pe_door_gate:"Tor",pe_hinge_left:"Angel links",pe_hinge_right:"Angel rechts",pe_swing_in:"Öffnet nach innen",pe_swing_out:"Öffnet nach aussen",pe_door_len:"Breite (m)"});
+  pe_door:"Öffnungsart",pe_door_swing:"Drehtür",pe_door_slide:"Schiebetür",pe_door_double:"Doppeltür",pe_door_gate:"Tor",pe_hinge_left:"Angel links",pe_hinge_right:"Angel rechts",pe_swing_in:"Öffnet nach innen",pe_swing_out:"Öffnet nach aussen",pe_door_len:"Breite (m)"});
 Object.assign(TX.en,{hm_grid:"Grid",hm_side:"Floors side by side",hm_full:"Full screen",hmfs_prev:"Previous floor",hmfs_next:"Next floor",hmfs_close:"Close full screen",hmfs_now:"Now",hmfs_min:"{n} min ago",hmfs_hint:"Swipe or tap the arrows for another floor.",
   pe_grid:"Grid",pe_grid_free:"Free",pe_magnet:"Snap to walls (15 cm)",pe_nudge_hint:"Arrow keys: 1 cm. With Shift: 10 cm.",
   pe_walls:"Edit walls",pe_walls_hint:"Tap or drag over an inner wall. Each piece (0.5 m) changes between open and closed.",pe_walls_all:"Show all walls",pe_walls_n:"Open wall pieces: {n}",
   pe_gaps:"Small gaps (under 15 cm): {n}",pe_gaps_close:"Close all",pe_gaps_done:"Gaps closed: {n}",
   pe_align:"Floor position",pe_align_hint:"Turn and move this floor until it lies over the floor below.",pe_align_below:"Dashed: {n}",pe_align_none:"No floor below.",pe_align_turn:"Turn 90°",pe_align_reset:"Reset",pe_align_step:"Arrows: 0.5 m. With Shift: 10 cm.",
-  pe_door:"Door",pe_door_swing:"Swing door",pe_door_slide:"Sliding door",pe_door_double:"Double door",pe_door_gate:"Gate",pe_hinge_left:"Hinge left",pe_hinge_right:"Hinge right",pe_swing_in:"Opens inwards",pe_swing_out:"Opens outwards",pe_door_len:"Width (m)"});
+  pe_door:"Opening type",pe_door_swing:"Swing door",pe_door_slide:"Sliding door",pe_door_double:"Double door",pe_door_gate:"Gate",pe_hinge_left:"Hinge left",pe_hinge_right:"Hinge right",pe_swing_in:"Opens inwards",pe_swing_out:"Opens outwards",pe_door_len:"Width (m)"});
 var HM_MAGNET=0.15,HM_GAP=0.15;
 function hmR2(v){return Math.round(v*100)/100;}
 /* grid: live map 1 m + 0.5 m; editor 1 m + 0.5 m, plus the chosen step (10/25 cm) when zoomed in */

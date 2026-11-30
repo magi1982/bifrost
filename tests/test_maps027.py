@@ -167,7 +167,8 @@ def test_card_js_is_served_and_the_bridge_has_the_card_commands():
     js = CC / "frontend" / "bifrost-floor-card.js"
     assert js.exists()
     src = js.read_text(encoding="utf-8")
-    assert 'customElements.define("bifrost-floor-card"' in src and "bifrost_bridge/card_subscribe" in src
-    assert "fonts.googleapis" not in src and "http://" not in src and "eval(" not in src
+    assert 'CARD_TAG = "bifrost-floor-card"' in src and "customElements.define(CARD_TAG, BifrostFloorCard)" in src and "bifrost_bridge/card_subscribe" in src
+    no_ns = src.replace('xmlns="http://www.w3.org/2000/svg"', "")
+    assert "fonts.googleapis" not in src and "http://" not in no_ns and "https://" not in no_ns and "eval(" not in src and "new Function" not in src
     manifest = json.loads((CC / "manifest.json").read_text(encoding="utf-8"))
     assert "frontend" in manifest["dependencies"] and "http" in manifest["dependencies"]

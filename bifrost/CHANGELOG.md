@@ -2,6 +2,32 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.27.0] – 2026-11-30
+
+### Added
+- **Floor maps on a Home Assistant dashboard**: the Bifrost Bridge brings the card `custom:bifrost-floor-card`. Add it to any dashboard, also on a wall tablet and in the HA app.
+  - Five styles: Aurora, Glas, Modell, Stockwerke and Rückblick.
+  - The gear opens the settings: Look (style, light/dark, turn 90°), Content (layers and presets) and Floors.
+  - One icon per sensor: a coloured disc with a white symbol. Lights show their real colour.
+  - Windows and doors: closed calm grey-blue, open red, tilted orange. Alarms are always red; the icon tells the kind.
+  - The protection state comes from one entity (shell = violet hull, armed = red hull). Bifrost only reads it.
+  - The data comes through HA's own WebSocket for the logged-in user. There is no extra port and no token.
+- **Bigger maps on a tablet**: from 700 px on, the House tab uses up to 1600 px. One floor per row; the switch "Floors side by side" keeps the old layout. A map uses at most 80 % of the screen height.
+- **Grid on the live map**: lines every 1 m and 0.5 m. The switch "Grid" is on from 700 px on.
+- **Full screen for the live map**: one floor fills the screen. Swipe or use the arrows for another floor. Esc closes it. Tap a dot to see its details. The screen stays on where the browser allows it.
+- **Plan editor**:
+  - Grid steps 10 cm, 25 cm, 50 cm or free.
+  - A magnet snaps an edge to another wall within 15 cm.
+  - Arrow keys move the selection by 1 cm (10 cm with Shift).
+  - Bifrost finds gaps under 15 cm between rooms and closes them with one button.
+  - Door type per door: swing, sliding, double or gate; hinge left or right; opens inwards or outwards; width.
+  - Floor position (More → Floor position): turn and move a floor until it lies over the floor below.
+  - Open walls (More → Edit walls): an open kitchen can be two HA areas but one real room. Open wall pieces are not drawn.
+
+### Changed
+- Two areas joined by an open wall count as one real room: motion in both is not counted as two people, and a Bluetooth device changes between them with one confirmation less.
+- The Bifrost Bridge needs the HA integrations `frontend` and `http` (both are always part of HA).
+
 ## [0.26.0] – 2026-11-30
 
 ### Fixed
