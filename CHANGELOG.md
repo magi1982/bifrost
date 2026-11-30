@@ -2,6 +2,12 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Width per door and window**: select a door or window in the plan editor and enter its width in cm (40–600 cm). Without a width Bifrost uses door 90 cm, window 120 cm, double door 160 cm, garage door or gate 250 cm.
+- The live map, the plan editor and the dashboard card (all five styles) draw every door and window at its width. The app sends the width to the card through the Bifrost Bridge.
+
 ## [0.27.1] – 2026-11-30
 
 ### Changed

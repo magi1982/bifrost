@@ -146,7 +146,7 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
                     raise ValueError(f"{key}: {', '.join(allowed)}")
                 item[key] = m[key]
         if m.get("len") is not None:
-            item["len"] = _num(m.get("len"), 0.4, 6, "length")
+            item["len"] = _num(m.get("len"), *MARK_LEN, "width")
         eid = m.get("entity_id")
         if eid is not None:
             if not isinstance(eid, str) or len(eid) > 120 or not _ID.match(eid):
@@ -168,6 +168,24 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
     out["align"] = validate_align(body.get("align"))
     out["open"] = clean_open(out, validate_open(body.get("open"), w, h))
     return floor, out
+
+
+MARK_LEN = (0.4, 6.0)  # width of a door or window in metres
+
+
+def default_len(m: dict) -> float:
+    """Width of a door or window when the owner set none: door 0.9 m, window 1.2 m, double door 1.6 m, garage door or gate 2.5 m."""
+    if m.get("kind") == "window":
+        return 1.2
+    if m.get("contact") == "garage_door" or m.get("opening") == "gate":
+        return 2.5
+    return 1.6 if m.get("opening") == "double" else 0.9
+
+
+def mark_len(m: dict) -> float:
+    """The width a renderer uses: the stored width, else the default."""
+    v = m.get("len")
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and MARK_LEN[0] <= v <= MARK_LEN[1] else default_len(m)
 
 
 def validate_align(a: object) -> dict:

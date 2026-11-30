@@ -172,3 +172,34 @@ def test_card_js_is_served_and_the_bridge_has_the_card_commands():
     assert "fonts.googleapis" not in src and "http://" not in no_ns and "https://" not in no_ns and "eval(" not in src and "new Function" not in src
     manifest = json.loads((CC / "manifest.json").read_text(encoding="utf-8"))
     assert "frontend" in manifest["dependencies"] and "http" in manifest["dependencies"]
+
+
+# --- 0.27.2: every door and window has its own width ------------------------------------------
+def test_width_per_door_and_window_with_defaults():
+    marks = [
+        {"kind": "door", "x": 4, "y": 2},
+        {"kind": "window", "x": 2, "y": 0},
+        {"kind": "door", "x": 4, "y": 3, "contact": "garage_door"},
+        {"kind": "door", "x": 4, "y": 1, "opening": "gate"},
+        {"kind": "door", "x": 4, "y": 1.5, "opening": "double"},
+        {"kind": "window", "x": 3, "y": 0, "len": 2.35},
+    ]
+    _, m = housemap.validate_map(body(marks=marks), FLOORS)
+    assert [housemap.mark_len(x) for x in m["marks"]] == [0.9, 1.2, 2.5, 2.5, 1.6, 2.35]
+    assert "len" not in m["marks"][0] and m["marks"][5]["len"] == 2.35
+    for bad in (0.39, 6.01, "1", True):
+        with pytest.raises(ValueError):
+            housemap.validate_map(body(marks=[{"kind": "window", "x": 2, "y": 0, "len": bad}]), FLOORS)
+    p = cardfeed.map_payload([{"name": "Erdgeschoss", "level": 0, "map": m}], None, NOW)
+    assert [x["len"] for x in p["floors"][0]["marks"]] == [0.9, 1.2, 2.5, 2.5, 1.6, 2.35]
+    assert [x["len"] for x in card.clean_map(p)["floors"][0]["marks"]] == [0.9, 1.2, 2.5, 2.5, 1.6, 2.35]
+    assert card.clean_map({"floors": [{"name": "x", "w": 5, "h": 5, "marks": [{"kind": "door", "x": 1, "y": 1, "len": 50}]}]})["floors"][0]["marks"][0]["len"] == 6.0
+
+
+def test_width_is_used_by_every_map():
+    html = (ROOT / "bifrost" / "app" / "bifrost_app" / "static" / "index.html").read_text(encoding="utf-8")
+    assert "function hmMarkLen(" in html and 'id="peMarkLen"' in html and "hmMarkLen(p),sc=L*k/hmMarkBase(c,p)" in html
+    for key in ("pe_door_len", "pe_win_len", "pe_len_hint", "pe_len_bad"):
+        assert html.count(key + ":") == 2  # German and English
+    js = (CC / "frontend" / "bifrost-floor-card.js").read_text(encoding="utf-8")
+    assert "len: num(m.len, 0.4, 6, defLen(m))" in js and 'm.contact === "garage_door" || m.opening === "gate") ? 2.5' in js

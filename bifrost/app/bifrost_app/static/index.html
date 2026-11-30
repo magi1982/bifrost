@@ -452,6 +452,7 @@ body.hmfs-on{overflow:hidden}
 .hmopts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 2px}
 .hmgrid.live line{stroke:var(--n-blue);opacity:.22}.hmgrid.live line.mn{opacity:.1}
 .hmgrid line.fn{opacity:.12}
+.hmmark .sh line,.hmmark .sh path,.hmmark .sh rect{vector-effect:non-scaling-stroke}
 .hmopenw line{stroke:var(--n-cyan);stroke-width:calc(2 * var(--u));stroke-dasharray:calc(2 * var(--u)) calc(5 * var(--u));stroke-linecap:round;opacity:.85}
 .hmwp line.hit{stroke:transparent;stroke-width:calc(18 * var(--u));cursor:pointer}
 .hmwp line.vis{stroke:var(--n-orange);stroke-width:calc(5 * var(--u));pointer-events:none}
@@ -933,8 +934,9 @@ function hmMark(d,p,pi,E,k,live,m){var rot=hmMarkRot(m,p);var c=p.contact||(p.ki
   else if(c==="window")shape=open?'<line class="pane" x1="-13" y1="-2.5" x2="13" y2="-2.5"/><line class="pane" x1="-13" y1="2.5" x2="0" y2="2.5"/><line class="pane" x1="0" y1="2.5" x2="9" y2="10"/>':'<line class="pane" x1="-13" y1="-2.5" x2="13" y2="-2.5"/><line class="pane" x1="-13" y1="2.5" x2="13" y2="2.5"/><line class="cap" x1="-13" y1="-3.5" x2="-13" y2="3.5"/><line class="cap" x1="13" y1="-3.5" x2="13" y2="3.5"/>';
   else shape='<rect class="bar" x="-12" y="-3" width="24" height="6" rx="3"/>';
   if(c==="door")shape='<g transform="'+hmDoorFlip(p)+'">'+shape+'</g>';
+  var L=hmMarkLen(p),sc=L*k/hmMarkBase(c,p);shape='<g class="sh" transform="scale('+sc.toFixed(3)+')">'+shape+'</g>';
   var label=(E&&E.names||live&&open)&&p.entity_id?'<g style="transform:rotate('+(-rot)+'deg)">'+(E&&E.names?'<text class="mkname" y="22" text-anchor="middle">'+esc(shortName(devName(d,p.entity_id)))+'</text>':"")+(live&&open?'<text class="mkopen" y="-14" text-anchor="middle">'+esc(t("mk_open"))+'</text>':"")+'</g>':"";
-  return '<g class="hmmark c-'+c+(open?" open":"")+(na&&p.entity_id?" na":"")+(sel?" sel":"")+'" data-mk="'+pi+'" style="--mc:'+MK_COL[c]+';transform:translate('+p.x*k+'px,'+p.y*k+'px) rotate('+rot+'deg) scale(var(--u))"><title>'+esc(p.entity_id?devName(d,p.entity_id)+" · "+p.entity_id:t("mk_"+c))+'</title><rect class="mkhit" x="-20" y="-14" width="40" height="28" rx="8"/>'+shape+label+'</g>';}
+  return '<g class="hmmark c-'+c+(open?" open":"")+(na&&p.entity_id?" na":"")+(sel?" sel":"")+'" data-mk="'+pi+'" style="--mc:'+MK_COL[c]+';transform:translate('+p.x*k+'px,'+p.y*k+'px) rotate('+rot+'deg)"><title>'+esc(p.entity_id?devName(d,p.entity_id)+" · "+p.entity_id:t("mk_"+c)+" · "+Math.round(L*100)+" cm")+'</title><rect class="mkhit" x="'+(-L*k/2-4)+'" y="-8" width="'+(L*k+8)+'" height="16" rx="6"/><g style="transform:scale(var(--u))"><rect class="mkhit" x="-20" y="-14" width="40" height="28" rx="8"/>'+label+'</g>'+shape+'</g>';}
 function hmDevIcon(d,v,sel,m){var nm0=HM_SHOWNAMES?shortName(devName(d,v.id)):"";var kind=v.kind==="scanner"?"gw":v.kind==="ble"?"ble":({openings:"door",access:"key"}[hmCat(d,v.id)]||"motion");
   /* 0.25.3: gateways at most 0.5 m apart count as one place – the map shows how many share it */
   var near=kind==="gw"&&m?m.devices.filter(function(o){return o.kind==="scanner"&&Math.hypot(o.x-v.x,o.y-v.y)<=0.5;}):[v],n=near[0]===v?near.length:1;  /* the badge only once per place */
@@ -1100,6 +1102,7 @@ function peSheet(d,F,fl,m,E){
       (isRoom&&!(ro&&ro.outside&&fl.areas.every(function(a){return a.name!==ro.area;}))?btn(t("pe_add_rect"),'data-peaddrect="'+esc(E.sel.a)+'"','sm','plus')+'<label class="ch hmsnap"><input type="checkbox" id="peAsOut"'+(ro&&ro.outside?" checked":"")+'> '+t("hm_as_out")+'</label>':"")+
       '<button type="button" class="ch" id="hmDel">'+ic("trash")+' '+t(isRoom?"pe_del_rect":"hm_delete")+'</button></div>'+
       (["r","m","d"].indexOf(E.sel.t)>=0?'<div class="pe-nudge" role="group" aria-label="'+esc(t("pe_nudge"))+'"><span class="meta">'+t("pe_nudge")+'</span>'+[["l","←"],["u","↑"],["d","↓"],["r","→"]].map(function(x){return '<button type="button" class="ib" data-penudge="'+x[0]+'" aria-label="'+esc(t("pe_nudge_"+x[0]))+'">'+x[1]+'</button>';}).join("")+'<span class="meta">'+t("pe_nudge_hint")+'</span></div>':"")+
+      (E.sel.t==="m"&&m.marks[E.sel.i]?hmWidthRow(m.marks[E.sel.i]):"")+
       (E.sel.t==="m"&&m.marks[E.sel.i]&&m.marks[E.sel.i].kind==="door"?hmDoorPicker(m.marks[E.sel.i]):"");
     return peSheetWrap(title,body,'data-pesel=""');}
   return "";}
@@ -2456,13 +2459,13 @@ Object.assign(TX.de,{hm_grid:"Raster",hm_side:"Stockwerke nebeneinander",hm_full
   pe_walls:"Wände bearbeiten",pe_walls_hint:"Tippe oder ziehe über eine Innenwand. Jedes Stück (0,5 m) wechselt zwischen offen und zu.",pe_walls_all:"Alle Wände zeigen",pe_walls_n:"Offene Wandstücke: {n}",
   pe_gaps:"Kleine Lücken (unter 15 cm): {n}",pe_gaps_close:"Alle schliessen",pe_gaps_done:"Geschlossene Lücken: {n}",
   pe_align:"Lage der Stockwerke",pe_align_hint:"Dreh und verschieb dieses Stockwerk, bis es über dem Stockwerk darunter liegt.",pe_align_below:"Gestrichelt: {n}",pe_align_none:"Kein Stockwerk darunter.",pe_align_turn:"90° drehen",pe_align_reset:"Zurücksetzen",pe_align_step:"Pfeile: 0,5 m. Mit Umschalt: 10 cm.",
-  pe_door:"Öffnungsart",pe_door_swing:"Drehtür",pe_door_slide:"Schiebetür",pe_door_double:"Doppeltür",pe_door_gate:"Tor",pe_hinge_left:"Angel links",pe_hinge_right:"Angel rechts",pe_swing_in:"Öffnet nach innen",pe_swing_out:"Öffnet nach aussen",pe_door_len:"Breite (m)"});
+  pe_door:"Öffnungsart",pe_door_swing:"Drehtür",pe_door_slide:"Schiebetür",pe_door_double:"Doppeltür",pe_door_gate:"Tor",pe_hinge_left:"Angel links",pe_hinge_right:"Angel rechts",pe_swing_in:"Öffnet nach innen",pe_swing_out:"Öffnet nach aussen",pe_door_len:"Breite der Tür (cm)",pe_win_len:"Breite des Fensters (cm)",pe_len_hint:"40 bis 600 cm.",pe_len_bad:"Gib eine Breite von 40 bis 600 cm ein."});
 Object.assign(TX.en,{hm_grid:"Grid",hm_side:"Floors side by side",hm_full:"Full screen",hmfs_prev:"Previous floor",hmfs_next:"Next floor",hmfs_close:"Close full screen",hmfs_now:"Now",hmfs_min:"{n} min ago",hmfs_hint:"Swipe or tap the arrows for another floor.",
   pe_grid:"Grid",pe_grid_free:"Free",pe_magnet:"Snap to walls (15 cm)",pe_nudge_hint:"Arrow keys: 1 cm. With Shift: 10 cm.",
   pe_walls:"Edit walls",pe_walls_hint:"Tap or drag over an inner wall. Each piece (0.5 m) changes between open and closed.",pe_walls_all:"Show all walls",pe_walls_n:"Open wall pieces: {n}",
   pe_gaps:"Small gaps (under 15 cm): {n}",pe_gaps_close:"Close all",pe_gaps_done:"Gaps closed: {n}",
   pe_align:"Floor position",pe_align_hint:"Turn and move this floor until it lies over the floor below.",pe_align_below:"Dashed: {n}",pe_align_none:"No floor below.",pe_align_turn:"Turn 90°",pe_align_reset:"Reset",pe_align_step:"Arrows: 0.5 m. With Shift: 10 cm.",
-  pe_door:"Opening type",pe_door_swing:"Swing door",pe_door_slide:"Sliding door",pe_door_double:"Double door",pe_door_gate:"Gate",pe_hinge_left:"Hinge left",pe_hinge_right:"Hinge right",pe_swing_in:"Opens inwards",pe_swing_out:"Opens outwards",pe_door_len:"Width (m)"});
+  pe_door:"Opening type",pe_door_swing:"Swing door",pe_door_slide:"Sliding door",pe_door_double:"Double door",pe_door_gate:"Gate",pe_hinge_left:"Hinge left",pe_hinge_right:"Hinge right",pe_swing_in:"Opens inwards",pe_swing_out:"Opens outwards",pe_door_len:"Door width (cm)",pe_win_len:"Window width (cm)",pe_len_hint:"40 to 600 cm.",pe_len_bad:"Enter a width from 40 to 600 cm."});
 var HM_MAGNET=0.15,HM_GAP=0.15;
 function hmR2(v){return Math.round(v*100)/100;}
 /* grid: live map 1 m + 0.5 m; editor 1 m + 0.5 m, plus the chosen step (10/25 cm) when zoomed in */
@@ -2510,8 +2513,11 @@ function hmDoorPicker(mk){var seg=function(key,opts,cur){return '<div class="pe-
   return '<div class="pe-door"><div class="prow">'+hmDoorPrev(mk)+'<b class="grow">'+t("pe_door")+'</b></div>'+
     seg("opening",[["swing","pe_door_swing"],["slide","pe_door_slide"],["double","pe_door_double"],["gate","pe_door_gate"]],op)+
     (op==="swing"||op==="slide"?seg("hinge",[["left","pe_hinge_left"],["right","pe_hinge_right"]],mk.hinge||"left"):"")+
-    (op==="swing"||op==="double"?seg("swing",[["in","pe_swing_in"],["out","pe_swing_out"]],mk.swing||"in"):"")+
-    '<label class="hmsize">'+t("pe_door_len")+' <input class="inp" id="peDoorLen" type="number" min="0.4" max="6" step="0.05" inputmode="decimal" value="'+(mk.len||(op==="gate"?2.5:op==="double"?1.6:0.9))+'"></label></div>';}
+    (op==="swing"||op==="double"?seg("swing",[["in","pe_swing_in"],["out","pe_swing_out"]],mk.swing||"in"):"")+'</div>';}
+/* 0.27.2: every door and window has its own width (cm); the maps draw it at that width */
+function hmMarkLen(p){var v=p&&p.len;if(typeof v==="number"&&v>=0.4&&v<=6)return v;if(!p||p.kind==="window")return 1.2;if(p.contact==="garage_door"||p.opening==="gate")return 2.5;return p.opening==="double"?1.6:0.9;}
+function hmMarkBase(c,p){if(c==="window")return 26;if(c==="garage_door"||(p&&p.opening==="gate"))return 32;if(p&&p.opening==="double")return 26;return 24;}
+function hmWidthRow(mk){return '<div class="frow"><label class="hmsize">'+t(mk.kind==="window"?"pe_win_len":"pe_door_len")+' <input class="inp" id="peMarkLen" type="number" min="40" max="600" step="1" inputmode="numeric" value="'+Math.round(hmMarkLen(mk)*100)+'" aria-describedby="peMarkLenHint"></label><span class="meta" id="peMarkLenHint">'+t("pe_len_hint")+'</span></div>';}
 /* editor grid steps and the magnet */
 function hmStepRow(E){var cur=E.snap?(E.grid||0.25):0;
   return '<div class="frow" role="group" aria-label="'+esc(t("pe_grid"))+'"><span class="meta">'+t("pe_grid")+'</span>'+[[0.1,"10 cm"],[0.25,"25 cm"],[0.5,"50 cm"],[0,t("pe_grid_free")]].map(function(x){return '<button type="button" class="ch sm'+(cur===x[0]?" on":"")+'" data-pegrid="'+x[0]+'" aria-pressed="'+(cur===x[0])+'">'+x[1]+'</button>';}).join("")+'</div>';}
@@ -2554,7 +2560,7 @@ function hmBindEditExtras(E,m,d,F,fl,snapshot,box){
   document.querySelectorAll("[data-penudge],[data-pealign]").forEach(function(b){b.addEventListener("pointerdown",function(e){V4.hmShift=!!e.shiftKey;});});
   document.querySelectorAll("[data-pedoor]").forEach(function(b){b.onclick=function(){var mk=E.sel&&E.sel.t==="m"&&m.marks[E.sel.i];if(!mk)return;var kv=b.dataset.pedoor.split(":");snapshot();
     if(kv[0]==="opening"&&kv[1]==="swing")delete mk.opening;else mk[kv[0]]=kv[1];if(kv[0]==="hinge"&&kv[1]==="left")delete mk.hinge;if(kv[0]==="swing"&&kv[1]==="in")delete mk.swing;render();};});
-  var dl=document.getElementById("peDoorLen");if(dl)dl.onchange=function(){var mk=E.sel&&E.sel.t==="m"&&m.marks[E.sel.i],v=parseFloat(String(dl.value).replace(",","."));if(!mk||!(v>=0.4&&v<=6))return;snapshot();mk.len=hmR2(v);render();};
+  var dl=document.getElementById("peMarkLen");if(dl)dl.onchange=function(){var mk=E.sel&&E.sel.t==="m"&&m.marks[E.sel.i],v=parseFloat(String(dl.value).replace(",","."));if(!mk)return;if(!(v>=40&&v<=600)){toast(t("pe_len_bad"),true);dl.value=Math.round(hmMarkLen(mk)*100);return;}snapshot();mk.len=hmR2(v/100);render();};
   document.querySelectorAll("[data-pealign]").forEach(function(b){b.onclick=function(){var a=b.dataset.pealign,al=m.align=m.align||{turn:0,dx:0,dy:0},st=V4.hmShift?0.1:0.5;snapshot();
     if(a==="turn")al.turn=(al.turn+90)%360;if(a==="l")al.dx=hmR2(Math.max(-80,al.dx-st));if(a==="r")al.dx=hmR2(Math.min(80,al.dx+st));if(a==="u")al.dy=hmR2(Math.max(-80,al.dy-st));if(a==="d")al.dy=hmR2(Math.min(80,al.dy+st));
     if(a==="reset"){al.turn=0;al.dx=0;al.dy=0;}V4.hmShift=false;render();var nb=document.querySelector('[data-pealign="'+a+'"]');if(nb)nb.focus();};});

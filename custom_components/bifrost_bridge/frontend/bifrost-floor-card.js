@@ -253,9 +253,11 @@ function cleanFloor(f) {
  }
  const al = f.align && typeof f.align === "object" ? f.align : {};
  const turn = ((Math.round(num(al.turn, -3600, 3600, 0) / 90) * 90) % 360 + 360) % 360;
+ /* width of a door or window in metres when none is set – the same defaults as the app (housemap.default_len) */
+ const defLen = m => m.kind === "window" ? 1.2 : (m.contact === "garage_door" || m.opening === "gate") ? 2.5 : m.opening === "double" ? 1.6 : 0.9;
  const marks = (Array.isArray(f.marks) ? f.marks : []).slice(0, 120).filter(m => m && typeof m === "object").map(m => ({
   kind: m.kind === "window" ? "window" : "door", x: CO(m.x), y: CO(m.y), r: num(m.r, -360, 360, 0),
-  len: num(m.len, 0.2, 12, m.kind === "window" ? 1.2 : 0.9),
+  len: num(m.len, 0.4, 6, defLen(m)),
   opening: ["swing", "slide", "double", "gate"].includes(m.opening) ? m.opening : "swing",
   hinge: m.hinge === "right" ? "right" : "left", swing: m.swing === "out" ? "out" : "in",
   entity_id: validEid(m.entity_id), contact: str(m.contact, 20)
