@@ -1315,6 +1315,28 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
+### Version 0.27.4 · The app loses the Bifrost Bridge and does not find it again (30.11., maintainer report) – waiting for "mach es"
+**Report**: after an HA restart the cards stay empty and Bluetooth is missing (data quality 97 → 53); the bridge itself is healthy (`bifrost_bridge/info` ok, 11 gateways). After a restart of the app only, the log shows only "MQTT broker found".
+
+**Causes found in the code**
+1. *Three separate bridge checks, each with its own slow wait* – Bluetooth (`svc_ble._ble_loop`), card (`svc_card._card_loop`) and entities (`service._entities_bridge_tick`). After one failed check the Bluetooth and the card loop wait a fixed 5 min (`bridge.CHECK_S`, `svc_card.CHECK_S`). During an HA start the bridge answers "unknown_command"/"not_loaded" for a while, which counts as "missing" → often 2 × 5 min dark, sometimes more.
+2. *Silence in the log*: a successful connection writes no line, a failed check writes no line, card errors are only `LOG.debug`. So "the bridge is never tried" is what the log shows, not what happens – and a card error that repeats forever (e.g. `invalid_format`) is invisible.
+3. *Silent stream after a reload of the integration*: `async_unload_entry` stops the timer of every subscription, but the WebSocket stays open (`custom_components/bifrost_bridge/__init__.py`). The app keeps "connected", gets pongs and no data – forever. (Audit 0.26.1 item 8.)
+4. *Entities flip to MQTT*: when one write to the bridge fails, `Outlet._publish_bridge` sets `bridge_ready=False` and the same write goes out by MQTT Discovery at once. The bridge entities still exist in HA → MQTT creates `…_2` entities; back on the bridge they are removed again.
+
+**Plan**
+- *One bridge link* (new `svc_bridge.py`): checks `bifrost_bridge/info` at the start of the app and then runs one reconnect loop for Bluetooth, card and entities. Backoff 5, 10, 20, 40, 60 s – never more, never gives up. "unknown_command" or "not_loaded" in the first 10 min after an HA start = "HA is starting", not "missing".
+- *After each connect*: subscribe again, publish map and live at once, send all entities again (full sync).
+- *Idle guard*: no bridge message for 120 s while gateways exist → close and reconnect (covers item 3 also with an old bridge).
+- *Bridge (integration)*: on unload, end every open subscription with an error (`unloaded`) so the app reconnects at once. Bridge version = app version.
+- *Entities*: once the bridge carried them, they stay on the bridge. A failed write is kept and sent again after the reconnect; no MQTT for them any more. MQTT only when the bridge was never there (fresh install without bridge). entity_ids unchanged.
+- *Visibility*: log lines "Bifrost Bridge connected (version, gateways)", "Bifrost Bridge lost: reason – reconnect in x s", "Card channel: error" (warning, once per new error). Status tab banner "Bridge not connected – maps and Bluetooth missing" (EN/DE).
+- *Diagnostic entity* `binary_sensor.bifrost_bridge_connected`, owned by the bridge itself (on while the app holds its subscription) – it stays correct even when the app is gone. Proposal: no setting (diagnostic, always there).
+
+**Tests**: start with bridge → connected, map published; start without bridge → MQTT fallback, banner; HA restart with "upgrade refused"/"not_loaded" for a few minutes → reconnects by itself within 60 s after HA is back; stream ends or stays silent → reconnect and new card_publish; bridge unload ends the subscription; bridge ↔ fallback → entity_ids unchanged, no MQTT writes after the switch.
+
+**Open question**: drop MQTT completely when the bridge is installed (also no fallback during a long bridge outage)? Proposal: yes – the safety entities expire by themselves (`expire`), which is the safe side.
+
 ### Version 0.27.1 · Decisions on the open points (30.11., maintainer) – built in 0.27.1: 1–9; 10 (GitHub releases) needs a GitHub login for the release API – tags are pushed, the release text is the changelog entry
 **Not built in 0.27.1**: "arriving" shown earlier from timing (only the information `arriving_soon` is built); removal of the MQTT code itself (next release, after the migration ran); the shell hold uses the learned sleep-window end as "morning".
 **Decided**
