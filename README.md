@@ -55,6 +55,11 @@ Bifrost listens live to every used sensor (exact time and order, short door open
 
 New entities: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (only with `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
 
+### New in 0.27.1
+- Windows are safety only: a window that opens while nobody is home is an incident. "Shell" holds through a short wake-up at night.
+- Mode "away" by a person is a strong hint; your door answers count; "arriving soon" from typical times.
+- Entities through the Bifrost Bridge (MQTT only as a fallback in this release); pattern entities keep their key and are removed when switched off.
+
 ### New in 0.27
 - **Dashboard card** (needs the Bifrost Bridge 0.27): add a card with this YAML. Change the look with the gear in the card.
   ```yaml
@@ -117,7 +122,6 @@ The bridge reads only, creates no entities and sends nothing out of Home Assista
 | `no_motion_minutes` | 15 | How long without activity before "Away" |
 | `shadow_mode` | on | Only observe – never trigger anything |
 | `publish_entities` | on | Create the `bifrost_*` entities |
-| `use_learning` | on | Learn how reliable each sensor is and ignore sensors that fire while nobody is home |
 | `learn_calendars` | on | Learn which calendar entries mean nobody is home (keywords only, titles are never stored) |
 | `event_stream` | on | Listen live to sensor changes (exact time and order) |
 | `suspicious_entry_level` | 2 | 0 = off, 1 = report in the app, 2 = also turn on `binary_sensor.bifrost_suspicious_entry` |
@@ -165,6 +169,11 @@ Bifrost hört live auf jeden genutzten Sensor (genaue Uhrzeit und Reihenfolge, a
 **Bilanz.** Bifrost führt Buch: falsches „leer“, erkannte leere Zeit, Verdachte und Fehlalarme. Die Option `alarm_signal` wirkt erst, wenn die Freigabe grün ist (30 Tage Schattenmodus, 20 erkannte Abfahrten, 0 falsches „leer“, Datengesundheit ≥ 90 %, mindestens eine Person im Haushalt).
 
 Neue Entitäten: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (nur mit `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
+
+### Neu in 0.27.1
+- Fenster sind nur Sicherheit: Öffnet sich ein Fenster, während niemand daheim ist, ist das ein Vorfall. Die „Hülle“ hält bei einem kurzen Aufwachen in der Nacht.
+- Modus „Abwesend“ durch eine Person ist ein starker Hinweis; deine Türantworten zählen; „kommt bald heim“ aus typischen Zeiten.
+- Entitäten über die Bifrost Bridge (MQTT nur noch als Reserve in dieser Version); Muster-Entitäten behalten ihre Kennung und verschwinden beim Ausschalten.
 
 ### Neu in 0.27
 - **Dashboard-Karte** (braucht die Bifrost Bridge 0.27): Füge eine Karte mit diesem YAML hinzu. Ändere das Aussehen mit dem Zahnrad in der Karte.
@@ -228,7 +237,6 @@ Die Bridge liest nur, legt keine Entitäten an und sendet nichts aus Home Assist
 | `no_motion_minutes` | 15 | So lange ohne Aktivität, bevor „Away“ gilt |
 | `shadow_mode` | an | Nur beobachten – nie etwas auslösen |
 | `publish_entities` | an | Die `bifrost_*`-Entitäten anlegen |
-| `use_learning` | an | Lernen, wie zuverlässig jeder Sensor ist, und Sensoren ignorieren, die auslösen, wenn niemand da ist |
 | `learn_calendars` | an | Lernen, welche Kalendereinträge bedeuten, dass niemand da ist (nur Stichwörter, Titel werden nie gespeichert) |
 | `event_stream` | an | Live auf Sensoränderungen hören (genaue Zeit und Reihenfolge) |
 | `suspicious_entry_level` | 2 | 0 = aus, 1 = in der App melden, 2 = zusätzlich `binary_sensor.bifrost_suspicious_entry` einschalten |

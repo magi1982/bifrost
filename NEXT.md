@@ -1315,7 +1315,8 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
-### Version 0.27.1 · Decisions on the open points (30.11., maintainer) – waiting for "mach es"
+### Version 0.27.1 · Decisions on the open points (30.11., maintainer) – built in 0.27.1: 1–9; 10 (GitHub releases) needs a GitHub login for the release API – tags are pushed, the release text is the changelog entry
+**Not built in 0.27.1**: "arriving" shown earlier from timing (only the information `arriving_soon` is built); removal of the MQTT code itself (next release, after the migration ran); the shell hold uses the learned sleep-window end as "morning".
 **Decided**
 1. **Windows (Q9): safety only.** Windows never count for home / away. A window that opens while the house is empty creates an incident (high). Bifrost switches nothing. Doors stay as they are.
 2. **Shell at night (Q11): hold it.** A short motion at night (bathroom) does not change the recommendation. Only longer activity or the morning ends "shell". The recommendation is a safety entity (fail-safe, expiry – built in 0.26.2).
@@ -1332,6 +1333,7 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 10. **GitHub releases with every version**, so HACS and HA show the version number and the changes.
 
 **Order (proposal)**: 1 + 2 (safety) → 6 + 9 (entities, one migration) → 4 + 5 → 7 → 8 → 10 with the next release.
+**Numbers (open question 3 of 0.26.x, answered 30.11. from HA)**: UniFi updates `data_rate` very often – a laptop about every 3–4 s (515 values in 30 min), a speaker about every 8 s. The 2-min minimum for "in use" stays. The other 0.26.x points stay as built: phones and watches never count by data, the live switch stays off (the learned scale uses "in use" anyway since 0.26.2), sensitivity per kind.
 **Tests**: window opens while empty → incident, no state change; bathroom at night keeps "shell"; mode "away" by a person → stronger "empty", motion after it → careful; door answer outweighed only by many new observations; pattern entity off → removed; renamed in HA → name in Bifrost; no bridge → red suggestion, no entities; ids unchanged after the migration.
 
 ### Version 0.26.2 · Full review: does Bifrost do what we decided? (30.11., code and live data) – built in 0.26.2 (core); still open: see "Not built yet" at the end of this section

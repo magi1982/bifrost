@@ -144,4 +144,5 @@ def split(msg: dict, max_bytes: int = MAX_BYTES) -> list[dict]:
 
 
 def info(version: str, ha_version: str, scanners: int, interval: float, error: str | None = None) -> dict:
-    return {"version": version, "protocol": PROTOCOL, "ha_version": ha_version, "scanners": scanners, "interval": interval, "error": error}
+    # "entities": 0.27.1 – the bridge can carry Bifrost's own entities (the app then stops using MQTT)
+    return {"version": version, "protocol": PROTOCOL, "ha_version": ha_version, "scanners": scanners, "interval": interval, "error": error, "entities": True}

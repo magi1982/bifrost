@@ -35,6 +35,8 @@ class PublishMixin:
                     "reasons": [self.tr(r) for r in d.reasons],
                     "people_home": d.people_home,
                     "data_health": d.data_health,
+                    # 0.27.1: who usually comes home in the next minutes (information only, never "empty")
+                    "arriving_soon": [f"{a['name']} ~{a['typical']}" for a in ((self.extra or {}).get("arriving_soon") or [])],
                 },
             )
             self.out.set_state(
@@ -198,7 +200,12 @@ class PublishMixin:
             empty_on = _signal(bal["signal_option"], bal["gate"]["passed"], d.state, d.confidence, guard_ok)
             # 0.26 alarm system, direction Bifrost → alarm: off / shell (everybody asleep) / armed (= empty confirmed)
             asleep_since = self.machine.since if self.machine.state == "asleep" else None
-            rec = _alarm.recommend(d.state, empty_on, asleep_since, self.brain.motion_last, now)
+            awake_since = self.machine.since if self.machine.state != "asleep" else None
+            sw = (self.brain.hind or {}).get("sleep") or {"from": 22 * 60 + 30, "to": 6 * 60 + 30}
+            local = now.astimezone()
+            m = local.hour * 60 + local.minute
+            morning = sw["to"] <= m < 12 * 60  # 0.27.1: the end of the learned night ends a held shell
+            rec = _alarm.recommend(d.state, empty_on, asleep_since, self.brain.motion_last, now, getattr(self, "alarm_rec", None), awake_since, morning)
             self.alarm_rec = rec
             self.out.set_state(
                 "sensor.bifrost_alarm_recommendation",

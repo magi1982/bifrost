@@ -2,6 +2,23 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.27.1] – 2026-11-30
+
+### Changed
+- **Windows are safety only**: a window never counts for home or away (live decision, learned scale, hindsight). A window that opens while the house is empty or probably empty is an incident (high) with a push. Bifrost switches nothing.
+- **Alarm recommendation "shell"**: only while Bifrost says "asleep" – never in the evening before. A short wake-up at night (less than 20 min) keeps it; longer activity, somebody leaving or the end of the learned night ends it.
+- **Mode "away"** switched on by a person is a strong hint for "empty" (never a proof). Activity after it makes Bifrost careful again. A mode switched by a schedule or an automation never counts.
+- **Door questions**: your answer now counts – as a strong hint (like 20 observations). Only many new openings that clearly show another role change it again.
+- **Entities through the Bifrost Bridge**: when the bridge 0.27.1 is installed, Bifrost removes its MQTT entities once and publishes everything through the bridge with the same entity ids. Safety entities expire there, too (fail closed). MQTT stays as a fallback in this release only. A missing bridge is a red suggestion.
+- **Pattern entities** have a fixed key from the pattern id: renaming in Bifrost or Home Assistant keeps the entity and your automations. Switched off in Bifrost, the entity is removed from Home Assistant. A name you give it in Home Assistant shows in Bifrost.
+- **Arriving soon**: typical arrival times show as "arriving soon" (attribute `arriving_soon` of `sensor.bifrost_home_status`). Information only – never "empty".
+
+### Removed
+- Option `use_learning`: Bifrost always learns. An old value in the options is ignored.
+
+### Fixed
+- Typical times were lost after a restart (weekday stored as text).
+
 ## [0.27.0] – 2026-11-30
 
 ### Added

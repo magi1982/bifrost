@@ -51,6 +51,10 @@ def signal_key(e: dict, meta: dict[str, dict]) -> str | None:
     eid = e.get("entity_id") or ""
     m = meta.get(eid) or {}
     cat = m.get("category") or ""
+    if m.get("window"):
+        return None  # 0.27.1: windows are safety only
+    if k == "on" and cat == "mode_away":
+        return f"{eid}:away_mode"  # 0.27.1: a person switched "away" on – learned as its own (strong) signal
     if k == "access":
         return eid
     if k == "on" and cat in ON_CATS:

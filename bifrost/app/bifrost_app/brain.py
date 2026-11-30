@@ -186,7 +186,7 @@ class Brain:
         """Live detectors: rare moments (baseline) and indoor motion without entry while empty (contradiction)."""
         eid, kind, ts = edge["entity_id"], edge["kind"], _p(edge["ts"])
         cat = m.get("category")
-        if kind == "on" and cat == "openings":
+        if kind == "on" and cat == "openings" and not m.get("window"):
             self.last_door = ts
         if kind not in ("on", "access"):
             return
@@ -264,6 +264,8 @@ class Brain:
                 "state_before": d2.state,
                 "questions": self.inbox.counts(),
                 "probabilities": prob,
+                # 0.27.1: who usually comes home in the next minutes (information only)
+                "arriving_soon": timing.arriving_soon(self.timing, [r["name"] for r in led["people"] if r["state"] == "away"], now),
             }
             self.last_extra = extra
             return d2, extra
@@ -490,6 +492,7 @@ class Brain:
         hind = hindsight.label(events, self.meta, prev_sides, exceptions, self.corrections_effective(now)["labels"], echo.confirmed_on(own), proofs, pet_sensors=self.pet_sensors())
         pseudo = hindsight.to_decisions(hind)
         model = blocks.learn(events, self.meta, pseudo)
+        model["roles"] = blocks.with_owner_roles(model.get("roles", {}), self.store.list_objs("door_role"))  # 0.27.1
         days = max(0.0, (now - _p(events[0]["ts"])).total_seconds() / 86400) if events else 0.0
         model["doctor"] = blocks.sensor_doctor(events, self.meta, days, current)
         persons = self.people.all()
@@ -631,6 +634,15 @@ class Brain:
         for prob in probs[:3]:
             self.inbox.ask("sensor_problem", f"{prob['entity_id']}|{prob['problem']}", prob, now)
 
+    def _owner_door_role(self, facts: dict, role: str, now: datetime) -> None:
+        """0.27.1: store the owner's door role with the counts at that moment – later data is measured from there."""
+        door = facts.get("door")
+        if not door:
+            return
+        cur = ((self.detector.model or {}).get("roles") or {}).get(door) or {}
+        counts = {k: int(cur.get(k, 0)) for k in (blocks.ENTRY, blocks.EXIT, blocks.INSIDE_ONLY, blocks.UNKNOWN)}
+        self.store.put_obj("door_role", door, {"door": door, "role": role, "at": now.isoformat(), "counts": counts})
+
     # --- answers & corrections -------------------------------------------------------------
     def answer(self, qid: str, answer: str, label: str | None, now: datetime, set_override) -> dict:  # noqa: ANN001
         q = self.inbox.answer(qid, answer, label, now)
@@ -653,8 +665,17 @@ class Brain:
                 if label:
                     self.inbox.set_label("unexplained", f.get("door", ""), label)
             elif t == "door_role":
-                self.store.put_obj("door_role", f["door"], {"door": f["door"], "role": f.get("role")})
-        elif answer == "no" and t == "echo":
+                # "yes, a garden door": the learned "only from inside" is right
+                self._owner_door_role(f, "inside_only", now)
+        elif answer == "no" and t == "door_role":
+            # "no, people walk in and out here": an entrance (0.27.1 – before, the answer had no effect)
+            self._owner_door_role(f, "entrance", now)
+        if t == "door_role" and answer in ("yes", "no"):
+            with self._lock:
+                model = dict(self.detector.model or {})
+                model["roles"] = blocks.with_owner_roles(model.get("roles", {}), self.store.list_objs("door_role"))
+                self.detector.model = model
+        if answer == "no" and t == "echo":
             # "no – a person sets it": it may be learned again (the owner takes responsibility)
             echo.set_person_made(self.store, f["entity_id"], True)
             self.echo_ids.discard(f["entity_id"])

@@ -237,6 +237,8 @@ DE: dict[str, str] = {
     "Still {} – {} must hold {} min first": "Noch {} – {} muss zuerst {} Min. halten",
     "Only motion where pets get: {} – a pet or a person?": "Nur Bewegung, wo Haustiere hinkommen: {} – Tier oder Mensch?",
     "Only motion where pets get: {} – pets cannot open doors": "Nur Bewegung, wo Haustiere hinkommen: {} – Tiere öffnen keine Türen",
+    "Mode {} says away – but there was activity since": "Modus {} sagt weg – aber seither war Aktivität",
+    "Mode {} was switched on by a person – a strong hint for empty": "Modus {} wurde von einer Person eingeschaltet – ein starker Hinweis auf leer",
     "No known phone is home – maybe a person without a tracked device": "Kein bekanntes Handy daheim – vielleicht eine Person ohne erfasstes Gerät",
     "Only {}% of signals are available – too little data to decide": "Nur {} % der Signale verfügbar – zu wenig Daten für eine Entscheidung",
     "No motion, door or manual-use signals selected – Bifrost cannot see activity": "Keine Bewegungs-, Tür- oder Bedien-Signale ausgewählt – Bifrost sieht keine Aktivität",

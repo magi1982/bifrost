@@ -13,6 +13,7 @@ import logging
 import os
 import socket
 import struct
+import threading
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
@@ -276,6 +277,34 @@ class HAClient:
             raise
         if not msg.get("success"):
             raise HAError(str((msg.get("error") or {}).get("code") or "failed")[:40])
+
+    def bridge_entities(self, payload: dict) -> dict:
+        """0.27.1: send Bifrost's own entities (and entities to remove) to the Bifrost Bridge.
+
+        One WebSocket stays open for it; a lock keeps the loop and the watchdog from writing at the same time."""
+        lock = self.__dict__.setdefault("_ent_lock", threading.Lock())
+        with lock:
+            ws = getattr(self, "_ent_ws", None)
+            if ws is None:
+                ws = self._ent_ws = self._ws_open()
+                self._ent_id = 0
+            self._ent_id += 1
+            try:
+                ws.send_json({"id": self._ent_id, "type": "bifrost_bridge/entities", **payload})
+                for _ in range(20):
+                    msg = ws.recv_json()
+                    if msg.get("id") == self._ent_id:
+                        break
+                else:
+                    raise HAError("no_answer")
+            except BaseException:
+                self._ent_ws = None
+                ws.close()
+                raise
+            if not msg.get("success"):
+                raise HAError(str((msg.get("error") or {}).get("code") or "failed")[:40])
+            res = msg.get("result")
+            return res if isinstance(res, dict) else {}
 
     def card_close(self) -> None:
         ws, self._card_ws = getattr(self, "_card_ws", None), None

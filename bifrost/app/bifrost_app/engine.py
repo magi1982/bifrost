@@ -65,6 +65,9 @@ class Settings:
     noise_mask: frozenset = frozenset()  # motion sensors it is known to trigger (empty: not learned yet = all)
     proof: dict | None = None  # {"name", "means", "since"} – an owner-defined proof that is in its proving state
     ble_home: tuple = ()  # 0.24: names of known Bluetooth devices that just moved inside while everyone was away
+    windows: frozenset = frozenset()  # 0.27.1: window contacts – safety only, never activity for home / away
+    away_mode: str | None = None  # 0.27.1: name of a mode "away" a person switched on (a strong hint for empty)
+    away_mode_since: datetime | None = None
 
 
 @dataclass
@@ -132,7 +135,7 @@ def decide(signals: list[Signal], settings: Settings, now: datetime, unreliable:
         return Decision(UNKNOWN, round(60 * cap), [f"Proof {pf['name']} says away – but a phone is home"], health, [s.name for s in home], now)
     if home:
         recent = [s for s in home if _minutes(now, s.last_changed) < 3]
-        trig = [s for s in available if s.role == "Trigger" and _minutes(now, s.last_changed) < 3]
+        trig = [s for s in available if s.role == "Trigger" and s.entity_id not in settings.windows and _minutes(now, s.last_changed) < 3]
         if recent and trig:
             return Decision(ARRIVING, round(85 * cap), [f"{recent[0].name} just came home", f"{trig[0].name} was used"], health, [s.name for s in home], now)
         return Decision(HOME, round(92 * cap), [f"{s.name} is home" for s in home[:3]], health, [s.name for s in home], now)
@@ -140,7 +143,8 @@ def decide(signals: list[Signal], settings: Settings, now: datetime, unreliable:
     # 3. Recent activity of any kind (motion, manual use, doors)
     # Only what a person does counts as activity. Power, water, CO₂ or humidity values change all the time by
     # themselves – they support patterns (as jumps, see live.NumericEvents), they are never "somebody is here".
-    activity = [s for s in available if s.role in ("Evidence", "Trigger") and s.category in ACTIVITY_CATEGORIES]
+    # 0.27.1 (maintainer): windows are safety only – a tilted window in the wind is no person
+    activity = [s for s in available if s.role in ("Evidence", "Trigger") and s.category in ACTIVITY_CATEGORIES and s.entity_id not in settings.windows]
     skipped: list[str] = []
     if settings.use_learning and unreliable:
         # learned: these sensors fire while nobody is home (pets, robots, drafts) – they are not activity
@@ -169,6 +173,16 @@ def decide(signals: list[Signal], settings: Settings, now: datetime, unreliable:
         if active_now or after:
             return Decision(UNKNOWN, round(55 * cap), [f"Proof {pf['name']} says away – but there was activity since"], health, [], last_act, ignored_unreliable=skipped)
         return Decision(AWAY, round(95 * cap), [f"Proof: {pf['name']} says away"], health, [], last_act, ignored_unreliable=skipped)
+    if settings.away_mode and not (pf and pf.get("means") == "home"):
+        # 0.27.1 (maintainer): a mode "away" a person switched on is a strong hint for "empty" – never a proof.
+        # Motion, manual use or media after it (not where only pets get) make Bifrost careful again.
+        since = settings.away_mode_since
+        person = [s for s in activity if not (s.category == "motion" and settings.pets != "none" and s.entity_id not in settings.pet_free)]
+        after = [s for s in person if since and s.last_changed > since and s.category in ("motion", "manual", "media")]
+        now_on = [s for s in person if s in active_now]
+        if now_on or after:
+            return Decision(UNKNOWN, round(55 * cap), [f"Mode {settings.away_mode} says away – but there was activity since"], health, [], last_act, ignored_unreliable=skipped)
+        return Decision(AWAY, round(85 * cap), [f"Mode {settings.away_mode} was switched on by a person – a strong hint for empty"], health, [], last_act, ignored_unreliable=skipped)
     if active_now and settings.noise_active and all(s.category == "motion" and (not settings.noise_mask or s.entity_id in settings.noise_mask) for s in active_now):
         # a robot runs: motion only at the sensors it triggers is no proof of a person – unclear, never "empty"
         names = ", ".join(s.name for s in active_now[:2])

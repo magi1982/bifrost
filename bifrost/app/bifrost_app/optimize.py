@@ -232,6 +232,9 @@ def blockers(ctx: dict, now: datetime) -> list[dict]:  # noqa: C901
         out.append(_blk("no_entrance", ["away", "alarm"], "", {"doors": ent.get("doors"), "days": ent.get("days")}))
     if pets.get("kind", "none") != "none" and ctx.get("activity_without_pets") == 0:
         out.append(_blk("no_pet_free_activity", ["home", "away"], "", {"pets": pets.get("kind")}))
+    if ctx.get("bridge_entities") is False:
+        # 0.27.1 (maintainer): entities only through the Bifrost Bridge – MQTT is the fallback for one release only
+        out.append(_blk("bridge_missing", ["home", "alarm"], "Bifrost Bridge", {"mode": ctx.get("outlet_mode")}))
     health = ctx.get("health")
     if health is not None and health < 90:
         out.append(_blk("health_low", ["alarm"], "", {"health": health, "missing": ctx.get("missing", [])[:5]}))

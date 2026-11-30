@@ -59,7 +59,8 @@ def durations(decisions: list[dict], parse) -> dict:  # noqa: ANN001
 def expected(model: dict, person: str, now: datetime, kind: str = "arrive") -> dict | None:
     """Next typical time today for this person, if any."""
     lt = now.astimezone()
-    slot = model.get(person, {}).get(kind, {}).get(lt.weekday())
+    days = model.get(person, {}).get(kind, {})
+    slot = days.get(lt.weekday()) or days.get(str(lt.weekday()))  # 0.27.1: JSON stores the weekday as text
     if not slot:
         return None
     mid = lt.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -70,3 +71,14 @@ def expected(model: dict, person: str, now: datetime, kind: str = "arrive") -> d
 def soon(model: dict, person: str, now: datetime, kind: str = "arrive", horizon: int = 15) -> bool:
     e = expected(model, person, now, kind)
     return bool(e) and e["from"] - timedelta(minutes=horizon) <= now <= e["to"]
+
+
+def arriving_soon(model: dict, away: list[str], now: datetime, horizon: int = 15) -> list[dict]:
+    """0.27.1 (maintainer): who usually comes home within ``horizon`` minutes – for "probably home soon".
+    Information only: it never makes the house "empty" and never changes the state."""
+    out = []
+    for p in away:
+        e = expected(model, p, now, "arrive")
+        if e and e["from"] - timedelta(minutes=horizon) <= now <= e["to"]:
+            out.append({"name": p, "typical": e["typical"], "in_min": max(0, round((e["at"] - now).total_seconds() / 60))})
+    return out

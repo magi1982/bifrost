@@ -26,7 +26,7 @@ from . import windowwatch as _ww
 from .blehub import BleHub
 from .brain import Brain
 from .categories import CATEGORIES, STATUS_IGNORED, STATUS_INCLUDED, derive_role
-from .classifier import Classification, EntityInfo, classify
+from .classifier import Classification, EntityInfo, classify, is_window
 from .engine import ACTIVITY_CATEGORIES, Decision, Settings, Signal, decide, parse_time
 from .ha_client import HAClient, HAError
 from .live import AUTOMATION, SCHEDULED, LiveBoard, NumericEvents, OriginLearner, classify_origin
@@ -97,6 +97,13 @@ RECENT_CATEGORIES = ("motion", "openings", "manual", "media", "devices", "energy
 DEV_PUSH_KINDS = ("unexplained", "contradiction", "rare", "expected_missing")
 DEV_PUSH_MAX = 5  # pushes for strange moments per day
 RETRY_S = 10  # seconds between tries while Home Assistant does not answer
+
+
+def _pattern_uid(pid: str) -> str:
+    """0.27.1: the fixed key of a pattern entity – from the pattern id, never from its name."""
+    return "pattern_" + re.sub(r"[^a-z0-9_]", "_", str(pid).lower())[:100]
+
+
 CATALOG_KINDS = ("motion", "openings", "access", "phones", "bluetooth", "light", "media", "air_water", "power", "calendars", "modes", "alarm", "cameras", "robots_cars")
 _CAR_WORDS = ("car", "auto", "tesla", "vehicle", "fahrzeug")
 
@@ -168,7 +175,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             int(options.get("phone_away_minutes", 10)),
             int(options.get("no_motion_minutes", 15)),
             guest_mode=store.get_value("guest_mode") == "on",
-            use_learning=bool(options.get("use_learning", True)),
+            use_learning=True,  # 0.27.1: the option is gone – Bifrost always learns (an old value is ignored)
         )
         self._load_pets()
         self.windows = _ww.WindowWatch()
@@ -316,11 +323,14 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                     "role": e.role,
                     "unit": e.info.unit,
                     "source_type": (states.get(eid, {}).get("attributes") or {}).get("source_type"),
+                    "window": e.category == "openings" and is_window(eid, e.info.name, e.info.device_class),
                 }  # fmt: skip
                 for eid, e in result.items()
                 if e.status == STATUS_INCLUDED
             }
         )
+        # 0.27.1: windows are safety only – never activity for home / away
+        self.settings.windows = frozenset(eid for eid, m in self.brain.meta.items() if m.get("window"))
         LOG.info("Scan finished: %d entities, %d used", len(result), sum(1 for e in result.values() if e.status == STATUS_INCLUDED))
 
     NOTIFY_RE = re.compile(r"^[a-z0-9_]{1,80}$")
@@ -511,6 +521,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             if s.role == "Blocker" and (s.entity_id in person_sleep or s.entity_id in automated):
                 s.role = "Context"
         self.brain.person_sleep, self.brain.automated = person_sleep, automated
+        # 0.27.1: a mode "away" that a person switched on (never one switched by a schedule or an automation)
+        away = [s for s in signals if s.category == "mode_away" and s.active and s.entity_id not in automated]
+        self.settings.away_mode = away[0].name if away else None
+        self.settings.away_mode_since = away[0].last_changed if away else None
         self._special_now(states, now)
         d = decide(signals, self.settings, now, unreliable, automated)
         try:
@@ -918,9 +932,15 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             return
         kind = _mv.contact_kind(entity_id.split(".", 1)[0], ent.info.device_class)
         entrance = any(x.get("door") == entity_id for x in model.get("entrances", []))
+        with self._lock:
+            state = self.snap.decision.state if self.snap.decision else None
+        if (self.brain.meta.get(entity_id) or {}).get("window") and state in ("away", "probably_away"):
+            # 0.27.1 (maintainer): a window that opens while the house is empty is an incident (high). Bifrost only
+            # reports it – it never switches anything.
+            self._window_events([{"kind": "empty_open", "window": entity_id, "ts": ts}])
+            return
         if kind in ("window", "opening") or (kind == "door" and not entrance):
-            with self._lock:
-                asleep = bool(self.snap.decision) and self.snap.decision.state == "asleep"
+            asleep = state == "asleep"
             pets = None
             if self.settings.pets != "none":
                 pets = {e for e, m in self.brain.meta.items() if m.get("category") == "motion" and e not in self.settings.pet_free}
@@ -944,6 +964,16 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                     if self.language == "de"
                     else f"Alarm: {w} opened at {at} while everyone sleeps – then motion inside ({names.get(ev['sensor'], ev['sensor'])})."
                 )
+                self.send_notification(txt)
+            elif ev["kind"] == "empty_open":
+                LOG.warning("Window opened while the house is empty: %s at %s", ev["window"], at)
+                self.brain.inbox.deviation(
+                    "unexplained",
+                    f"window_empty|{ev['window']}|{ev['ts'].isoformat()[:16]}",
+                    {"door": ev["window"], "ts": ev["ts"].isoformat(), "detail": "window opened while the house is empty", "level": "high"},
+                    ev["ts"],
+                )
+                txt = f"Vorfall: {w} wurde um {at} geöffnet, während niemand daheim ist." if self.language == "de" else f"Incident: {w} opened at {at} while nobody is home."
                 self.send_notification(txt)
             elif ev["kind"] == "quiet_open":
                 txt = f"{w} wurde um {at} geöffnet, während alle schlafen." if self.language == "de" else f"{w} opened at {at} while everyone sleeps."
@@ -1144,6 +1174,8 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             "stuck": stuck,
             "entrances": {"doors": len(model.get("doors", [])), "with_direction": sum(1 for x in model.get("entrances", []) if x.get("direction")), "days": self.brain.learning_phase(now)["days"]},
             "activity_without_pets": act_no_pet,
+            "bridge_entities": getattr(self, "bridge_entities_ok", None) if self.options.get("publish_entities", True) else None,
+            "outlet_mode": self.out.mode,
             "health": d.data_health if d else None,
             "missing": [names.get(e, e) for e in (getattr(d, "missing", None) or [])],
         }
@@ -1380,14 +1412,36 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         taken = {slug: pid for pid, slug in cur.items()}
         pid, on, slug = _house.validate_pattern_entity(body, set(items), taken)
         if not on:
+            old = cur.get(pid)
             self.store.del_obj("pattern_entity", pid)
+            if old:
+                # 0.27.1 (maintainer): switched off in Bifrost = removed from Home Assistant
+                self.out.uids[f"binary_sensor.bifrost_{old}"] = _pattern_uid(pid)
+                self.out.remove(f"binary_sensor.bifrost_{old}")
             return {"id": pid, "on": False}
         slug = slug or cur.get(pid) or _house.default_slug(items[pid])
         if taken.get(slug) not in (None, pid):
             # 0.26.2: the suffix is cleaned too – a pattern id may contain a dot ("…binary_sensor.door")
             slug = (slug[:34] + "_" + re.sub(r"[^a-z0-9_]", "_", pid[-5:].lower())).strip("_")
+        old = cur.get(pid)
+        if old and old != slug and not self.out.bridge_ready:
+            self.out.remove(f"binary_sensor.bifrost_{old}")  # MQTT fallback: the old entity must not stay behind
         self.store.put_obj("pattern_entity", pid, {"id": pid, "slug": slug})
         return {"id": pid, "on": True, "slug": slug, "entity_id": f"binary_sensor.bifrost_{slug}"}
+
+    def pattern_ha_names(self) -> dict[str, dict]:
+        """0.27.1: pattern id → the entity id and name the owner gave it in Home Assistant (bridge entities only)."""
+        try:
+            reg = (self.client.registries() or {}).get("entities", []) if hasattr(self.client, "registries") else []
+        except Exception:  # noqa: BLE001
+            return {}
+        by_uid = {str(e.get("unique_id")): e for e in reg if e.get("platform") == "bifrost_bridge"}
+        out = {}
+        for pid in self.pattern_entities():
+            e = by_uid.get("bifrost_" + _pattern_uid(pid))
+            if e:
+                out[pid] = {"entity_id": e.get("entity_id"), "name": e.get("name") or e.get("original_name")}
+        return out
 
     def publish_pattern_entities(self, now: datetime) -> None:
         chosen = self.pattern_entities()
@@ -1398,6 +1452,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         led = {r["id"]: r for r in ((self.extra or {}).get("ledger") or {}).get("people", [])}
         cache: dict = {}  # today's events, read once per tick
         for pid, slug in chosen.items():
+            self.out.uids[f"binary_sensor.bifrost_{slug}"] = _pattern_uid(pid)  # 0.27.1: fixed key, renames keep it
             try:
                 self._publish_one_pattern(pid, slug, items, prog, led, now, cache)
             except HAError as err:
@@ -1440,6 +1495,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             "in_progress": (self.extra or {}).get("in_progress", []),
             "names": self._names(),
             "entities": self.pattern_entities(),
+            "ha_names": self.pattern_ha_names() if self.out.bridge_ready else {},  # 0.27.1: names given in HA
             "calendars": self.calendars_view(),
         }
 
@@ -1673,6 +1729,25 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         if self.options.get("publish_entities", True):
             self.out.fail_safe("Bifrost started")
 
+    def _entities_bridge_tick(self) -> None:
+        """0.27.1: can the Bifrost Bridge carry Bifrost's entities? Checked every minute while it cannot, every 10 min
+        while it can (and at once when a write to it failed)."""
+        if not self.options.get("publish_entities", True) or not hasattr(self.client, "bridge_info"):
+            return
+        now = datetime.now(UTC)
+        last = getattr(self, "_ent_bridge_checked", None)
+        wait = timedelta(minutes=10) if self.out.bridge_ready else timedelta(minutes=1)
+        if last is not None and now - last < wait:
+            return
+        self._ent_bridge_checked = now
+        try:
+            info = self.client.bridge_info()
+            ready = bool(info.get("entities"))
+        except Exception:  # noqa: BLE001 – not installed, not set up or HA busy: MQTT stays for now
+            ready = False
+        self.bridge_entities_ok = ready
+        self.out.set_bridge(ready)
+
     def _watchdog(self, interval: int) -> None:
         """A hung loop must not leave "house empty confirmed" on."""
         limit = timedelta(seconds=3 * max(5, interval))
@@ -1701,6 +1776,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 if not stream_started:
                     stream_started = True
                     self.start_stream()
+                self._entities_bridge_tick()
                 self.evaluate()
                 now = datetime.now(UTC)
                 try:
