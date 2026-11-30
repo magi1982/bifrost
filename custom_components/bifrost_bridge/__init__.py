@@ -9,19 +9,23 @@ from __future__ import annotations
 import logging
 import time
 from datetime import timedelta
+from pathlib import Path
 
 import voluptuous as vol
-from homeassistant.components import bluetooth, websocket_api
+from homeassistant.components import bluetooth, frontend, websocket_api
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import __version__ as HA_VERSION  # noqa: N812
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 
-from . import diff
+from . import card, diff
 from .const import CONF_INTERVAL, DOMAIN, VERSION
 from .source import ApiChangedError, read
 
 LOG = logging.getLogger(__name__)
+CARD_URL = "/bifrost_bridge/bifrost-floor-card.js"
+CARD_FILE = Path(__file__).parent / "frontend" / "bifrost-floor-card.js"
 
 
 class Bridge:
@@ -49,7 +53,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not hass.data[DOMAIN].get("ws"):
         websocket_api.async_register_command(hass, ws_info)
         websocket_api.async_register_command(hass, ws_subscribe)
+        websocket_api.async_register_command(hass, ws_card_publish)
+        websocket_api.async_register_command(hass, ws_card_subscribe)
         hass.data[DOMAIN]["ws"] = True
+    if not hass.data[DOMAIN].get("card_js"):  # 0.27: the dashboard card, served once per HA start
+        await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, str(CARD_FILE), True)])
+        frontend.add_extra_js_url(hass, f"{CARD_URL}?v={VERSION}")
+        hass.data[DOMAIN]["card_js"] = True
+    hass.data[DOMAIN].setdefault("card", {"map": None, "live": None, "subs": set()})
     hass.data[DOMAIN]["bridge"] = Bridge(float(entry.options.get(CONF_INTERVAL, diff.DEFAULT_INTERVAL)))
     entry.async_on_unload(entry.add_update_listener(_reload))
     return True
@@ -121,3 +132,45 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     connection.subscriptions[msg["id"]] = unsub
     connection.send_result(msg["id"])
     tick()  # the snapshot at once
+
+
+# --- 0.27: dashboard card ---------------------------------------------------------------------
+def _card(hass: HomeAssistant) -> dict:
+    return hass.data.setdefault(DOMAIN, {}).setdefault("card", {"map": None, "live": None, "subs": set()})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "bifrost_bridge/card_publish", vol.Optional("map"): dict, vol.Optional("live"): dict})
+@callback
+def ws_card_publish(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """The Bifrost app sends the map and/or the live dots; every open card gets them at once."""
+    try:
+        data = card.accept(msg)
+    except card.CardDataError as err:
+        connection.send_error(msg["id"], "invalid_format", str(err)[:80])
+        return
+    st = _card(hass)
+    st.update(data)
+    for send in list(st["subs"]):
+        send(data)
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): "bifrost_bridge/card_subscribe"})
+@callback
+def ws_card_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Any logged-in user: the map and the live dots, read only. First a snapshot, then each change."""
+    st = _card(hass)
+
+    @callback
+    def send(data: dict) -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], data))
+
+    @callback
+    def unsub() -> None:
+        st["subs"].discard(send)
+
+    st["subs"].add(send)
+    connection.subscriptions[msg["id"]] = unsub
+    connection.send_result(msg["id"])
+    send({"map": st["map"], "live": st["live"]})

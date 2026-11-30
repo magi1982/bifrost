@@ -118,8 +118,13 @@ def test_source_reports_a_changed_ha_api():
 
 def test_websocket_commands_need_admin_and_versions_match():
     init = (CC / "__init__.py").read_text(encoding="utf-8")
-    assert init.count("@websocket_api.require_admin") == 2
+    assert init.count("@websocket_api.require_admin") == 3  # info, subscribe, card_publish (0.27)
     assert '"bifrost_bridge/info"' in init and '"bifrost_bridge/subscribe"' in init
+    # 0.27: the card may be read by any logged-in user, only the app may publish
+    pub = init.split("def ws_card_publish")[0].rsplit("@websocket_api.require_admin", 1)[1]
+    assert '"bifrost_bridge/card_publish"' in pub
+    sub = init.split("def ws_card_subscribe")[0].rsplit("def ws_card_publish", 1)[1]
+    assert "require_admin" not in sub.split("send_result")[-1]
     manifest = json.loads((CC / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["version"] == __version__ and manifest["domain"] == "bifrost_bridge" and manifest["dependencies"][0] == "bluetooth"
     assert f'VERSION = "{__version__}"' in (CC / "const.py").read_text(encoding="utf-8")

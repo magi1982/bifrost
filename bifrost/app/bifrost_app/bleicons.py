@@ -119,6 +119,18 @@ RULES: list[tuple[str, set[int], str, set[str], set[int], str]] = [
     ("car", set(), r"tesla|\bbmw\b|\bvw\b|volkswagen|audi|mercedes|volvo|polestar|skoda|\bcar\b", set(), {0x022B}, "Tesla Model Y"),
 ]
 ICONS = [r[0] for r in RULES] + ["brand", "bt"]
+# 0.27: the colour group of each symbol (the sections of RULES above), for the dashboard card
+_GROUP_START = {"iphone": "personal", "display": "entertainment", "findmy": "tags", "fever": "health", "trv": "household", "pool": "sensors", "bikecomp": "mobility"}
+GROUPS: dict[str, str] = {}
+_g = "personal"
+for _r in RULES:
+    _g = _GROUP_START.get(_r[0], _g)
+    GROUPS[_r[0]] = _g
+
+
+def group_of(icon: str) -> str:
+    """Colour group of a symbol; "brand" and "bt" (nothing known) → "unknown"."""
+    return GROUPS.get(icon, "unknown")
 _RX = [(r[0], re.compile(r[2], re.I)) for r in RULES]
 
 

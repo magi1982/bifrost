@@ -27,6 +27,11 @@ MAX_ZONES = 30
 MAX_LAYERS = 4  # floor plan pictures per floor
 OUTSIDE_NAME = re.compile(r"^[\w äöüÄÖÜéèàçÉÈÀß.,'()&/+-]{1,40}$")
 DEVICE_KINDS = ("scanner", "sensor", "ble")
+OPENINGS = ("swing", "slide", "double", "gate")  # 0.27: how a door opens
+HINGES, SWINGS = ("left", "right"), ("in", "out")
+TURNS = (0, 90, 180, 270)
+MAX_OPEN = 200  # open wall pieces per floor
+ALIGN_MAX = 80.0
 _ID = re.compile(r"^(?:[a-z_]+\.[a-z0-9_]+|dev:[A-Za-z0-9_-]{1,64}|ble:[0-9A-F:]{2,40})$")
 
 
@@ -134,6 +139,13 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
             if m.get("r") not in (45, 90, 135):
                 raise ValueError("door/window direction: 0, 45, 90 or 135")
             item["r"] = m["r"]
+        for key, allowed in (("opening", OPENINGS), ("hinge", HINGES), ("swing", SWINGS)):
+            if m.get(key) is not None:
+                if m[key] not in allowed:
+                    raise ValueError(f"{key}: {', '.join(allowed)}")
+                item[key] = m[key]
+        if m.get("len") is not None:
+            item["len"] = _num(m.get("len"), 0.4, 6, "length")
         eid = m.get("entity_id")
         if eid is not None:
             if not isinstance(eid, str) or len(eid) > 120 or not _ID.match(eid):
@@ -151,7 +163,79 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
             raise ValueError("invalid or duplicate device id")
         ids.add(did)
         devices.append({"id": did, "kind": d["kind"], "x": _num(d.get("x"), 0, w, "x"), "y": _num(d.get("y"), 0, h, "y")})
-    return floor, {"w": w, "h": h, "rooms": rooms, "stairs": stairs, "marks": marks, "devices": devices, "hull": hull, "layers": layers, "zones": zones}
+    out = {"w": w, "h": h, "rooms": rooms, "stairs": stairs, "marks": marks, "devices": devices, "hull": hull, "layers": layers, "zones": zones}
+    out["align"] = validate_align(body.get("align"))
+    out["open"] = clean_open(out, validate_open(body.get("open"), w, h))
+    return floor, out
+
+
+def validate_align(a: object) -> dict:
+    """0.27: position of a floor in the house frame – turn (0/90/180/270) and shift in metres."""
+    if a is None:
+        return {"turn": 0, "dx": 0.0, "dy": 0.0}
+    if not isinstance(a, dict) or isinstance(a.get("turn", 0), bool) or a.get("turn", 0) not in TURNS:
+        raise ValueError("align: turn 0, 90, 180 or 270")
+    return {"turn": int(a.get("turn", 0)), "dx": _num(a.get("dx", 0), -ALIGN_MAX, ALIGN_MAX, "align dx"), "dy": _num(a.get("dy", 0), -ALIGN_MAX, ALIGN_MAX, "align dy")}
+
+
+def validate_open(pieces: object, w: float, h: float) -> list[list[float]]:
+    """0.27: open wall pieces [x1, y1, x2, y2] – axis-parallel, 0.1–20 m long, inside the floor."""
+    if pieces is None:
+        return []
+    if not isinstance(pieces, list) or len(pieces) > MAX_OPEN:
+        raise ValueError(f"open walls: a list of at most {MAX_OPEN} pieces")
+    out = []
+    for p in pieces:
+        if not (isinstance(p, list) and len(p) == 4):
+            raise ValueError("open wall: [x1, y1, x2, y2]")
+        x1, x2 = _num(p[0], 0, w, "x1"), _num(p[2], 0, w, "x2")
+        y1, y2 = _num(p[1], 0, h, "y1"), _num(p[3], 0, h, "y2")
+        if x1 != x2 and y1 != y2:
+            raise ValueError("open wall: horizontal or vertical only")
+        if not 0.1 <= abs(x2 - x1) + abs(y2 - y1) <= 20:
+            raise ValueError("open wall: length 0.1–20 m")
+        out.append([min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)])
+    return out
+
+
+def inner_walls(m: dict, tol: float = 0.02) -> list[tuple[str, str, list[float]]]:
+    """Walls between two inside rooms: (area, neighbour area, [x1, y1, x2, y2]) – where their rectangles touch."""
+    rooms = [r for r in m.get("rooms", []) if not r.get("outside") and r.get("rects")]
+    out = []
+    for i, ra in enumerate(rooms):
+        for rb in rooms[i + 1 :]:
+            for a in ra["rects"]:
+                for b in rb["rects"]:
+                    for xa, xb in ((a[0] + a[2], b[0]), (b[0] + b[2], a[0])):  # vertical: right edge of one = left edge of other
+                        y0, y1 = max(a[1], b[1]), min(a[1] + a[3], b[1] + b[3])
+                        if abs(xa - xb) <= tol and y1 - y0 > 0.05:
+                            out.append((ra["area"], rb["area"], [round(xa, 2), round(y0, 2), round(xa, 2), round(y1, 2)]))
+                    for ya, yb in ((a[1] + a[3], b[1]), (b[1] + b[3], a[1])):  # horizontal
+                        x0, x1 = max(a[0], b[0]), min(a[0] + a[2], b[0] + b[2])
+                        if abs(ya - yb) <= tol and x1 - x0 > 0.05:
+                            out.append((ra["area"], rb["area"], [round(x0, 2), round(ya, 2), round(x1, 2), round(ya, 2)]))
+    return out
+
+
+def _on(piece: list[float], seg: list[float], tol: float = 0.03) -> bool:
+    """True when the piece lies on the wall segment (same line, inside its extent)."""
+    if seg[0] == seg[2]:  # vertical
+        return piece[0] == piece[2] and abs(piece[0] - seg[0]) <= tol and piece[1] >= min(seg[1], seg[3]) - tol and piece[3] <= max(seg[1], seg[3]) + tol
+    return piece[1] == piece[3] and abs(piece[1] - seg[1]) <= tol and piece[0] >= min(seg[0], seg[2]) - tol and piece[2] <= max(seg[0], seg[2]) + tol
+
+
+def clean_open(m: dict, pieces: list[list[float]] | None = None) -> list[list[float]]:
+    """Keep only open pieces that still lie on a wall between two inside rooms (the plan may have changed)."""
+    walls = inner_walls(m)
+    return [p for p in (m.get("open", []) if pieces is None else pieces) if any(_on(p, seg) for _a, _b, seg in walls)]
+
+
+def open_pairs(m: dict) -> set[tuple[str, str]]:
+    """0.27: area pairs joined by an open wall (one real room, e.g. an open kitchen) – sorted tuples."""
+    pieces = m.get("open") or []
+    if not pieces:
+        return set()
+    return {tuple(sorted((a, b))) for a, b, seg in inner_walls(m) if any(_on(p, seg) for p in pieces)}
 
 
 def from_cells(cells: dict[str, str], cols: int = 36, rows: int = 24) -> dict:
@@ -173,7 +257,7 @@ def from_cells(cells: dict[str, str], cols: int = 36, rows: int = 24) -> dict:
                 for i in range(x, x2 + 1):
                     left.pop(f"{i},{j}", None)
             by_area.setdefault(a, []).append([x * CELL_M, y * CELL_M, (x2 - x + 1) * CELL_M, (y2 - y + 1) * CELL_M])
-    return {"w": cols * CELL_M, "h": rows * CELL_M, "rooms": [{"area": a, "rects": r} for a, r in by_area.items()], "stairs": [], "marks": [], "devices": [], "hull": [], "layers": [], "zones": []}
+    return {"w": cols * CELL_M, "h": rows * CELL_M, "rooms": [{"area": a, "rects": r} for a, r in by_area.items()], "stairs": [], "marks": [], "devices": [], "hull": [], "layers": [], "zones": [], "align": {"turn": 0, "dx": 0.0, "dy": 0.0}, "open": []}
 
 
 def room_at(m: dict, x: float, y: float) -> str | None:
@@ -220,7 +304,7 @@ def scanner_candidates(devices: list[dict], entity_platforms: dict[str, set[str]
 
 def clean(m: dict, areas: list[str]) -> dict:
     """A stored map for display: rooms whose HA area was deleted or moved to another floor are dropped."""
-    return {
+    out = {
         "w": m.get("w", DEFAULT_W),
         "h": m.get("h", DEFAULT_H),
         "rooms": [r for r in m.get("rooms", []) if r.get("outside") or r.get("area") in areas],
@@ -230,7 +314,11 @@ def clean(m: dict, areas: list[str]) -> dict:
         "hull": m.get("hull", []),
         "layers": m.get("layers", []),
         "zones": m.get("zones", []),
+        "align": m.get("align") or {"turn": 0, "dx": 0.0, "dy": 0.0},
+        "open": m.get("open", []),
     }
+    out["open"] = clean_open(out) if out["open"] else []
+    return out
 
 
 def layer_key(floor_key: str, n: int) -> str:

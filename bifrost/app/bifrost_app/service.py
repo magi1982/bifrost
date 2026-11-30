@@ -38,6 +38,7 @@ from .preprocess import DuplicateDetector, Edge, EdgeFilter
 from .routines import outcomes_from_decisions
 from .store import Store
 from .svc_ble import BleMixin
+from .svc_card import CardMixin
 from .svc_blefresh import BleFreshMixin
 from .svc_const import REGISTRY_WAIT_S, STATE_LABEL
 from .svc_house import HouseMixin
@@ -157,7 +158,7 @@ def _is_number(v: str | None) -> bool:
     return True
 
 
-class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
+class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixin):
     def __init__(self, client: HAClient, store: Store, options: dict) -> None:
         self.client, self.store, self.options = client, store, options
         self.settings = Settings(
@@ -1484,6 +1485,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin):
         stream_started = False
         self.start_outlet()
         self.start_ble()
+        self.start_card()  # 0.27: dashboard card via the bridge
         threading.Thread(target=self._watchdog, args=(interval,), name="bifrost-watchdog", daemon=True).start()
         while not self._stop.is_set():
             try:
