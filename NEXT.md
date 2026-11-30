@@ -1066,6 +1066,26 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
    - Logic: two areas joined by an open wall are neighbours without a door (`blocks.py`); movement between them is normal and must not look like a jump. Bluetooth room changes across an open wall need less hysteresis. Light/motion in one area can be seen from the other (one real room) – check before using it for "where is someone".
    - Proposal in the artifact: test house "Haus mit grossem Garten", EG: kitchen and living room are open by default.
 
+**Build plan 0.27.0 (30.11., maintainer: "mach es"; built together with 0.25.5 on branch `claude/maps-0.27`)**:
+- **Scope**:
+  1. 0.25.5 in the app: House tab up to 1600 px from 700 px on, one floor per row (switch "Floors side by side"), map height at most 80 % of the screen, grid on the live map (1 m / 0.5 m), full screen for the live map (floor arrows, swipe, Esc, wake lock, tap → small detail card).
+  2. Editor: grid 10 cm / 25 cm / 50 cm / free, magnet 15 cm to other walls, arrows nudge 1 cm (Shift: 10 cm), "close small gaps" (< 15 cm) with one button.
+  3. New map fields and their editor parts: door type, per-floor align, open walls (below).
+  4. App → bridge channel for the card (map + live dots), and the Lovelace card `custom:bifrost-floor-card` with the five styles Aurora, Glas, Modell, Stockwerke, Rückblick, served by the bridge.
+- **New map fields** (`housemap.validate_map`, all optional, old maps stay valid):
+  - mark: `opening` = `swing` | `slide` | `double` | `gate`; `hinge` = `left` | `right`; `swing` = `in` | `out`; `len` = 0.4–6 m (default door 0.9 m, window 1.2 m).
+  - floor: `align` = `{turn: 0|90|180|270, dx, dy}`, dx/dy −80…80 m.
+  - floor: `open` = list of wall pieces `[x1, y1, x2, y2]`; at most 200; axis-parallel; length 0.1–20 m; inside the floor; must lie on an edge between two inside rooms (else dropped, also when the plan changes).
+- **Logic**: `housemap.open_pairs(map)` → area pairs joined by an open wall. `blocks.min_people` treats sensors in such areas as neighbours (no 8 s minimum). Bluetooth: a room change between such areas needs one confirmation less.
+- **Bridge (0.27)**:
+  - `bifrost_bridge/card_publish` (admin, the app): `{map?, live?}`; validated in the pure module `card.py` (size ≤ 512 KB, at most 8 floors, 300 live dots, strings cut).
+  - `bifrost_bridge/card_subscribe` (any logged-in user, read only): snapshot `{map, live}`, then each change. Data older than 2 min marks the dots as stale.
+  - The bridge serves `/bifrost_bridge/bifrost-floor-card.js` and loads it in the frontend (`add_extra_js_url`).
+- **App**: sends the map when it changes (or every 5 min) and live dots every 2 s while they change; only with the bridge ≥ 0.27.0. Live dots: people (exact position from an IRK phone, else their room), placed and located Bluetooth devices (not hidden), gateways from the map.
+- **Card config**: `type: custom:bifrost-floor-card`, `floor`, `style` (aurora | glas | modell | stockwerke | rueckblick), `color` (auto | light | dark), `rotate` (0 | 90), `hide: [layers]`, `protection` (entity; default: the alarm "actual state" entity from Setup), `title`. The gear sheet (Aussehen · Inhalt · Stockwerke, presets) changes the look in this browser and shows the YAML to copy. Lights, motion, presence, windows, doors, covers, media, climate, power and alarm sensors come from HA's own states and registry (area of the entity or its device).
+- **Limits**: the card shows no floor plan picture (it stays in the app). Rückblick replays what the card saw since it opened (max. 10 min) plus HA history marks of the last 10 min. Floor align is edited in the app editor; the card tab "Stockwerke" shows it read only. Any logged-in HA user can see the card data (the same as the person entities).
+- **Tests**: new map fields (valid, invalid, defaults, open-wall check and drop), `open_pairs`, `min_people` across an open wall, card payload validation and size limits, app payload builder (people, Bluetooth dots, stale), column rule, grid line count for 10 × 8 m, gap finder < 15 cm, magnet, version files; GUI check light/dark/390/1024 px.
+
 ### Analysis · Which sensors help the decision, which help patterns (29.11., maintainer) – answer prepared, concrete list needs the real entities
 **What the code does today, per category** (checked in `engine.py`, `live.py`, `preprocess.py`, `everyday.py`, `routines.py`):
 

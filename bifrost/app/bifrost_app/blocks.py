@@ -280,15 +280,22 @@ def house_map(model: dict) -> dict:
     return {"nodes": nodes, "links": links}
 
 
-def min_people(model: dict, motion_on: list[dict], now: datetime, window: int = 120) -> int:
-    """Lower bound of people inside: two inside sensors firing faster than anyone can walk between them."""
+def min_people(model: dict, motion_on: list[dict], now: datetime, window: int = 120, area_of: dict[str, str] | None = None, open_pairs: set | None = None) -> int:
+    """Lower bound of people inside: two inside sensors firing faster than anyone can walk between them.
+
+    0.27: sensors in two areas joined by an open wall (``open_pairs``, areas from ``area_of``) are one real room:
+    both may fire for one person at the same time, so they never count as two people."""
     walk = {tuple(sorted((n["a"], n["b"]))): n["walk"]["min"] for n in model.get("neighbours", [])}
+    area_of, open_pairs = area_of or {}, open_pairs or set()
     inside = {s for s, v in model.get("sides", {}).items() if v["side"] == "inside"}
     recent = [m for m in motion_on if m["entity_id"] in inside and 0 <= (now - m["_t"]).total_seconds() <= window]
     best = 1 if recent else 0
     for i, a in enumerate(recent):
         for b in recent[i + 1 :]:
             if a["entity_id"] == b["entity_id"]:
+                continue
+            aa, ab = area_of.get(a["entity_id"]), area_of.get(b["entity_id"])
+            if aa and ab and aa != ab and tuple(sorted((aa, ab))) in open_pairs:
                 continue
             dt = abs((a["_t"] - b["_t"]).total_seconds())
             need = walk.get(tuple(sorted((a["entity_id"], b["entity_id"]))), 8.0)  # non-neighbours: at least 8 s
@@ -366,6 +373,8 @@ class Detector:
         self.model: dict = {}
         self.recent: list[dict] = []
         self.pending: list[dict] = []  # door openings waiting for their "after" window
+        self.area_of: dict[str, str] = {}  # 0.27: entity → area, for open walls
+        self.open_pairs: set = set()
 
     def feed(self, edge: dict) -> None:
         e = {**edge, "_t": _ts(edge["ts"])}
@@ -397,4 +406,4 @@ class Detector:
 
     def people_inside_min(self, now: datetime) -> int:
         motions = set(self.model.get("motions", []))
-        return min_people(self.model, [r for r in self.recent if r["entity_id"] in motions], now)
+        return min_people(self.model, [r for r in self.recent if r["entity_id"] in motions], now, area_of=self.area_of, open_pairs=self.open_pairs)

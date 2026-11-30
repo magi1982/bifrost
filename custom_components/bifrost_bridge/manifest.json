@@ -3,12 +3,12 @@
   "name": "Bifrost Bridge",
   "codeowners": ["@magi1982"],
   "config_flow": true,
-  "dependencies": ["bluetooth", "websocket_api"],
+  "dependencies": ["bluetooth", "frontend", "http", "websocket_api"],
   "documentation": "https://github.com/magi1982/bifrost#bifrost-bridge",
   "integration_type": "service",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/magi1982/bifrost/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.26.2"
+  "version": "0.27.0"
 }

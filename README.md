@@ -55,6 +55,21 @@ Bifrost listens live to every used sensor (exact time and order, short door open
 
 New entities: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (only with `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
 
+### New in 0.27
+- **Dashboard card** (needs the Bifrost Bridge 0.27): add a card with this YAML. Change the look with the gear in the card.
+  ```yaml
+  type: custom:bifrost-floor-card
+  floor: Ground floor        # the HA floor name
+  style: aurora              # aurora, glas, modell, stockwerke or rueckblick
+  color: auto                # auto, light or dark
+  rotate: 0                  # 0 or 90
+  hide: []                   # e.g. [grid, devices]
+  protection: alarm_control_panel.home   # optional; default: the alarm entity from Setup
+  ```
+  The card reads lights, motion, windows, doors, covers, media, climate, power and alarm sensors from HA by area. Bifrost sends only the map and the dots of people and Bluetooth devices. The card shows no floor plan picture.
+- **Tablet**: the House tab uses the full width; one floor per row; switches "Grid", "Floors side by side" and "Full screen".
+- **Editor**: grid 10/25/50 cm or free, magnet 15 cm, arrow keys 1 cm (Shift 10 cm), "close small gaps", door type, floor position, open walls.
+
 ### New in 0.26.2
 - Red **"Blocks Bifrost"** suggestions with the room, the numbers and the effect, then "Improve".
 - People without a device never block "away"; **"probably away"** from the learned signals until the release gate is passed.
@@ -150,6 +165,21 @@ Bifrost hört live auf jeden genutzten Sensor (genaue Uhrzeit und Reihenfolge, a
 **Bilanz.** Bifrost führt Buch: falsches „leer“, erkannte leere Zeit, Verdachte und Fehlalarme. Die Option `alarm_signal` wirkt erst, wenn die Freigabe grün ist (30 Tage Schattenmodus, 20 erkannte Abfahrten, 0 falsches „leer“, Datengesundheit ≥ 90 %, mindestens eine Person im Haushalt).
 
 Neue Entitäten: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (nur mit `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
+
+### Neu in 0.27
+- **Dashboard-Karte** (braucht die Bifrost Bridge 0.27): Füge eine Karte mit diesem YAML hinzu. Ändere das Aussehen mit dem Zahnrad in der Karte.
+  ```yaml
+  type: custom:bifrost-floor-card
+  floor: Erdgeschoss         # der Name des HA-Stockwerks
+  style: aurora              # aurora, glas, modell, stockwerke oder rueckblick
+  color: auto                # auto, light oder dark
+  rotate: 0                  # 0 oder 90
+  hide: []                   # z. B. [grid, devices]
+  protection: alarm_control_panel.haus   # optional; sonst die Alarm-Entität aus Einstellungen
+  ```
+  Die Karte liest Licht, Bewegung, Fenster, Türen, Rollläden, Medien, Klima, Strom und Alarm-Sensoren pro Bereich aus HA. Bifrost sendet nur die Karte und die Punkte von Personen und Bluetooth-Geräten. Die Karte zeigt kein Grundriss-Bild.
+- **Tablet**: Der Tab Haus nutzt die volle Breite; ein Stockwerk pro Zeile; Schalter „Raster“, „Stockwerke nebeneinander“ und „Vollbild“.
+- **Editor**: Raster 10/25/50 cm oder frei, Magnet 15 cm, Pfeiltasten 1 cm (Umschalt 10 cm), „Kleine Lücken schliessen“, Öffnungsart der Tür, Lage der Stockwerke, offene Wände.
 
 ### Neu in 0.26.2
 - Rote Vorschläge **„Blockiert Bifrost“** mit Raum, Zahlen und Wirkung, danach „Verbessern“.

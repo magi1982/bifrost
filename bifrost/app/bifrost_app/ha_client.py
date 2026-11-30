@@ -254,6 +254,34 @@ class HAClient:
         finally:
             ws.close()
 
+    def card_publish(self, payload: dict) -> None:
+        """0.27: send map and/or live dots to the Bifrost Bridge for the dashboard card.
+
+        Keeps one WebSocket open for it (only the card thread calls this). Raises HAError(<code>) on a failed answer."""
+        ws = getattr(self, "_card_ws", None)
+        if ws is None:
+            ws = self._card_ws = self._ws_open()
+            self._card_id = 0
+        self._card_id += 1
+        try:
+            ws.send_json({"id": self._card_id, "type": "bifrost_bridge/card_publish", **payload})
+            for _ in range(10):
+                msg = ws.recv_json()
+                if msg.get("id") == self._card_id:
+                    break
+            else:
+                raise HAError("no_answer")
+        except BaseException:
+            self.card_close()
+            raise
+        if not msg.get("success"):
+            raise HAError(str((msg.get("error") or {}).get("code") or "failed")[:40])
+
+    def card_close(self) -> None:
+        ws, self._card_ws = getattr(self, "_card_ws", None), None
+        if ws is not None:
+            ws.close()
+
     def _ws_url(self) -> str:
         u = urllib.parse.urlparse(self.base_url)
         path = "/core/websocket" if os.environ.get("SUPERVISOR_TOKEN") and not os.environ.get("HA_URL") else "/api/websocket"

@@ -110,6 +110,21 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads only and creates no entities. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### New in 0.27
+- **Dashboard card** (needs the Bifrost Bridge 0.27): add a card with this YAML. Change the look with the gear in the card.
+  ```yaml
+  type: custom:bifrost-floor-card
+  floor: Ground floor        # the HA floor name
+  style: aurora              # aurora, glas, modell, stockwerke or rueckblick
+  color: auto                # auto, light or dark
+  rotate: 0                  # 0 or 90
+  hide: []                   # e.g. [grid, devices]
+  protection: alarm_control_panel.home   # optional; default: the alarm entity from Setup
+  ```
+  The card reads lights, motion, windows, doors, covers, media, climate, power and alarm sensors from HA by area. Bifrost sends only the map and the dots of people and Bluetooth devices. The card shows no floor plan picture.
+- **Tablet**: the House tab uses the full width; one floor per row; switches "Grid", "Floors side by side" and "Full screen".
+- **Editor**: grid 10/25/50 cm or free, magnet 15 cm, arrow keys 1 cm (Shift 10 cm), "close small gaps", door type, floor position, open walls.
+
 ### New in 0.26.2
 - **Suggestions in two kinds** (Setup → Suggestions): red **"Blocks Bifrost"** first (a setting or sensor that makes "away", "asleep", learning or the alarm impossible), then **"Improve"**. Every card names the room, what Bifrost saw (numbers, time span) and what happens when you apply it.
 - **People without a device** never block "away". The house sensors decide. For the alarm ("empty confirmed") Bifrost then needs a door to the outside after the last entry.
@@ -252,6 +267,21 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest nur und legt keine Entitäten an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.27
+- **Dashboard-Karte** (braucht die Bifrost Bridge 0.27): Füge eine Karte mit diesem YAML hinzu. Ändere das Aussehen mit dem Zahnrad in der Karte.
+  ```yaml
+  type: custom:bifrost-floor-card
+  floor: Erdgeschoss         # der Name des HA-Stockwerks
+  style: aurora              # aurora, glas, modell, stockwerke oder rueckblick
+  color: auto                # auto, light oder dark
+  rotate: 0                  # 0 oder 90
+  hide: []                   # z. B. [grid, devices]
+  protection: alarm_control_panel.haus   # optional; sonst die Alarm-Entität aus Einstellungen
+  ```
+  Die Karte liest Licht, Bewegung, Fenster, Türen, Rollläden, Medien, Klima, Strom und Alarm-Sensoren pro Bereich aus HA. Bifrost sendet nur die Karte und die Punkte von Personen und Bluetooth-Geräten. Die Karte zeigt kein Grundriss-Bild.
+- **Tablet**: Der Tab Haus nutzt die volle Breite; ein Stockwerk pro Zeile; Schalter „Raster“, „Stockwerke nebeneinander“ und „Vollbild“.
+- **Editor**: Raster 10/25/50 cm oder frei, Magnet 15 cm, Pfeiltasten 1 cm (Umschalt 10 cm), „Kleine Lücken schliessen“, Öffnungsart der Tür, Lage der Stockwerke, offene Wände.
 
 ### Neu in 0.26.2
 - **Vorschläge in zwei Arten** (Setup → Vorschläge): zuerst rot **„Blockiert Bifrost“** (eine Einstellung oder ein Sensor macht „weg“, „schläft“, das Lernen oder den Alarm unmöglich), dann **„Verbessern“**. Jede Karte nennt den Raum, was Bifrost gesehen hat (Zahlen, Zeitraum) und was beim Übernehmen passiert.

@@ -1,0 +1,174 @@
+"""0.27: data for the dashboard card `custom:bifrost-floor-card` – pure logic, no Home Assistant import.
+
+The Bifrost app (admin) sends the map and the live dots with `bifrost_bridge/card_publish`. Every logged-in user
+may read them with `bifrost_bridge/card_subscribe` (read only, like the person entities). This module checks the
+shape and the size of what the app sends, so the card never gets more than it can draw.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+
+MAX_BYTES = 512 * 1024
+MAX_FLOORS = 8
+MAX_RECTS = 240
+MAX_MARKS = 120
+MAX_DEVICES = 240
+MAX_OPEN = 200
+MAX_PEOPLE = 30
+MAX_BLE = 300
+COORD = (-100.0, 200.0)
+_ENTITY = re.compile(r"^[a-z_]+\.[a-z0-9_]{1,120}$")
+_DEV_ID = re.compile(r"^(?:[a-z_]+\.[a-z0-9_]+|dev:[A-Za-z0-9_-]{1,64}|ble:[0-9A-F:]{2,40})$")
+_WORD = re.compile(r"^[a-z_]{1,20}$")
+GROUPS = ("personal", "entertainment", "tags", "health", "household", "sensors", "mobility", "unknown")
+
+
+class CardDataError(ValueError):
+    """The app sent something the card cannot use."""
+
+
+def _s(v: object, n: int = 60) -> str:
+    if not isinstance(v, str):
+        raise CardDataError("text expected")
+    return v[:n]
+
+
+def _f(v: object, lo: float = COORD[0], hi: float = COORD[1]) -> float:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        raise CardDataError("number expected")
+    return round(min(hi, max(lo, float(v))), 2)
+
+
+def _list(v: object, n: int) -> list:
+    if v is None:
+        return []
+    if not isinstance(v, list):
+        raise CardDataError("list expected")
+    return v[:n]
+
+
+def _rect(q: object) -> list[float]:
+    if not (isinstance(q, list) and len(q) == 4):
+        raise CardDataError("rectangle [x, y, w, h] expected")
+    return [_f(q[0]), _f(q[1]), _f(q[2], 0.01, 200), _f(q[3], 0.01, 200)]
+
+
+def _word(v: object, allowed: tuple[str, ...] | None = None) -> str | None:
+    if v is None:
+        return None
+    if not isinstance(v, str) or not _WORD.match(v) or (allowed and v not in allowed):
+        raise CardDataError("unknown word")
+    return v
+
+
+def _mark(m: object) -> dict:
+    if not isinstance(m, dict) or m.get("kind") not in ("door", "window"):
+        raise CardDataError("mark: door or window")
+    out: dict = {"kind": m["kind"], "x": _f(m.get("x")), "y": _f(m.get("y"))}
+    if m.get("r") in (45, 90, 135):
+        out["r"] = m["r"]
+    for key, allowed in (("opening", ("swing", "slide", "double", "gate")), ("hinge", ("left", "right")), ("swing", ("in", "out")), ("contact", ("door", "garage_door", "window", "opening"))):
+        w = _word(m.get(key), allowed)
+        if w:
+            out[key] = w
+    if m.get("len") is not None:
+        out["len"] = _f(m["len"], 0.2, 10)
+    eid = m.get("entity_id")
+    if eid is not None:
+        if not isinstance(eid, str) or not _ENTITY.match(eid):
+            raise CardDataError("invalid entity id")
+        out["entity_id"] = eid
+    return out
+
+
+def _floor(f: object) -> dict:
+    if not isinstance(f, dict):
+        raise CardDataError("floor: object expected")
+    rooms, n = [], 0
+    for r in _list(f.get("rooms"), MAX_RECTS):
+        if not isinstance(r, dict):
+            raise CardDataError("room: object expected")
+        rects = [_rect(q) for q in _list(r.get("rects"), 16)]
+        n += len(rects)
+        if not rects or n > MAX_RECTS:
+            continue
+        room = {"area": _s(r.get("area")), "rects": rects}
+        if r.get("outside") is True:
+            room["outside"] = True
+        rooms.append(room)
+    devices = []
+    for d in _list(f.get("devices"), MAX_DEVICES):
+        if not isinstance(d, dict) or d.get("kind") not in ("scanner", "sensor", "ble") or not isinstance(d.get("id"), str) or not _DEV_ID.match(d["id"]):
+            raise CardDataError("device: id and kind expected")
+        devices.append({"id": d["id"], "kind": d["kind"], "x": _f(d.get("x")), "y": _f(d.get("y"))})
+    opens = []
+    for p in _list(f.get("open"), MAX_OPEN):
+        if not (isinstance(p, list) and len(p) == 4):
+            raise CardDataError("open wall: [x1, y1, x2, y2]")
+        opens.append([_f(v) for v in p])
+    al = f.get("align") if isinstance(f.get("align"), dict) else {}
+    level = f.get("level")
+    out = {
+        "name": _s(f.get("name")),
+        "level": level if isinstance(level, int) and not isinstance(level, bool) and -10 <= level <= 50 else None,
+        "w": _f(f.get("w"), 1, 200),
+        "h": _f(f.get("h"), 1, 200),
+        "rooms": rooms,
+        "stairs": [_rect(q) for q in _list(f.get("stairs"), 40)],
+        "marks": [_mark(m) for m in _list(f.get("marks"), MAX_MARKS)],
+        "devices": devices,
+        "open": opens,
+        "align": {"turn": al.get("turn") if al.get("turn") in (0, 90, 180, 270) else 0, "dx": _f(al.get("dx", 0), -80, 80), "dy": _f(al.get("dy", 0), -80, 80)},
+    }
+    if f.get("outside_only") is True:
+        out["outside_only"] = True
+    return out
+
+
+def clean_map(m: object) -> dict:
+    if not isinstance(m, dict):
+        raise CardDataError("map: object expected")
+    prot = m.get("protection")
+    if prot is not None and (not isinstance(prot, str) or not _ENTITY.match(prot)):
+        raise CardDataError("protection: entity id expected")
+    return {"v": 1, "ts": _s(m.get("ts") or "", 40), "protection": prot, "floors": [_floor(f) for f in _list(m.get("floors"), MAX_FLOORS)]}
+
+
+def clean_live(v: object) -> dict:
+    if not isinstance(v, dict):
+        raise CardDataError("live: object expected")
+    people = []
+    for p in _list(v.get("people"), MAX_PEOPLE):
+        if not isinstance(p, dict):
+            raise CardDataError("person: object expected")
+        row: dict = {"name": _s(p.get("name"), 40), "place": "room" if p.get("place") == "room" else "house", "dev": _word(p.get("dev")) or "phone"}
+        for key in ("floor", "area"):
+            if isinstance(p.get(key), str):
+                row[key] = p[key][:60]
+        if p.get("x") is not None and p.get("y") is not None:
+            row["x"], row["y"] = _f(p["x"]), _f(p["y"])
+        people.append(row)
+    ble = []
+    for b in _list(v.get("ble"), MAX_BLE):
+        if not isinstance(b, dict):
+            raise CardDataError("device: object expected")
+        g = b.get("group") if b.get("group") in GROUPS else "unknown"
+        ble.append({"floor": _s(b.get("floor") or ""), "x": _f(b.get("x")), "y": _f(b.get("y")), "icon": _word(b.get("icon")) or "bt", "group": g, "name": _s(b.get("name") or "", 40)})
+    return {"ts": _s(v.get("ts") or "", 40), "people": people, "ble": ble}
+
+
+def accept(msg: dict) -> dict:
+    """Check a card_publish message. Returns {map?, live?}; raises CardDataError."""
+    if len(json.dumps(msg, separators=(",", ":"), default=str)) > MAX_BYTES:
+        raise CardDataError("message too large")
+    out: dict = {}
+    if msg.get("map") is not None:
+        out["map"] = clean_map(msg["map"])
+    if msg.get("live") is not None:
+        out["live"] = clean_live(msg["live"])
+    if not out:
+        raise CardDataError("map or live expected")
+    return out

@@ -1,0 +1,174 @@
+"""0.27: new map fields (door type, floor position, open walls), open walls in the logic, the card channel."""
+
+import importlib
+import json
+import sys
+import types
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from bifrost_app import blocks, bluetooth, cardfeed, housemap
+from bifrost_app.bleicons import group_of
+
+ROOT = Path(__file__).resolve().parent.parent
+CC = ROOT / "custom_components" / "bifrost_bridge"
+_pkg = types.ModuleType("bbridge")
+_pkg.__path__ = [str(CC)]
+sys.modules.setdefault("bbridge", _pkg)
+card = importlib.import_module("bbridge.card")
+
+FLOORS = {"Erdgeschoss": ["Küche", "Wohnen", "Flur"]}
+
+
+def body(**kw):
+    b = {
+        "floor": "Erdgeschoss",
+        "w": 10,
+        "h": 8,
+        "rooms": [
+            {"area": "Küche", "rects": [[0, 0, 4, 4]]},
+            {"area": "Wohnen", "rects": [[4, 0, 6, 4]]},
+            {"area": "Flur", "rects": [[0, 4, 10, 4]]},
+            {"area": "Garten", "rects": [[0, 0, 1, 1]], "outside": True},
+        ],
+    }
+    b.update(kw)
+    return b
+
+
+def test_old_maps_stay_valid_and_get_defaults():
+    _, m = housemap.validate_map(body(), FLOORS)
+    assert m["align"] == {"turn": 0, "dx": 0.0, "dy": 0.0} and m["open"] == []
+    c = housemap.clean({"w": 5, "h": 5, "rooms": []}, [])
+    assert c["align"]["turn"] == 0 and c["open"] == []
+
+
+def test_door_type_fields():
+    marks = [{"kind": "door", "x": 4, "y": 2, "opening": "double", "hinge": "right", "swing": "out", "len": 1.6}]
+    _, m = housemap.validate_map(body(marks=marks), FLOORS)
+    assert m["marks"][0] == {"kind": "door", "x": 4.0, "y": 2.0, "opening": "double", "hinge": "right", "swing": "out", "len": 1.6}
+    for bad in ({"opening": "revolving"}, {"hinge": "top"}, {"swing": "up"}, {"len": 0.1}, {"len": 9}):
+        with pytest.raises(ValueError):
+            housemap.validate_map(body(marks=[{"kind": "door", "x": 4, "y": 2, **bad}]), FLOORS)
+
+
+def test_floor_align():
+    _, m = housemap.validate_map(body(align={"turn": 180, "dx": 3, "dy": -7.8}), FLOORS)
+    assert m["align"] == {"turn": 180, "dx": 3.0, "dy": -7.8}
+    for bad in ({"turn": 45}, {"turn": True}, {"turn": 0, "dx": 200}, "x"):
+        with pytest.raises(ValueError):
+            housemap.validate_map(body(align=bad), FLOORS)
+
+
+def test_open_walls_are_checked_and_dropped_when_not_on_an_inner_wall():
+    ok = [4, 0, 4, 2]  # between Küche and Wohnen
+    outer = [0, 1, 0, 3]  # outer wall: not allowed, dropped
+    _, m = housemap.validate_map(body(open=[ok, outer]), FLOORS)
+    assert m["open"] == [[4.0, 0.0, 4.0, 2.0]]
+    for bad in ([[0, 0, 3, 3]], [[4, 0, 4, 0.05]], [[4, 0, 4, 30]], [[1, 2, 3]], "x", [[4, 0, 4, 2]] * 201):
+        with pytest.raises(ValueError):
+            housemap.validate_map(body(open=bad), FLOORS)
+
+
+def test_open_walls_drop_after_the_plan_changes():
+    _, m = housemap.validate_map(body(open=[[4, 0, 4, 2]]), FLOORS)
+    m["rooms"][1]["rects"] = [[5, 0, 5, 4]]  # Wohnen moved away: no wall at x=4 between two rooms any more
+    assert housemap.clean_open(m) == []
+    assert housemap.clean(m, ["Küche", "Wohnen", "Flur"])["open"] == []
+
+
+def test_open_pairs():
+    _, m = housemap.validate_map(body(open=[[4, 0, 4, 2], [0.5, 4, 2, 4]]), FLOORS)
+    assert housemap.open_pairs(m) == {("Küche", "Wohnen"), ("Flur", "Küche")}
+    assert housemap.open_pairs({"rooms": []}) == set()
+
+
+def test_min_people_does_not_count_two_people_across_an_open_wall():
+    now = datetime(2026, 11, 30, 12, tzinfo=UTC)
+    model = {"sides": {"binary_sensor.a": {"side": "inside"}, "binary_sensor.b": {"side": "inside"}}, "neighbours": []}
+    on = [{"entity_id": "binary_sensor.a", "_t": now - timedelta(seconds=2)}, {"entity_id": "binary_sensor.b", "_t": now - timedelta(seconds=1)}]
+    assert blocks.min_people(model, on, now) == 2
+    area_of = {"binary_sensor.a": "Küche", "binary_sensor.b": "Wohnen"}
+    assert blocks.min_people(model, on, now, area_of=area_of, open_pairs={("Küche", "Wohnen")}) == 1
+
+
+def test_bluetooth_room_change_across_an_open_wall_needs_one_fix_less():
+    rk, rk2 = bluetooth.RoomKeeper(), bluetooth.RoomKeeper()
+    pairs = {("Küche", "Wohnen")}
+    for k in (rk, rk2):
+        k.update("d", "Küche", 1.0, 0)
+    need = bluetooth.ROOM_FIXES
+    for i in range(need - 1):
+        a = rk.update("d", "Wohnen", 0.1, i + 1, pairs)[0]
+        b = rk2.update("d", "Wohnen", 0.1, i + 1)[0]
+    assert a == "Wohnen" and b == "Küche"
+
+
+# --- the card channel -------------------------------------------------------------------------
+NOW = datetime(2026, 11, 30, 12, tzinfo=UTC)
+
+
+def test_map_payload_has_only_what_the_card_draws():
+    _, m = housemap.validate_map(body(open=[[4, 0, 4, 2]], align={"turn": 90, "dx": 1, "dy": 0}), FLOORS)
+    m["layers"] = [{"n": 0, "x": 0, "y": 0, "w": 10, "rot": 0, "op": 0.5}]
+    p = cardfeed.map_payload([{"name": "Erdgeschoss", "level": 0, "map": m}], "alarm_control_panel.haus", NOW)
+    f = p["floors"][0]
+    assert p["protection"] == "alarm_control_panel.haus" and "layers" not in f and "hull" not in f
+    assert f["open"] == [[4.0, 0.0, 4.0, 2.0]] and f["align"]["turn"] == 90 and f["level"] == 0
+    assert card.clean_map(p)["floors"][0]["rooms"][3] == {"area": "Garten", "rects": [[0.0, 0.0, 1.0, 1.0]], "outside": True}
+    out_only = cardfeed.map_payload([{"name": "Aussen", "level": None, "map": {"rooms": [{"area": "Garten", "rects": [[0, 0, 2, 2]], "outside": True}]}}], None, NOW)
+    assert out_only["floors"][0]["outside_only"] is True
+
+
+def test_live_payload_people_and_bluetooth():
+    avatars = [{"name": "Alex", "place": "room", "area": "Küche"}, {"name": "Sam", "place": "house", "area": None}]
+    rows = [
+        {"person": "Sam", "pos": {"floor": "Erdgeschoss", "x": 2.345, "y": 1}, "icon": "watch", "room": "Wohnen"},
+        {"person": None, "pos": {"floor": "Erdgeschoss", "x": 5, "y": 5}, "icon": "tv", "full": "Fernseher"},
+        {"person": None, "pos": None, "icon": "bt"},
+        {"person": None, "pos": {"floor": "Erdgeschoss", "x": 1, "y": 1}, "icon": "bt", "hidden": True},
+    ]
+    p = cardfeed.live_payload(avatars, rows, {"Küche": "Erdgeschoss"}, NOW)
+    assert p["people"][0] == {"name": "Alex", "place": "room", "dev": "phone", "area": "Küche", "floor": "Erdgeschoss"}
+    assert p["people"][1] == {"name": "Sam", "place": "room", "dev": "watch", "floor": "Erdgeschoss", "x": 2.35, "y": 1.0, "area": "Wohnen"}
+    assert p["ble"] == [{"floor": "Erdgeschoss", "x": 5.0, "y": 5.0, "icon": "tv", "group": "entertainment", "name": "Fernseher"}]
+    assert cardfeed.same_live(p, {**p, "ts": "later"}) and not cardfeed.same_live(None, p)
+    assert card.clean_live(p)["people"][1]["x"] == 2.35
+
+
+def test_icon_groups():
+    assert group_of("iphone") == "personal" and group_of("tv") == "entertainment" and group_of("car") == "mobility"
+    assert group_of("bt") == "unknown" and group_of("pool") == "sensors"
+
+
+def test_card_publish_validation_and_limits():
+    with pytest.raises(card.CardDataError):
+        card.accept({})
+    with pytest.raises(card.CardDataError):
+        card.accept({"map": {"floors": [], "protection": "not an entity"}})
+    with pytest.raises(card.CardDataError):
+        card.accept({"live": {"people": [{"name": 5}]}})
+    with pytest.raises(card.CardDataError):
+        card.accept({"map": {"floors": [{"name": "x", "w": 5, "h": 5, "marks": [{"kind": "door", "x": 1, "y": 1, "entity_id": "<script>"}]}]}})
+    big = {"live": {"ble": [{"floor": "x" * 50, "x": 1, "y": 1, "name": "y" * 40}] * 8000}}
+    with pytest.raises(card.CardDataError):
+        card.accept(big)
+    many = card.accept({"live": {"ble": [{"floor": "EG", "x": 1e9, "y": -1e9, "group": "evil"}] * 400}})
+    assert len(many["live"]["ble"]) == card.MAX_BLE and many["live"]["ble"][0]["x"] == 200.0 and many["live"]["ble"][0]["group"] == "unknown"
+    with pytest.raises(card.CardDataError):
+        card.accept({"live": {"ble": [{"floor": "EG", "x": float("nan"), "y": 1}]}})
+
+
+def test_card_js_is_served_and_the_bridge_has_the_card_commands():
+    init = (CC / "__init__.py").read_text(encoding="utf-8")
+    assert "bifrost_bridge/card_publish" in init and "bifrost_bridge/card_subscribe" in init and "add_extra_js_url" in init
+    js = CC / "frontend" / "bifrost-floor-card.js"
+    assert js.exists()
+    src = js.read_text(encoding="utf-8")
+    assert 'CARD_TAG = "bifrost-floor-card"' in src and "customElements.define(CARD_TAG, BifrostFloorCard)" in src and "bifrost_bridge/card_subscribe" in src
+    no_ns = src.replace('xmlns="http://www.w3.org/2000/svg"', "")
+    assert "fonts.googleapis" not in src and "http://" not in no_ns and "https://" not in no_ns and "eval(" not in src and "new Function" not in src
+    manifest = json.loads((CC / "manifest.json").read_text(encoding="utf-8"))
+    assert "frontend" in manifest["dependencies"] and "http" in manifest["dependencies"]

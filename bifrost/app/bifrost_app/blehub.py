@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 
 from . import bluetooth as bt
 from . import reference as ref
-from .housemap import room_at
+from .housemap import open_pairs, room_at
 
 LOG = logging.getLogger(__name__)
 MAX_MOVES = 10
@@ -326,7 +326,7 @@ class BleHub:
                 if raw is None:
                     raw = next((r["area"] for r in fm.get("rooms", []) if r.get("outside") and bt.in_rects(r["rects"], pos["x"], pos["y"])), None)
                 depth = max((bt.rect_depth(r["rects"], pos["x"], pos["y"]) for r in fm.get("rooms", []) if r["area"] == raw), default=0.0)
-                room, why = self.rooms.update(key, raw, depth, now)
+                room, why = self.rooms.update(key, raw, depth, now, open_pairs(fm))
             extra = self._reference_row(d, pos, room, maps, rc, now)
             if extra.get("shown"):
                 pos, room = extra.pop("shown")

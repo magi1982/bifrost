@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bifrost Floor Card – Demo</title>
+<!-- Local demo for the Lovelace card. Start a static server in the repo root:
+     python -m http.server 8000   →   http://127.0.0.1:8000/tools/card_demo.html
+     All data are example data. No external resources. -->
+<style>
+ :root{color-scheme:light dark;--bg:#eef1f7;--fg:#11131c;--muted:#5a6174;--line:rgba(17,19,28,.14);--surface:#fff}
+ :root[data-dark="1"]{--bg:#07080d;--fg:#eceef6;--muted:#9298ad;--line:rgba(230,235,255,.14);--surface:#11141e}
+ *{box-sizing:border-box}
+ body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+ h1{font-size:24px;margin:0 0 6px}
+ p{margin:0 0 12px;color:var(--muted);max-width:75ch}
+ .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+ .lbl{font:700 12px/1 ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-right:4px}
+ button{font:600 14px/1 inherit;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+ button[aria-pressed="true"]{background:#00a8d6;border-color:#00a8d6;color:#fff}
+ .slot{margin:18px 0 26px}
+ .slot h2{font-size:14px;margin:0 0 6px;color:var(--muted);font-weight:600}
+ .w1200{max-width:1200px}.w600{max-width:600px}.w390{max-width:390px}
+</style>
+</head>
+<body>
+<h1>Bifrost Floor Card · Demo</h1>
+<p>Lokale Testseite mit Beispieldaten. Die Karte bekommt ein falsches <code>hass</code>-Objekt und Karten- und Live-Daten wie von der Bridge. Einige Zustände ändern sich alle paar Sekunden.</p>
+<div class="bar"><span class="lbl">Stil</span>
+ <button type="button" data-style="aurora" aria-pressed="true">Aurora</button><button type="button" data-style="glas">Glas</button><button type="button" data-style="modell">Modell</button><button type="button" data-style="stockwerke">Stockwerke</button><button type="button" data-style="rueckblick">Rückblick</button></div>
+<div class="bar"><span class="lbl">Haus</span>
+ <button type="button" data-house="beispiel" aria-pressed="true">Beispielhaus</button><button type="button" data-house="gross">Haus mit grossem Garten</button></div>
+<div class="bar"><span class="lbl">Seite</span>
+ <button type="button" id="lang">Sprache: Deutsch</button><button type="button" id="dark">Dunkel: aus</button><button type="button" id="smoke">Rauchmelder: aus</button><button type="button" id="stale">Live-Daten: frisch</button>
+ <button type="button" id="bridge">Bridge: ok</button></div>
+<div class="bar" id="prot"><span class="lbl">Alarmanlage</span>
+ <button type="button" data-p="disarmed" aria-pressed="true">Aus</button><button type="button" data-p="armed_night">Hülle (Nacht)</button><button type="button" data-p="armed_away">Scharf (weg)</button><button type="button" data-p="triggered">Ausgelöst</button></div>
+<div class="slot w1200"><h2>Tablet · 1200 px</h2><div id="s1"></div></div>
+<div class="slot w600"><h2>Dashboard halb · 600 px</h2><div id="s2"></div></div>
+<div class="slot w390"><h2>Handy · 390 px</h2><div id="s3"></div></div>
+
+<script src="../custom_components/bifrost_bridge/frontend/bifrost-floor-card.js"></script>
+<script>
+"use strict";
+/* ---------- example houses (shapes from the Kartenstudio prototype, example names) ----------
+   room: [name, rects, flags, outside]; flags: l light · C colour light · p motion · r presence · v TV · m music · e power · a water sensor · s smoke sensor · R robot · c cover · k lock */
+const HOUSES = {
+ beispiel: [{ name: "Erdgeschoss", level: 0,
+  rooms: [["Wohnen", [[0,0,7,6]], "lrvCc"], ["Essen", [[7,0,4,4]], "lm"], ["Küche", [[11,0,5,4]], "lpes"], ["Flur", [[7,4,5,2]], "lp"],
+   ["Arbeiten", [[12,4,4,6]], "lpR"], ["Bad", [[0,6,4,4]], "lpa"], ["Gast", [[4,6,3,4]], "r"], ["Eingang", [[7,6,5,4]], "pk"],
+   ["Terrasse", [[0.5,-3.2,10,3]], "l", 1], ["Garten", [[-3.6,0,3.2,10]], "", 1], ["Einfahrt", [[8.5,10.4,7.5,3]], "p", 1]],
+  marks: [{ kind: "window", x: 9, y: 0, r: 0, len: 2, entity_id: "binary_sensor.window_essen" }, { kind: "window", x: 3.25, y: 0, r: 0, len: 3.5, entity_id: "binary_sensor.window_wohnen" },
+   { kind: "window", x: 13.75, y: 0, r: 0, len: 2.5 }, { kind: "window", x: 1.9, y: 10, r: 0, len: 1.8, entity_id: "sensor.window_bad_handle" }, { kind: "window", x: 16, y: 7.3, r: 90, len: 2.6 },
+   { kind: "door", x: 9, y: 10, r: 0, len: 1.4, contact: "door", entity_id: "binary_sensor.front_door" }, { kind: "door", x: 5.5, y: 6, r: 0, len: 0.9, opening: "swing", hinge: "right", swing: "in", entity_id: "binary_sensor.door_gast" },
+   { kind: "door", x: 4.6, y: 0, r: 0, len: 1.6, opening: "slide", entity_id: "binary_sensor.door_terrasse" }],
+  devices: [{ id: "scanner_a", kind: "scanner", x: 0.3, y: 0.3 }, { id: "scanner_b", kind: "scanner", x: 15.7, y: 0.3 }, { id: "scanner_c", kind: "scanner", x: 11.7, y: 9.7 }, { id: "binary_sensor.kuche_motion", kind: "sensor", x: 11.4, y: 3.6 }],
+  stairs: [], open: [[11, 0.2, 11, 3.8]] }],
+ gross: [
+  { name: "Untergeschoss", level: -1,
+   rooms: [["Technik", [[0.3,0.3,2.2,2.2]], "e"], ["Vorrat", [[0.3,2.5,2.2,2.3]], ""], ["Lager", [[2.6,0.3,1.9,3]], ""], ["Flur UG", [[2.6,3.3,4.7,1.5],[4.6,0.3,2.7,3]], "lp"],
+    ["Büro & Hobby", [[7.5,0.3,4.3,3.4],[8.3,3.7,3.5,1.8]], "lp"], ["Waschküche", [[0.3,5.3,3,3.4]], "lpea"], ["Keller", [[3.5,5.3,2.6,3.4]], ""], ["Kino", [[6.3,5.6,5.5,3.1]], "lrvmC"]],
+   marks: [{ kind: "window", x: 2, y: 0.3, r: 0, len: 1.2 }, { kind: "window", x: 6, y: 0.3, r: 0, len: 1.2, entity_id: "sensor.window_flur_ug_handle" }, { kind: "window", x: 11.8, y: 7.2, r: 90, len: 1.4, entity_id: "binary_sensor.window_kino" }],
+   devices: [{ id: "s1", kind: "scanner", x: 0.6, y: 0.6 }, { id: "s2", kind: "scanner", x: 11.5, y: 8.4 }], stairs: [], open: [] },
+  { name: "Erdgeschoss", level: 0,
+   rooms: [["Spielraum", [[3.8,2.6,3.4,3.2]], "l"], ["Flur EG", [[7.2,2.6,3.3,3.2],[3.8,5.8,6.7,1.6]], "lp"], ["Wohnen & Essen", [[11.8,2.6,3.7,8.7],[10.5,2.6,1.3,5]], "lrvCc"],
+    ["Garderobe", [[3.8,7.6,3,3.6]], "p"], ["Gäste WC", [[6.8,7.6,2,1.8]], "la"], ["Küche", [[8.8,7.6,3,3.7]], "lpes"], ["Abstell", [[6.8,9.4,2,1.8]], ""], ["Garage", [[2.6,11.3,6.4,6]], "lp"],
+    ["Eingang aussen", [[0.6,5.3,2.6,1.6]], "p", 1], ["Zugang", [[0.6,8.3,1.7,13.5]], "", 1], ["Einfahrt", [[2.6,17.6,6.4,4.3]], "p", 1], ["Sitzplatz", [[9.5,11.6,5.8,3.2]], "l", 1],
+    ["Garten", [[9.5,15.1,15.5,6.8]], "", 1], ["Poolgarten", [[15.7,0.5,9.3,14.2]], "l", 1], ["Pooltechnik", [[15.7,0.5,4.2,2]], "e", 1], ["Laube", [[15.7,2.8,4.2,6.4]], "l", 1]],
+   marks: [{ kind: "door", x: 3.8, y: 6.6, r: 90, len: 1.1, contact: "door", entity_id: "binary_sensor.front_door" }, { kind: "window", x: 5.4, y: 2.6, r: 0, len: 1.6 }, { kind: "window", x: 8.8, y: 2.6, r: 0, len: 1.6 },
+    { kind: "window", x: 15.5, y: 6, r: 90, len: 2.2, entity_id: "binary_sensor.window_wohnen" }, { kind: "window", x: 13.5, y: 11.3, r: 0, len: 2.4 },
+    { kind: "door", x: 5.8, y: 17.3, r: 0, len: 2.8, opening: "gate", entity_id: "cover.garage_door" }, { kind: "door", x: 11.6, y: 11.3, r: 0, len: 1.8, opening: "slide", entity_id: "binary_sensor.door_terrasse" },
+    { kind: "door", x: 2.6, y: 13.4, r: 90, len: 0.9, hinge: "right", swing: "out" }, { kind: "window", x: 9.6, y: 11.3, r: 0, len: 1, entity_id: "sensor.window_bad_handle" }],
+   devices: [{ id: "s3", kind: "scanner", x: 4.1, y: 2.9 }, { id: "s4", kind: "scanner", x: 15.2, y: 2.9 }, { id: "s5", kind: "scanner", x: 3, y: 17 }, { id: "ble_tag_1", kind: "ble", x: 7.8, y: 10.9 }],
+   stairs: [], open: [[11.8, 7.6, 11.8, 11.3], [10.5, 7.6, 11.8, 7.6]] },
+  { name: "Obergeschoss", level: 1, align: { turn: 180, dx: 3, dy: 7.8 },
+   rooms: [["Kind 1", [[0.3,0.3,4.3,3.8]], "l"], ["Bad OG", [[4.8,0.3,3.4,4.3]], "lpa"], ["Eltern Bad", [[8.4,0.3,3.8,2.2]], "l"], ["Ankleide", [[8.4,2.5,3.8,2.1]], ""],
+    ["Kind 2", [[0.3,4.3,3,5.2]], ""], ["Flur OG", [[3.5,4.6,4.9,1.1],[7.2,5.7,1.4,3.8]], "lp"], ["Kind 3", [[3.5,5.9,3.5,3.6]], ""], ["Eltern", [[8.8,4.9,3.4,4.6]], "lr"],
+    ["Terrasse OG", [[0.3,-4.4,7.4,2.6],[7.7,-4.4,4.6,4.4]], "l", 1]],
+   marks: [{ kind: "window", x: 0.3, y: 2, r: 90, len: 1.4 }, { kind: "window", x: 2.4, y: 0.3, r: 0, len: 1.6, entity_id: "binary_sensor.window_kind1" }, { kind: "door", x: 6.4, y: 0.3, r: 0, len: 1, hinge: "left", swing: "out" },
+    { kind: "window", x: 12.2, y: 7, r: 90, len: 1.8 }, { kind: "window", x: 1.8, y: 9.5, r: 0, len: 1.4 }],
+   devices: [{ id: "s6", kind: "scanner", x: 0.6, y: 0.6 }, { id: "s7", kind: "scanner", x: 11.9, y: 9.2 }], stairs: [[7.3, 5.8, 1.2, 3.6]], open: [] }]
+};
+/* people routes per house: [name, dev, floor, [room names]]; Sam only sends the area, Kim is "somewhere in the house" */
+const ROUTES = {
+ beispiel: [["Alex", "phone", "Erdgeschoss", ["Wohnen", "Essen", "Küche", "Flur", "Terrasse", "Essen"]], ["Sam", "watch", "Erdgeschoss", ["Arbeiten", "Flur", "Bad", "Eingang"], true]],
+ gross: [["Alex", "phone", "Erdgeschoss", ["Wohnen & Essen", "Küche", "Flur EG", "Garage", "Flur EG", "Sitzplatz"]], ["Sam", "watch", "Untergeschoss", ["Büro & Hobby", "Flur UG", "Kino"], true]]
+};
+const slug = s => s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+
+let house = "beispiel", lang = "de", dark = false, smoke = false, staleLive = false, bridge = "ok", prot = "disarmed", style = "aurora";
+let MAP, areas, entities, devices, states, tick = 0;
+const iso = t => new Date(t).toISOString();
+function setState(eid, state, attrs, keepTime) {
+ const old = states[eid];
+ const changed = !old || old.state !== state;
+ states = Object.assign({}, states, { [eid]: { entity_id: eid, state, attributes: Object.assign({}, old ? old.attributes : {}, attrs || {}), last_changed: changed || !keepTime ? (changed ? iso(Date.now()) : old.last_changed) : old.last_changed } });
+}
+function buildHouse() {
+ const floors = HOUSES[house];
+ MAP = { v: 1, ts: iso(Date.now()), protection: "alarm_control_panel.demo", floors: floors.map(f => ({ name: f.name, level: f.level, w: 20, h: 20, align: f.align || { turn: 0, dx: 0, dy: 0 },
+  rooms: f.rooms.map(r => Object.assign({ area: r[0], rects: r[1] }, r[3] ? { outside: true } : {})), stairs: f.stairs, marks: f.marks, devices: f.devices, open: f.open })) };
+ areas = {}; entities = {}; devices = {}; states = {};
+ const add = (eid, area, state, attrs, viaDevice) => {
+  if (viaDevice) { const d = "dev_" + slug(eid); devices[d] = { id: d, area_id: area }; entities[eid] = { entity_id: eid, device_id: d, area_id: null }; }
+  else entities[eid] = { entity_id: eid, area_id: area };
+  states[eid] = { entity_id: eid, state, attributes: attrs, last_changed: iso(Date.now() - 600000) };
+ };
+ floors.forEach(f => f.rooms.forEach(([name, , fl]) => {
+  const a = slug(name); if (areas[a]) return; areas[a] = { area_id: a, name };
+  const nm = name;
+  if (fl.includes("l")) add("light." + a, a, "off", { friendly_name: "Licht " + nm, brightness: 200, color_mode: fl.includes("C") ? "rgb" : "color_temp", rgb_color: fl.includes("C") ? [255, 43, 214] : undefined, color_temp_kelvin: 2700 }, true);
+  if (fl.includes("p")) add("binary_sensor." + a + "_motion", a, "off", { friendly_name: "Bewegung " + nm, device_class: "motion" });
+  if (fl.includes("r")) add("binary_sensor." + a + "_presence", a, "off", { friendly_name: "Präsenz " + nm, device_class: "occupancy" });
+  if (fl.includes("v")) add("media_player." + a + "_tv", a, "playing", { friendly_name: "TV " + nm, device_class: "tv" });
+  if (fl.includes("m")) add("media_player." + a + "_speaker", a, "paused", { friendly_name: "Lautsprecher " + nm });
+  if (fl.includes("e")) add("sensor." + a + "_power", a, "120", { friendly_name: "Strom " + nm, device_class: "power", unit_of_measurement: "W" });
+  if (fl.includes("a")) add("binary_sensor." + a + "_leak", a, "off", { friendly_name: "Wasser " + nm, device_class: "moisture" });
+  if (fl.includes("s")) add("binary_sensor." + a + "_smoke", a, "off", { friendly_name: "Rauch " + nm, device_class: "smoke" });
+  if (fl.includes("R")) add("vacuum." + a + "_robot", a, "cleaning", { friendly_name: "Saugroboter" });
+  if (fl.includes("c")) add("cover." + a + "_blind", a, "open", { friendly_name: "Rollladen " + nm, current_position: 60 });
+  if (fl.includes("k")) add("lock." + a + "_lock", a, "locked", { friendly_name: "Schloss " + nm });
+  add("sensor." + a + "_temperature", a, String((19 + (a.length % 5) + 0.4).toFixed(1)), { friendly_name: "Temperatur " + nm, device_class: "temperature", unit_of_measurement: "°C" });
+  add("sensor." + a + "_humidity", a, String(40 + a.length % 20), { friendly_name: "Feuchte " + nm, device_class: "humidity", unit_of_measurement: "%" });
+ }));
+ /* opening contacts on marks (no area needed) */
+ ["binary_sensor.window_essen", "binary_sensor.window_wohnen", "binary_sensor.front_door", "binary_sensor.door_gast", "binary_sensor.door_terrasse", "binary_sensor.window_kino", "binary_sensor.window_kind1"].forEach(e => { states[e] = { entity_id: e, state: "off", attributes: { friendly_name: e.split(".")[1].replace(/_/g, " "), device_class: "window" }, last_changed: iso(Date.now() - 900000) }; });
+ states["sensor.window_bad_handle"] = { entity_id: "sensor.window_bad_handle", state: "tilted", attributes: { friendly_name: "Fenster Bad Griff" }, last_changed: iso(Date.now() - 300000) };
+ states["sensor.window_flur_ug_handle"] = { entity_id: "sensor.window_flur_ug_handle", state: "closed", attributes: { friendly_name: "Fenster Flur Griff" }, last_changed: iso(Date.now() - 300000) };
+ states["cover.garage_door"] = { entity_id: "cover.garage_door", state: "closed", attributes: { friendly_name: "Garagentor" }, last_changed: iso(Date.now() - 900000) };
+ states["alarm_control_panel.demo"] = { entity_id: "alarm_control_panel.demo", state: prot, attributes: { friendly_name: "Alarmanlage" }, last_changed: iso(Date.now()) };
+}
+
+/* ---------- live dots ---------- */
+const subs = new Set();
+function roomRect(fname, rname) { const f = HOUSES[house].find(x => x.name === fname); const r = f && f.rooms.find(x => x[0] === rname); return r ? r[1].reduce((a, b) => a[2] * a[3] >= b[2] * b[3] ? a : b) : null; }
+function liveNow() {
+ const t = Date.now() / 1000, people = [];
+ ROUTES[house].forEach(([name, dev, floor, route, areaOnly], k) => {
+  const seg = Math.floor(t / 8 + k * 2) % route.length, rr = roomRect(floor, route[seg]); if (!rr) return;
+  if (areaOnly) { people.push({ name, floor, area: route[seg], dev, place: "room" }); return; }
+  const f = (t / 8) % 1, nx = roomRect(floor, route[(seg + 1) % route.length]) || rr, cx = rr[0] + rr[2] * 0.4, cy = rr[1] + rr[3] * 0.6, ex = nx[0] + nx[2] * 0.4, ey = nx[1] + nx[3] * 0.6, g = f < 0.7 ? 0 : (f - 0.7) / 0.3;
+  people.push({ name, floor, x: cx + (ex - cx) * g, y: cy + (ey - cy) * g, dev, place: "room" });
+ });
+ people.push({ name: "Kim", dev: "phone", place: "house" });
+ const f0 = HOUSES[house].find(f => f.level === 0);
+ const ble = [{ x: 2.2, y: 2.4, icon: "tv", group: "entertainment", name: "Fernseher" }, { x: 2.5, y: 2.6, icon: "phone", group: "personal", name: "Handy Gast" }, { x: 2.4, y: 2.2, icon: "", group: "unknown", name: "" },
+  { x: 13.5, y: 2.0, icon: "thermo", group: "sensors", name: "Thermometer" }, { x: 8.3, y: 8.4, icon: "", group: "tags", name: "Schlüssel-Tag" }, { x: 5.2, y: 8.6, icon: "", group: "unknown", name: "" }]
+  .map(b => Object.assign({ floor: f0.name }, b));
+ return { ts: iso(Date.now() - (staleLive ? 5 * 60000 : 0)), people, ble };
+}
+const connection = {
+ subscribeMessage(cb, msg) {
+  if (bridge === "missing") return Promise.reject({ code: "unknown_command", message: "Unknown command." });
+  subs.add(cb);
+  setTimeout(() => cb(bridge === "wait" ? { map: null, live: null } : { map: MAP, live: liveNow() }), 300);
+  return Promise.resolve(() => subs.delete(cb));
+ },
+ addEventListener() {}, removeEventListener() {}
+};
+function fakeHistory(msg) {
+ const out = {}, now = Date.now() / 1000;
+ (msg.entity_ids || []).forEach((e, i) => {
+  const s = states[e]; if (!s) return;
+  const rows = [{ s: "off", lu: now - 600 }];
+  if (/motion|presence|light\.|window|door/.test(e)) for (let k = 1; k < 4; k++) rows.push({ s: k % 2 ? "on" : "off", lu: now - 600 + ((i * 47 + k * 131) % 560) });
+  rows.sort((a, b) => a.lu - b.lu); out[e] = rows;
+ });
+ return out;
+}
+function makeHass() {
+ return { language: lang, locale: { language: lang }, themes: { darkMode: dark }, states, areas, entities, devices, connection,
+  callWS: msg => msg.type === "history/history_during_period" ? new Promise(r => setTimeout(() => r(fakeHistory(msg)), 400)) : Promise.reject({ code: "unknown_command" }) };
+}
+
+/* ---------- cards ---------- */
+const cards = [];
+function mountCards() {
+ cards.length = 0;
+ ["s1", "s2", "s3"].forEach((id, i) => {
+  const slot = document.getElementById(id); slot.innerHTML = "";
+  const c = document.createElement("bifrost-floor-card");
+  c.setConfig(i === 2 ? { style, hide: ["climate", "grid", "devices"] } : { style });
+  c.hass = makeHass(); slot.appendChild(c); cards.push(c);
+ });
+}
+function pushHass() { const h = makeHass(); cards.forEach(c => { c.hass = h; }); }
+
+/* ---------- simulation: some states change every few seconds ---------- */
+setInterval(() => {
+ tick++;
+ const L = Object.keys(states).filter(e => e.startsWith("light."));
+ const M = Object.keys(states).filter(e => /_motion$|_presence$/.test(e));
+ const e1 = L[tick % L.length]; setState(e1, states[e1].state === "on" ? "off" : "on", { brightness: 80 + (tick * 37) % 175 });
+ const m1 = M[(tick * 3) % M.length]; if (m1) setState(m1, "on");
+ const m0 = M[(tick * 3 + 2) % M.length]; if (m0 && m0 !== m1) setState(m0, "off");
+ if (tick % 3 === 0) setState("binary_sensor.window_essen", states["binary_sensor.window_essen"].state === "on" ? "off" : "on");
+ if (tick % 4 === 0) setState("binary_sensor.window_wohnen", states["binary_sensor.window_wohnen"].state === "on" ? "off" : "on");
+ if (tick % 5 === 0) setState("binary_sensor.front_door", states["binary_sensor.front_door"].state === "on" ? "off" : "on");
+ if (tick % 6 === 0) setState("binary_sensor.door_terrasse", states["binary_sensor.door_terrasse"].state === "on" ? "off" : "on");
+ if (tick % 7 === 0 && states["cover.garage_door"]) setState("cover.garage_door", states["cover.garage_door"].state === "closed" ? "open" : "closed");
+ Object.keys(states).filter(e => e.startsWith("cover.") && e.endsWith("_blind")).forEach(e => setState(e, "open", { current_position: (tick * 20) % 100 }, true));
+ Object.keys(states).filter(e => e.endsWith("_power")).forEach((e, i) => setState(e, String(tick % 4 < 2 && i === 0 ? 2100 : 150), {}, true));
+ pushHass();
+}, 3000);
+setInterval(() => { const live = liveNow(); subs.forEach(cb => cb({ live })); }, 2000);
+
+/* ---------- controls ---------- */
+const press = (sel, el) => document.querySelectorAll(sel).forEach(b => b.setAttribute("aria-pressed", b === el ? "true" : "false"));
+document.querySelectorAll("[data-style]").forEach(b => b.onclick = () => { style = b.dataset.style; press("[data-style]", b); cards.forEach((c, i) => c.setConfig(i === 2 ? { style, hide: ["climate", "grid", "devices"] } : { style })); });
+document.querySelectorAll("[data-house]").forEach(b => b.onclick = () => { house = b.dataset.house; press("[data-house]", b); buildHouse(); mountCards(); });
+document.getElementById("lang").onclick = function () { lang = lang === "de" ? "en" : "de"; this.textContent = "Sprache: " + (lang === "de" ? "Deutsch" : "Englisch"); pushHass(); };
+document.getElementById("dark").onclick = function () { dark = !dark; document.documentElement.dataset.dark = dark ? "1" : ""; this.textContent = "Dunkel: " + (dark ? "an" : "aus"); pushHass(); };
+document.getElementById("smoke").onclick = function () { smoke = !smoke; const e = Object.keys(states).find(x => x.endsWith("_smoke")); if (e) setState(e, smoke ? "on" : "off"); this.textContent = "Rauchmelder: " + (smoke ? "Alarm" : "aus"); pushHass(); };
+document.getElementById("stale").onclick = function () { staleLive = !staleLive; this.textContent = "Live-Daten: " + (staleLive ? "veraltet" : "frisch"); const live = liveNow(); subs.forEach(cb => cb({ live })); };
+document.getElementById("bridge").onclick = function () { bridge = bridge === "ok" ? "wait" : bridge === "wait" ? "missing" : "ok"; this.textContent = "Bridge: " + ({ ok: "ok", wait: "wartet", missing: "fehlt" })[bridge]; subs.clear(); mountCards(); };
+document.querySelectorAll("#prot [data-p]").forEach(b => b.onclick = () => { prot = b.dataset.p; press("#prot [data-p]", b); setState("alarm_control_panel.demo", prot); pushHass(); });
+
+buildHouse();
+mountCards();
+</script>
+</body>
+</html>

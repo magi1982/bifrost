@@ -620,7 +620,8 @@ class RoomKeeper:
     def __init__(self) -> None:
         self.state: dict[str, dict] = {}
 
-    def update(self, key: str, room: str | None, depth: float, now: float) -> tuple[str | None, dict]:
+    def update(self, key: str, room: str | None, depth: float, now: float, open_pairs: set | None = None) -> tuple[str | None, dict]:
+        """``open_pairs`` (0.27): area pairs joined by an open wall – one real room, so one fix less is needed."""
         st = self.state.get(key)
         if st is None or now - st["t"] > 300:
             st = self.state[key] = {"room": room, "since": now, "why": "first", "fixes": 1, "depth": round(max(depth, 0.0), 1), "cand": None, "n": 0, "t": now}
@@ -631,8 +632,9 @@ class RoomKeeper:
             if st["cand"] != room:
                 st["cand"], st["n"] = room, 0
             st["n"] += 1
-            if room is None or st["n"] >= ROOM_FIXES or depth >= ROOM_DEPTH:
-                why = "fixes" if st["n"] >= ROOM_FIXES else "depth"
+            need = ROOM_FIXES - 1 if open_pairs and room and st["room"] and tuple(sorted((room, st["room"]))) in open_pairs else ROOM_FIXES
+            if room is None or st["n"] >= need or depth >= ROOM_DEPTH:
+                why = "fixes" if st["n"] >= need else "depth"
                 st.update(room=room, since=now, why=why, fixes=st["n"], depth=round(max(depth, 0.0), 1), cand=None, n=0)
         for k in [k for k, v in self.state.items() if now - v["t"] > 600]:
             del self.state[k]

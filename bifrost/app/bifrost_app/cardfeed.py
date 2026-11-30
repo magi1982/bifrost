@@ -1,0 +1,98 @@
+"""0.27: what the app sends to the Bifrost Bridge for the dashboard card `custom:bifrost-floor-card` (pure logic).
+
+Two parts, both small and free of history:
+
+* **map** – the floors with rooms, stairs, doors/windows, placed devices, open walls and the floor position. It is
+  sent when it changes (or every few minutes). Floor plan pictures stay in the app.
+* **live** – the dots: people (exact position from an IRK phone, else their room) and located Bluetooth devices.
+  Sent every few seconds, only when something changed.
+
+Lights, motion, windows and the like come from Home Assistant's own states in the card, not from here.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from .bleicons import group_of
+
+MAP_VERSION = 1
+MAX_FLOORS = 8
+MAX_PEOPLE = 30
+MAX_BLE = 300
+LIVE_EVERY_S = 2.0
+MAP_EVERY_S = 300.0
+MIN_BRIDGE = "0.27.0"
+
+
+def _r(v: object) -> float | None:
+    return round(float(v), 2) if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v else None  # noqa: PLR0124
+
+
+def map_payload(floors: list[dict], protection: str | None, now: datetime) -> dict:
+    """floors: [{name, level, map}] (maps already cleaned). Only the fields the card draws."""
+    out = []
+    for f in floors[:MAX_FLOORS]:
+        m = f.get("map") or {}
+        rooms = m.get("rooms") or []
+        out.append(
+            {
+                "name": str(f.get("name") or "")[:60],
+                "level": f.get("level") if isinstance(f.get("level"), int) and not isinstance(f.get("level"), bool) else None,
+                "w": m.get("w"),
+                "h": m.get("h"),
+                "rooms": [{"area": r["area"], "rects": r["rects"], **({"outside": True} if r.get("outside") else {})} for r in rooms],
+                "stairs": m.get("stairs") or [],
+                "marks": m.get("marks") or [],
+                "devices": [d for d in m.get("devices") or [] if d.get("kind") in ("scanner", "sensor", "ble")],
+                "open": m.get("open") or [],
+                "align": m.get("align") or {"turn": 0, "dx": 0.0, "dy": 0.0},
+                **({"outside_only": True} if rooms and all(r.get("outside") for r in rooms) else {}),
+            }
+        )
+    return {"v": MAP_VERSION, "ts": now.isoformat(timespec="seconds"), "protection": protection, "floors": out}
+
+
+def live_payload(avatars: list[dict], ble_rows: list[dict], floor_of_area: dict[str, str], now: datetime) -> dict:
+    """People and Bluetooth dots. A person with an IRK phone gets the exact position of the phone."""
+    phone = {}
+    for r in ble_rows:
+        if r.get("person") and r.get("pos") and r["person"] not in phone:
+            phone[r["person"]] = r
+    people = []
+    for a in avatars[:MAX_PEOPLE]:
+        row = phone.get(a.get("name"))
+        p = {"name": str(a.get("name") or "")[:40], "place": a.get("place") or "house", "dev": "phone"}
+        if row:
+            pos = row["pos"]
+            p.update(floor=pos.get("floor"), x=_r(pos.get("x")), y=_r(pos.get("y")), dev=_dev(row.get("icon")), place="room")
+            if row.get("room"):
+                p["area"] = row["room"]
+        elif a.get("area"):
+            p.update(area=a["area"], floor=floor_of_area.get(a["area"]))
+        people.append(p)
+    known = {a.get("name") for a in avatars}
+    for name, row in phone.items():  # a phone of a person Bifrost does not list (yet)
+        if name not in known and len(people) < MAX_PEOPLE:
+            pos = row["pos"]
+            people.append({"name": str(name)[:40], "place": "room", "dev": _dev(row.get("icon")), "floor": pos.get("floor"), "x": _r(pos.get("x")), "y": _r(pos.get("y"))})
+    ble = []
+    for r in ble_rows:
+        if r.get("hidden") or r.get("person") or not r.get("pos") or len(ble) >= MAX_BLE:
+            continue
+        pos = r["pos"]
+        x, y = _r(pos.get("x")), _r(pos.get("y"))
+        if x is None or y is None:
+            continue
+        icon = str(r.get("icon") or "bt")[:20]
+        ble.append({"floor": pos.get("floor"), "x": x, "y": y, "icon": icon, "group": group_of(icon), "name": str(r.get("full") or r.get("label") or "")[:40]})
+    return {"ts": now.isoformat(timespec="seconds"), "people": people, "ble": ble}
+
+
+def _dev(icon: object) -> str:
+    return {"watch": "watch", "band": "watch", "tablet": "tablet", "laptop": "laptop"}.get(str(icon or ""), "phone")
+
+
+def same_live(a: dict | None, b: dict) -> bool:
+    """True when nothing but the time stamp changed (then the app sends nothing)."""
+    return bool(a) and a.get("people") == b.get("people") and a.get("ble") == b.get("ble")

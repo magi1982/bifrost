@@ -1,0 +1,1683 @@
+/* Bifrost Floor Card – Lovelace card served by Bifrost Bridge 0.27.
+   One plain ES2020 file: no build step, no imports, no network requests.
+   Map and live dots come from the bridge (bifrost_bridge/card_subscribe), states come from hass.
+   Every string from Home Assistant or the bridge is untrusted: it goes through esc() before it
+   reaches innerHTML, SVG text or an attribute; numbers are clamped; lists are capped. */
+(() => {
+"use strict";
+
+const CARD_TAG = "bifrost-floor-card";
+const CARD_VERSION = "0.27.0";
+const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
+const SNAP_MS = 500;                 /* snapshot interval */
+const SNAP_MAX = 1200;               /* 10 min of snapshots */
+const STALE_MS = 2 * 60 * 1000;      /* live dots older than this are faded */
+
+/* ================= texts (every UI string lives here) ================= */
+const TX = {
+ de: {
+  waiting: "Warte auf Bifrost …", waitingSub: "Die Bifrost-App hat die Hauskarte noch nicht gesendet. Öffne das Haus in der App, dann erscheint die Karte hier.",
+  missing: "Bifrost Bridge 0.27 fehlt", missingSub: "Diese Karte braucht die Integration Bifrost Bridge ab Version 0.27. Bitte aktualisieren und Home Assistant neu starten.",
+  failed: "Keine Verbindung zu Bifrost", failedSub: "Neuer Versuch in Kürze …", noFloors: "Die Hauskarte hat noch keine Stockwerke.",
+  errConfig: "Ungültige Konfiguration", errType: "Falscher Typ für „{k}“", errStyle: "Unbekannter Stil „{v}“. Erlaubt: aurora, glas, modell, stockwerke, rueckblick",
+  errColor: "color muss auto, light oder dark sein", errRotate: "rotate muss 0 oder 90 sein", errEntity: "protection muss eine Entitäts-ID sein",
+  person1: "{n} Person", personN: "{n} Personen", light1: "{n} Licht", lightN: "{n} Lichter", openN: "{n} offen", allClosed: "Alles zu", kw: "{v} kW", stale: "Daten veraltet",
+  alarmIn: "Alarm: {a} · {r}", alarmOnly: "Alarm: {a}", prot1: "Hülle geschützt", prot2: "Scharf · weg", trig: "Alarm ausgelöst",
+  fire: "Feuer", water: "Wasser", gas: "Gas", burglar: "Einbruch",
+  fullscreen: "Vollbild", settings: "Karte einstellen", close: "Schliessen", floorsAria: "Stockwerke", mapLabel: "Live-Karte {f}",
+  tabLook: "Aussehen", tabLay: "Inhalt", tabFl: "Stockwerke", hStyle: "Stil", hColor: "Farbe", hRot: "Ausrichtung", hPresets: "Schnellwahl",
+  cAuto: "Auto", cLight: "Hell", cDark: "Dunkel", rNormal: "Normal", r90: "Gedreht 90°",
+  rotNote: "Gedreht hilft bei schmalen, langen Häusern im breiten Dashboard.",
+  alarmNote: "Alarme (Wasser, Rauch, Gas, Einbruch) sind immer sichtbar, auch wenn alles andere aus ist.",
+  hFloors: "Lage der Stockwerke", floorsNote: "Die Lage änderst du in der Bifrost-App: Haus → Plan bearbeiten → Stockwerke. Hier siehst du das Ergebnis.",
+  above: "Über {f} (gestrichelt)", nextTo: "Neben {f} (gestrichelt)", lowest: "Unterstes Stockwerk", alignTx: "{t}° gedreht · {x} m / {y} m verschoben",
+  reset: "Zurücksetzen", done: "Fertig", hYaml: "YAML für das Dashboard", copy: "Kopieren", copied: "Kopiert",
+  yamlNote: "Änderungen hier gelten nur in diesem Browser. Für alle Geräte kopierst du das YAML in die Karte. Zurücksetzen holt die YAML-Einstellungen zurück.",
+  play: "▶ Abspielen", pause: "❚❚ Pause", live: "Live", scrubAria: "Zeit zurückspulen", t10: "vor 10 min", tNow: "jetzt", evAria: "Letzte Ereignisse",
+  replay: "Rückblick", noRec: "Keine Aufnahme", agoClock: "vor {m}:{s}",
+  now: "jetzt", agoS: "vor {n} s", agoM: "vor {n} min", agoH: "vor {n} h",
+  open: "Offen", closed: "Zu", tilted: "Gekippt", on: "An", off: "Aus", playing: "Läuft", idle: "Bereit", locked: "Verriegelt", unlocked: "Nicht verriegelt",
+  cleaning: "Reinigt", docked: "Angedockt", motion: "Bewegung", noMotion: "Keine Bewegung", presence: "Präsenz", alarmOn: "Alarm",
+  running: "läuft", devicesN: "{n} Geräte", below: "{f} darunter", emptyF: "leer", persShort: "{n} Pers.", openShort: "{n} offen",
+  inHouse: "Im Haus", roomUnknown: "Raum unbekannt", seen: "Gesehen {a}", changed: "Geändert {a}", brightness: "Helligkeit {v} %", position: "Position {v} %",
+  devPhone: "Handy", devWatch: "Uhr", devTablet: "Tablet", devOther: "Gerät",
+  gateway: "Bluetooth-Empfänger", robot: "Saugroboter", blePlaced: "Bluetooth-Sensor", bleDot: "Bluetooth-Gerät",
+  g_personal: "Persönlich", g_entertainment: "Unterhaltung", g_tags: "Tracker", g_health: "Gesundheit", g_household: "Haushalt", g_sensors: "Sensoren", g_mobility: "Mobilität", g_unknown: "Unbekannt",
+  window: "Fenster", door: "Tür", gate: "Tor",
+  evLightOn: "Licht {r} an", evLightOff: "Licht {r} aus", evMotion: "Bewegung {r}", evPresence: "Präsenz {r}", evOpen: "{k} {r} offen", evClosed: "{k} {r} zu", evTilt: "{k} {r} gekippt",
+  evPerson: "{n} → {r}", evAlarm: "Alarm: {a} · {r}", evProt0: "Alarmanlage aus", evProt1: "Hülle geschützt", evProt2: "Alarmanlage scharf", evTrig: "Alarm ausgelöst",
+  lights: "Licht", temp: "Temperatur", hum: "Feuchte", power: "Strom", people: "Personen", media: "Medien",
+  st_aurora: "Aurora", sub_aurora: "Licht im Dunkeln, wohnlich", st_glas: "Glas", sub_glas: "Schwebende Glasräume", st_iso: "Modell", sub_iso: "Schräg von oben, mit Wänden",
+  st_stack: "Stockwerke", sub_stack: "3D mit Stockwerk darunter", st_replay: "Rückblick", sub_replay: "Zeit zurückspulen und abspielen",
+  grp_people: "Menschen", grp_house: "Haus", grp_tech: "Technik", grp_display: "Anzeige",
+  l_people: "Personen", d_people: "Handy oder Uhr aus Bifrost, mit Name",
+  l_presence: "Präsenz", d_presence: "Ruhiges Leuchten im Raum, ein Punkt pro Person",
+  l_motion: "Bewegung", d_motion: "Melder leuchtet, Raumrand, Zeit seit der Bewegung",
+  l_lights: "Licht", d_lights: "Lampe mit Helligkeit, Licht in der echten Farbe",
+  l_openings: "Fenster und Türen", d_openings: "Zu grau-blau, offen rot, gekippt orange",
+  l_covers: "Rollläden", d_covers: "Position in Prozent am Fenster",
+  l_media: "TV und Musik", d_media: "Läuft gerade: Symbol mit Play",
+  l_climate: "Klima", d_climate: "Temperatur farbig im Raum, Feuchte in der Raum-Info",
+  l_energy: "Strom", d_energy: "Blitz mit kW, wenn ein Gerät läuft",
+  l_devices: "Bluetooth-Geräte", d_devices: "Nahe Geräte als eine Blase mit Zahl",
+  l_gateways: "Gateways", d_gateways: "Bluetooth-Empfänger",
+  l_robot: "Saugroboter", d_robot: "Fährt langsam durch seinen Raum, zählt nie als Mensch",
+  l_grid: "Raster", d_grid: "Linien alle 1 m und 0,5 m",
+  l_chips: "Raum-Infos", d_chips: "Glas-Karte pro Raum, bei wenig Platz nur der Name",
+  l_outdoor: "Aussenbereiche", d_outdoor: "Terrasse, Garten, Einfahrt",
+  l_floors: "Stockwerk-Leiste", d_floors: "Andere Stockwerke klein rechts, zum Antippen",
+  l_areaLines: "Bereichsgrenzen", d_areaLines: "Feine Punktlinie, wo eine Wand offen ist",
+  p_home: "Wohnlich", p_safe: "Sicherheit", p_all: "Alles", p_tech: "Technik"
+ },
+ en: {
+  waiting: "Waiting for Bifrost …", waitingSub: "The Bifrost app has not sent the house map yet. Open the house in the app and the map appears here.",
+  missing: "Bifrost Bridge 0.27 is missing", missingSub: "This card needs the Bifrost Bridge integration 0.27 or newer. Please update it and restart Home Assistant.",
+  failed: "No connection to Bifrost", failedSub: "Trying again shortly …", noFloors: "The house map has no floors yet.",
+  errConfig: "Invalid configuration", errType: "Wrong type for \"{k}\"", errStyle: "Unknown style \"{v}\". Allowed: aurora, glas, modell, stockwerke, rueckblick",
+  errColor: "color must be auto, light or dark", errRotate: "rotate must be 0 or 90", errEntity: "protection must be an entity ID",
+  person1: "{n} person", personN: "{n} people", light1: "{n} light", lightN: "{n} lights", openN: "{n} open", allClosed: "All closed", kw: "{v} kW", stale: "Data is stale",
+  alarmIn: "Alarm: {a} · {r}", alarmOnly: "Alarm: {a}", prot1: "Perimeter armed", prot2: "Armed · away", trig: "Alarm triggered",
+  fire: "Fire", water: "Water", gas: "Gas", burglar: "Break-in",
+  fullscreen: "Full screen", settings: "Card settings", close: "Close", floorsAria: "Floors", mapLabel: "Live map {f}",
+  tabLook: "Look", tabLay: "Content", tabFl: "Floors", hStyle: "Style", hColor: "Colour", hRot: "Orientation", hPresets: "Quick choice",
+  cAuto: "Auto", cLight: "Light", cDark: "Dark", rNormal: "Normal", r90: "Turned 90°",
+  rotNote: "Turning helps with long, narrow houses on a wide dashboard.",
+  alarmNote: "Alarms (water, smoke, gas, break-in) are always visible, even when everything else is off.",
+  hFloors: "Floor position", floorsNote: "Change the position in the Bifrost app: House → Edit plan → Floors. Here you see the result.",
+  above: "Above {f} (dashed)", nextTo: "Next to {f} (dashed)", lowest: "Lowest floor", alignTx: "Turned {t}° · moved {x} m / {y} m",
+  reset: "Reset", done: "Done", hYaml: "YAML for the dashboard", copy: "Copy", copied: "Copied",
+  yamlNote: "Changes here only apply in this browser. For all devices, copy the YAML into the card. Reset brings back the YAML settings.",
+  play: "▶ Play", pause: "❚❚ Pause", live: "Live", scrubAria: "Rewind time", t10: "10 min ago", tNow: "now", evAria: "Recent events",
+  replay: "Replay", noRec: "No recording", agoClock: "{m}:{s} ago",
+  now: "now", agoS: "{n} s ago", agoM: "{n} min ago", agoH: "{n} h ago",
+  open: "Open", closed: "Closed", tilted: "Tilted", on: "On", off: "Off", playing: "Playing", idle: "Idle", locked: "Locked", unlocked: "Unlocked",
+  cleaning: "Cleaning", docked: "Docked", motion: "Motion", noMotion: "No motion", presence: "Presence", alarmOn: "Alarm",
+  running: "playing", devicesN: "{n} devices", below: "{f} below", emptyF: "empty", persShort: "{n} ppl", openShort: "{n} open",
+  inHouse: "In the house", roomUnknown: "Room unknown", seen: "Seen {a}", changed: "Changed {a}", brightness: "Brightness {v} %", position: "Position {v} %",
+  devPhone: "Phone", devWatch: "Watch", devTablet: "Tablet", devOther: "Device",
+  gateway: "Bluetooth receiver", robot: "Robot vacuum", blePlaced: "Bluetooth sensor", bleDot: "Bluetooth device",
+  g_personal: "Personal", g_entertainment: "Entertainment", g_tags: "Trackers", g_health: "Health", g_household: "Household", g_sensors: "Sensors", g_mobility: "Mobility", g_unknown: "Unknown",
+  window: "Window", door: "Door", gate: "Gate",
+  evLightOn: "Light {r} on", evLightOff: "Light {r} off", evMotion: "Motion {r}", evPresence: "Presence {r}", evOpen: "{k} {r} open", evClosed: "{k} {r} closed", evTilt: "{k} {r} tilted",
+  evPerson: "{n} → {r}", evAlarm: "Alarm: {a} · {r}", evProt0: "Alarm system off", evProt1: "Perimeter armed", evProt2: "Alarm system armed", evTrig: "Alarm triggered",
+  lights: "Light", temp: "Temperature", hum: "Humidity", power: "Power", people: "People", media: "Media",
+  st_aurora: "Aurora", sub_aurora: "Light in the dark, homely", st_glas: "Glass", sub_glas: "Floating glass rooms", st_iso: "Model", sub_iso: "Angled from above, with walls",
+  st_stack: "Floors", sub_stack: "3D with the floor below", st_replay: "Replay", sub_replay: "Rewind and play back time",
+  grp_people: "People", grp_house: "House", grp_tech: "Technology", grp_display: "Display",
+  l_people: "People", d_people: "Phone or watch from Bifrost, with name",
+  l_presence: "Presence", d_presence: "Calm glow in the room, one dot per person",
+  l_motion: "Motion", d_motion: "Sensor lights up, room edge, time since the motion",
+  l_lights: "Lights", d_lights: "Lamp with brightness, light in its real colour",
+  l_openings: "Windows and doors", d_openings: "Closed grey-blue, open red, tilted orange",
+  l_covers: "Blinds", d_covers: "Position in percent at the window",
+  l_media: "TV and music", d_media: "Playing now: symbol with play",
+  l_climate: "Climate", d_climate: "Temperature as room colour, humidity in the room info",
+  l_energy: "Power", d_energy: "Bolt with kW while a device runs",
+  l_devices: "Bluetooth devices", d_devices: "Close devices form one bubble with a number",
+  l_gateways: "Gateways", d_gateways: "Bluetooth receivers",
+  l_robot: "Robot vacuum", d_robot: "Moves slowly through its room, never counted as a person",
+  l_grid: "Grid", d_grid: "Lines every 1 m and 0.5 m",
+  l_chips: "Room info", d_chips: "Glass card per room, only the name when space is short",
+  l_outdoor: "Outdoor areas", d_outdoor: "Terrace, garden, driveway",
+  l_floors: "Floor rail", d_floors: "Other floors small on the right, tap to switch",
+  l_areaLines: "Area borders", d_areaLines: "Fine dotted line where a wall is open",
+  p_home: "Homely", p_safe: "Security", p_all: "Everything", p_tech: "Technology"
+ }
+};
+
+/* ================= small helpers ================= */
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const num = (v, a, b, d) => { const n = typeof v === "number" ? v : (typeof v === "string" && v.trim() !== "" ? Number(v) : NaN); return Number.isFinite(n) ? clamp(n, a, b) : d; };
+const str = (v, n) => typeof v === "string" ? v.slice(0, n || 80) : (typeof v === "number" && Number.isFinite(v) ? String(v) : "");
+const EID_RE = /^[a-z0-9_]+\.[a-z0-9_]+$/;
+const validEid = v => typeof v === "string" && v.length <= 255 && EID_RE.test(v) ? v : null;
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const lc = s => String(s || "").trim().toLowerCase();
+const hash = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+const HEX_RE = /^#[0-9a-f]{6}$/i;
+const toHex = a => "#" + a.map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, "0")).join("");
+const mixHex = (a, b, t) => { if (!HEX_RE.test(a) || !HEX_RE.test(b)) return t > 0.5 ? b : a; const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const x = p(a), y = p(b); return toHex(x.map((v, i) => v + (y[i] - v) * clamp(t, 0, 1))); };
+
+/* current card context while a card renders (rendering is synchronous, so this is safe) */
+let X = null;
+let ICS = 1;
+const tx = (k, v) => { const L = X && TX[X.lang] ? TX[X.lang] : TX.en; let s = own(L, k) ? L[k] : (own(TX.en, k) ? TX.en[k] : k); if (v) for (const n in v) s = s.split("{" + n + "}").join(String(v[n])); return s; };
+const f1 = v => { const s = (Math.round(v * 10) / 10).toFixed(1); return X && X.lang === "de" ? s.replace(".", ",") : s; };
+const agoTxt = s => s < 20 ? tx("now") : s < 90 ? tx("agoS", { n: Math.round(s) }) : s < 5400 ? tx("agoM", { n: Math.round(s / 60) }) : tx("agoH", { n: Math.round(s / 3600) });
+
+/* ================= glyphs (24×24, white, recoloured on demand) ================= */
+const GL = {
+ person: '<circle cx="12" cy="8" r="3.6" fill="#fff"/><path d="M5 20c0-3.9 3.1-6.6 7-6.6s7 2.7 7 6.6z" fill="#fff"/>',
+ phone: '<rect x="7.5" y="3" width="9" height="18" rx="2.4" fill="none" stroke="#fff" stroke-width="2"/><path d="M10.5 18h3" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
+ watch: '<rect x="7" y="7" width="10" height="10" rx="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M9 7V3.5h6V7M9 17v3.5h6V17" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M12 10v2.4l1.6 1" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
+ tablet: '<rect x="4.5" y="4" width="15" height="16" rx="2.4" fill="none" stroke="#fff" stroke-width="2"/><circle cx="12" cy="17" r="1.1" fill="#fff"/>',
+ motion: '<circle cx="13.5" cy="4.3" r="2" fill="#fff"/><path d="M12.4 8.2l-2.3 5 3.4 2.3.9 5.3M10.3 13l-3.6 1.2M12.4 8.2l3 3.3h3.3M10.9 15.8l-3.4 4.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+ presence: '<circle cx="12" cy="9.5" r="2.8" fill="#fff"/><path d="M7.2 18.5c0-2.9 2.2-4.8 4.8-4.8s4.8 1.9 4.8 4.8z" fill="#fff"/><path d="M5 6.5a9 9 0 0 0 0 8M19 6.5a9 9 0 0 1 0 8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>',
+ bulb: '<path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" fill="#fff"/><path d="M9.6 18.5h4.8M10.4 21h3.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>',
+ window: '<rect x="5" y="4" width="14" height="16" rx="1.5" fill="none" stroke="#fff" stroke-width="2"/><path d="M12 4v16M5 12h14" stroke="#fff" stroke-width="1.8"/>',
+ door: '<path d="M6.5 21V4.5a1.5 1.5 0 0 1 1.5-1.5h8a1.5 1.5 0 0 1 1.5 1.5V21" fill="none" stroke="#fff" stroke-width="2"/><path d="M4.5 21h15" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="14.3" cy="12.5" r="1.3" fill="#fff"/>',
+ lock: '<rect x="6" y="10.5" width="12" height="9.5" rx="2" fill="#fff"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="#fff" stroke-width="2"/>',
+ unlock: '<rect x="6" y="10.5" width="12" height="9.5" rx="2" fill="#fff"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 6.6-1.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
+ tv: '<rect x="3.5" y="5" width="17" height="11.5" rx="2" fill="none" stroke="#fff" stroke-width="2"/><path d="M8.5 20h7M12 16.5V20" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
+ music: '<path d="M9.5 17.5V6l9-2v11.5" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="7.3" cy="17.5" r="2.4" fill="#fff"/><circle cx="16.3" cy="15.5" r="2.4" fill="#fff"/>',
+ thermo: '<path d="M12 3.5a2.3 2.3 0 0 0-2.3 2.3v7.6a4 4 0 1 0 4.6 0V5.8A2.3 2.3 0 0 0 12 3.5z" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="16.6" r="2" fill="#fff"/><path d="M12 9v6" stroke="#fff" stroke-width="2"/>',
+ drop: '<path d="M12 3.5s-6 6.8-6 10.9a6 6 0 0 0 12 0C18 10.3 12 3.5 12 3.5z" fill="#fff"/>',
+ blind: '<path d="M5 4h14M6 4v12M18 4v12" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M6 7.5h12M6 10.5h12M6 13.5h12" stroke="#fff" stroke-width="1.8"/><path d="M12 16v3" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="20" r="1.2" fill="#fff"/>',
+ robot: '<circle cx="12" cy="12" r="8" fill="none" stroke="#fff" stroke-width="2"/><path d="M7.5 9.5h9" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="14.5" r="2" fill="#fff"/>',
+ bt: '<path d="M7.5 7.5l9 9-4.5 4.5V3l4.5 4.5-9 9" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>',
+ bolt: '<path d="M13.5 2.5L5.5 13.5h5.6l-1.1 8 8-11h-5.6z" fill="#fff"/>',
+ alert: '<path d="M12 3.5s-6 6.8-6 10.9a6 6 0 0 0 12 0C18 10.3 12 3.5 12 3.5z" fill="#fff"/><path d="M12 9.5v4" stroke="#e8173a" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="16.4" r="1.2" fill="#e8173a"/>',
+ tree: '<path d="M12 3l6 8h-3l4 5H5l4-5H6z" fill="#fff"/><path d="M12 16v5" stroke="#fff" stroke-width="2"/>',
+ grid: '<path d="M4 4h16v16H4zM4 12h16M12 4v16" fill="none" stroke="#fff" stroke-width="2"/>',
+ info: '<rect x="4" y="5" width="16" height="14" rx="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M8 10h8M8 14h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
+ play: '<path d="M9 7l8 5-8 5z" fill="#fff"/>',
+ fire: '<path d="M12 2.5c.8 3.6 5.5 5.6 5.5 10.6a5.5 5.5 0 0 1-11 0c0-2.7 1.6-4.4 2.7-5.4.3 1.7 1 2.8 2.1 3.2-.3-3.2.2-5.9.7-8.4z" fill="#fff"/>',
+ gas: '<path d="M7 18.5a4.2 4.2 0 0 1-.7-8.3A5.7 5.7 0 0 1 17.3 9a4.6 4.6 0 0 1 .4 9.5z" fill="#fff"/><path d="M9 21h6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
+ burglar: '<rect x="4" y="4" width="16" height="16" rx="1.5" fill="none" stroke="#fff" stroke-width="2"/><path d="M4 12l5-2.5 2.2 4 3.3-3 5.5 3.5M11.2 13.5l-1 6.5" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>',
+ bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" fill="#fff"/><path d="M10 21h4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
+ moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z" fill="#fff"/>',
+ shieldLock: '<path d="M12 2.8l7.2 3v5.8c0 4.6-3.1 8.1-7.2 9.6-4.1-1.5-7.2-5-7.2-9.6V5.8z" fill="none" stroke="#fff" stroke-width="2"/><rect x="9" y="11" width="6" height="5" rx="1" fill="#fff"/><path d="M10.2 11V9.5a1.8 1.8 0 0 1 3.6 0V11" fill="none" stroke="#fff" stroke-width="1.6"/>',
+ car: '<path d="M4.5 15v-3l2-4.5h11l2 4.5v3z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="8" cy="16.5" r="1.8" fill="#fff"/><circle cx="16" cy="16.5" r="1.8" fill="#fff"/>'
+};
+const glyph = (n, size, col) => own(GL, n) ? `<g transform="scale(${(size / 24).toFixed(3)}) translate(-12,-12)">${col ? GL[n].replace(/#fff/g, col) : GL[n]}</g>` : "";
+const icoSVG = (n, col) => own(GL, n) ? `<svg viewBox="0 0 24 24" aria-hidden="true">${GL[n].replace(/#fff/g, col || "currentColor")}</svg>` : "";
+const ICO = {
+ fs: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+ gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+ x: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+ ck: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#041018" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ auto: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18z" fill="currentColor"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+ light: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+ dark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="currentColor"/></svg>'
+};
+
+/* ================= colours and styles ================= */
+const NEON = {
+ dark: { blue: "#4d8dff", cyan: "#00e5ff", lime: "#39ff6a", mag: "#ff2bd6", orange: "#ff9a1f", red: "#ff4d6d", teal: "#1de9b6", violet: "#b86bff", yellow: "#ffe14d", grey: "#8a90a8", shut: "#8f9bbd" },
+ light: { blue: "#2f6bff", cyan: "#009fd1", lime: "#1fae2c", mag: "#e0008f", orange: "#f57200", red: "#e8173a", teal: "#00a38c", violet: "#8a2be2", yellow: "#c99700", grey: "#7c8296", shut: "#76819a" }
+};
+const ISO_D = { card: "#0a0b14", ground: "#06070c", floor: "#141829", out: "#0e1420", wall: "rgba(130,155,255,.16)", wallHi: "#a9bbff", text: "#eef1ff", sec: "#9097b8", chip: "rgba(255,255,255,.06)", line: "rgba(255,255,255,.09)", glass: "rgba(16,20,36,.66)", glassline: "rgba(255,255,255,.14)", pop: "#121626", grid: "rgba(140,165,255,.07)", tint: .12, shade: "rgba(0,0,0,.5)" };
+const ISO_L = { card: "#f3f5fb", ground: "#e6eaf4", floor: "#ffffff", out: "#e9f0e6", wall: "rgba(43,53,85,.1)", wallHi: "#2b3555", text: "#141826", sec: "#5d6478", chip: "rgba(20,24,38,.05)", line: "rgba(20,24,38,.1)", glass: "rgba(255,255,255,.8)", glassline: "rgba(20,24,38,.12)", pop: "#ffffff", grid: "rgba(47,107,255,.06)", tint: .1, shade: "rgba(30,40,80,.2)" };
+const STYLES = {
+ aurora: { proj: "flat", glow: true, mat: true,
+  dark: { card: "#0b0d17", ground: "#06070d", floor: "#141927", out: "#0d121a", wall: "#3a4470", wallHi: "#8ea4ff", text: "#eef1ff", sec: "#9097b8", chip: "rgba(255,255,255,.06)", line: "rgba(255,255,255,.09)", glass: "rgba(16,20,36,.62)", glassline: "rgba(255,255,255,.14)", pop: "#121626", grid: "rgba(140,165,255,.06)", tint: .10, shade: "rgba(0,0,0,.55)" },
+  light: { card: "#ffffff", ground: "#e7ebf5", floor: "#fbfcff", out: "#edf3ea", wall: "#2b3352", wallHi: "#2b3352", text: "#141826", sec: "#5d6478", chip: "rgba(20,24,38,.05)", line: "rgba(20,24,38,.1)", glass: "rgba(255,255,255,.78)", glassline: "rgba(20,24,38,.12)", pop: "#ffffff", grid: "rgba(47,107,255,.06)", tint: .09, shade: "rgba(30,40,80,.18)" } },
+ glas: { proj: "flat", glassy: true, glow: true,
+  dark: { card: "#0b0c16", ground: "#0b0c16", floor: "rgba(255,255,255,.22)", out: "rgba(255,255,255,.015)", wall: "rgba(255,255,255,.22)", wallHi: "#ffffff", text: "#f3f4ff", sec: "#a7acc8", chip: "rgba(255,255,255,.08)", line: "rgba(255,255,255,.12)", glass: "rgba(20,22,40,.55)", glassline: "rgba(255,255,255,.28)", pop: "#141629", grid: "rgba(255,255,255,.04)", tint: .07, shade: "rgba(0,0,0,.45)", blobA: "#4b34d9", blobB: "#0087c9", blobC: "#c4268a" },
+  light: { card: "#f1f2fa", ground: "#f1f2fa", floor: "rgba(255,255,255,.93)", out: "rgba(255,255,255,.1)", wall: "rgba(255,255,255,.9)", wallHi: "#ffffff", text: "#121426", sec: "#565b72", chip: "rgba(255,255,255,.6)", line: "rgba(18,20,38,.1)", glass: "rgba(255,255,255,.7)", glassline: "rgba(255,255,255,.95)", pop: "#ffffff", grid: "rgba(0,0,0,.03)", tint: .10, shade: "rgba(40,40,90,.16)", blobA: "#a996ff", blobB: "#8ad9ff", blobC: "#ffa9d8" } },
+ iso: { proj: "iso", glow: true, dark: ISO_D, light: ISO_L },
+ stack: { proj: "stack", glow: true, dark: ISO_D, light: ISO_L },
+ replay: { proj: "flat", glow: true, mat: true, replay: true,
+  dark: { card: "#0b0d17", ground: "#06070d", floor: "#141927", out: "#0d121a", wall: "#33405f", wallHi: "#8ea4ff", text: "#eef1ff", sec: "#9097b8", chip: "rgba(255,255,255,.06)", line: "rgba(255,255,255,.09)", glass: "rgba(16,20,36,.62)", glassline: "rgba(255,255,255,.14)", pop: "#121626", grid: "rgba(140,165,255,.05)", tint: .08, shade: "rgba(0,0,0,.55)" },
+  light: { card: "#ffffff", ground: "#e9ecf5", floor: "#fbfcff", out: "#edf3ea", wall: "#2b3352", wallHi: "#2b3352", text: "#141826", sec: "#5d6478", chip: "rgba(20,24,38,.05)", line: "rgba(20,24,38,.1)", glass: "rgba(255,255,255,.78)", glassline: "rgba(20,24,38,.12)", pop: "#ffffff", grid: "rgba(47,107,255,.05)", tint: .08, shade: "rgba(30,40,80,.18)" } }
+};
+const STYLE_ORDER = ["aurora", "glas", "iso", "stack", "replay"];
+const CFG2INT = { aurora: "aurora", glas: "glas", modell: "iso", stockwerke: "stack", rueckblick: "replay" };
+const INT2CFG = { aurora: "aurora", glas: "glas", iso: "modell", stack: "stockwerke", replay: "rueckblick" };
+const tok = (style, mode) => Object.assign({}, NEON[mode], STYLES[style][mode], { mode });
+const ROOM_COLS = ["violet", "orange", "cyan", "blue", "lime", "teal", "mag", "yellow"];
+const BLE_COL = { personal: "violet", entertainment: "mag", tags: "cyan", sensors: "lime", household: "orange", health: "red", mobility: "yellow" };
+const ALARM_DC = { smoke: "fire", moisture: "water", gas: "gas", carbon_monoxide: "gas", tamper: "burglar" };
+const ALG = { water: "alert", fire: "fire", gas: "gas", burglar: "burglar" };
+
+const LAYERS = [
+ ["people", [["people", "person", "teal", true], ["presence", "presence", "lime", true], ["motion", "motion", "lime", true]]],
+ ["house", [["lights", "bulb", "yellow", true], ["openings", "window", "blue", true], ["covers", "blind", "violet", true], ["media", "tv", "mag", true], ["climate", "thermo", "cyan", false], ["energy", "bolt", "yellow", true]]],
+ ["tech", [["devices", "tv", "mag", true], ["gateways", "bt", "blue", true], ["robot", "robot", "grey", true], ["grid", "grid", "grey", false]]],
+ ["display", [["chips", "info", "cyan", true], ["outdoor", "tree", "lime", true], ["floors", "info", "violet", true], ["areaLines", "grid", "grey", true]]]
+];
+const LAYLIST = LAYERS.flatMap(g => g[1]);
+const LAYKEYS = LAYLIST.map(l => l[0]);
+const DEF_HIDE = LAYLIST.filter(l => !l[3]).map(l => l[0]);
+const PRESETS = [
+ ["p_home", ["people", "presence", "motion", "lights", "openings", "media", "chips", "outdoor", "floors", "covers"]],
+ ["p_safe", ["people", "presence", "motion", "openings", "outdoor", "chips", "floors"]],
+ ["p_all", LAYKEYS.slice()],
+ ["p_tech", ["people", "presence", "motion", "devices", "gateways", "robot", "grid", "energy", "openings", "chips", "outdoor", "floors"]]
+];
+
+/* ================= data from the bridge: validate, clamp, cap ================= */
+const CO = v => num(v, -100, 200, 0);
+const SZ = v => num(v, 0.05, 300, 0.05);
+function cleanFloor(f) {
+ if (!f || typeof f !== "object") return null;
+ let budget = 240;
+ const rooms = [];
+ for (const r of (Array.isArray(f.rooms) ? f.rooms : []).slice(0, 240)) {
+  if (!r || typeof r !== "object" || budget <= 0) continue;
+  const rects = (Array.isArray(r.rects) ? r.rects : []).filter(q => Array.isArray(q) && q.length >= 4).slice(0, budget).map(q => [CO(q[0]), CO(q[1]), SZ(q[2]), SZ(q[3])]);
+  if (!rects.length) continue;
+  budget -= rects.length;
+  rooms.push({ area: str(r.area, 80), rects, out: r.outside === true });
+ }
+ const al = f.align && typeof f.align === "object" ? f.align : {};
+ const turn = ((Math.round(num(al.turn, -3600, 3600, 0) / 90) * 90) % 360 + 360) % 360;
+ const marks = (Array.isArray(f.marks) ? f.marks : []).slice(0, 120).filter(m => m && typeof m === "object").map(m => ({
+  kind: m.kind === "window" ? "window" : "door", x: CO(m.x), y: CO(m.y), r: num(m.r, -360, 360, 0),
+  len: num(m.len, 0.2, 12, m.kind === "window" ? 1.2 : 0.9),
+  opening: ["swing", "slide", "double", "gate"].includes(m.opening) ? m.opening : "swing",
+  hinge: m.hinge === "right" ? "right" : "left", swing: m.swing === "out" ? "out" : "in",
+  entity_id: validEid(m.entity_id), contact: str(m.contact, 20)
+ }));
+ const devices = (Array.isArray(f.devices) ? f.devices : []).slice(0, 240).filter(d => d && typeof d === "object" && ["scanner", "sensor", "ble"].includes(d.kind)).map(d => ({ id: str(d.id, 255), kind: d.kind, x: CO(d.x), y: CO(d.y) }));
+ const stairs = (Array.isArray(f.stairs) ? f.stairs : []).slice(0, 40).filter(q => Array.isArray(q) && q.length >= 4).map(q => [CO(q[0]), CO(q[1]), SZ(q[2]), SZ(q[3])]);
+ const open = (Array.isArray(f.open) ? f.open : []).slice(0, 200).filter(g => Array.isArray(g) && g.length >= 4).map(g => [CO(g[0]), CO(g[1]), CO(g[2]), CO(g[3])]);
+ if (!rooms.length) return null;
+ return { name: str(f.name, 60) || "?", level: Number.isInteger(f.level) ? clamp(f.level, -20, 50) : null, rooms, stairs, marks, devices, open, align: { turn, dx: num(al.dx, -100, 200, 0), dy: num(al.dy, -100, 200, 0) }, outside_only: f.outside_only === true };
+}
+function cleanMap(m) {
+ if (!m || typeof m !== "object" || !Array.isArray(m.floors)) return null;
+ const floors = m.floors.slice(0, 12).map(cleanFloor).filter(Boolean);
+ return { protection: validEid(m.protection), floors, ts: Date.parse(str(m.ts, 40)) || 0 };
+}
+function cleanLive(l) {
+ if (!l || typeof l !== "object") return null;
+ const people = (Array.isArray(l.people) ? l.people : []).slice(0, 30).filter(p => p && typeof p === "object").map(p => {
+  const hasXY = typeof p.x === "number" && typeof p.y === "number" && Number.isFinite(p.x) && Number.isFinite(p.y);
+  return { name: str(p.name, 40) || "?", floor: str(p.floor, 60), area: str(p.area, 80), x: hasXY ? CO(p.x) : null, y: hasXY ? CO(p.y) : null, dev: str(p.dev, 20), place: str(p.place, 12) };
+ });
+ const ble = (Array.isArray(l.ble) ? l.ble : []).slice(0, 300).filter(b => b && typeof b === "object" && Number.isFinite(b.x) && Number.isFinite(b.y)).map(b => ({
+  floor: str(b.floor, 60), x: CO(b.x), y: CO(b.y), icon: str(b.icon, 30), group: own(BLE_COL, b.group) ? b.group : "unknown", name: str(b.name, 60)
+ }));
+ return { ts: Date.parse(str(l.ts, 40)) || 0, people, ble };
+}
+
+/* ================= geometry ================= */
+const inR = (x, y, q) => x > q[0] && x < q[0] + q[2] && y > q[1] && y < q[1] + q[3];
+const inRe = (x, y, q) => x >= q[0] - 1e-6 && x <= q[0] + q[2] + 1e-6 && y >= q[1] - 1e-6 && y <= q[1] + q[3] + 1e-6;
+const segDist = (x, y, g) => { const dx = g[2] - g[0], dy = g[3] - g[1], L2 = dx * dx + dy * dy || 1e-9, u = clamp(((x - g[0]) * dx + (y - g[1]) * dy) / L2, 0, 1); return Math.hypot(g[0] + u * dx - x, g[1] + u * dy - y); };
+const onSeg = (x, y, g) => { const dx = g[2] - g[0], dy = g[3] - g[1], L2 = dx * dx + dy * dy || 1e-9, u = ((x - g[0]) * dx + (y - g[1]) * dy) / L2; if (u < -0.01 || u > 1.01) return false; return Math.hypot(g[0] + u * dx - x, g[1] + u * dy - y) < 0.09; };
+/* outline of a union of rectangles: edge pieces that do not lie inside another rectangle */
+function outline(rects, hid) {
+ const segs = [], stp = 0.25;
+ rects.forEach(r => {
+  const [x, y, w, h] = r;
+  [[x, y, x + w, y, 0, -1], [x + w, y, x + w, y + h, 1, 0], [x + w, y + h, x, y + h, 0, 1], [x, y + h, x, y, -1, 0]].forEach(([ax, ay, bx, by, nx, ny]) => {
+   const L = Math.hypot(bx - ax, by - ay), n = Math.min(1200, Math.max(1, Math.round(L / stp))); let cur = null;
+   for (let i = 0; i < n; i++) {
+    const t0 = i / n, t1 = (i + 1) / n, mx = ax + (bx - ax) * (t0 + t1) / 2 + nx * 0.06, my = ay + (by - ay) * (t0 + t1) / 2 + ny * 0.06;
+    const inner = rects.some(q => q !== r && inR(mx, my, q)) || (hid && hid.length && hid.some(g => onSeg(mx - nx * 0.06, my - ny * 0.06, g)));
+    const p0 = [ax + (bx - ax) * t0, ay + (by - ay) * t0], p1 = [ax + (bx - ax) * t1, ay + (by - ay) * t1];
+    if (!inner) { if (cur) { cur[2] = p1[0]; cur[3] = p1[1]; } else cur = [p0[0], p0[1], p1[0], p1[1]]; } else if (cur) { segs.push(cur); cur = null; }
+   }
+   if (cur) segs.push(cur);
+  });
+ });
+ return segs;
+}
+const corners = q => [[q[0], q[1]], [q[0] + q[2], q[1]], [q[0] + q[2], q[1] + q[3]], [q[0], q[1] + q[3]]];
+function shortName(n) {
+ const k = lc(n);
+ const known = { erdgeschoss: "EG", obergeschoss: "OG", untergeschoss: "UG", dachgeschoss: "DG", kellergeschoss: "KG", keller: "KG", dach: "Dach", aussen: "Aussen", "ground floor": "GF", "first floor": "1F", "second floor": "2F", basement: "B", attic: "Attic", outside: "Out", outdoor: "Out" };
+ if (own(known, k)) return known[k];
+ if (n.length <= 7) return n;
+ const w = n.split(/[\s\-_]+/).filter(Boolean);
+ if (w.length > 1) return w.map(s => s[0]).join("").slice(0, 4).toUpperCase();
+ return n.slice(0, 6) + "…";
+}
+function buildFloor(fd, fi) {
+ const rooms = fd.rooms.map((t, ri) => {
+  const r = { id: "f" + fi + "r" + ri, name: t.area || "?", area: t.area, col: ROOM_COLS[ri % ROOM_COLS.length], rects: t.rects, out: t.out };
+  r.big = r.rects.reduce((a, b) => a[2] * a[3] >= b[2] * b[3] ? a : b);
+  r.c = [r.big[0] + r.big[2] / 2, r.big[1] + r.big[3] / 2];
+  return r;
+ });
+ const f = { fi, name: fd.name, short: shortName(fd.name), level: fd.level == null ? 0 : fd.level, outOnly: !!fd.outside_only, align: fd.align, rooms, stairs: fd.stairs, open: fd.open };
+ f.inside = rooms.filter(r => !r.out);
+ f.area = r => r.rects.reduce((a, q) => a + q[2] * q[3], 0);
+ f.outSorted = rooms.filter(r => r.out).sort((a, b) => f.area(a) - f.area(b));
+ f.byId = Object.create(null); rooms.forEach(r => { f.byId[r.id] = r; });
+ f.ext = outline(f.inside.flatMap(r => r.rects));
+ f.roomSegs = f.inside.flatMap(r => outline(r.rects, f.open));
+ rooms.forEach(r => { r.outl = outline(r.rects); });
+ const all = rooms.flatMap(r => r.rects);
+ f.bb = [Math.min(...all.map(q => q[0])), Math.min(...all.map(q => q[1])), Math.max(...all.map(q => q[0] + q[2])), Math.max(...all.map(q => q[1] + q[3]))];
+ f.gw = fd.devices.filter(d => d.kind === "scanner");
+ f.bleFix = fd.devices.filter(d => d.kind === "ble");
+ f.place = new Map(); fd.devices.filter(d => d.kind === "sensor" && d.id).forEach(d => f.place.set(d.id, [d.x, d.y]));
+ f.marks = fd.marks.map((mk, i) => {
+  const m = { id: "f" + fi + "m" + i, i, x: mk.x, y: mk.y, r: mk.r, eid: mk.entity_id, len: mk.len, swing: mk.swing, hinge: mk.hinge === "right" ? "r" : "l" };
+  m.k = mk.kind === "window" ? "window" : ({ swing: "door", slide: "slide", double: "double", gate: "gate" }[mk.opening] || "door");
+  const a = m.r * Math.PI / 180, d = [Math.cos(a), Math.sin(a)], n1 = [-d[1], d[0]]; m.d = d;
+  const ins = p => f.inside.some(r => r.rects.some(q => inRe(p[0], p[1], q)));
+  m.n = ins([m.x + n1[0] * 0.35, m.y + n1[1] * 0.35]) ? n1 : [-n1[0], -n1[1]];
+  m.a = [m.x - d[0] * m.len / 2, m.y - d[1] * m.len / 2]; m.b = [m.x + d[0] * m.len / 2, m.y + d[1] * m.len / 2];
+  m.room = (f.inside.find(r => r.rects.some(q => inRe(m.x + m.n[0] * 0.3, m.y + m.n[1] * 0.3, q))) || {}).id || null;
+  m.front = mk.kind === "door" && mk.contact === "door" && f.ext.some(g => segDist(m.x, m.y, g) < 0.2);
+  return m;
+ });
+ return f;
+}
+function roomAtF(F, x, y) {
+ for (const r of F.inside) if (r.rects.some(q => inRe(x, y, q))) return r.id;
+ for (const r of F.outSorted) if (r.rects.some(q => inRe(x, y, q))) return r.id;
+ return null;
+}
+/* floor alignment: every floor sits in one house frame */
+const trn = (f, x, y) => { const al = f.align, cx = (f.bb[0] + f.bb[2]) / 2, cy = (f.bb[1] + f.bb[3]) / 2; let X0 = x - cx, Y0 = y - cy; for (let i = 0; i < ((al.turn / 90) % 4 + 4) % 4; i++) { const o = X0; X0 = -Y0; Y0 = o; } return [X0 + cx + al.dx, Y0 + cy + al.dy]; };
+const untrn = (f, X0, Y0) => { const al = f.align, cx = (f.bb[0] + f.bb[2]) / 2, cy = (f.bb[1] + f.bb[3]) / 2; let x = X0 - cx - al.dx, y = Y0 - cy - al.dy; for (let i = 0; i < ((al.turn / 90) % 4 + 4) % 4; i++) { const o = x; x = y; y = -o; } return [x + cx, y + cy]; };
+const xfer = (fa, fb, x, y) => untrn(fb, ...trn(fa, x, y));
+const belowOf = f => f.outOnly ? null : X.floors.filter(g => !g.outOnly && g !== f && g.level < f.level).sort((a, b) => b.level - a.level)[0] || null;
+
+/* ================= state from Home Assistant ================= */
+function lightCol(at) {
+ const v = a => Array.isArray(a) && a.length >= 3 && a.slice(0, 3).every(x => typeof x === "number" && Number.isFinite(x)) ? a.slice(0, 3).map(x => clamp(x, 0, 255)) : null;
+ const ct = typeof at.color_mode === "string" && at.color_mode === "color_temp";
+ const rgb = ct ? null : (v(at.rgb_color) || v(at.rgbw_color) || v(at.rgbww_color));
+ if (rgb) { const sat = Math.max(...rgb) - Math.min(...rgb); return { hex: toHex(rgb), rgb: sat > 60 }; }
+ let k = num(at.color_temp_kelvin, 1000, 12000, NaN);
+ if (!Number.isFinite(k)) { const m = num(at.color_temp, 80, 1000, NaN); if (Number.isFinite(m)) k = 1e6 / m; }
+ if (Number.isFinite(k)) return { hex: mixHex("#ffb35c", "#dcecff", (k - 2200) / (6500 - 2200)), rgb: false };
+ return { hex: "#ffbf66", rgb: false };
+}
+function markSt(eid, s) {
+ if (!eid || !s) return "closed";
+ const st = lc(s.state), dom = eid.slice(0, eid.indexOf("."));
+ if (st === "unavailable" || st === "unknown") return "closed";
+ if (dom === "cover") return st === "closed" ? "closed" : (st === "open" || st === "opening" || st === "closing") ? "open" : "closed";
+ if (dom === "sensor" || dom === "select" || dom === "input_select") return /tilt|kipp/.test(st) ? "tilt" : /open|offen|auf/.test(st) ? "open" : "closed";
+ if (dom === "lock") return st === "unlocked" || st === "open" ? "open" : "closed";
+ return st === "on" || st === "open" ? "open" : "closed";
+}
+function protOf(s) {
+ if (!s) return { p: 0, trig: false };
+ const st = lc(s.state);
+ if (st === "triggered") return { p: 2, trig: true };
+ if (st === "disarmed" || /disarm|unscharf|arming|pending/.test(st)) return { p: 0, trig: false };
+ if (/^armed_(night|home|custom_bypass)$/.test(st) || /shell|hülle|huelle|nacht|night/.test(st)) return { p: 1, trig: false };
+ if (/^armed(_away|_vacation)?$/.test(st) || /scharf|armed/.test(st)) return { p: 2, trig: false };
+ return { p: 0, trig: false };
+}
+const ROOM0 = Object.freeze({ lights: [], lightOn: false, bri: 0, col: "#ffbf66", rgb: false, motion: null, presence: null, covers: [], media: [], temp: null, hum: null, kw: 0, robot: null, lock: null });
+function deriveAll(k, getS, now) {
+ const D = { rooms: {}, marks: {}, alarms: [], prot: 0, trig: false, now };
+ for (const f of k.floors) {
+  for (const r of f.rooms) {
+   const ids = k.roomEnts[r.id]; if (!ids || !ids.length) continue;
+   const R = { lights: [], lightOn: false, bri: 0, col: "#ffbf66", rgb: false, motion: null, presence: null, covers: [], media: [], temp: null, hum: null, kw: 0, robot: null, lock: null };
+   for (const eid of ids) {
+    const s = getS(eid); if (!s || typeof s !== "object") continue;
+    const st = String(s.state), at = s.attributes && typeof s.attributes === "object" ? s.attributes : {}, dc = at.device_class, dom = eid.slice(0, eid.indexOf("."));
+    if (st === "unavailable" || st === "unknown") continue;
+    const since = Date.parse(s.last_changed) || now;
+    if (dom === "light") {
+     const on = st === "on", b = on ? (typeof at.brightness === "number" && Number.isFinite(at.brightness) ? clamp(at.brightness / 255, 0.05, 1) : 1) : 0, c = lightCol(at);
+     R.lights.push({ eid, on, bri: b, col: c.hex, since });
+     if (on) { if (!R.lightOn) { R.col = c.hex; R.rgb = c.rgb; } R.lightOn = true; R.bri = Math.max(R.bri, b); }
+    } else if (dom === "binary_sensor") {
+     const on = st === "on";
+     if (dc === "motion" || dc === "occupancy" || dc === "presence") {
+      const key = dc === "motion" ? "motion" : "presence", M = R[key] || (R[key] = { on: false, since: 0, eids: [] });
+      M.eids.push(eid); if (on) M.on = true; M.since = Math.max(M.since, since);
+     } else if (own(ALARM_DC, dc) && on) D.alarms.push({ type: ALARM_DC[dc], rid: r.id, fi: f.fi, eid, since });
+    } else if (dom === "cover") {
+     if (typeof at.current_position === "number" && Number.isFinite(at.current_position)) R.covers.push({ eid, pos: clamp(Math.round(at.current_position), 0, 100) });
+    } else if (dom === "media_player") {
+     if (st === "off" || st === "standby") { R.media.push({ eid, kind: "music", playing: false }); continue; }
+     R.media.push({ eid, kind: at.device_class === "tv" || /tv/i.test(String(at.friendly_name || eid)) ? "tv" : "music", playing: st === "playing" });
+    } else if (dom === "sensor") {
+     const v = parseFloat(st); if (!Number.isFinite(v)) continue;
+     if (dc === "temperature" && !R.temp) R.temp = { v: clamp(v, -60, 90), eid };
+     else if (dc === "humidity" && !R.hum) R.hum = { v: clamp(v, 0, 100), eid };
+     else if (dc === "power") { const u = String(at.unit_of_measurement || ""); const kw = u === "kW" ? v : u === "W" ? v / 1000 : NaN; if (Number.isFinite(kw)) R.kw += clamp(kw, -1e4, 1e4); }
+    } else if (dom === "vacuum") { if (!R.robot) R.robot = { eid, on: st === "cleaning", state: st }; }
+    else if (dom === "lock") { if (!R.lock) R.lock = { eid, locked: st === "locked" }; }
+   }
+   if (D.alarms.length > 40) D.alarms.length = 40;
+   D.rooms[r.id] = R;
+  }
+  for (const m of f.marks) { if (!m.eid) continue; const s = getS(m.eid); D.marks[m.id] = { st: markSt(m.eid, s), since: s ? Date.parse(s.last_changed) || 0 : 0 }; }
+ }
+ if (k.protEid) { const p = protOf(getS(k.protEid)); D.prot = p.p; D.trig = p.trig; }
+ return D;
+}
+
+/* ================= projection: fits any floor size, optional 90° turn ================= */
+function proj(style, L) {
+ const F = X.F, key = [style, L.outdoor ? 1 : 0, X.rot, F.fi, X.mapv].join("|");
+ if (X.pc[key]) return X.pc[key];
+ const st = STYLES[style], iso = st.proj !== "flat", stack = st.proj === "stack", rot = (x, y) => { const p = trn(F, x, y); return X.rot ? [-p[1], p[0]] : p; };
+ const vis = F.rooms.filter(r => !r.out || L.outdoor), layers = [{ f: F, rooms: vis.length ? vis : F.rooms }];
+ if (stack) { const bf = belowOf(F); if (bf) layers.push({ f: bf, rooms: bf.inside, tr: 1 }); }
+ const raw = []; layers.forEach(o => o.rooms.forEach(r => r.rects.forEach(q => corners(q).forEach(cp => { raw.push(o.tr ? xfer(o.f, F, cp[0], cp[1]) : cp); }))));
+ if (!raw.length) raw.push([F.bb[0], F.bb[1]], [F.bb[2], F.bb[3]]);
+ const rr = raw.map(p => rot(p[0], p[1])), W = Math.max(...rr.map(p => p[0])) - Math.min(...rr.map(p => p[0])), Hh = Math.max(...rr.map(p => p[1])) - Math.min(...rr.map(p => p[1]));
+ let s, P;
+ if (!iso) { s = clamp(1000 / Math.max(W, Hh, 6), 26, 90); P = (x, y) => { const q = rot(x, y); return [q[0] * s, q[1] * s]; }; }
+ else { s = clamp(1150 / (Math.max(W + Hh, 4) * 0.866), 12, 60); P = (x, y, z) => { const q = rot(x, y); return [(q[0] - q[1]) * s * 0.866, (q[0] + q[1]) * s * 0.5 - (z || 0) * s]; }; }
+ const pp = raw.map(p => P(p[0], p[1], 0)), x0 = Math.min(...pp.map(p => p[0])), x1 = Math.max(...pp.map(p => p[0])), y0 = Math.min(...pp.map(p => p[1])), y1 = Math.max(...pp.map(p => p[1]));
+ const pad = iso ? 40 : Math.max(40, s * 1.05), top = iso ? 1.7 * s + 30 : pad;
+ return X.pc[key] = { s, iso, stack, P, rot, vb: [Math.round(x0 - pad), Math.round(y0 - top), Math.round(x1 - x0 + 2 * pad), Math.round(y1 - y0 + top + pad)] };
+}
+
+/* ================= drawing helpers ================= */
+const FONT = "system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif";
+const MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
+const pts = a => a.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+const disc = (x, y, r, f, g, extra) => { r *= ICS; return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"${extra || ""}><circle r="${r.toFixed(1)}" fill="${f}"/>${g ? glyph(g, r * 1.25) : ""}</g>`; };
+const T = (x, y, s, o) => { o = o || {}; return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="${o.f || FONT}" font-size="${((o.s || 12) * ICS).toFixed(1)}" font-weight="${o.w || 600}" fill="${o.c}"${o.a ? ` text-anchor="${o.a}"` : ""}>${esc(s)}</text>`; };
+const tempCol = (v, c) => v < 18 ? c.blue : v < 20.5 ? c.cyan : v < 22.5 ? c.lime : v < 24 ? c.orange : c.red;
+const quad = (P, q, z) => [P(q[0], q[1], z), P(q[0] + q[2], q[1], z), P(q[0] + q[2], q[1] + q[3], z), P(q[0], q[1] + q[3], z)];
+const line = (a, b, st) => `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" ${st}/>`;
+const RD = (V, rid) => (V.D && V.D.rooms[rid]) || ROOM0;
+const posOf = (F, eids, fb) => { for (const e of eids || []) { const p = F.place.get(e); if (p) return p; } return fb; };
+const autoPos = {
+ pir: b => [b[0] + b[2] - 0.4, b[1] + 0.4], radar: b => [b[0] + b[2] - 0.4, b[1] + b[3] - 0.4], tv: b => [b[0] + b[2] * 0.5, b[1] + b[3] - 0.45],
+ spk: b => [b[0] + Math.min(1.3, b[2] * 0.22), b[1] + b[3] - 0.45], app: b => [b[0] + 0.5, b[1] + b[3] - 0.55], thermo: b => [b[0] + 0.45, b[1] + b[3] * 0.5]
+};
+const motionAge = (M, now) => !M ? 1e9 : M.on ? 0 : (M.since ? Math.max(0, (now - M.since) / 1000) : 1e9);
+/* covers: a mark's own cover entity first, then the room's other covers on its windows in order */
+function coverMap(F, V) {
+ const map = new Map(), loose = [];
+ const D = V.D; if (!D) return { map, loose };
+ const used = new Set();
+ F.marks.forEach(m => { if (m.eid && m.eid.startsWith("cover.") && m.room) { const c = RD(V, m.room).covers.find(x => x.eid === m.eid); if (c) { map.set(m.id, c); used.add(c.eid); } } });
+ F.rooms.forEach(r => {
+  const cs = RD(V, r.id).covers.filter(c => !used.has(c.eid)); if (!cs.length) return;
+  const wins = F.marks.filter(m => m.room === r.id && m.k === "window" && !map.has(m.id));
+  cs.forEach((c, i) => { if (wins[i]) map.set(wins[i].id, c); else loose.push({ r, c, i: i - wins.length }); });
+ });
+ return { map, loose };
+}
+
+/* ================= doors, windows, covers ================= */
+function doorSVG(m, wa, col, pr, c) {
+ const P = pr.P, iso = pr.iso, L0 = m.len, a = m.a, b = m.b, d = m.d; let h = "";
+ if (!iso) h += line(P(a[0], a[1]), P(b[0], b[1]), `stroke="${c.ground}" stroke-width="12"`);
+ const nn = m.swing === "out" ? [-m.n[0], -m.n[1]] : m.n, tipAt = (hg, dir, len, th) => [hg[0] + (Math.cos(th) * dir[0] + Math.sin(th) * nn[0]) * len, hg[1] + (Math.cos(th) * dir[1] + Math.sin(th) * nn[1]) * len];
+ const leaf = (hg, dir, len) => {
+  const tip = tipAt(hg, dir, len, wa * 1.35);
+  if (iso) return `<polygon points="${pts([P(hg[0], hg[1], 0), P(tip[0], tip[1], 0), P(tip[0], tip[1], 0.95), P(hg[0], hg[1], 0.95)])}" fill="${col}" fill-opacity=".7" stroke="${col}" stroke-width="1.5"/>`;
+  const arc = []; for (let k = 0; k <= 8; k++) arc.push(P(...tipAt(hg, dir, len, k / 8 * 1.35)));
+  return `<polyline points="${pts(arc)}" fill="none" stroke="${c.sec}" stroke-opacity=".4" stroke-dasharray="3 4"/>` + line(P(hg[0], hg[1]), P(tip[0], tip[1]), `stroke="${col}" stroke-width="6" stroke-linecap="round"`);
+ };
+ if (m.k === "slide") {
+  const sh = wa * L0 * 0.85, o = [m.n[0] * 0.1, m.n[1] * 0.1], p1 = [a[0] + d[0] * sh + o[0], a[1] + d[1] * sh + o[1]], p2 = [b[0] + d[0] * sh + o[0], b[1] + d[1] * sh + o[1]];
+  if (iso) return h + `<polygon points="${pts([P(p1[0], p1[1], 0), P(p2[0], p2[1], 0), P(p2[0], p2[1], 0.95), P(p1[0], p1[1], 0.95)])}" fill="${col}" fill-opacity=".45" stroke="${col}" stroke-width="1.5"/>`;
+  return h + line(P(a[0], a[1]), P(b[0], b[1]), `stroke="${c.shut}" stroke-opacity=".4" stroke-width="2"`) + line(P(...p1), P(...p2), `stroke="${col}" stroke-width="5" stroke-linecap="round"`);
+ }
+ if (m.k === "gate") {
+  const k = 1 - wa * 0.92;
+  if (iso) return h + `<polygon points="${pts([P(a[0], a[1], 0.95 * (1 - k)), P(b[0], b[1], 0.95 * (1 - k)), P(b[0], b[1], 0.95), P(a[0], a[1], 0.95)])}" fill="${col}" fill-opacity=".6" stroke="${col}"/>`;
+  const e = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  return h + line(P(a[0], a[1]), P(b[0], b[1]), `stroke="${col}" stroke-width="2" stroke-dasharray="4 4"`) + line(P(a[0], a[1]), P(e[0], e[1]), `stroke="${col}" stroke-width="7" stroke-linecap="round"`);
+ }
+ if (m.k === "double") return h + leaf(a, d, L0 / 2) + leaf(b, [-d[0], -d[1]], L0 / 2);
+ return h + (m.hinge === "r" ? leaf(b, [-d[0], -d[1]], L0) : leaf(a, d, L0));
+}
+function paneSVG(m, wa, col, tilt, pr) {
+ const P = pr.P, a = m.a, b = m.b, z0 = 0.35, z1 = 0.92; let h = "";
+ if (tilt) { const k = 0.25 * wa, ta = [a[0] + m.n[0] * k, a[1] + m.n[1] * k], tb = [b[0] + m.n[0] * k, b[1] + m.n[1] * k]; return `<polygon points="${pts([P(a[0], a[1], z0), P(b[0], b[1], z0), P(tb[0], tb[1], z1), P(ta[0], ta[1], z1)])}" fill="${col}" fill-opacity=".45" stroke="${col}" stroke-width="2"/>`; }
+ const th = wa * 1.1, tip = [a[0] + (Math.cos(th) * m.d[0] + Math.sin(th) * m.n[0]) * m.len, a[1] + (Math.cos(th) * m.d[1] + Math.sin(th) * m.n[1]) * m.len];
+ if (wa > 0.02) h += `<polygon points="${pts([P(a[0], a[1], z0), P(b[0], b[1], z0), P(b[0], b[1], z1), P(a[0], a[1], z1)])}" fill="none" stroke="${col}" stroke-dasharray="4 4" stroke-width="1.5"/>`;
+ h += `<polygon points="${pts([P(a[0], a[1], z0), P(tip[0], tip[1], z0), P(tip[0], tip[1], z1), P(a[0], a[1], z1)])}" fill="${col}" fill-opacity="${(0.35 + 0.2 * wa).toFixed(2)}" stroke="${col}" stroke-width="2"/>`;
+ return h + line(P(a[0] + (tip[0] - a[0]) * 0.15, a[1] + (tip[1] - a[1]) * 0.15, z1 - 0.08), P(a[0] + (tip[0] - a[0]) * 0.45, a[1] + (tip[1] - a[1]) * 0.45, z0 + 0.1), `stroke="#ffffff" stroke-opacity=".55" stroke-width="1.5"`);
+}
+function slatsSVG(m, pos, pr, c) {
+ const P = pr.P, a = m.a, b = m.b, cover = (100 - pos) / 100, z1 = 0.95, z0 = z1 - 0.6 * cover;
+ let h = cover > 0.01 ? `<polygon points="${pts([P(a[0], a[1], z0), P(b[0], b[1], z0), P(b[0], b[1], z1), P(a[0], a[1], z1)])}" fill="${c.violet}" fill-opacity=".6"/>` : "";
+ for (let z = z1 - 0.06; z > z0; z -= 0.07) h += line(P(a[0], a[1], z), P(b[0], b[1], z), `stroke="#ffffff" stroke-opacity=".5" stroke-width="1"`);
+ const cen = P((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 1.35);
+ return h + disc(cen[0], cen[1], 10, c.violet, "blind") + T(cen[0] + 14 * ICS, cen[1] + 4, pos + " %", { s: 11, w: 700, c: c.violet });
+}
+function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
+ const F = X.F, P = pr.P, at = (x, y, z) => P(x, y, z || 0), up = z => pr.iso ? z : 0, gap = bg === "#ffffff" ? "#ffffff" : "#1a1d2e"; let h = "";
+ F.marks.forEach(m => {
+  const ms = V.D && V.D.marks[m.id], st = ms ? ms.st : "closed", wa = V.wa[m.id] != null ? V.wa[m.id] : (st !== "closed" ? 1 : 0);
+  const tilt = st === "tilt" || (st === "closed" && V.lastSt[m.id] === "tilt"), col = mixHex(c.shut, tilt ? c.orange : c.red, wa), isDoor = m.k !== "window";
+  const A = m.a, B = m.b, cen = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], ic = (dist, z) => at(cen[0] + m.n[0] * dist, cen[1] + m.n[1] * dist, up(z == null ? 1.4 : z));
+  if (L.openings) {
+   if (isDoor) {
+    h += doorSVG(m, wa, col, pr, c);
+    const lk = m.room ? RD(V, m.room).lock : null;
+    if (m.front && lk) { const o = ic(-0.75); h += disc(o[0] - 12 * ICS, o[1], 11, col, "door") + disc(o[0] + 12 * ICS, o[1], 10, lk.locked ? c.shut : c.orange, lk.locked ? "lock" : "unlock"); hit(o, 22, "mark", m); }
+    else if (wa > 0.5 || m.k === "gate") { const o = ic(0.65); h += disc(o[0], o[1], 10, col, m.k === "gate" ? "car" : "door"); hit(o, 14, "mark", m); }
+   } else if (pr.iso) { h += paneSVG(m, wa, col, tilt, pr); if (wa > 0.5) { const o = ic(0, 1.4); h += disc(o[0], o[1], 11, col, "window"); hit(o, 14, "mark", m); } }
+   else {
+    const a = at(A[0], A[1]), b = at(B[0], B[1]);
+    h += line(a, b, `stroke="${gap}" stroke-width="9" stroke-linecap="round"`) + line(a, b, `stroke="${col}" stroke-width="8" stroke-linecap="round"`);
+    if (wa > 0.02) {
+     const sp = tilt ? 9 : 26;
+     if (STYLES[X.style].glow && c.mode === "dark") h += line(a, b, `stroke="${col}" stroke-width="18" opacity="${(wa * (0.25 + 0.15 * Math.sin(t * 3))).toFixed(2)}" filter="url(#${id}bl)"`);
+     h += line(a, b, `stroke="${gap}" stroke-width="8.5" stroke-dasharray="12 14" stroke-dashoffset="${(-(t * sp) % 26).toFixed(1)}" opacity="${wa.toFixed(2)}"`);
+     if (wa > 0.5) { const o = ic(0.5, 0); h += disc(o[0], o[1], 11, col, "window"); hit(o, 14, "mark", m); }
+    }
+   }
+  }
+  const cv = covers.map.get(m.id);
+  if (L.covers && cv) {
+   if (pr.iso) h += slatsSVG(m, cv.pos, pr, c);
+   else { const o = at(B[0] + m.n[0] * 0.55 + m.d[0] * 0.45, B[1] + m.n[1] * 0.55 + m.d[1] * 0.45); h += disc(o[0], o[1], 11, c.violet, "blind") + T(o[0] + 15 * ICS, o[1] + 4, cv.pos + " %", { s: 11, w: 700, c: c.violet }); hit(o, 14, "ent", { eid: cv.eid, rid: m.room }); }
+  }
+ });
+ if (L.covers) covers.loose.forEach(({ r, c: cv, i }) => { const b = r.big, o = at(b[0] + Math.min(0.6 + i * 1.2, b[2] - 0.4), b[1] + 0.5, up(1)); h += disc(o[0], o[1], 10, c.violet, "blind") + T(o[0] + 14 * ICS, o[1] + 4, cv.pos + " %", { s: 11, w: 700, c: c.violet }); hit(o, 14, "ent", { eid: cv.eid, rid: r.id }); });
+ return h;
+}
+/* ================= protection and alarms ================= */
+function protectSVG(c, pr, t, id, V) {
+ const F = X.F, PROT = V.D ? V.D.prot : 0; if (!PROT || !F.inside.length) return "";
+ const P = pr.P, z = pr.iso ? 1.05 : 0, col = PROT === 2 ? c.red : c.violet; let h = "";
+ if (PROT === 2) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c.ground}" fill-opacity=".3"/>`; }));
+ const glow = PROT === 2 ? (0.42 + 0.2 * Math.sin(t * 1.1)) : 0.3;
+ const hb = F.inside.flatMap(r => r.rects.flatMap(q => quad(P, q, 0))), xs = hb.map(p => p[0]), ys = hb.map(p => p[1]);
+ const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, rx = (Math.max(...xs) - Math.min(...xs)) * 0.95, ry = (Math.max(...ys) - Math.min(...ys)) * 0.95, ga = PROT === 2 ? (0.3 + 0.12 * Math.sin(t * 1.1)) : 0.24;
+ h = `<defs><radialGradient id="${id}pg"><stop offset="0" stop-color="${col}" stop-opacity="${(ga * 0.35).toFixed(2)}"/><stop offset=".55" stop-color="${col}" stop-opacity="${ga.toFixed(2)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient></defs><ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx.toFixed(0)}" ry="${ry.toFixed(0)}" fill="url(#${id}pg)"/>` + h;
+ F.ext.forEach(g => { h += line(P(g[0], g[1], z), P(g[2], g[3], z), `stroke="${col}" stroke-width="${PROT === 2 ? 24 : 14}" stroke-opacity="${glow.toFixed(2)}" filter="url(#${id}bl)" stroke-linecap="round"`); });
+ F.ext.forEach(g => { const a = P(g[0], g[1], z), b = P(g[2], g[3], z); h += PROT === 2 ? line(a, b, `stroke="${col}" stroke-width="4.5" stroke-linecap="round"`) : line(a, b, `stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 10" stroke-dashoffset="${(-(t * 4) % 11).toFixed(1)}"`); });
+ if (PROT === 1) F.marks.forEach(m => { const p = P(m.x, m.y, pr.iso ? 1.2 : 0); h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(5 * ICS).toFixed(1)}" fill="${col}" stroke="${c.ground}" stroke-width="1.5"/>`; });
+ if (PROT === 2) F.rooms.forEach(r => { const M = RD(V, r.id).motion; if (!M) return; const q = posOf(F, M.eids, autoPos.pir(r.big)), p = P(q[0], q[1], pr.iso ? 1.1 : 0); h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(16 * ICS).toFixed(1)}" fill="none" stroke="${col}" stroke-width="2.5"/>`; });
+ const bb = F.inside.flatMap(r => r.rects.flatMap(q => quad(P, q, z))), x = Math.min(...bb.map(p => p[0])), y = Math.min(...bb.map(p => p[1]));
+ h += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(17 * ICS + 6 + 3 * Math.sin(t * 0.9)).toFixed(1)}" fill="none" stroke="${col}" stroke-opacity=".5" stroke-width="2"/>` + disc(x, y, 17, col, PROT === 2 ? "shieldLock" : "moon");
+ return h;
+}
+function alarmSVG(c, pr, t, V) {
+ const F = X.F, P = pr.P; let h = "";
+ if (!V.D) return "";
+ V.D.alarms.filter(A => A.fi === F.fi).forEach(A => {
+  const r = F.byId[A.rid]; if (!r) return;
+  const col = A.type === "gas" ? c.orange : c.red, a = (t * 1.6) % 1;
+  r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${col}" fill-opacity="${(0.12 + 0.18 * Math.abs(Math.sin(t * 4))).toFixed(2)}" stroke="${col}" stroke-width="4"/>`; });
+  let p = P(r.c[0], r.c[1], pr.iso ? 1 : 0);
+  if (A.type === "fire") for (let k = 0; k < 6; k++) { const ph = (t * 0.45 + k / 6) % 1; h += `<circle cx="${(p[0] + Math.sin(k * 2.1 + t) * 16).toFixed(1)}" cy="${(p[1] - ph * 80).toFixed(1)}" r="${(8 + ph * 18).toFixed(1)}" fill="${c.grey}" opacity="${(0.5 * (1 - ph)).toFixed(2)}"/>`; }
+  if (A.type === "gas") for (let k = 0; k < 3; k++) { const ph = (t * 0.4 + k / 3) % 1; h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(20 + ph * 80).toFixed(1)}" fill="${col}" opacity="${(0.2 * (1 - ph)).toFixed(2)}"/>`; }
+  if (A.type === "water") for (let k = 0; k < 2; k++) { const ph = (t * 0.5 + k / 2) % 1; h += `<ellipse cx="${p[0].toFixed(1)}" cy="${(p[1] + 8).toFixed(1)}" rx="${(14 + ph * 50).toFixed(1)}" ry="${(6 + ph * 20).toFixed(1)}" fill="none" stroke="${c.cyan}" stroke-width="2.5" opacity="${(0.7 * (1 - ph)).toFixed(2)}"/>`; }
+  if (A.type === "burglar") {
+   const ms = F.marks.filter(m => m.room === r.id), m = ms.find(x => V.D.marks[x.id] && V.D.marks[x.id].st !== "closed") || ms.find(x => x.k === "window") || ms[0];
+   if (m) {
+    const z = pr.iso ? 0.6 : 0, fl = Math.sin(t * 8) > 0; h += line(P(m.a[0], m.a[1], z), P(m.b[0], m.b[1], z), `stroke="${fl ? c.red : "#ffffff"}" stroke-width="11" stroke-linecap="round"`);
+    const path = []; for (let k = 0; k <= 10; k++) { const f = k / 10; path.push(P(m.x + (r.c[0] - m.x) * f, m.y + (r.c[1] - m.y) * f, 0)); }
+    h += `<polyline points="${pts(path)}" fill="none" stroke="${c.red}" stroke-width="3.5" stroke-dasharray="7 6" stroke-dashoffset="${(-(t * 30) % 13).toFixed(1)}"/>`; p = P(m.x + m.n[0] * 0.6, m.y + m.n[1] * 0.6, z);
+   }
+  }
+  h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(16 + a * 60).toFixed(1)}" fill="none" stroke="${col}" stroke-width="4" opacity="${(1 - a).toFixed(2)}"/>` + disc(p[0], p[1], 18, col, ALG[A.type]);
+ });
+ return h;
+}
+
+/* ================= static layer ================= */
+function renderStatic(style, c, L, id) {
+ const F = X.F, st = STYLES[style], pr = proj(style, L), P = pr.P, s = pr.s, vb = pr.vb; let h = "";
+ const vis = F.rooms.filter(r => !r.out || L.outdoor), outs = vis.filter(r => r.out).sort((a, b) => F.area(b) - F.area(a)), faint = c.mode === "dark" ? "rgba(255,255,255,.035)" : "rgba(0,0,0,.045)";
+ h += `<defs><pattern id="${id}wood" width="${(s * 0.9).toFixed(1)}" height="${(s * 0.18).toFixed(1)}" patternUnits="userSpaceOnUse"><rect width="${(s * 0.9).toFixed(1)}" height="${(s * 0.18).toFixed(1)}" fill="${c.floor}"/><path d="M0 ${(s * 0.18).toFixed(1)}H${(s * 0.9).toFixed(1)}M${(s * 0.45).toFixed(1)} 0V${(s * 0.18).toFixed(1)}" stroke="${faint}"/></pattern><pattern id="${id}grass" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="${c.out}"/><circle cx="3" cy="4" r="1" fill="${c.lime}" fill-opacity=".14"/><circle cx="9" cy="9" r="1" fill="${c.lime}" fill-opacity=".14"/></pattern><pattern id="${id}g1" width="${(s / 2).toFixed(2)}" height="${(s / 2).toFixed(2)}" patternUnits="userSpaceOnUse"><path d="M0 0H${(s / 2).toFixed(2)}M0 0V${(s / 2).toFixed(2)}" stroke="${c.grid}" stroke-width=".6"/></pattern><pattern id="${id}g2" width="${s.toFixed(2)}" height="${s.toFixed(2)}" patternUnits="userSpaceOnUse"><path d="M0 0H${s.toFixed(2)}M0 0V${s.toFixed(2)}" stroke="${c.grid}" stroke-width="1.1"/></pattern>`;
+ vis.forEach(r => { h += `<clipPath id="${id}c${r.id}">${r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}"/>`).join("")}</clipPath>`; });
+ h += `<radialGradient id="${id}halo"><stop offset="0" stop-color="${c.teal}" stop-opacity=".4"/><stop offset="1" stop-color="${c.teal}" stop-opacity="0"/></radialGradient><radialGradient id="${id}pres"><stop offset="0" stop-color="${c.lime}" stop-opacity=".28"/><stop offset="1" stop-color="${c.lime}" stop-opacity="0"/></radialGradient><radialGradient id="${id}tvg"><stop offset="0" stop-color="${c.mag}" stop-opacity=".45"/><stop offset="1" stop-color="${c.mag}" stop-opacity="0"/></radialGradient>`;
+ h += `<filter id="${id}sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="${c.shade}"/></filter><filter id="${id}bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>`;
+ if (st.glassy) h += `<filter id="${id}blob" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="80"/></filter>`;
+ h += `</defs><rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="${c.ground}"/>`;
+ if (st.glassy) { const cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2, R0 = Math.max(vb[2], vb[3]) * 0.3; h += `<g filter="url(#${id}blob)" opacity="${c.mode === "dark" ? .7 : .6}"><circle cx="${(cx - vb[2] * 0.28).toFixed(0)}" cy="${(cy - vb[3] * 0.2).toFixed(0)}" r="${R0.toFixed(0)}" fill="${c.blobA}"/><circle cx="${(cx + vb[2] * 0.3).toFixed(0)}" cy="${(cy - vb[3] * 0.1).toFixed(0)}" r="${(R0 * 0.9).toFixed(0)}" fill="${c.blobB}"/><circle cx="${cx.toFixed(0)}" cy="${(cy + vb[3] * 0.3).toFixed(0)}" r="${R0.toFixed(0)}" fill="${c.blobC}"/></g>`; }
+ if (pr.stack) {
+  const bf = belowOf(F);
+  if (bf) { const cs = []; bf.inside.forEach(r => r.rects.forEach(q => { const qq = corners(q).map(p => P(...xfer(bf, F, p[0], p[1]), 0)); cs.push(...qq); h += `<polygon points="${pts(qq)}" fill="${c.floor}" fill-opacity=".3" stroke="${c.wallHi}" stroke-opacity=".5" stroke-dasharray="5 5"/>`; }));
+   if (cs.length) { const lb = cs.reduce((a, p) => p[1] > a[1] ? p : a, [0, -1e9]); h += T(lb[0], lb[1] + 20, tx("below", { f: bf.name }), { a: "middle", s: 12, c: c.sec }); } }
+ }
+ outs.forEach(r => {
+  r.rects.forEach(q => { if (st.glassy) h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c.ground}" fill-opacity=".55"/>`; h += `<polygon points="${pts(quad(P, q, 0))}" fill="${pr.iso ? c.out : `url(#${id}grass)`}"/>`; });
+  r.outl.forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${c[r.col]}" stroke-opacity=".6" stroke-width="2" stroke-dasharray="8 6"`); });
+ });
+ F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c.floor}"${pr.iso ? ` filter="url(#${id}sh)"` : ""}/>`; }));
+ if (!pr.iso && st.mat) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="url(#${id}wood)"/>`; }));
+ F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c[r.col]}" fill-opacity="${c.tint}"/>`; }));
+ if (!pr.iso && L.grid) { const bb = F.bb, q = quad(P, [bb[0], bb[1], bb[2] - bb[0], bb[3] - bb[1]], 0), x0 = Math.min(...q.map(p => p[0])), y0 = Math.min(...q.map(p => p[1])), x1 = Math.max(...q.map(p => p[0])), y1 = Math.max(...q.map(p => p[1])); h += `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="url(#${id}g1)"/><rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="url(#${id}g2)"/>`; }
+ F.stairs.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c.violet}" fill-opacity=".14" stroke="${c.violet}" stroke-opacity=".7" stroke-width="1.5"/>`; const vert = q[3] > q[2]; for (let k = 0.3; k < Math.min(30, vert ? q[3] : q[2]); k += 0.3) { const a = vert ? [q[0], q[1] + k] : [q[0] + k, q[1]], b = vert ? [q[0] + q[2], q[1] + k] : [q[0] + k, q[1] + q[3]]; h += line(P(a[0], a[1], 0), P(b[0], b[1], 0), `stroke="${c.violet}" stroke-opacity=".55" stroke-width="1.2"`); } });
+ if (!pr.iso) {
+  if (st.glassy) { F.roomSegs.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.glassline}" stroke-width="2.5" stroke-linecap="round"`); }); F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wallHi}" stroke-opacity=".95" stroke-width="5" stroke-linecap="square"`); }); }
+  else {
+   if (st.glow && c.mode === "dark") F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="none" stroke="${c[r.col]}" stroke-opacity=".2"/>`; }));
+   F.roomSegs.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="6" stroke-linecap="square"`); });
+   F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="11" stroke-linecap="square"`); });
+  }
+ }
+ if (L.areaLines) F.open.forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${c.sec}" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="2 6" stroke-linecap="round"`); });
+ if (pr.iso && !L.chips) outs.forEach(r => { const m = P(r.c[0], r.c[1], 0); h += T(m[0], m[1] + 4, r.name, { a: "middle", s: 12, w: 700, c: c[r.col] }); });
+ return h;
+}
+
+/* ================= dynamic layer ================= */
+function bleGroups(list) {
+ const left = list.slice(), groups = [];
+ while (left.length) { const g = [left.shift()]; for (let k = left.length - 1; k >= 0; k--) if (Math.hypot(left[k].x - g[0].x, left[k].y - g[0].y) < 0.9) g.push(...left.splice(k, 1)); groups.push(g); }
+ return groups;
+}
+function robotPos(r, t) {
+ const b = r.big, ln = []; let dr = true;
+ for (let ly = b[1] + 0.35; ly <= b[1] + b[3] - 0.3 && ln.length < 80; ly += 0.45) { ln.push(dr ? [b[0] + 0.3, ly] : [b[0] + b[2] - 0.3, ly]); ln.push(dr ? [b[0] + b[2] - 0.3, ly] : [b[0] + 0.3, ly]); dr = !dr; }
+ if (ln.length < 2) return r.c;
+ for (let j = ln.length - 2; j > 0; j--) ln.push(ln[j]);
+ const seg = []; let tot = 0; for (let i = 0; i < ln.length; i++) { const a = ln[i], c = ln[(i + 1) % ln.length], L0 = Math.hypot(c[0] - a[0], c[1] - a[1]); seg.push(L0); tot += L0; }
+ let d = (t * 0.36) % (tot || 1);
+ for (let i = 0; i < seg.length; i++) { if (d <= seg[i]) { const a = ln[i], c = ln[(i + 1) % ln.length], f = seg[i] ? d / seg[i] : 0; return [a[0] + (c[0] - a[0]) * f, a[1] + (c[1] - a[1]) * f]; } d -= seg[i]; }
+ return r.c;
+}
+function renderDyn(style, c, L, id, V) {
+ const F = X.F, st = STYLES[style], pr = proj(style, L), P = pr.P, s = pr.s, t = V.t, vb = pr.vb, now = V.now; let h = "";
+ const vis = F.rooms.filter(r => !r.out || L.outdoor), visSet = new Set(vis.map(r => r.id)), shown = rid => visSet.has(rid), at = (x, y, z) => P(x, y, z || 0), sq = pr.iso ? 0.58 : 1, up = z => pr.iso ? z : 0;
+ const off = c.mode === "dark" ? "#2a2f45" : "#c9cedb", bg = c.mode === "dark" ? "#0b0d17" : "#ffffff", right = p => p[0] > vb[0] + vb[2] / 2;
+ const hit = (p, r, kind, ref) => { if (id === "m" && X.hits.length < 600) X.hits.push({ x: p[0], y: p[1], r: Math.max(r, 12) * ICS, kind, ref }); };
+ const inView = (x, y) => { const r = roomAtF(F, x, y); return r && shown(r); };
+ if (L.climate) vis.forEach(r => { const tv = RD(V, r.id).temp; if (!tv) return; r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${tempCol(tv.v, c)}" fill-opacity=".09"/>`; }); });
+ /* lights */
+ if (L.lights) vis.forEach(r => {
+  const R = RD(V, r.id); if (!R.lights.length) return;
+  const b = V.lb[r.id] != null ? V.lb[r.id] : (R.lightOn ? R.bri : 0), on = R.lightOn && b > 0.05, q = posOf(F, R.lights.map(l => l.eid), r.c), p = at(q[0], q[1]), lcol = HEX_RE.test(R.col) ? R.col : "#ffbf66";
+  if (b > 0.02) {
+   const rad = Math.max(r.big[2], r.big[3]) * s * (0.5 + 0.45 * b);
+   h += `<defs><radialGradient id="${id}l${r.id}"><stop offset="0" stop-color="${lcol}" stop-opacity="${c.mode === "dark" ? .8 : .65}"/><stop offset=".5" stop-color="${lcol}" stop-opacity="${c.mode === "dark" ? .28 : .22}"/><stop offset="1" stop-color="${lcol}" stop-opacity="0"/></radialGradient></defs><g clip-path="url(#${id}c${r.id})" opacity="${clamp(b, 0, 1).toFixed(2)}"><ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${rad.toFixed(0)}" ry="${(rad * sq).toFixed(0)}" fill="url(#${id}l${r.id})"/></g>`;
+  }
+  const fx = at(q[0], q[1], up(0.8)), R0 = on ? 13 : 10;
+  if (pr.iso) h += line(at(q[0], q[1], 1.3), fx, `stroke="${c.sec}" stroke-opacity=".6" stroke-width="1.5"`);
+  if (on) { const rr = (R0 + 4) * ICS, a = Math.min(0.999, R.bri) * 2 * Math.PI, ex = fx[0] + rr * Math.sin(a), ey = fx[1] - rr * Math.cos(a); h += `<circle cx="${fx[0].toFixed(1)}" cy="${fx[1].toFixed(1)}" r="${rr.toFixed(1)}" fill="none" stroke="${lcol}" stroke-opacity=".25" stroke-width="3"/><path d="M${fx[0].toFixed(1)} ${(fx[1] - rr).toFixed(1)}A${rr.toFixed(1)} ${rr.toFixed(1)} 0 ${R.bri > 0.5 ? 1 : 0} 1 ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="${lcol}" stroke-width="3" stroke-linecap="round"/>`; }
+  h += disc(fx[0], fx[1], R0, on ? (R.rgb ? lcol : "#f0a63a") : off, "bulb", on ? "" : ` opacity=".8"`);
+  hit(fx, R0 + 4, "ent", { eid: (R.lights.find(l => l.on) || R.lights[0]).eid, rid: r.id });
+ });
+ const pplIn = rid => V.ppl.filter(p => p.rid === rid);
+ /* presence: calm glow + one dot per person */
+ if (L.presence) vis.forEach(r => {
+  const M = RD(V, r.id).presence; if (!M) return;
+  const q = posOf(F, M.eids, autoPos.radar(r.big)), p = at(q[0], q[1], up(1.2)), ok = M.on;
+  if (ok) {
+   const br = 0.75 + 0.25 * Math.sin(t * 1.6), rd = Math.max(r.big[2], r.big[3]) * s;
+   h += `<g clip-path="url(#${id}c${r.id})" opacity="${br.toFixed(2)}"><ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${rd.toFixed(0)}" ry="${(rd * sq).toFixed(0)}" fill="url(#${id}pres)"/></g>`;
+   pplIn(r.id).forEach(w => { const qq = at(w.x, w.y); h += `<circle cx="${qq[0].toFixed(1)}" cy="${(qq[1] + (pr.iso ? 0 : 24 * ICS)).toFixed(1)}" r="${(4 * ICS).toFixed(1)}" fill="${c.lime}"/>`; });
+  }
+  h += disc(p[0], p[1], 11, ok ? c.lime : off, "presence"); hit(p, 14, "ent", { eid: M.eids[0], rid: r.id });
+ });
+ /* motion */
+ if (L.motion) vis.forEach(r => {
+  const M = RD(V, r.id).motion; if (!M) return;
+  const q = posOf(F, M.eids, autoPos.pir(r.big)), p = at(q[0], q[1], up(1.1)), age = motionAge(M, now), on = M.on;
+  if (age < 120) { const a = Math.max(0.15, 1 - age / 120); r.outl.forEach(g => { h += line(at(g[0], g[1]), at(g[2], g[3]), `stroke="${c.lime}" stroke-width="${on ? 4 : 2.5}" stroke-opacity="${a.toFixed(2)}" stroke-linecap="round"`); }); }
+  if (on) { const a = (t * 0.8) % 1; h += `<ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${(12 + a * 48).toFixed(1)}" ry="${((12 + a * 48) * sq).toFixed(1)}" fill="none" stroke="${c.lime}" stroke-width="2.5" opacity="${(0.8 * (1 - a)).toFixed(2)}" clip-path="url(#${id}c${r.id})"/>`; }
+  h += disc(p[0], p[1], 11, on ? c.lime : off, "motion"); hit(p, 14, "ent", { eid: M.eids[0], rid: r.id });
+  if (age < 120) { const rt = right(p); h += T(p[0] + (rt ? -16 : 16) * ICS, p[1] + 4, agoTxt(age), { a: rt ? "end" : "start", s: 11, w: 700, c: c.lime }); }
+ });
+ const covers = coverMap(F, V);
+ const ops = openingsSVG(c, L, pr, t, id, bg, V, covers, hit); if (!pr.iso) h += ops;
+ /* media */
+ if (L.media) vis.forEach(r => {
+  const R = RD(V, r.id); if (!R.media.length) return;
+  const tvm = R.media.find(m => m.kind === "tv"), mus = R.media.find(m => m.kind === "music");
+  if (tvm) {
+   const q = autoPos.tv(r.big), tvp = at(q[0], q[1], up(1));
+   if (tvm.playing) { const fl = 0.45 + 0.55 * Math.abs(Math.sin(t * 6.1) * Math.sin(t * 1.7)), pp = at(q[0], q[1]), rd = Math.max(r.big[2], 3) * s * 0.5; h += `<g clip-path="url(#${id}c${r.id})" opacity="${(fl * 0.5).toFixed(2)}"><ellipse cx="${pp[0].toFixed(1)}" cy="${pp[1].toFixed(1)}" rx="${rd.toFixed(0)}" ry="${(rd * 0.6 * sq).toFixed(0)}" fill="url(#${id}tvg)"/></g>`; }
+   h += disc(tvp[0], tvp[1], 13, tvm.playing ? c.mag : off, "tv"); hit(tvp, 15, "ent", { eid: tvm.eid, rid: r.id });
+   if (tvm.playing) h += `<g transform="translate(${(tvp[0] + 12 * ICS).toFixed(1)},${(tvp[1] - 11 * ICS).toFixed(1)})"><circle r="${(7 * ICS).toFixed(1)}" fill="${bg}"/>${glyph("play", 9.5 * ICS, c.mag)}</g>` + T(tvp[0] + 22 * ICS, tvp[1] + 4, tx("running"), { s: 11, w: 700, c: c.mag });
+  }
+  if (mus) {
+   const q = autoPos.spk(r.big), sp = at(q[0], q[1], up(0.6));
+   h += disc(sp[0], sp[1], 12, mus.playing ? c.mag : off, "music"); hit(sp, 14, "ent", { eid: mus.eid, rid: r.id });
+   if (mus.playing) h += `<g transform="translate(${(sp[0] - 30 * ICS).toFixed(1)},${(sp[1] + 7 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})">${[0, 1, 2, 3].map(k => { const hh = 3 + 9 * Math.abs(Math.sin(t * 6.5 + k * 1.3)); return `<rect x="${k * 4.5}" y="${(-hh).toFixed(1)}" width="3.2" height="${hh.toFixed(1)}" rx="1" fill="${c.mag}"/>`; }).join("")}</g>`;
+  }
+ });
+ /* energy: badge only while something draws at least 300 W */
+ if (L.energy) vis.forEach(r => { const kw = RD(V, r.id).kw; if (kw < 0.3) return; const q = autoPos.app(r.big), p = at(q[0], q[1], up(0.7)), rt = right(p); h += disc(p[0], p[1], 11, c.yellow, "bolt") + T(p[0] + (rt ? -15 : 15) * ICS, p[1] + 4, tx("kw", { v: f1(kw) }), { a: rt ? "end" : "start", s: 11, w: 700, c: c.yellow, f: MONO }); hit(p, 14, "room", r); });
+ if (L.climate) vis.forEach(r => { const tv = RD(V, r.id).temp; if (!tv) return; const b = r.big; if (b[2] < 1.6 || b[3] < 1.6) return; const q = posOf(F, [tv.eid], autoPos.thermo(b)), p = at(q[0], q[1], 0), col = tempCol(tv.v, c); h += disc(p[0], p[1], 10, col, "thermo") + T(p[0] + 14 * ICS, p[1] + 4, f1(tv.v) + "°", { s: 11.5, w: 700, c: col }); hit(p, 14, "ent", { eid: tv.eid, rid: r.id }); });
+ if (L.gateways) F.gw.forEach(g => { if (!inView(g.x, g.y) && !L.outdoor) return; const p = at(g.x, g.y, up(1.3)); h += disc(p[0], p[1], 10, c.blue, "bt"); hit(p, 13, "gw", g); });
+ /* Bluetooth devices: close ones form one bubble with a number */
+ const fade = V.stale ? ` opacity=".4"` : "";
+ if (L.devices) {
+  let g0 = "";
+  F.bleFix.forEach(d => { const p = at(d.x, d.y, up(0.9)); g0 += disc(p[0], p[1], 9, c.lime, "bt"); hit(p, 12, "blefix", d); });
+  const dots = V.ble.filter(b => b.floor === F.name && inView(b.x, b.y));
+  bleGroups(dots).forEach(g => {
+   const x = g.reduce((a, d) => a + d.x, 0) / g.length, y = g.reduce((a, d) => a + d.y, 0) / g.length, p = at(x, y, up(0.8)), colOf = d => BLE_COL[d.group] ? c[BLE_COL[d.group]] : "#ffffff";
+   hit(p, 15, "ble", g);
+   if (g.length === 1) { const d = g[0]; g0 += d.group !== "unknown" && own(GL, d.icon) ? disc(p[0], p[1], 11, colOf(d), d.icon) : `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(7 * ICS).toFixed(1)}" fill="${colOf(d)}" stroke="${d.group === "unknown" ? c.grey : bg}" stroke-width="1.5"/>`; return; }
+   g.slice(0, 3).forEach((d, k) => { const a = -Math.PI / 2 + k * 2.1; g0 += `<circle cx="${(p[0] + 15 * ICS * Math.cos(a)).toFixed(1)}" cy="${(p[1] + 15 * ICS * Math.sin(a)).toFixed(1)}" r="${(6 * ICS).toFixed(1)}" fill="${colOf(d)}" stroke="${d.group === "unknown" ? c.grey : bg}" stroke-width="1.5"/>`; });
+   g0 += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(13 * ICS).toFixed(1)}" fill="${c.violet}" stroke="${bg}" stroke-width="2"/>` + T(p[0], p[1] + 4.5, String(g.length), { a: "middle", s: 13, w: 700, c: "#fff" }) + T(p[0] + (right(p) ? -22 : 22) * ICS, p[1] + 4, tx("devicesN", { n: g.length }), { a: right(p) ? "end" : "start", s: 11, w: 700, c: c.violet });
+  });
+  if (g0) h += `<g${fade}>${g0}</g>`;
+ }
+ if (L.robot) vis.forEach(r => { const R = RD(V, r.id).robot; if (!R || !R.on) return; const q = robotPos(r, t), p = at(q[0], q[1]); h += disc(p[0], p[1], 12, c.grey, "robot"); hit(p, 14, "ent", { eid: R.eid, rid: r.id }); });
+ /* iso walls, back to front */
+ if (pr.iso) {
+  const segs = [...F.ext, ...F.roomSegs].map(g => { const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0); return { g, k: (a[1] + b[1]) / 2 }; }).sort((p, q) => p.k - q.k);
+  segs.forEach(({ g }) => { const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0), bt = P(g[2], g[3], 1.05), atp = P(g[0], g[1], 1.05); h += `<polygon points="${pts([a, b, bt, atp])}" fill="${c.wall}"/>` + line(atp, bt, `stroke="${c.wallHi}" stroke-width="2"`); });
+  h += ops;
+ }
+ h += protectSVG(c, pr, t, id, V);
+ /* replay: ghost trails from the recorded snapshots */
+ if (st.replay && V.trails) V.trails.forEach(d => { if (d.length < 2) return; h += `<path d="${d.map((q, i) => { const p = at(q[0], q[1]); return (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join("")}" fill="none" stroke="${c.teal}" stroke-opacity=".22" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`; });
+ /* people */
+ if (L.people) {
+  let g0 = "";
+  V.ppl.forEach(w => {
+   if (!inView(w.x, w.y) && !(w.rid && shown(w.rid))) return;
+   const b = at(w.x, w.y), hd = pr.iso ? at(w.x, w.y, 1.05) : b;
+   if (pr.iso) g0 += `<ellipse cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" rx="14" ry="6.5" fill="${c.shade}"/>` + line(b, [hd[0], hd[1] + 16], `stroke="${c.teal}" stroke-width="3"`);
+   const tr = w.trail || []; for (let i = 1; i < tr.length; i++) g0 += line(at(tr[i - 1][0], tr[i - 1][1]), at(tr[i][0], tr[i][1]), `stroke="${c.teal}" stroke-width="${(1 + i / 6).toFixed(1)}" stroke-linecap="round" opacity="${(i / tr.length * 0.4).toFixed(2)}"`);
+   if (st.glow) g0 += `<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="${(38 * ICS).toFixed(1)}" fill="url(#${id}halo)"/>`;
+   const dg = w.dev === "watch" ? "watch" : w.dev === "tablet" ? "tablet" : "phone", lw = clamp(w.name.length * 6.8 + 16, 36, 140);
+   g0 += disc(hd[0], hd[1], 17, c.teal, "person") + `<g transform="translate(${(hd[0] + 14 * ICS).toFixed(1)},${(hd[1] - 13 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><circle r="9" fill="${bg}" stroke="${c.teal}" stroke-width="1.5"/>${glyph(dg, 12, c.teal)}</g>`;
+   g0 += `<g transform="translate(${hd[0].toFixed(1)},${(hd[1] + 31 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><rect x="${(-lw / 2).toFixed(1)}" y="-10" width="${lw.toFixed(1)}" height="19" rx="9.5" fill="${c.glass}" stroke="${c.glassline}"/><text x="0" y="3.5" font-family="${FONT}" font-size="11.5" font-weight="700" fill="${c.text}" text-anchor="middle">${esc(w.name)}</text></g>`;
+   hit(hd, 20, "person", w);
+  });
+  if (g0) h += `<g${fade}>${g0}</g>`;
+ }
+ h += alarmSVG(c, pr, t, V);
+ return h;
+}
+
+/* ================= room chips: no overlaps, shrink or hide ================= */
+function chipsHTML(style, c, L, cw, ch, V, railBox) {
+ const F = X.F, pr = proj(style, L), vb = pr.vb; if (!L.chips || !cw || !ch) return "";
+ const k = Math.min(cw / vb[2], ch / vb[3]) || 1, ox = (cw - vb[2] * k) / 2, oy = (ch - vb[3] * k) / 2, toPx = p => [ox + (p[0] - vb[0]) * k, oy + (p[1] - vb[1]) * k];
+ const vis = F.rooms.filter(r => !r.out || L.outdoor), placed = railBox ? [railBox.slice()] : [], out = [], hitB = b => placed.some(q => b[0] < q[0] + q[2] + 3 && b[0] + b[2] + 3 > q[0] && b[1] < q[1] + q[3] + 3 && b[1] + b[3] + 3 > q[1]);
+ const small = cw < 560, alarms = V.D ? V.D.alarms.filter(a => a.fi === F.fi) : [];
+ vis.slice().sort((a, b) => (a.out - b.out) || (F.area(a) - F.area(b))).forEach(r => {
+  const q4 = quad(pr.P, r.big, 0).map(toPx), x0 = Math.min(...q4.map(p => p[0])), x1 = Math.max(...q4.map(p => p[0])), y0 = Math.min(...q4.map(p => p[1])), y1 = Math.max(...q4.map(p => p[1])), rw = x1 - x0, rh = y1 - y0;
+  const R = RD(V, r.id), ppl = V.ppl.filter(w => w.rid === r.id), al = alarms.find(a => a.rid === r.id);
+  const win = F.marks.filter(m => m.room === r.id && !m.front && m.k === "window" && V.D && V.D.marks[m.id] && V.D.marks[m.id].st !== "closed");
+  const nm = (al ? tx(al.type) + "! " : "") + r.name, dw = L.people && ppl.length ? 14 + Math.min(ppl.length, 5) * 12 : 0, fullW = Math.min(200, 30 + nm.length * 7.2 + dw), miniW = Math.min(fullW, 22 + nm.length * 6.6 + dw);
+  const rowOK = !small && !pr.iso && rh > 78 && rw > 110;
+  const tries = [], add = (w, hh, mode) => { const cand = pr.iso ? [[(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - hh / 2], [(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - hh / 2 - hh - 4], [(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 + hh / 2 + 4]] : [[x0 + 6, y0 + 6], [x1 - w - 6, y0 + 6], [x0 + 6, y1 - hh - 6], [x1 - w - 6, y1 - hh - 6], [(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - hh / 2]]; cand.forEach(p => tries.push({ x: p[0], y: p[1], w, h: hh, mode })); };
+  if (rowOK) add(Math.min(fullW + 40, rw - 12), 44, "full");
+  add(Math.min(miniW, pr.iso ? 160 : Math.max(46, rw - 10)), 22, "mini");
+  const pick = tries.find(b => (pr.iso || (b.w <= rw - 8 && b.h <= rh - 8) || b.mode === "mini") && !hitB([b.x, b.y, b.w, b.h]) && b.x >= 0 && b.y >= 0 && b.x + b.w <= cw && b.y + b.h <= ch);
+  if (!pick) return;
+  placed.push([pick.x, pick.y, pick.w, pick.h]);
+  let row = "";
+  if (pick.mode === "full") {
+   if (R.temp) row += `<span style="color:${L.climate ? tempCol(R.temp.v, c) : "inherit"}">${icoSVG("thermo")}${esc(f1(R.temp.v))}°</span>`;
+   if (L.climate && R.hum) row += `<span>${icoSVG("drop")}${Math.round(R.hum.v)} %</span>`;
+   if (L.lights && R.lightOn) row += `<span style="color:#e3972b">${icoSVG("bulb")}${Math.round(R.bri * 100)} %${R.rgb && HEX_RE.test(R.col) ? `<i style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:3px;background:${R.col}"></i>` : ""}</span>`;
+   if (L.openings && win.length) row += `<span style="color:${c.red}">${icoSVG("window")}${esc(win.slice(0, 3).map(m => V.D.marks[m.id].st === "tilt" ? tx("tilted") : tx("open")).join(", "))}</span>`;
+   const pm = R.media.find(m => m.playing);
+   if (L.media && pm) row += `<span style="color:${c.mag}">${icoSVG(pm.kind === "tv" ? "tv" : "music")}${esc(tx("playing"))}</span>`;
+  }
+  const dots = dw ? `<span class="dots">${ppl.slice(0, 5).map(() => `<i style="background:${c.teal}">${icoSVG("person", "#fff")}</i>`).join("")}</span>` : "";
+  out.push(`<div class="rchip${pick.mode === "mini" ? " mini" : ""}${r.out ? " out" : ""}${al ? " alert" : ""}" title="${esc(r.name)}" style="left:${pick.x.toFixed(0)}px;top:${pick.y.toFixed(0)}px;max-width:${(pick.w + (pick.mode === "full" ? 60 : 0)).toFixed(0)}px"><b><span class="nm">${esc(nm)}</span>${dots}</b>${row ? `<div class="row">${row}</div>` : ""}</div>`);
+ });
+ return out.join("");
+}
+
+/* ================= floor rail and floor previews ================= */
+function frameOf(fs, pad) {
+ const pp = []; fs.forEach(f => f.rooms.forEach(r => r.rects.forEach(q => corners(q).forEach(cp => { const p = trn(f, cp[0], cp[1]); pp.push(X.rot ? [-p[1], p[0]] : p); }))));
+ if (!pp.length) return [0, 0, 10, 10];
+ const x0 = Math.min(...pp.map(p => p[0])), y0 = Math.min(...pp.map(p => p[1])), x1 = Math.max(...pp.map(p => p[0])), y1 = Math.max(...pp.map(p => p[1]));
+ return [x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad];
+}
+const miniPt = (f, x, y) => { const p = trn(f, x, y); return X.rot ? [-p[1], p[0]] : p; };
+function miniFloor(f, fr, cur, c, ghostF, ppl) {
+ const sw = fr[2] / 110, D = X.D; let h = "";
+ const poly = (g, q) => pts(corners(q).map(cp => miniPt(g, cp[0], cp[1])));
+ if (ghostF) ghostF.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${poly(ghostF, q)}" fill="none" stroke="${c.sec}" stroke-width="${sw.toFixed(3)}" stroke-dasharray="${(sw * 3).toFixed(3)} ${(sw * 3).toFixed(3)}"/>`; }));
+ f.rooms.filter(r => r.out).forEach(r => r.rects.forEach(q => { h += `<polygon points="${poly(f, q)}" fill="${c.lime}" fill-opacity=".08" stroke="${c.lime}" stroke-opacity=".5" stroke-width="${sw.toFixed(3)}" stroke-dasharray="${(sw * 3).toFixed(3)} ${(sw * 2).toFixed(3)}"/>`; }));
+ f.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${poly(f, q)}" fill="${cur ? c.cyan : c.sec}" fill-opacity="${cur ? .3 : .16}" stroke="${cur ? c.cyan : c.sec}" stroke-width="${(sw * 1.3).toFixed(3)}"/>`; }));
+ f.marks.forEach(m => { const ms = D && D.marks[m.id]; if (!ms || ms.st === "closed") return; const q = miniPt(f, m.x, m.y); h += `<circle cx="${q[0].toFixed(2)}" cy="${q[1].toFixed(2)}" r="${(fr[2] / 26).toFixed(2)}" fill="${ms.st === "tilt" ? c.orange : c.red}"/>`; });
+ (ppl || []).forEach(w => { const q = miniPt(f, w.x, w.y); h += `<circle cx="${q[0].toFixed(2)}" cy="${q[1].toFixed(2)}" r="${(fr[2] / 30).toFixed(2)}" fill="${c.teal}"/>`; });
+ return h;
+}
+
+/* ================= CSS ================= */
+const CSS = `
+:host{display:block;--display:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--body:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+:host(:fullscreen){background:#000;overflow:auto}
+:host(:fullscreen) .fcard{min-height:100vh;border-radius:0;border:0}
+:host(:fullscreen) .mapbox{aspect-ratio:auto!important;height:calc(100vh - 96px)}
+button{font:600 14px/1 var(--body);min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--c-line);background:var(--c-chip);color:var(--c-text);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--c-cyan);outline-offset:2px}
+.fcard{position:relative;width:100%;border-radius:var(--ha-card-border-radius,22px);overflow:hidden;background:var(--c-card,#0b0d17);color:var(--c-text,#eef1ff);border:1px solid var(--c-line,rgba(255,255,255,.09));font:400 14px/1.4 var(--body);max-width:100%}
+.fhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px 14px 6px 18px;min-width:0}
+.fhead h3{font:600 19px/1.1 var(--display);margin:0 6px 0 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:15px;font:600 12.5px/1 var(--body);background:var(--c-chip);border:1px solid var(--c-line);color:var(--c-text);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.chip svg{width:15px;height:15px;flex:0 0 auto}
+.chip[hidden]{display:none}
+.chip.alarmc{background:var(--c-red);color:#fff;border-color:var(--c-red);animation:glowp 1s ease-in-out infinite}
+.chip.prot1{color:var(--c-violet);border-color:var(--c-violet)}
+.chip.prot2{background:var(--c-red);color:#fff;border-color:var(--c-red)}
+.chip.stale{color:var(--c-orange);border-color:var(--c-orange)}
+.fhead .sp{flex:1 1 auto}
+.ibtn{width:44px;height:44px;min-height:44px;padding:0;border-radius:14px;background:var(--c-chip);border:1px solid var(--c-line);color:var(--c-text);flex:0 0 auto}
+.ibtn svg{width:20px;height:20px}
+.ftabs{display:flex;gap:4px;padding:3px;border-radius:13px;background:var(--c-chip);border:1px solid var(--c-line);flex-wrap:wrap}
+.ftabs[hidden]{display:none}
+.ftabs button{min-height:32px;height:32px;padding:0 11px;border:0;border-radius:10px;background:transparent;color:var(--c-sec);font-size:13px}
+.ftabs button[aria-pressed="true"]{background:var(--c-card);color:var(--c-text);box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.msg{margin:6px 14px 16px;padding:22px 18px;border-radius:16px;background:var(--c-chip);border:1px solid var(--c-line);display:flex;flex-direction:column;gap:6px}
+.msg[hidden]{display:none}
+.msg b{font:600 16px/1.3 var(--display)}.msg span{color:var(--c-sec);font-size:13.5px}
+.mapbox{position:relative;margin:4px 10px 12px;border-radius:16px;overflow:hidden;background:var(--c-ground)}
+.mapbox[hidden]{display:none}
+.mapbox svg.map{display:block;width:100%;height:100%;touch-action:manipulation}
+.over{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.rchip{position:absolute;display:flex;flex-direction:column;gap:4px;padding:7px 9px 8px;border-radius:12px;background:var(--c-glass);border:1px solid var(--c-glassline);backdrop-filter:blur(12px) saturate(1.3);-webkit-backdrop-filter:blur(12px) saturate(1.3);color:var(--c-text);font:600 11.5px/1.2 var(--body);box-shadow:0 6px 20px rgba(0,0,0,.18);max-width:44%}
+.rchip b{font:600 12.5px/1.15 var(--body);display:flex;align-items:center;gap:6px;white-space:nowrap;min-width:0}
+.rchip .nm{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rchip.mini{padding:3px 7px;border-radius:9px}
+.rchip.mini b{font-size:11px}
+.rchip.mini .row{display:none}
+.rchip .row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;color:var(--c-sec);font-variant-numeric:tabular-nums}
+.rchip .row span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.rchip .row svg{width:13px;height:13px;flex:0 0 auto}
+.rchip.out{border-style:dashed}
+.rchip.alert{border-color:var(--c-red);box-shadow:0 0 0 2px var(--c-red),0 0 24px var(--c-red)}
+.dots{display:inline-flex}.dots i{width:16px;height:16px;border-radius:50%;margin-left:-4px;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid var(--c-card)}
+.dots i svg{width:11px;height:11px}.dots i:first-child{margin-left:0}
+.fcard[data-size="s"] .rchip .row{display:none}
+.fcard[data-size="s"] .rchip{padding:4px 7px}
+.fcard[data-size="s"] .fhead .chip.opt{display:none}
+.fcard[data-size="xs"] .rchip .row{display:none}
+.fcard[data-size="xs"] .rchip{padding:2px 6px;border-radius:8px}
+.fcard[data-size="xs"] .rchip b{font-size:10.5px}
+.fcard[data-size="xs"] .fhead .chip.opt{display:none}
+.fcard[data-size="xs"] .fhead h3{font-size:16px}
+.fcard[data-size="xs"] .fhead{padding:10px 10px 4px 14px;gap:6px}
+.fcard[data-size="xs"] .mapbox{margin:4px 6px 8px}
+.fcard[data-size="l"] .rchip{padding:5px 8px 6px;font-size:10.5px}
+.fcard[data-size="l"] .rchip b{font-size:11.5px}
+.fcard[data-size="l"] .rchip .row svg{width:11px;height:11px}
+.rail{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:6px;z-index:3;max-height:calc(100% - 16px);overflow-y:auto}
+.rail[hidden]{display:none}
+.rail button{min-height:0;height:auto;width:92px;padding:4px 4px 5px;border-radius:12px;flex-direction:column;gap:3px;background:var(--c-glass);border:1px solid var(--c-glassline);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--c-text);font:700 11px/1.1 var(--body)}
+.rail button[aria-pressed="true"]{border:2px solid var(--c-cyan);box-shadow:0 0 14px var(--c-cyan)}
+.rail svg{width:100%;height:auto;display:block;max-height:70px}
+.rail .rb{display:flex;gap:4px;justify-content:center;align-items:center;flex-wrap:wrap;max-width:100%;overflow:hidden}
+.rail .rb em{font-style:normal;padding:1px 5px;border-radius:6px;font-size:10px}
+.fcard[data-size="xs"] .rail button{width:58px}
+.fcard[data-size="xs"] .rail .rb em{display:none}
+.pop{position:absolute;z-index:5;min-width:160px;max-width:min(260px,calc(100% - 16px));padding:10px 12px 11px;border-radius:14px;background:var(--c-pop);color:var(--c-text);border:1px solid var(--c-line);box-shadow:0 14px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:3px;font:500 13px/1.35 var(--body)}
+.pop[hidden]{display:none}
+.pop b{font:600 14.5px/1.25 var(--display);padding-right:30px;overflow-wrap:anywhere}
+.pop small{color:var(--c-sec);font-size:12px;overflow-wrap:anywhere}
+.pop .px{position:absolute;top:4px;right:4px;width:32px;height:32px;min-height:32px;border-radius:10px;padding:0;background:transparent;border:0;color:var(--c-sec)}
+.pop .px svg{width:16px;height:16px}
+.rpill{position:absolute;left:50%;top:10px;transform:translateX(-50%);padding:6px 14px;border-radius:16px;background:var(--c-glass);border:1px solid var(--c-glassline);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:700 12.5px/1.2 var(--mono);color:var(--c-text);white-space:nowrap}
+.tline{display:flex;flex-direction:column;gap:6px;margin:0 16px 14px}
+.tline[hidden]{display:none}
+.trow{display:flex;align-items:center;gap:10px}
+.trow input{flex:1 1 auto;accent-color:var(--c-cyan);height:32px;min-width:0}
+.trow .lbl2{font:700 12px/1 var(--mono);color:var(--c-text);min-width:64px;text-align:right}
+.tbtn{min-height:40px;height:40px;padding:0 12px;border-radius:12px;background:var(--c-chip);border:1px solid var(--c-line);color:var(--c-text);font-size:13px;white-space:nowrap}
+.tbtn[aria-pressed="true"]{background:var(--c-cyan);color:#041018;border-color:var(--c-cyan)}
+.ticks{position:relative;height:22px;margin-left:132px;margin-right:74px}
+.ticks i{position:absolute;top:0;width:18px;height:18px;border-radius:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center}
+.ticks i svg{width:11px;height:11px}
+.tscale{display:flex;justify-content:space-between;margin-left:132px;margin-right:74px;font:500 11px/1 var(--mono);color:var(--c-sec)}
+.fcard[data-size="xs"] .ticks,.fcard[data-size="xs"] .tscale{margin-left:0;margin-right:0}
+.fcard[data-size="xs"] .tline{margin:0 10px 10px}
+.evlist{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.evlist button{min-height:36px;height:36px;padding:0 10px;border-radius:12px;background:var(--c-chip);border:1px solid var(--c-line);color:var(--c-text);font-size:12px;white-space:nowrap;flex:0 0 auto;gap:6px}
+.evlist button svg{width:14px;height:14px}
+.evlist button small{color:var(--c-sec);font-weight:500}
+.sheet{position:absolute;top:10px;right:10px;bottom:10px;width:min(400px,calc(100% - 20px));z-index:6;background:var(--c-pop);color:var(--c-text);border:1px solid var(--c-line);border-radius:20px;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.4);overflow:hidden}
+.sheet[hidden]{display:none}
+.fcard[data-size="s"] .sheet,.fcard[data-size="xs"] .sheet{top:auto;left:0;right:0;bottom:0;width:100%;max-height:100%;border-radius:20px 20px 0 0}
+.fcard.sheetopen{min-height:620px}
+.shead{display:flex;align-items:center;gap:10px;padding:14px 12px 8px 18px}
+.shead h4{margin:0;flex:1 1 auto;font:600 17px/1.2 var(--display)}
+.stabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0 14px;padding:4px;border-radius:14px;background:var(--c-chip)}
+.stabs button{min-height:40px;border:0;border-radius:11px;background:transparent;color:var(--c-sec);font-size:14px;padding:0 6px}
+.stabs button[aria-selected="true"]{background:var(--c-card);color:var(--c-text);box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.sbody{flex:1 1 auto;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:14px}
+.sbody[hidden]{display:none}
+.sbody h5{margin:4px 2px 0;font:700 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--c-sec)}
+.scards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.scard{min-height:0;height:auto;padding:0;border-radius:14px;flex-direction:column;align-items:stretch;overflow:hidden;background:var(--c-card);border:1.5px solid var(--c-line);color:var(--c-text);text-align:left;position:relative}
+.scard svg.prev{display:block;width:100%;aspect-ratio:16/10;height:auto}
+.scard span{padding:8px 10px 9px;display:flex;flex-direction:column;gap:2px;font:600 13.5px/1.2 var(--display)}
+.scard small{font:400 11.5px/1.3 var(--body);color:var(--c-sec)}
+.scard[aria-pressed="true"]{border:2px solid var(--c-cyan)}
+.scard .ck{position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;background:var(--c-cyan);display:none;align-items:center;justify-content:center}
+.scard[aria-pressed="true"] .ck{display:flex}
+.mseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:var(--c-chip)}
+.mseg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mseg button{min-height:40px;border:0;border-radius:11px;background:transparent;color:var(--c-sec);font-size:13.5px;padding:0 6px}
+.mseg button svg{width:16px;height:16px}
+.mseg button[aria-pressed="true"]{background:var(--c-card);color:var(--c-text);box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets button{min-height:38px;padding:0 14px;font-size:13px}
+.lgroup{display:flex;flex-direction:column;border-radius:14px;background:var(--c-chip);border:1px solid var(--c-line);overflow:hidden}
+.lrow{display:flex;align-items:center;gap:12px;min-height:54px;padding:6px 12px;border-top:1px solid var(--c-line);cursor:pointer}
+.lrow:first-child{border-top:0}
+.lrow .ic{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.lrow .ic svg{width:18px;height:18px}
+.lrow .tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+.lrow .tx b{font:600 14px/1.2 var(--body)}
+.lrow .tx small{font:400 12px/1.3 var(--body);color:var(--c-sec)}
+.sw{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:14px;background:var(--c-line);position:relative;flex:0 0 auto;cursor:pointer;transition:background .2s;margin:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:left .2s}
+.sw:checked{background:var(--c-cyan)}
+.sw:checked::after{left:21px}
+.sfoot{display:flex;gap:8px;padding:10px 14px 14px;border-top:1px solid var(--c-line)}
+.sfoot button{flex:1 1 auto}
+.sfoot button.primary{background:var(--c-cyan);color:#041018;border-color:var(--c-cyan)}
+.note{font:500 12px/1.4 var(--body);color:var(--c-sec);padding:0 2px;margin:0}
+.yaml{margin:0;padding:12px 14px;border-radius:12px;background:var(--c-chip);border:1px solid var(--c-line);font:500 12.5px/1.55 var(--mono);overflow-x:auto;white-space:pre;color:var(--c-text);user-select:text;-webkit-user-select:text}
+.ybar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ybar button{min-height:36px;padding:0 14px;font-size:13px}
+.alrow{display:flex;gap:10px;padding:10px;border-radius:14px;background:var(--c-chip);border:1px solid var(--c-line)}
+.alprev{flex:0 0 92px}.alprev svg{width:92px;height:92px;display:block;border-radius:10px;background:var(--c-card)}
+.altx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:5px}
+.altx b{font:600 14px/1.2 var(--body);overflow-wrap:anywhere}.altx small{font:400 12px/1.3 var(--body);color:var(--c-sec)}
+@keyframes glowp{0%,100%{opacity:.55}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.chip.alarmc{animation:none}.sw,.sw::after{transition:none}}
+`;
+
+/* ================= the card ================= */
+class BifrostFloorCard extends HTMLElement {
+ constructor() {
+  super();
+  this.attachShadow({ mode: "open" });
+  this._yaml = { style: "aurora" };
+  this._ov = null;
+  this._k = { lang: "en", floors: [], F: null, mapv: 0, pc: {}, rot: 0, style: "aurora", color: "auto", layers: {}, C: null, D: null, wa: {}, lb: {}, lastSt: {}, pp: new Map(), live: null, ev: [], hist: [], haHist: null, hc: null, scrub: 1000, playing: false, roomEnts: {}, eidInfo: {}, protEid: null, hits: [] };
+  this._status = "wait";
+  this._built = false;
+  this._sheetTab = "look";
+  this._lastChip = 0; this._lastRail = ""; this._lastTicks = 0; this._lastPrev = 0;
+  this._reduced = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  this._onVis = () => { if (!document.hidden) this._startLoop(); };
+  this._onKey = e => { if (e.key === "Escape") { if (this.$ && !this.$("#sheet").hidden) this._openSheet(false); else this._closePop(); } };
+ }
+ static getStubConfig() { return { style: "aurora" }; }
+ getCardSize() { return 8; }
+ getGridOptions() { return { columns: 12, min_columns: 6, min_rows: 4 }; }
+ getLayoutOptions() { return { grid_columns: 4, grid_min_columns: 2, grid_min_rows: 4 }; }
+
+ /* ---------- config ---------- */
+ setConfig(config) {
+  const p = X; X = this._k;
+  try {
+   const fail = (k, v) => { throw new Error(tx(k, v)); };
+   if (!config || typeof config !== "object" || Array.isArray(config)) fail("errConfig");
+   const c = {};
+   if (config.floor != null) { if (typeof config.floor !== "string") fail("errType", { k: "floor" }); c.floor = config.floor.slice(0, 60); }
+   if (config.style != null) { if (typeof config.style !== "string" || !own(CFG2INT, config.style)) fail("errStyle", { v: String(config.style).slice(0, 30) }); c.style = config.style; } else c.style = "aurora";
+   if (config.color != null) { if (!["auto", "light", "dark"].includes(config.color)) fail("errColor"); c.color = config.color; } else c.color = "auto";
+   if (config.rotate != null) { if (config.rotate !== 0 && config.rotate !== 90) fail("errRotate"); c.rotate = config.rotate; } else c.rotate = 0;
+   if (config.hide != null) { if (!Array.isArray(config.hide) || config.hide.some(h => typeof h !== "string")) fail("errType", { k: "hide" }); c.hide = config.hide.filter(h => LAYKEYS.includes(h)); } else c.hide = DEF_HIDE.slice();
+   if (config.protection != null) { if (!validEid(config.protection)) fail("errEntity"); c.protection = config.protection; }
+   if (config.title != null) { if (typeof config.title !== "string") fail("errType", { k: "title" }); c.title = config.title.slice(0, 80); }
+   this._yaml = c;
+  } finally { X = p; }
+  this._loadOv();
+  this._applyCfg();
+  if (this._built) this._render();
+ }
+ _storeKey() { const f = this._yaml.floor || this._defFloorName || ""; return f ? "bifrost.card." + f : null; }
+ _loadOv() {
+  this._ov = null; const key = this._storeKey(); if (!key) return;
+  try {
+   const o = JSON.parse(localStorage.getItem(key) || "null"); if (!o || typeof o !== "object") return;
+   const ov = {};
+   if (own(CFG2INT, o.style)) ov.style = o.style;
+   if (["auto", "light", "dark"].includes(o.color)) ov.color = o.color;
+   if (o.rotate === 0 || o.rotate === 90) ov.rotate = o.rotate;
+   if (Array.isArray(o.hide)) ov.hide = o.hide.filter(h => typeof h === "string" && LAYKEYS.includes(h));
+   this._ov = ov;
+  } catch (e) { this._ov = null; }
+ }
+ _saveOv() { const key = this._storeKey(); if (!key) return; try { if (this._ov) localStorage.setItem(key, JSON.stringify(this._ov)); else localStorage.removeItem(key); } catch (e) { /* storage blocked */ } }
+ _eff() { return Object.assign({}, this._yaml, this._ov || {}); }
+ _applyCfg() {
+  const e = this._eff(), k = this._k, oldRot = k.rot;
+  k.style = CFG2INT[e.style] || "aurora"; k.color = e.color || "auto"; k.rot = e.rotate === 90 ? 90 : 0;
+  k.layers = {}; LAYKEYS.forEach(l => { k.layers[l] = !(e.hide || []).includes(l); });
+  if (oldRot !== k.rot) k.pc = {};
+  const pe = this._yaml.protection || (this._map && this._map.protection) || null;
+  if (pe !== k.protEid) { k.protEid = pe; this._tracked = null; }
+  if (k.style !== "replay") { k.scrub = 1000; k.playing = false; }
+ }
+ _setOv(patch) {
+  const e = this._eff(), ov = Object.assign({}, this._ov || {}, patch);
+  /* only keep what differs from the YAML */
+  for (const n of ["style", "color", "rotate"]) if (ov[n] === this._yaml[n]) delete ov[n];
+  if (ov.hide && JSON.stringify(ov.hide.slice().sort()) === JSON.stringify((this._yaml.hide || []).slice().sort())) delete ov.hide;
+  this._ov = Object.keys(ov).length ? ov : null; void e;
+  this._saveOv(); this._applyCfg(); this._full(); this._syncSheet();
+ }
+
+ /* ---------- hass ---------- */
+ set hass(hass) {
+  const old = this._hass; this._hass = hass;
+  if (!hass) return;
+  const lang = typeof hass.language === "string" && lc(hass.language).startsWith("de") ? "de" : "en";
+  if (lang !== this._k.lang || !this._built) { this._k.lang = lang; this._build(); }
+  if (!old || old.connection !== hass.connection) { if (this.isConnected) this._subscribe(); }
+  const dark = !!(hass.themes && hass.themes.darkMode);
+  let regChanged = !old || old.entities !== hass.entities || old.devices !== hass.devices || old.areas !== hass.areas;
+  if (regChanged && this._map) { this._indexRooms(); }
+  const changed = this._statesChanged();
+  if (changed) this._derive(true);
+  if (this._lastDark !== dark) { this._lastDark = dark; if (this._k.color === "auto") this._full(); }
+  else if (changed && (this._reduced || !this._raf)) this._frame(true);
+  if (this._map && !this._histTried) this._loadHistory();
+ }
+ get hass() { return this._hass; }
+
+ connectedCallback() {
+  if (!this._built && this._hass) this._build();
+  if (this._hass) this._subscribe();
+  document.addEventListener("visibilitychange", this._onVis);
+  document.addEventListener("keydown", this._onKey);
+  if (!this._snapT) this._snapT = setInterval(() => this._snapshot(), SNAP_MS);
+  if (this._ro && this.$) this._ro.observe(this.$("#card"));
+  this._startLoop();
+ }
+ disconnectedCallback() {
+  this._stopLoop();
+  this._unsubscribe();
+  document.removeEventListener("visibilitychange", this._onVis);
+  document.removeEventListener("keydown", this._onKey);
+  if (this._snapT) { clearInterval(this._snapT); this._snapT = null; }
+  if (this._retryT) { clearTimeout(this._retryT); this._retryT = null; }
+  if (this._ro) this._ro.disconnect();
+ }
+
+ /* ---------- bridge subscription ---------- */
+ _subscribe() {
+  const conn = this._hass && this._hass.connection;
+  if (!conn || typeof conn.subscribeMessage !== "function") return;
+  if (this._conn === conn && this._unsubP) return;
+  this._unsubscribe();
+  this._conn = conn;
+  let p;
+  try { p = conn.subscribeMessage(msg => { try { this._onMsg(msg); } catch (e) { console.error("bifrost-floor-card", e); } }, { type: "bifrost_bridge/card_subscribe" }); }
+  catch (e) { this._subFail(e); return; }
+  this._unsubP = p;
+  Promise.resolve(p).catch(err => { if (this._unsubP !== p) return; this._unsubP = null; this._subFail(err); });
+  if (!this._readyL && typeof conn.addEventListener === "function") { this._readyL = () => { if (!this._unsubP && this.isConnected) { this._conn = null; this._subscribe(); } }; try { conn.addEventListener("ready", this._readyL); } catch (e) { this._readyL = null; } }
+ }
+ _subFail(err) {
+  if (err && err.code === "unknown_command") this._status = "missing";
+  else { this._status = this._map ? "ok" : "failed"; if (!this._retryT) this._retryT = setTimeout(() => { this._retryT = null; this._conn = null; if (this.isConnected) this._subscribe(); }, 30000); }
+  this._render();
+ }
+ _unsubscribe() {
+  const p = this._unsubP; this._unsubP = null;
+  if (p) Promise.resolve(p).then(u => { try { if (typeof u === "function") u(); } catch (e) { /* gone */ } }).catch(() => { });
+  if (this._conn && this._readyL) { try { this._conn.removeEventListener("ready", this._readyL); } catch (e) { /* ignore */ } }
+  this._readyL = null; this._conn = null;
+ }
+ _onMsg(msg) {
+  if (!msg || typeof msg !== "object") return;
+  const before = this._status; let mapChanged = false;
+  if (own(msg, "map")) { const m = cleanMap(msg.map); if (m || !this._map) { this._setMap(m); mapChanged = true; } }
+  if (own(msg, "live")) { this._setLive(cleanLive(msg.live)); if (this._reduced) this._step(10); }
+  this._status = this._map ? "ok" : "wait";
+  if (mapChanged || before !== this._status) this._render();
+  else if (this._reduced || !this._raf) this._frame(true);
+ }
+ _setMap(m) {
+  this._map = m; const k = this._k;
+  if (!m) { k.floors = []; k.F = null; return; }
+  const p = X; X = k;
+  try {
+   const curName = k.F ? k.F.name : null;
+   k.floors = m.floors.map(buildFloor); k.mapv++; k.pc = {};
+   const def = k.floors.find(f => f.level === 0 && !f.outOnly && m.floors[f.fi].level === 0) || k.floors[0] || null;
+   const hadDef = !!this._defFloorName; this._defFloorName = def ? def.name : null;
+   const want = curName || this._yaml.floor;
+   k.F = (want && k.floors.find(f => f.name === want)) || def;
+   if (!hadDef && !this._yaml.floor) { this._loadOv(); }
+   this._applyCfg();
+  } finally { X = p; }
+  this._indexRooms();
+  this._derive(false);
+  if (k.live) this._setLive(k.live);
+ }
+ _setLive(live) {
+  const k = this._k; k.live = live; if (!live) return;
+  const seen = new Set(), per = {};
+  live.people.forEach((p, i) => {
+   let key = p.name; if (seen.has(key)) key += "#" + i; seen.add(key);
+   let fl = k.floors.find(f => f.name === p.floor) || null, x = null, y = null, rid = null;
+   if (fl && p.x != null && p.y != null) { x = p.x; y = p.y; rid = roomAtF(fl, x, y); }
+   else if (p.area) {
+    for (const f of (fl ? [fl] : k.floors)) {
+     const r = f.rooms.find(r2 => lc(r2.area) === lc(p.area));
+     if (r) { fl = f; rid = r.id; const n = (per[r.id] = (per[r.id] || 0) + 1) - 1, b = r.big; x = clamp(r.c[0] + ((n % 3) - 1) * 0.9, b[0] + 0.4, b[0] + b[2] - 0.4); y = clamp(r.c[1] + Math.floor(n / 3) * 0.9, b[1] + 0.4, b[1] + b[3] - 0.4); break; }
+    }
+    if (x == null) fl = null;
+   } else if (p.x == null) fl = null;
+   const o = k.pp.get(key) || { name: p.name, trail: [], x: null, y: null, tt: 0 };
+   const fi = fl ? fl.fi : -1;
+   o.dev = p.dev; o.place = p.place; o.tx = x; o.ty = y;
+   if (o.x == null || o.fi !== fi || x == null) { o.x = x; o.y = y; o.trail = []; }
+   o.fi = fi;
+   if (rid && o.rid && rid !== o.rid && o.fi >= 0) { const r = k.floors[o.fi].byId[rid]; if (r) this._ev(tx2(k, "evPerson", { n: p.name, r: r.name }), "teal", "person"); }
+   o.rid = rid;
+   k.pp.set(key, o);
+  });
+  for (const key of [...k.pp.keys()]) if (!seen.has(key)) k.pp.delete(key);
+ }
+ _indexRooms() {
+  const h = this._hass, k = this._k; k.roomEnts = {}; k.eidInfo = {}; this._tracked = null;
+  if (!h || !k.floors.length) return;
+  const ents = h.entities || {}, devs = h.devices || {}, areas = h.areas || {}, byArea = new Map();
+  for (const eid in ents) {
+   const e = ents[eid]; if (!e || typeof e !== "object" || e.hidden || e.entity_category) continue;
+   if (!/^(light|binary_sensor|cover|media_player|sensor|vacuum|lock)\./.test(eid)) continue;
+   let a = e.area_id; if (!a && e.device_id && devs[e.device_id]) a = devs[e.device_id].area_id;
+   if (!a) continue;
+   let l = byArea.get(a); if (!l) { l = []; byArea.set(a, l); } if (l.length < 150) l.push(eid);
+  }
+  const areaId = name => { if (!name) return null; if (own(areas, name)) return name; const n = lc(name); for (const id in areas) { const a = areas[id]; if (a && lc(a.name) === n) return id; } return null; };
+  k.floors.forEach(f => f.rooms.forEach(r => { const id = areaId(r.area); const l = id ? byArea.get(id) || [] : []; k.roomEnts[r.id] = l; l.forEach(eid => { if (!k.eidInfo[eid]) k.eidInfo[eid] = { rid: r.id, fi: f.fi }; }); }));
+  k.floors.forEach(f => f.marks.forEach(m => { if (m.eid) { const r = m.room && f.byId[m.room]; k.eidInfo[m.eid] = Object.assign({}, k.eidInfo[m.eid] || { fi: f.fi, rid: m.room }, { mark: m }); void r; } }));
+ }
+ _trackedList() {
+  if (this._tracked) return this._tracked;
+  const k = this._k, s = new Set();
+  for (const rid in k.roomEnts) k.roomEnts[rid].forEach(e => s.add(e));
+  k.floors.forEach(f => f.marks.forEach(m => { if (m.eid) s.add(m.eid); }));
+  if (k.protEid) s.add(k.protEid);
+  this._tracked = [...s]; this._trackRefs = null;
+  return this._tracked;
+ }
+ _statesChanged() {
+  const h = this._hass; if (!h || !this._map) return false;
+  const list = this._trackedList(), st = h.states || {};
+  let ch = !this._trackRefs || this._trackRefs.length !== list.length;
+  if (!ch) for (let i = 0; i < list.length; i++) if (st[list[i]] !== this._trackRefs[i]) { ch = true; break; }
+  if (ch) this._trackRefs = list.map(e => st[e]);
+  return ch;
+ }
+ _derive(withEvents) {
+  const h = this._hass, k = this._k; if (!h || !k.floors.length) return;
+  const st = h.states || {}, prev = k.D;
+  k.D = deriveAll(k, eid => st[eid], Date.now());
+  if (withEvents && prev) this._diffEvents(prev, k.D);
+  if (this._reduced) this._step(10);
+ }
+ _ev(text, col, ic, t) { const k = this._k; k.ev.push({ t: t || Date.now(), text, col, ic }); if (k.ev.length > 500) k.ev.splice(0, k.ev.length - 500); }
+ _diffEvents(a, b) {
+  const k = this._k;
+  k.floors.forEach(f => {
+   f.rooms.forEach(r => {
+    const A = a.rooms[r.id] || ROOM0, B = b.rooms[r.id] || ROOM0;
+    if (A.lightOn !== B.lightOn) this._ev(tx2(k, B.lightOn ? "evLightOn" : "evLightOff", { r: r.name }), B.lightOn ? "yellow" : "grey", "bulb");
+    if (B.motion && B.motion.on && !(A.motion && A.motion.on)) this._ev(tx2(k, "evMotion", { r: r.name }), "lime", "motion");
+    if (B.presence && B.presence.on && !(A.presence && A.presence.on)) this._ev(tx2(k, "evPresence", { r: r.name }), "lime", "presence");
+   });
+   f.marks.forEach(m => {
+    const A = a.marks[m.id], B = b.marks[m.id]; if (!A || !B || A.st === B.st) return;
+    const rn = m.room && f.byId[m.room] ? f.byId[m.room].name : f.name, kind = tx2(k, m.k === "window" ? "window" : m.k === "gate" ? "gate" : "door");
+    this._ev(tx2(k, B.st === "open" ? "evOpen" : B.st === "tilt" ? "evTilt" : "evClosed", { k: kind, r: rn }), B.st === "closed" ? "shut" : B.st === "tilt" ? "orange" : "red", m.k === "window" ? "window" : m.k === "gate" ? "car" : "door");
+   });
+  });
+  b.alarms.forEach(al => { if (!a.alarms.some(x => x.eid === al.eid)) { const f = k.floors[al.fi], r = f && f.byId[al.rid]; this._ev(tx2(k, "evAlarm", { a: tx2(k, al.type), r: r ? r.name : "" }), "red", ALG[al.type]); } });
+  if (a.prot !== b.prot || a.trig !== b.trig) this._ev(tx2(k, b.trig ? "evTrig" : "evProt" + b.prot), b.prot === 2 ? "red" : "violet", b.prot === 2 ? "shieldLock" : "moon");
+ }
+
+ /* ---------- Home Assistant history for the Rückblick ---------- */
+ _loadHistory() {
+  const h = this._hass, k = this._k; if (!h || typeof h.callWS !== "function" || !k.floors.length) return;
+  this._histTried = true;
+  const pick = [], add = e => { if (e && pick.length < 150 && !pick.includes(e)) pick.push(e); };
+  k.floors.forEach(f => f.marks.forEach(m => add(m.eid)));
+  const st = h.states || {};
+  for (const rid in k.roomEnts) k.roomEnts[rid].forEach(e => { const s = st[e], dc = s && s.attributes ? s.attributes.device_class : null; if (e.startsWith("binary_sensor.") && (dc === "motion" || dc === "occupancy" || dc === "presence")) add(e); });
+  for (const rid in k.roomEnts) k.roomEnts[rid].forEach(e => { if (e.startsWith("light.")) add(e); });
+  if (!pick.length) return;
+  const start = new Date(Date.now() - REPLAY_MS).toISOString();
+  Promise.resolve(h.callWS({ type: "history/history_during_period", start_time: start, entity_ids: pick, minimal_response: true, no_attributes: true, significant_changes_only: false })).then(res => {
+   if (!res || typeof res !== "object") return;
+   const hist = {};
+   for (const eid of pick) {
+    const arr = Array.isArray(res[eid]) ? res[eid] : null; if (!arr) continue;
+    const rows = [];
+    for (const it of arr.slice(0, 2000)) {
+     if (!it || typeof it !== "object") continue;
+     const s = typeof it.s === "string" ? it.s : typeof it.state === "string" ? it.state : null;
+     let t = typeof it.lc === "number" ? it.lc * 1000 : typeof it.lu === "number" ? it.lu * 1000 : Date.parse(it.last_changed || it.last_updated || "");
+     if (s == null || !Number.isFinite(t)) continue;
+     rows.push([t, s.slice(0, 60)]);
+    }
+    rows.sort((p, q) => p[0] - q[0]);
+    if (rows.length) hist[eid] = rows;
+   }
+   k.haHist = hist; k.hc = null;
+   this._histEvents(hist);
+   this._frame(true);
+  }).catch(() => { /* history is optional */ });
+ }
+ _histEvents(hist) {
+  const k = this._k, st = (this._hass && this._hass.states) || {}, t0 = Date.now() - REPLAY_MS, out = [];
+  for (const eid in hist) {
+   const rows = hist[eid], info = k.eidInfo[eid]; if (!info) continue;
+   const f = k.floors[info.fi]; if (!f) continue;
+   const r = info.rid && f.byId[info.rid], rn = r ? r.name : f.name, dc = st[eid] && st[eid].attributes ? st[eid].attributes.device_class : null;
+   for (let i = 1; i < rows.length; i++) {
+    const [t, s] = rows[i], ps = rows[i - 1][1]; if (t < t0 || s === ps) continue;
+    if (info.mark) {
+     const m = info.mark, a = markSt(eid, { state: ps }), b = markSt(eid, { state: s }); if (a === b) continue;
+     const kind = tx2(k, m.k === "window" ? "window" : m.k === "gate" ? "gate" : "door"), rn2 = m.room && f.byId[m.room] ? f.byId[m.room].name : rn;
+     out.push({ t, text: tx2(k, b === "open" ? "evOpen" : b === "tilt" ? "evTilt" : "evClosed", { k: kind, r: rn2 }), col: b === "closed" ? "shut" : b === "tilt" ? "orange" : "red", ic: m.k === "window" ? "window" : "door" });
+    } else if (eid.startsWith("light.")) { if ((s === "on") !== (ps === "on")) out.push({ t, text: tx2(k, s === "on" ? "evLightOn" : "evLightOff", { r: rn }), col: s === "on" ? "yellow" : "grey", ic: "bulb" }); }
+    else if (s === "on" && ps !== "on") out.push({ t, text: tx2(k, dc === "motion" ? "evMotion" : "evPresence", { r: rn }), col: "lime", ic: dc === "motion" ? "motion" : "presence" });
+   }
+  }
+  k.ev = out.concat(k.ev).sort((a, b) => a.t - b.t).slice(-500);
+ }
+ _stateAt(eid, T) {
+  const k = this._k, cur = this._hass && this._hass.states ? this._hass.states[eid] : null, rows = k.haHist && k.haHist[eid];
+  if (!rows) return cur;
+  let lo = 0, hi = rows.length - 1, idx = -1;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (rows[mid][0] <= T) { idx = mid; lo = mid + 1; } else hi = mid - 1; }
+  if (idx < 0) idx = 0;
+  return { state: rows[idx][1], attributes: cur ? cur.attributes : {}, last_changed: new Date(rows[idx][0]).toISOString() };
+ }
+
+ /* ---------- snapshots, views ---------- */
+ _peopleOf(fi) {
+  const k = this._k, F = k.floors[fi], out = [];
+  for (const o of k.pp.values()) { if (o.fi !== fi || o.x == null) continue; out.push({ name: o.name, dev: o.dev, x: o.x, y: o.y, rid: (F && roomAtF(F, o.x, o.y)) || o.rid, trail: o.trail, moving: o.moving, fi }); }
+  return out;
+ }
+ _stale() { const l = this._k.live; return !!(l && l.ts && Date.now() - l.ts > STALE_MS); }
+ _snapshot() {
+  const k = this._k; if (!k.D || !k.floors.length) return;
+  const ppl = []; for (const o of k.pp.values()) if (o.x != null && o.fi >= 0) ppl.push({ name: o.name, dev: o.dev, x: o.x, y: o.y, rid: o.rid, fi: o.fi });
+  k.hist.push({ t: Date.now(), D: k.D, ppl, ble: k.live ? k.live.ble : [], wa: Object.assign({}, k.wa), lb: Object.assign({}, k.lb), lastSt: Object.assign({}, k.lastSt), stale: this._stale() });
+  if (k.hist.length > SNAP_MAX) k.hist.splice(0, k.hist.length - SNAP_MAX);
+ }
+ _trailsUpTo(i) {
+  const k = this._k, F = k.F, by = new Map();
+  for (let j = Math.max(0, i - 240); j <= i; j += 2) { const s = k.hist[j]; if (!s) continue; s.ppl.forEach(p => { if (p.fi !== F.fi) return; let a = by.get(p.name); if (!a) { a = []; by.set(p.name, a); } a.push([p.x, p.y]); }); }
+  return [...by.values()];
+ }
+ _liveView() {
+  const k = this._k, t = this._reduced ? 0 : performance.now() / 1000;
+  const v = { D: k.D, ppl: this._peopleOf(k.F.fi), ble: k.live ? k.live.ble : [], wa: k.wa, lb: k.lb, lastSt: k.lastSt, now: Date.now(), t, stale: this._stale() };
+  if (k.style === "replay" && k.hist.length) v.trails = this._trailsUpTo(k.hist.length - 1);
+  return v;
+ }
+ _replayT() { return Date.now() - (1 - this._k.scrub / 1000) * REPLAY_MS; }
+ _view() {
+  const k = this._k;
+  if (k.style !== "replay" || k.scrub >= 1000) return this._liveView();
+  const T = this._replayT(), H = k.hist, t = this._reduced ? 0 : performance.now() / 1000;
+  if (H.length && T >= H[0].t) {
+   let lo = 0, hi = H.length - 1, i = 0; while (lo <= hi) { const mid = (lo + hi) >> 1; if (H[mid].t <= T) { i = mid; lo = mid + 1; } else hi = mid - 1; }
+   const s = H[i];
+   return { D: s.D, ppl: s.ppl.filter(p => p.fi === k.F.fi).map(p => Object.assign({}, p, { trail: [] })), ble: s.ble || [], wa: s.wa, lb: s.lb, lastSt: s.lastSt, now: s.t, t, stale: s.stale, trails: this._trailsUpTo(i), T };
+  }
+  if (k.haHist) {
+   const key = Math.round(T / 500);
+   if (!k.hc || k.hc.key !== key) {
+    const D = deriveAll(k, eid => this._stateAt(eid, T), T), wa = {}, lb = {};
+    for (const id in D.marks) wa[id] = D.marks[id].st !== "closed" ? 1 : 0;
+    for (const rid in D.rooms) { const R = D.rooms[rid]; lb[rid] = R.lightOn ? R.bri : 0; }
+    k.hc = { key, D, wa, lb };
+   }
+   return { D: k.hc.D, ppl: [], ble: [], wa: k.hc.wa, lb: k.hc.lb, lastSt: {}, now: T, t, stale: false, T };
+  }
+  return { D: null, ppl: [], ble: [], wa: {}, lb: {}, lastSt: {}, now: T, t, stale: false, T, noRec: true };
+ }
+
+ /* ---------- animation ---------- */
+ _startLoop() {
+  if (this._raf || this._reduced || !this.isConnected || document.hidden || !this._k.F) return;
+  this._lastT = performance.now(); this._lastFrameT = 0;
+  const tick = now => {
+   this._raf = 0;
+   if (!this.isConnected || document.hidden || this._reduced) return;
+   if (now - this._lastFrameT >= 1000 / 24 - 2) {
+    const dt = Math.min(0.2, (now - (this._lastFrameT || now)) / 1000); this._lastFrameT = now;
+    this._step(dt); this._frame(false);
+   }
+   this._raf = requestAnimationFrame(tick);
+  };
+  this._raf = requestAnimationFrame(tick);
+ }
+ _stopLoop() { if (this._raf) cancelAnimationFrame(this._raf); this._raf = 0; }
+ _step(dt) {
+  const k = this._k, inst = this._reduced || dt >= 5, fa = inst ? 1 : Math.min(1, dt * 2.2), fl = inst ? 1 : Math.min(1, dt * 2.4), D = k.D;
+  if (!D) return;
+  k.floors.forEach(f => f.marks.forEach(m => { const ms = D.marks[m.id], st = ms ? ms.st : "closed"; if (st !== "closed") k.lastSt[m.id] = st; const tg = st === "closed" ? 0 : 1, c = k.wa[m.id] == null ? tg : k.wa[m.id]; k.wa[m.id] = c + (tg - c) * fa; }));
+  for (const rid in D.rooms) { const R = D.rooms[rid], tg = R.lightOn ? R.bri : 0, c = k.lb[rid] == null ? tg : k.lb[rid]; k.lb[rid] = c + (tg - c) * fl; }
+  for (const o of k.pp.values()) {
+   if (o.tx == null || o.x == null) continue;
+   const dx = o.tx - o.x, dy = o.ty - o.y, dd = Math.hypot(dx, dy);
+   if (inst || dd < 0.01) { o.x = o.tx; o.y = o.ty; o.moving = false; }
+   else { const stp = Math.min(dd, Math.max(dd * Math.min(1, dt * 2), dt * 0.8)); o.x += dx / dd * stp; o.y += dy / dd * stp; o.moving = true; }
+   o.tt = (o.tt || 0) + (inst ? 1 : dt);
+   if (o.tt > 0.16) { o.tt = 0; if (o.moving && !inst) { o.trail.push([o.x, o.y]); if (o.trail.length > 24) o.trail.shift(); } else if (o.trail.length) o.trail.shift(); }
+  }
+  if (k.playing) { k.scrub = Math.min(1000, k.scrub + dt * 1000 / 60); if (k.scrub >= 1000) { k.playing = false; this._syncTline(); } this._syncScrub(); }
+ }
+
+ /* ---------- DOM ---------- */
+ $(s) { return this.shadowRoot.querySelector(s); }
+ _with(fn) { const p = X; X = this._k; try { return fn(); } finally { X = p; } }
+ _build() {
+  const k = this._k;
+  this._with(() => {
+   this.shadowRoot.innerHTML = `<style>${CSS}</style>
+<div class="fcard" id="card" data-size="l">
+ <div class="fhead"><h3 id="ftitle"></h3><div class="ftabs" id="ftabs" role="group" aria-label="${esc(tx("floorsAria"))}" hidden></div>
+  <span class="chip" id="cProt" hidden></span><span class="chip" id="cPeople"></span><span class="chip opt" id="cLights"></span><span class="chip opt" id="cOpen"></span><span class="chip opt" id="cPower"></span><span class="chip stale" id="cStale" hidden></span>
+  <span class="sp"></span>
+  <button type="button" class="ibtn" id="fs" aria-label="${esc(tx("fullscreen"))}" title="${esc(tx("fullscreen"))}">${ICO.fs}</button>
+  <button type="button" class="ibtn" id="gear" aria-label="${esc(tx("settings"))}" title="${esc(tx("settings"))}" aria-expanded="false" aria-controls="sheet">${ICO.gear}</button></div>
+ <div class="msg" id="msg" hidden><b id="msgT"></b><span id="msgS"></span></div>
+ <div class="mapbox" id="mapbox"><svg class="map" id="map" role="img" xmlns="http://www.w3.org/2000/svg"><g id="gS"></g><g id="gD"></g></svg><div class="over" id="over"></div><div class="rail" id="rail" role="group" aria-label="${esc(tx("floorsAria"))}" hidden></div><div class="pop" id="pop" role="dialog" hidden></div></div>
+ <div class="tline" id="tline" hidden>
+  <div class="trow"><button type="button" class="tbtn" id="rplay" aria-pressed="false">${esc(tx("play"))}</button><input type="range" id="scrub" min="0" max="1000" value="1000" aria-label="${esc(tx("scrubAria"))}"><span class="lbl2" id="scrubLbl">${esc(tx("live"))}</span></div>
+  <div class="ticks" id="ticks" aria-hidden="true"></div>
+  <div class="tscale" aria-hidden="true"><span>${esc(tx("t10"))}</span><span>${esc(tx("tNow"))}</span></div>
+  <div class="evlist" id="evlist" aria-label="${esc(tx("evAria"))}"></div>
+ </div>
+ <div class="sheet" id="sheet" hidden role="dialog" aria-label="${esc(tx("settings"))}">
+  <div class="shead"><h4>${esc(tx("settings"))}</h4><button type="button" class="ibtn" id="sclose" aria-label="${esc(tx("close"))}">${ICO.x}</button></div>
+  <div class="stabs" role="tablist"><button type="button" role="tab" id="tab-look" aria-selected="true">${esc(tx("tabLook"))}</button><button type="button" role="tab" id="tab-lay" aria-selected="false">${esc(tx("tabLay"))}</button><button type="button" role="tab" id="tab-fl" aria-selected="false">${esc(tx("tabFl"))}</button></div>
+  <div class="sbody" id="pane-look" role="tabpanel">
+   <h5>${esc(tx("hStyle"))}</h5><div class="scards" id="scards">${STYLE_ORDER.map(s => `<button type="button" class="scard" data-s="${s}" aria-pressed="false"><svg class="prev" viewBox="0 0 10 10" aria-hidden="true"></svg><span>${esc(tx("st_" + s))}<small>${esc(tx("sub_" + s))}</small></span><i class="ck" aria-hidden="true">${ICO.ck}</i></button>`).join("")}</div>
+   <h5>${esc(tx("hColor"))}</h5><div class="mseg" id="mseg">${[["auto", "cAuto"], ["light", "cLight"], ["dark", "cDark"]].map(([m, n]) => `<button type="button" data-m="${m}" aria-pressed="false">${ICO[m]}${esc(tx(n))}</button>`).join("")}</div>
+   <h5>${esc(tx("hRot"))}</h5><div class="mseg two" id="rseg"><button type="button" data-r="0" aria-pressed="false">${esc(tx("rNormal"))}</button><button type="button" data-r="90" aria-pressed="false">${esc(tx("r90"))}</button></div>
+   <p class="note">${esc(tx("rotNote"))}</p>
+   ${this._yamlBlock()}
+  </div>
+  <div class="sbody" id="pane-lay" role="tabpanel" hidden>
+   <h5>${esc(tx("hPresets"))}</h5><div class="presets" id="presets">${PRESETS.map(([n], i) => `<button type="button" data-p="${i}">${esc(tx(n))}</button>`).join("")}</div>
+   ${LAYERS.map(([g, items]) => `<h5>${esc(tx("grp_" + g))}</h5><div class="lgroup">${items.map(([key, ic, col]) => `<label class="lrow" for="lay-${key}"><span class="ic" style="background:var(--c-${col === "grey" ? "sec" : col})">${icoSVG(ic, "#fff")}</span><span class="tx"><b>${esc(tx("l_" + key))}</b><small>${esc(tx("d_" + key))}</small></span><input type="checkbox" role="switch" class="sw" id="lay-${key}" data-l="${key}"></label>`).join("")}</div>`).join("")}
+   <p class="note">${esc(tx("alarmNote"))}</p>
+   ${this._yamlBlock()}
+  </div>
+  <div class="sbody" id="pane-fl" role="tabpanel" hidden><h5>${esc(tx("hFloors"))}</h5><p class="note">${esc(tx("floorsNote"))}</p><div id="alignList" style="display:flex;flex-direction:column;gap:10px"></div></div>
+  <div class="sfoot"><button type="button" id="sreset">${esc(tx("reset"))}</button><button type="button" class="primary" id="sdone">${esc(tx("done"))}</button></div>
+ </div>
+</div>`;
+  });
+  this._built = true; this._lastRail = ""; this._lastEv = ""; this._lastHead = "";
+  const $ = s => this.$(s);
+  $("#fs").onclick = () => { try { if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); else if (this.requestFullscreen) Promise.resolve(this.requestFullscreen()).catch(() => { }); } catch (e) { /* not allowed */ } };
+  $("#gear").onclick = () => this._openSheet($("#sheet").hidden);
+  $("#sclose").onclick = () => this._openSheet(false);
+  $("#sdone").onclick = () => this._openSheet(false);
+  $("#sreset").onclick = () => { this._ov = null; this._saveOv(); this._applyCfg(); this._full(); this._syncSheet(); };
+  ["look", "lay", "fl"].forEach(t => { $("#tab-" + t).onclick = () => this._setTab(t); });
+  this.shadowRoot.querySelectorAll(".scard").forEach(b => { b.onclick = () => this._setOv({ style: INT2CFG[b.dataset.s] }); });
+  this.shadowRoot.querySelectorAll("#mseg button").forEach(b => { b.onclick = () => this._setOv({ color: b.dataset.m }); });
+  this.shadowRoot.querySelectorAll("#rseg button").forEach(b => { b.onclick = () => this._setOv({ rotate: +b.dataset.r }); });
+  this.shadowRoot.querySelectorAll("#presets button").forEach(b => { b.onclick = () => { const on = PRESETS[+b.dataset.p][1]; this._setOv({ hide: LAYKEYS.filter(l => !on.includes(l)) }); }; });
+  this.shadowRoot.querySelectorAll(".sw").forEach(sw => { sw.onchange = () => { const hide = LAYKEYS.filter(l => l === sw.dataset.l ? !sw.checked : !this._k.layers[l]); this._setOv({ hide }); }; });
+  this.shadowRoot.querySelectorAll(".ycopy").forEach(b => { b.onclick = () => this._copyYaml(b); });
+  $("#scrub").oninput = e => { k.scrub = clamp(+e.target.value, 0, 1000); k.playing = false; this._syncTline(); this._frame(true); };
+  $("#rplay").onclick = () => { k.playing = !k.playing; if (k.playing && k.scrub >= 1000) k.scrub = 0; this._syncTline(); this._syncScrub(); if (this._reduced && k.playing) this._reducedPlay(); this._frame(true); };
+  $("#evlist").onclick = e => { const b = e.target.closest("button[data-t]"); if (!b) return; const T = +b.dataset.t; k.scrub = clamp(1000 - (Date.now() - T) / REPLAY_MS * 1000, 0, 999); k.playing = false; this._syncTline(); this._syncScrub(); this._frame(true); };
+  $("#rail").onclick = e => { const b = e.target.closest("button[data-f]"); if (b) this._setFloor(+b.dataset.f); };
+  $("#ftabs").onclick = e => { const b = e.target.closest("button[data-f]"); if (b) this._setFloor(+b.dataset.f); };
+  $("#map").addEventListener("click", e => this._tap(e));
+  $("#pop").addEventListener("click", e => { if (e.target.closest(".px")) this._closePop(); });
+  if (window.ResizeObserver) {
+   if (this._ro) this._ro.disconnect();
+   this._ro = new ResizeObserver(() => { const c = this.$("#card"); if (!c) return; const w = c.clientWidth; const sz = w < 440 ? "xs" : w < 760 ? "s" : "l"; if (c.dataset.size !== sz) c.dataset.size = sz; this._lastRail = ""; this._frame(true); });
+   this._ro.observe($("#card"));
+  }
+  this._render();
+ }
+ _yamlBlock() { return `<div class="ybar"><h5>${esc(tx("hYaml"))}</h5><button type="button" class="ycopy">${esc(tx("copy"))}</button></div><pre class="yaml"></pre><p class="note">${esc(tx("yamlNote"))}</p>`; }
+ _yamlText() {
+  const e = this._eff(), hide = LAYKEYS.filter(l => !this._k.layers[l]), q = s => JSON.stringify(String(s));
+  let y = `type: custom:${CARD_TAG}\n`;
+  const fl = this._yaml.floor || this._defFloorName; if (fl) y += `floor: ${q(fl)}\n`;
+  y += `style: ${e.style || "aurora"}\ncolor: ${e.color || "auto"}\n`;
+  if (e.rotate === 90) y += `rotate: 90\n`;
+  y += hide.length ? `hide:\n${hide.map(l => "  - " + l).join("\n")}\n` : `hide: []\n`;
+  if (this._yaml.protection) y += `protection: ${this._yaml.protection}\n`;
+  if (this._yaml.title) y += `title: ${q(this._yaml.title)}\n`;
+  return y;
+ }
+ _copyYaml(btn) {
+  const txt = this._yamlText(), lab = btn.textContent, k = this._k;
+  const done = () => { btn.textContent = TX[k.lang].copied; setTimeout(() => { btn.textContent = lab; }, 1500); };
+  const sel = () => { try { const pre = btn.parentElement.nextElementSibling, r = document.createRange(); r.selectNodeContents(pre); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); } catch (e) { /* ignore */ } };
+  try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done).catch(sel); else sel(); } catch (e) { sel(); }
+ }
+ _ok() { return this._built && this._status === "ok" && this._k.F; }
+ _render() {
+  if (!this._built) return;
+  const msg = this.$("#msg"), mb = this.$("#mapbox"), k = this._k;
+  if (!this._ok()) {
+   this._with(() => {
+    const [t, s] = this._status === "missing" ? ["missing", "missingSub"] : this._status === "failed" ? ["failed", "failedSub"] : (this._map && !this._map.floors.length) ? ["noFloors", "waitingSub"] : ["waiting", "waitingSub"];
+    this.$("#msgT").textContent = tx(t); this.$("#msgS").textContent = tx(s);
+    this.$("#ftitle").textContent = this._yaml.title || "Bifrost";
+    const c = tok(k.style, this._mode()), card = this.$("#card");
+    ["card", "text", "sec", "chip", "line", "glass", "glassline", "pop", "ground", "cyan", "red", "orange", "violet"].forEach(n => card.style.setProperty("--c-" + n, c[n]));
+   });
+   msg.hidden = false; mb.hidden = true; this.$("#tline").hidden = true;
+   ["#cProt", "#cPeople", "#cLights", "#cOpen", "#cPower", "#cStale"].forEach(s => { this.$(s).hidden = true; });
+   this._stopLoop();
+   return;
+  }
+  msg.hidden = true; mb.hidden = false;
+  ["#cPeople", "#cLights", "#cOpen", "#cPower"].forEach(s => { this.$(s).hidden = false; });
+  this._full();
+  this._startLoop();
+ }
+ _mode() { const k = this._k; if (k.color === "light" || k.color === "dark") return k.color; const h = this._hass; if (h && h.themes && typeof h.themes.darkMode === "boolean") return h.themes.darkMode ? "dark" : "light"; return window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
+ _setFloor(fi) { const k = this._k; if (!k.floors[fi] || (k.F && k.F.fi === fi)) return; k.F = k.floors[fi]; this._closePop(); this._lastRail = ""; this._full(); }
+ _full() {
+  if (!this._ok()) return;
+  const k = this._k;
+  this._with(() => {
+   const c = k.C = tok(k.style, this._mode()), card = this.$("#card");
+   for (const n of ["card", "text", "sec", "chip", "line", "glass", "glassline", "pop", "teal", "orange", "cyan", "mag", "red", "blue", "yellow", "lime", "violet", "ground"]) card.style.setProperty("--c-" + n, c[n]);
+   const pr = proj(k.style, k.layers), svg = this.$("#map"), vb = pr.vb;
+   svg.setAttribute("viewBox", vb.join(" ")); svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+   svg.setAttribute("aria-label", tx("mapLabel", { f: k.F.name }));
+   this.$("#mapbox").style.aspectRatio = String(clamp(vb[2] / vb[3], 0.75, 2.4));
+   this.$("#gS").innerHTML = renderStatic(k.style, c, k.layers, "m");
+   this.$("#ftitle").textContent = this._yaml.title || k.F.name;
+   const railOn = k.layers.floors && k.floors.length > 1, ft = this.$("#ftabs");
+   ft.hidden = railOn || k.floors.length < 2;
+   ft.innerHTML = ft.hidden ? "" : k.floors.map(f => `<button type="button" data-f="${f.fi}" aria-pressed="${f === k.F}" title="${esc(f.name)}">${esc(f.short)}</button>`).join("");
+   this.$("#tline").hidden = k.style !== "replay";
+  });
+  this._lastRail = "";
+  this._frame(true);
+  this._syncTline();
+  if (!this.$("#sheet").hidden) this._syncSheet();
+ }
+ _frame(force) {
+  if (!this._ok()) return;
+  const k = this._k;
+  this._with(() => {
+   const L = k.layers, V = this._view(), pr = proj(k.style, L), mb = this.$("#mapbox"), w = Math.max(200, mb.clientWidth || 600);
+   ICS = clamp(pr.vb[2] / w * 0.75, 1, 2.6); k.hits = [];
+   try { this.$("#gD").innerHTML = renderDyn(k.style, k.C, L, "m", V); } finally { ICS = 1; }
+   const now = performance.now();
+   if (force || now - this._lastChip > 500) {
+    this._lastChip = now;
+    this._renderRail();
+    const rail = this.$("#rail"); let rb = null;
+    if (!rail.hidden) { const r = rail.getBoundingClientRect(), m = mb.getBoundingClientRect(); rb = [r.left - m.left, r.top - m.top, r.width, r.height]; }
+    let pill = "";
+    if (k.style === "replay" && k.scrub < 1000) pill = `<div class="rpill">${esc(tx("replay"))} · ${esc(V.noRec ? tx("noRec") : this._scrubText())}</div>`;
+    this.$("#over").innerHTML = chipsHTML(k.style, k.C, L, mb.clientWidth, mb.clientHeight, V, rb) + pill;
+    this._headChips(V);
+    if (k.style === "replay" && (force || now - this._lastTicks > 1000)) { this._lastTicks = now; this._ticks(); }
+    if (!this.$("#sheet").hidden && this._sheetTab === "look" && now - this._lastPrev > 1000) { this._lastPrev = now; this._renderPreviews(); }
+   }
+  });
+ }
+ _headChips(V) {
+  const k = this._k, c = k.C, F = k.F, D = V.D;
+  let people = V.ppl.filter(w => { const r = w.rid && F.byId[w.rid]; return !r || !r.out; }).length;
+  for (const o of k.pp.values()) if (o.fi < 0) people++;
+  let lights = 0, kw = 0, open = 0;
+  if (D) {
+   F.rooms.forEach(r => { const R = D.rooms[r.id]; if (!R) return; lights += R.lights.filter(l => l.on).length; if (R.kw >= 0.3) kw += R.kw; });
+   F.marks.forEach(m => { const ms = D.marks[m.id]; if (ms && ms.st !== "closed") open++; });
+  }
+  const parts = [];
+  parts.push(["#cPeople", "", icoSVG("person", c.teal) + esc(tx(people === 1 ? "person1" : "personN", { n: people }))]);
+  parts.push(["#cLights", "chip opt", icoSVG("bulb", "#e3972b") + esc(tx(lights === 1 ? "light1" : "lightN", { n: lights }))]);
+  parts.push(["#cOpen", "chip opt", icoSVG("window", open ? c.red : c.shut) + esc(open ? tx("openN", { n: open }) : tx("allClosed"))]);
+  parts.push(["#cPower", "chip opt", icoSVG("bolt", c.yellow) + esc(tx("kw", { v: f1(kw) }))]);
+  let prot = null;
+  if (D && D.alarms.length) { const a = D.alarms.find(x => x.fi === F.fi) || D.alarms[0], f = k.floors[a.fi], r = f && f.byId[a.rid]; prot = ["chip alarmc", icoSVG(ALG[a.type], "#fff") + esc(r ? tx("alarmIn", { a: tx(a.type), r: r.name + (a.fi !== F.fi ? " (" + f.name + ")" : "") }) : tx("alarmOnly", { a: tx(a.type) }))]; }
+  else if (D && D.trig) prot = ["chip alarmc", icoSVG("bell", "#fff") + esc(tx("trig"))];
+  else if (D && D.prot) prot = ["chip prot" + D.prot, icoSVG(D.prot === 2 ? "shieldLock" : "moon", D.prot === 2 ? "#fff" : c.violet) + esc(tx(D.prot === 2 ? "prot2" : "prot1"))];
+  const sig = JSON.stringify([parts.map(p => p[2]), prot, V.stale, c.mode]);
+  if (sig === this._lastHead) return; this._lastHead = sig;
+  parts.forEach(([s, , html]) => { this.$(s).innerHTML = html; });
+  const cp = this.$("#cProt");
+  if (prot) { cp.hidden = false; cp.className = prot[0]; cp.innerHTML = prot[1]; } else cp.hidden = true;
+  const cs = this.$("#cStale"); cs.hidden = !V.stale; if (V.stale) cs.textContent = tx("stale");
+ }
+ _renderRail() {
+  const k = this._k, el = this.$("#rail"), c = k.C;
+  const on = k.layers.floors && k.floors.length > 1;
+  if (!on) { el.hidden = true; if (this._lastRail !== "off") { el.innerHTML = ""; this._lastRail = "off"; } return; }
+  el.hidden = false;
+  const fr = frameOf(k.floors.filter(f => !f.outOnly), 0.6);
+  const html = k.floors.slice().sort((a, b) => (b.outOnly ? -0.5 : b.level) - (a.outOnly ? -0.5 : a.level)).map(f => {
+   const cur = f === k.F, ppl = this._peopleOf(f.fi), n = ppl.filter(w => { const r = w.rid && f.byId[w.rid]; return !r || !r.out; }).length, o = f.marks.filter(m => k.D && k.D.marks[m.id] && k.D.marks[m.id].st !== "closed").length;
+   const ffr = f.outOnly ? frameOf([f], 0.6) : fr;
+   return `<button type="button" data-f="${f.fi}" aria-pressed="${cur}" aria-label="${esc(f.name)}" title="${esc(f.name)}"><svg viewBox="${ffr.map(v => v.toFixed(2)).join(" ")}" aria-hidden="true">${miniFloor(f, ffr, cur, c, null, ppl)}</svg><span class="rb">${esc(f.short)}${n ? `<em style="background:${c.teal};color:#041018">${n}</em>` : ""}${o ? `<em style="background:${c.red};color:#fff">${esc(tx("openShort", { n: o }))}</em>` : ""}</span></button>`;
+  }).join("");
+  if (html !== this._lastRail) { el.innerHTML = html; this._lastRail = html; }
+ }
+ _scrubText() { const ago = Math.max(0, Math.round((Date.now() - this._replayT()) / 1000)); return tx("agoClock", { m: Math.floor(ago / 60), s: String(ago % 60).padStart(2, "0") }); }
+ _syncScrub() { const k = this._k, s = this.$("#scrub"); if (!s) return; s.value = String(Math.round(k.scrub)); this.$("#scrubLbl").textContent = this._with(() => k.scrub >= 1000 ? tx("live") : this._scrubText()); }
+ _syncTline() { const k = this._k, b = this.$("#rplay"); if (!b) return; b.setAttribute("aria-pressed", k.playing ? "true" : "false"); b.textContent = TX[k.lang][k.playing ? "pause" : "play"]; this._syncScrub(); }
+ _reducedPlay() {
+  /* reduced motion: no animation loop, the replay steps once per second */
+  const k = this._k; clearInterval(this._rpT);
+  this._rpT = setInterval(() => { if (!k.playing || !this.isConnected) { clearInterval(this._rpT); return; } k.scrub = Math.min(1000, k.scrub + 1000 / 60); if (k.scrub >= 1000) k.playing = false; this._syncTline(); this._frame(true); }, 1000);
+ }
+ _ticks() {
+  const k = this._k, c = k.C, now = Date.now(), t0 = now - REPLAY_MS;
+  const evs = k.ev.filter(e => e.t >= t0);
+  const colOf = n => n === "grey" ? c.grey : (c[n] || c.text);
+  this.$("#ticks").innerHTML = evs.slice(-40).map(e => `<i style="left:${((e.t - t0) / REPLAY_MS * 100).toFixed(2)}%;background:${colOf(e.col)}" title="${esc(e.text)}">${icoSVG(e.ic, "#fff")}</i>`).join("");
+  const html = evs.slice(-8).reverse().map(e => { const ago = Math.round((now - e.t) / 1000); return `<button type="button" data-t="${e.t}">${icoSVG(e.ic, colOf(e.col))}${esc(e.text)} <small>${esc(tx("agoClock", { m: Math.floor(ago / 60), s: String(ago % 60).padStart(2, "0") }))}</small></button>`; }).join("");
+  const el = this.$("#evlist"); if (el.innerHTML !== html && !el.matches(":hover")) el.innerHTML = html;
+  if (!this._k.playing) this._syncScrub();
+ }
+
+ /* ---------- tap: small detail popup ---------- */
+ _tap(e) {
+  if (!this._ok()) return;
+  const svg = this.$("#map"), k = this._k; let p;
+  try { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; p = pt.matrixTransform(svg.getScreenCTM().inverse()); } catch (err) { return; }
+  let best = null, bd = 1e9;
+  for (const h of k.hits) { const d = Math.hypot(h.x - p.x, h.y - p.y); if (d <= h.r && d < bd) { bd = d; best = h; } }
+  if (!best) {
+   this._with(() => {
+    const pr = proj(k.style, k.layers), vis = k.F.rooms.filter(r => !r.out || k.layers.outdoor);
+    const inPoly = (pp, x, y) => { let ins = false; for (let i = 0, j = pp.length - 1; i < pp.length; j = i++) { if ((pp[i][1] > y) !== (pp[j][1] > y) && x < (pp[j][0] - pp[i][0]) * (y - pp[i][1]) / (pp[j][1] - pp[i][1]) + pp[i][0]) ins = !ins; } return ins; };
+    const order = vis.filter(r => !r.out).concat(vis.filter(r => r.out).sort((a, b) => k.F.area(a) - k.F.area(b)));
+    const r = order.find(rr => rr.rects.some(q => inPoly(quad(pr.P, q, 0), p.x, p.y)));
+    if (r) best = { kind: "room", ref: r };
+   });
+  }
+  if (!best) { this._closePop(); return; }
+  const html = this._with(() => this._popHTML(best));
+  if (!html) { this._closePop(); return; }
+  const pop = this.$("#pop"), mb = this.$("#mapbox").getBoundingClientRect();
+  pop.innerHTML = html + `<button type="button" class="px" aria-label="${esc(TX[k.lang].close)}">${ICO.x}</button>`;
+  pop.hidden = false;
+  const pw = pop.offsetWidth, ph = pop.offsetHeight;
+  let x = e.clientX - mb.left + 12, y = e.clientY - mb.top + 12;
+  if (x + pw > mb.width - 8) x = Math.max(8, e.clientX - mb.left - pw - 12);
+  if (y + ph > mb.height - 8) y = Math.max(8, mb.height - ph - 8);
+  pop.style.left = x.toFixed(0) + "px"; pop.style.top = y.toFixed(0) + "px";
+ }
+ _closePop() { const p = this.$ && this.shadowRoot && this.$("#pop"); if (p) p.hidden = true; }
+ _popHTML(hit) {
+  const k = this._k, F = k.F, st = (this._hass && this._hass.states) || {}, now = Date.now(), V = this._view(), D = V.D;
+  const roomName = rid => { const r = rid && F.byId[rid]; return r ? r.name : tx("roomUnknown"); };
+  const rows = a => a.filter(Boolean).map(s => `<small>${esc(s)}</small>`).join("");
+  if (hit.kind === "person") {
+   const w = hit.ref, dev = w.dev === "watch" ? tx("devWatch") : w.dev === "tablet" ? tx("devTablet") : w.dev === "phone" ? tx("devPhone") : tx("devOther");
+   const l = k.live; return `<b>${esc(w.name)}</b>` + rows([roomName(w.rid), dev, l && l.ts ? tx("seen", { a: agoTxt((now - l.ts) / 1000) }) : ""]);
+  }
+  if (hit.kind === "ble") {
+   const g = hit.ref, first = g[0], rid = roomAtF(F, first.x, first.y);
+   const names = g.slice(0, 5).map(d => d.name || tx("bleDot"));
+   return `<b>${esc(g.length > 1 ? tx("devicesN", { n: g.length }) : names[0])}</b>` + rows([g.length > 1 ? names.join(", ") + (g.length > 5 ? " …" : "") : tx("g_" + first.group), roomName(rid)]);
+  }
+  if (hit.kind === "gw" || hit.kind === "blefix") { const d = hit.ref; return `<b>${esc(hit.kind === "gw" ? tx("gateway") : tx("blePlaced"))}</b>` + rows([d.id, roomName(roomAtF(F, d.x, d.y))]); }
+  if (hit.kind === "mark") {
+   const m = hit.ref, ms = D && D.marks[m.id], s = m.eid ? st[m.eid] : null, name = s && s.attributes && s.attributes.friendly_name ? String(s.attributes.friendly_name) : tx(m.k === "window" ? "window" : m.k === "gate" ? "gate" : "door");
+   return `<b>${esc(name)}</b>` + rows([roomName(m.room), ms ? tx(ms.st === "open" ? "open" : ms.st === "tilt" ? "tilted" : "closed") : "", ms && ms.since ? tx("changed", { a: agoTxt((now - ms.since) / 1000) }) : ""]);
+  }
+  if (hit.kind === "ent") {
+   const eid = hit.ref.eid, s = st[eid]; if (!s) return "";
+   const at = s.attributes || {}, dom = eid.slice(0, eid.indexOf(".")), name = String(at.friendly_name || eid).slice(0, 80);
+   let state = String(s.state).slice(0, 40);
+   if (dom === "light") state = s.state === "on" ? tx("on") + (typeof at.brightness === "number" ? " · " + tx("brightness", { v: Math.round(clamp(at.brightness / 255, 0, 1) * 100) }) : "") : tx("off");
+   else if (dom === "binary_sensor") state = at.device_class === "motion" ? tx(s.state === "on" ? "motion" : "noMotion") : s.state === "on" ? (own(ALARM_DC, at.device_class) ? tx("alarmOn") : tx("on")) : tx("off");
+   else if (dom === "cover") state = typeof at.current_position === "number" ? tx("position", { v: clamp(Math.round(at.current_position), 0, 100) }) : tx(s.state === "closed" ? "closed" : "open");
+   else if (dom === "media_player") state = s.state === "playing" ? tx("playing") : s.state === "off" ? tx("off") : tx("idle");
+   else if (dom === "vacuum") state = s.state === "cleaning" ? tx("cleaning") : s.state === "docked" ? tx("docked") : state;
+   else if (dom === "sensor") { const v = parseFloat(s.state); state = Number.isFinite(v) ? f1(v) + " " + String(at.unit_of_measurement || "").slice(0, 10) : state; }
+   const since = Date.parse(s.last_changed);
+   return `<b>${esc(name)}</b>` + rows([roomName(hit.ref.rid), state, Number.isFinite(since) ? tx("changed", { a: agoTxt((now - since) / 1000) }) : ""]);
+  }
+  if (hit.kind === "room") {
+   const r = hit.ref, R = RD(V, r.id), ppl = V.ppl.filter(w => w.rid === r.id).map(w => w.name);
+   const open = F.marks.filter(m => m.room === r.id && D && D.marks[m.id] && D.marks[m.id].st !== "closed").length;
+   const out = [];
+   if (ppl.length) out.push(tx("people") + ": " + ppl.slice(0, 6).join(", "));
+   if (R.lights.length) out.push(tx("lights") + ": " + (R.lightOn ? tx("on") + " · " + Math.round(R.bri * 100) + " %" : tx("off")));
+   if (R.temp) out.push(tx("temp") + ": " + f1(R.temp.v) + "°" + (R.hum ? " · " + Math.round(R.hum.v) + " %" : ""));
+   if (R.motion) { const a = motionAge(R.motion, V.now); out.push(R.motion.on ? tx("motion") : a < 1e8 ? tx("motion") + " " + agoTxt(a) : tx("noMotion")); }
+   if (open) out.push(tx("openN", { n: open }));
+   if (R.kw >= 0.3) out.push(tx("power") + ": " + tx("kw", { v: f1(R.kw) }));
+   const al = D ? D.alarms.find(a => a.rid === r.id) : null; if (al) out.unshift(tx("alarmOnly", { a: tx(al.type) }));
+   return `<b>${esc(r.name)}</b>` + rows(out.length ? out : [F.name]);
+  }
+  return "";
+ }
+
+ /* ---------- settings sheet ---------- */
+ _openSheet(o) {
+  const sh = this.$("#sheet"), card = this.$("#card"), gear = this.$("#gear");
+  sh.hidden = !o; card.classList.toggle("sheetopen", o); gear.setAttribute("aria-expanded", o ? "true" : "false");
+  if (o) { this._closePop(); this._syncSheet(); this._setTab(this._sheetTab); this.$("#tab-" + this._sheetTab).focus(); } else gear.focus();
+  this._frame(true);
+ }
+ _setTab(t) {
+  this._sheetTab = t;
+  ["look", "lay", "fl"].forEach(n => { this.$("#tab-" + n).setAttribute("aria-selected", n === t ? "true" : "false"); this.$("#pane-" + n).hidden = n !== t; });
+  if (t === "look") this._with(() => this._renderPreviews());
+  if (t === "fl") this._with(() => this._renderAlign());
+ }
+ _syncSheet() {
+  if (!this._built) return;
+  const k = this._k, e = this._eff();
+  this.shadowRoot.querySelectorAll(".scard").forEach(b => b.setAttribute("aria-pressed", b.dataset.s === k.style ? "true" : "false"));
+  this.shadowRoot.querySelectorAll("#mseg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === k.color ? "true" : "false"));
+  this.shadowRoot.querySelectorAll("#rseg button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.r === k.rot ? "true" : "false"));
+  this.shadowRoot.querySelectorAll(".sw").forEach(sw => { sw.checked = !!k.layers[sw.dataset.l]; });
+  const y = this._yamlText(); this.shadowRoot.querySelectorAll("pre.yaml").forEach(p => { p.textContent = y; });
+  void e;
+  if (!this.$("#sheet").hidden) { if (this._sheetTab === "look") this._with(() => this._renderPreviews()); if (this._sheetTab === "fl") this._with(() => this._renderAlign()); }
+ }
+ _renderPreviews() {
+  if (!this._ok()) return;
+  const k = this._k, mode = this._mode(), V = this._liveView();
+  this.shadowRoot.querySelectorAll(".scard").forEach(b => {
+   const s = b.dataset.s, c = tok(s, mode), L = Object.assign({}, k.layers, { chips: false }), sv = b.querySelector("svg"), vb = proj(s, L).vb;
+   sv.setAttribute("viewBox", vb.join(" ")); sv.setAttribute("preserveAspectRatio", "xMidYMid meet"); sv.style.background = c.ground;
+   const pv = s === "replay" ? Object.assign({}, V) : Object.assign({}, V, { trails: null });
+   sv.innerHTML = renderStatic(s, c, L, "p" + s) + renderDyn(s, c, L, "p" + s, pv);
+  });
+ }
+ _renderAlign() {
+  if (!this._ok()) return;
+  const k = this._k, c = tok(k.style, this._mode()), el = this.$("#alignList");
+  el.innerHTML = k.floors.map(f => {
+   const bf = f.outOnly ? k.floors.find(g => g.level === 0 && !g.outOnly) : belowOf(f), fr = frameOf(bf ? [f, bf] : [f], 0.6), al = f.align;
+   const rel = bf ? tx(f.outOnly ? "nextTo" : "above", { f: bf.name }) : tx("lowest");
+   return `<div class="alrow"><div class="alprev"><svg viewBox="${fr.map(v => v.toFixed(2)).join(" ")}" aria-hidden="true">${miniFloor(f, fr, true, c, bf, this._peopleOf(f.fi))}</svg></div><div class="altx"><b>${esc(f.name)}</b><small>${esc(rel)}</small><small>${esc(tx("alignTx", { t: al.turn, x: f1(al.dx), y: f1(al.dy) }))}</small></div></div>`;
+  }).join("");
+ }
+}
+/* tx with an explicit card context (for code paths outside a render) */
+function tx2(k, key, v) { const p = X; X = k; try { return tx(key, v); } finally { X = p; } }
+
+if (!customElements.get(CARD_TAG)) customElements.define(CARD_TAG, BifrostFloorCard);
+window.customCards = window.customCards || [];
+if (!window.customCards.some(c => c && c.type === CARD_TAG)) window.customCards.push({ type: CARD_TAG, name: "Bifrost Floor Card", preview: true, description: "Live floor plan from Bifrost: people, lights, doors, windows, alarms and protection. Five styles, settings in the card." });
+console.info("%c BIFROST-FLOOR-CARD %c " + CARD_VERSION + " ", "background:#00e5ff;color:#03121a;font-weight:700", "background:#11141e;color:#eceef6");
+})();
