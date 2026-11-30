@@ -22,6 +22,7 @@ from . import housemap as _housemap
 from . import mapversions as _mv
 from . import people as _people
 from . import special as _special
+from . import transitions as _transitions
 from . import windowwatch as _ww
 from .balance import signal as _signal
 from .blehub import BleHub
@@ -190,6 +191,7 @@ class BifrostService:
         self.out = Outlet(client, store, int(options.get("update_interval", 30)), __version__)
         self._last_ok: datetime | None = None
         self.ble = BleHub(store)
+        self.machine = _transitions.StateMachine(store.get_obj("model", "transitions"))  # 0.26: state with a memory
         self.fresh = _blefresh.Freshness(store.get_obj("model", "blefresh"))  # 0.26: Bluetooth trackers by last seen
         self._ble_trackers: dict[str, dict] = {}
         self._fresh_prev: dict[str, str] = {}
@@ -503,6 +505,12 @@ class BifrostService:
             LOG.exception("Guard/recognition step failed")
             d, checks = guard.failed(d)
             self.extra = {"checks": checks}
+        try:
+            d, change = self.machine.apply(d, now)
+            if change:
+                self.store.put_obj("model", "transitions", self.machine.dump())
+        except Exception:  # noqa: BLE001 – the memory is a bonus; the checked decision stays
+            LOG.exception("State machine failed")
         if not self.store.get_value("first_decision"):
             self.store.set_value("first_decision", now.isoformat())
         if not self.stream["connected"]:
@@ -1123,6 +1131,7 @@ class BifrostService:
             "ledger": (self.extra or {}).get("ledger"),
             "probabilities": (self.extra or {}).get("probabilities"),
             "score": (self.brain.hind or {}).get("score"),
+            "state_since": self.machine.view(),
             "new_entities": sum(1 for e in self.snap.entities.values() if e.new),
             "work": self._work(),
             "capability": self.brain.detector.model.get("capability", {}),

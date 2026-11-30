@@ -227,6 +227,8 @@ DE: dict[str, str] = {
     "{} was used": "{} wurde benutzt",
     "{} is home": "{} ist daheim",
     "Activity right now: {}": "Gerade Aktivität: {}",
+    "Night time and no motion inside for 30 min – everybody home is asleep": "Nachtzeit und seit 30 Min. keine Bewegung im Haus – alle daheim schlafen",
+    "Still {} – {} must hold {} min first": "Noch {} – {} muss zuerst {} Min. halten",
     "Only motion where pets get: {} – a pet or a person?": "Nur Bewegung, wo Haustiere hinkommen: {} – Tier oder Mensch?",
     "No known phone is home – maybe a person without a tracked device": "Kein bekanntes Handy daheim – vielleicht eine Person ohne erfasstes Gerät",
     "Only {}% of signals are available – too little data to decide": "Nur {} % der Signale verfügbar – zu wenig Daten für eine Entscheidung",
