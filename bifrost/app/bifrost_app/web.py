@@ -146,6 +146,7 @@ ACTIONS = {
     "/api/notify/deviations": lambda svc, b: svc.set_dev_push(b.get("on")),
     "/api/proof": lambda svc, b: svc.set_proof(b),
     "/api/pets/mark": lambda svc, b: svc.mark_pet(),
+    "/api/floor_group": lambda svc, b: svc.set_floor_group(b),
     "/api/ble_tracker": lambda svc, b: svc.set_ble_tracker(b),
     "/api/numbers": lambda svc, b: svc.set_numbers(b),
     "/api/alarm": lambda svc, b: svc.set_alarm(b),
@@ -296,8 +297,8 @@ def make_handler(service, dev: bool = False):  # noqa: ANN001
                 service.request_scan()
                 return self._send(HTTPStatus.ACCEPTED, {"ok": True})
             if route == "/api/learn":
-                service.learn_job(datetime.now(UTC))
-                return self._send(HTTPStatus.OK, {"ok": True})
+                started = service.request_learn(datetime.now(UTC))
+                return self._send(HTTPStatus.ACCEPTED, {"ok": True, "started": started, "running": True})
             if route == "/api/language":
                 try:
                     return self._send(HTTPStatus.OK, service.set_language(_str(body, "language", 2)))

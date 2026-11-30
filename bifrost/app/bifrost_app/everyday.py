@@ -25,7 +25,9 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 
 GAP = timedelta(minutes=10)
+EPISODE_MAX = timedelta(minutes=30)
 MIN_DAYS = 5
+SAME = 0.8  # 0.26.2: a re-learned pattern keeps its id when it is ≥ 80 % the same (decision 0.9)
 MAX_STEPS = 12
 STEP_KINDS = ("on", "access", "home", "away", "event", "block")
 FOLLOW_S = 3
@@ -55,7 +57,9 @@ def _iqr(vals: list[float]) -> float:
 
 def _token(e: dict) -> str:
     k = e.get("kind")
-    return f"{e['entity_id']}:{k}" if k in ("home", "away", "access", "block") else e["entity_id"]
+    if k == "block":  # 0.26.2: entry and exit through a door are different steps ("entry:<door>", "exit:<door>")
+        return f"block:{e.get('state') or ''}"
+    return f"{e['entity_id']}:{k}" if k in ("home", "away", "access") else e["entity_id"]
 
 
 def followers(events: list[dict]) -> set[str]:
@@ -81,7 +85,9 @@ def episodes(events: list[dict], drop: set[str]) -> list[dict]:
         if tok in drop:
             last = t
             continue
-        if cur is None or t - last > GAP:
+        # 0.26.2: a busy day without a 10-min gap is not one episode from the morning on – after EPISODE_MAX a new
+        # one starts, so every sequence keeps its own start time
+        if cur is None or t - last > GAP or t - cur["start"] > EPISODE_MAX:
             cur = {"day": t.date().isoformat(), "start": t, "steps": []}
             out.append(cur)
         if tok not in cur["steps"] and len(cur["steps"]) < MAX_STEPS:
@@ -273,7 +279,39 @@ def durations(events: list[dict]) -> dict[str, float]:
     return {k: round(statistics.quantiles(v, n=10)[-1], 1) for k, v in lens.items() if len(v) >= 5}
 
 
-def mine(events: list[dict], area_of: dict[str, str | None], now: datetime) -> dict:
+def _same(a: dict, b: dict) -> bool:
+    """Is pattern ``a`` (new) the same habit as ``b`` (old)?"""
+    if a.get("kind") != b.get("kind"):
+        return False
+    k = a.get("kind")
+    if k == "sequence":
+        x, y = set(a.get("steps") or []), set(b.get("steps") or [])
+        return bool(x | y) and len(x & y) / len(x | y) >= SAME
+    if k in ("phase", "weekly"):
+        if a.get("area") != b.get("area") or a.get("group") != b.get("group"):
+            return False
+        lo, hi = max(a["from"], b["from"]), min(a["to"], b["to"])
+        return hi > lo and (hi - lo) / max(a["to"] - a["from"], b["to"] - b["from"]) >= 0.5
+    if k == "machine":
+        return a.get("entity_id") == b.get("entity_id")
+    if k == "coupling":
+        return a.get("a") == b.get("a") and a.get("b") == b.get("b")
+    return False
+
+
+def keep_ids(new: list[dict], old: list[dict]) -> list[dict]:
+    """0.26.2: give a re-learned pattern the id of the old one it continues, so its entity, its name and its
+    hidden state stay (decision 0.9: keep the slug at ≥ 80 % overlap)."""
+    taken: set[str] = set()
+    for p in new:
+        match = next((o for o in old if o["id"] not in taken and (o["id"] == p["id"] or _same(p, o))), None)
+        if match is not None:
+            p["id"] = match["id"]
+            taken.add(match["id"])
+    return new
+
+
+def mine(events: list[dict], area_of: dict[str, str | None], now: datetime, previous: dict | None = None) -> dict:
     """Everything above from the events of the last 28 days (any order)."""
     ev = sorted((e for e in events if e.get("entity_id")), key=lambda e: e["ts"])
     if not ev:
@@ -290,6 +328,7 @@ def mine(events: list[dict], area_of: dict[str, str | None], now: datetime) -> d
     out = []
     for lst in by_kind.values():
         out += sorted(lst, key=lambda p: -p["score"])[:TOP]
+    out = keep_ids(out, (previous or {}).get("patterns") or [])
     return {"updated": now.isoformat(), "patterns": out, "durations": durations(ev), "days": (last - first).days + 1}
 
 

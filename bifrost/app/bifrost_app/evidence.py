@@ -38,13 +38,38 @@ def _clip(x: float, m: float = MAX_W) -> float:
     return max(-m, min(m, x))
 
 
+ON_CATS = ("motion", "openings", "manual", "media", "mode_home")
+OFF_CATS = ("openings", "manual", "media")  # 0.26.2: a light switched off, a door closed, the TV off is a person too
+# 0.26.2 (Q15): production, storage and the grid follow the sun and the heating, never people
+ENERGY_SOURCES = ("pv", "solar", "photovolt", "batter", "akku", "grid", "netz", "einspeis", "feed_in", "heat_pump", "waermepumpe", "wärmepumpe", "wallbox")
+
+
+def signal_key(e: dict, meta: dict[str, dict]) -> str | None:
+    """The evidence signal one event stands for, or None. Edges switched by an automation or a timer have the kind
+    "auto" and never count."""
+    k = e.get("kind")
+    eid = e.get("entity_id") or ""
+    m = meta.get(eid) or {}
+    cat = m.get("category") or ""
+    if k == "access":
+        return eid
+    if k == "on" and cat in ON_CATS:
+        return eid
+    if k == "on" and e.get("state") == "in_use":
+        text = f"{eid} {m.get('name') or ''}".lower()
+        return None if any(w in text for w in ENERGY_SOURCES) else eid  # "in use" well above its own normal (0.26)
+    if k == "off" and cat in OFF_CATS:
+        return f"{eid}:off"
+    return None
+
+
 def _activity(events: list[dict], meta: dict[str, dict]) -> dict[str, list[datetime]]:
     """Per signal the moments it said "something happens" (by a person – automations do not count)."""
     out: dict[str, list[datetime]] = {}
     for e in events:
-        cat = (meta.get(e["entity_id"]) or {}).get("category") or ""
-        if e.get("kind") == "on" and cat in ("motion", "openings", "manual", "media", "mode_home") or e.get("kind") == "access":
-            out.setdefault(e["entity_id"], []).append(_t(e["ts"]))
+        key = signal_key(e, meta)
+        if key:
+            out.setdefault(key, []).append(_t(e["ts"]))
     for v in out.values():
         v.sort()
     return out

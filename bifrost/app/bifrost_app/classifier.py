@@ -98,7 +98,7 @@ KW_FRIDGE = _kw("fridge", "kühlschrank", "kuehlschrank", "kuhlschrank", "freeze
 KW_DOORBELL = _kw("doorbell", "klingel", "ring")
 KW_PHONE = _kw("phone", "iphone", "handy", "pixel", "galaxy", "android", "smartphone")
 KW_WATCH = _kw("watch", "uhr", "fitbit", "garmin")
-KW_STATIONARY = _kw("ipad", "tablet", "notebook", "laptop", "desktop", "printer", "drucker", "nas", "synology", "server", "macbook", "-pc", "_pc", "win11")
+KW_STATIONARY = _kw("ipad", "tablet", "notebook", "laptop", "desktop", "printer", "drucker", r"(?<![a-z])nas(?![a-z])", "synology", "server", "macbook", "-pc", "_pc", "win11")
 KW_TV = _kw("tv", "fernseh", "fire_tv", "appletv", "apple_tv", "receiver", "marantz", "yamaha", "sonos", "console", "playstation", "ps5", "xbox", "switch_console", "game")
 KW_WEARABLE = _kw("buds", "airpods", "headphone", "kopfh", "club950", "earbuds", "fitbit", "watch", "versa")
 KW_ROBOT_DETAIL = _kw(
@@ -286,14 +286,15 @@ def classify(e: EntityInfo) -> Classification:  # noqa: C901 – a flat rule lis
             return c("vehicles", "Evidence", 0.8, "Tesla via Bluetooth – the car is close to the house", "Whether someone came home with it is learned by the pattern recognition")
         if KW_CAR.search(t):
             return c("vehicles", "Evidence", 0.8, "Tracker of a car or beacon")
+        # 0.26.2: a phone or a watch wins – "jonas_iphone" contains "nas", "ernesto_pixel" contains "nest"
+        if KW_PHONE.search(t):
+            return c("devices", "Evidence", 0.9, "Name looks like a phone", "Phones leave the house with their owner")
+        if KW_WATCH.search(t):
+            return c("devices", "Evidence", 0.8, "Watch – carried by a person")
         if KW_STATIONARY.search(t) or KW_INFRA.search(t):
             return c(None, None, 0.0, "Stationary device (tablet, computer, printer) – stays at home", relevant=False)
         if KW_TV.search(t):
             return c("media", "Evidence", 0.65, "TV or console online – somebody may use it")
-        if KW_WATCH.search(t):
-            return c("devices", "Evidence", 0.8, "Watch – carried by a person")
-        if KW_PHONE.search(t):
-            return c("devices", "Evidence", 0.9, "Name looks like a phone", "Phones leave the house with their owner")
         if "unifi_default" in t or re.search(r"([0-9a-f]{2}_){5}[0-9a-f]{2}", t):
             return c("devices", "Evidence", 0.4, "Unknown device, only an address", "Could be a phone with a rotating private address")
         return c("devices", "Evidence", 0.5, "Network or GPS tracker – unclear if it moves with a person")
@@ -330,9 +331,11 @@ def classify(e: EntityInfo) -> Classification:  # noqa: C901 – a flat rule lis
     if d == "switch" and (e.integration or "").lower() in NETWORK_SWITCH_INTEGRATIONS:
         return c(None, None, 0.0, "Network switch (Wi-Fi, port, firewall rule) – says nothing about presence", relevant=False)
     if d in {"switch", "input_boolean"}:
-        if KW_GUEST.search(t) and (KW_MODE.search(t) or not KW_ROOM_NOT_MODE.search(t)):
+        # 0.26.2: modes are judged by their own name and id – never by the area ("bedroom" is no sleep mode)
+        own = f"{e.entity_id} {e.name or ''}".lower()
+        if KW_GUEST.search(own) and (KW_MODE.search(own) or not KW_ROOM_NOT_MODE.search(own)):
             return c("mode_home", "Blocker", 0.85, "Guest mode – house must not be “empty”")
-        if KW_SLEEP.search(t) and not re.search(r"light|licht", t):
+        if KW_SLEEP.search(own) and not re.search(r"light|licht", own):
             return c("mode_home", "Blocker", 0.9, "Sleep or night mode – people are home")
         if KW_AWAY.search(t):
             return c("mode_away", "Context", 0.85, "Away / holiday mode – long absence expected")

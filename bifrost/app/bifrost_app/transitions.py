@@ -23,7 +23,7 @@ from .engine import ASLEEP, AWAY, HOME, UNKNOWN, Decision
 SLEEP_HOLD = timedelta(minutes=5)
 UNCLEAR_HOLD = timedelta(minutes=2)
 LOG_SIZE = 40
-LABEL = {"home": "Home", "asleep": "Asleep", "away": "Away", "unknown": "Unknown", "leaving": "Leaving", "arriving": "Arriving"}
+LABEL = {"home": "Home", "asleep": "Asleep", "away": "Away", "unknown": "Unknown", "leaving": "Leaving", "arriving": "Arriving", "probably_away": "Probably away"}
 
 
 class StateMachine:

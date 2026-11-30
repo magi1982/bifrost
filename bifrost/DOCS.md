@@ -110,6 +110,15 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads only and creates no entities. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### New in 0.26.2
+- **Suggestions in two kinds** (Setup → Suggestions): red **"Blocks Bifrost"** first (a setting or sensor that makes "away", "asleep", learning or the alarm impossible), then **"Improve"**. Every card names the room, what Bifrost saw (numbers, time span) and what happens when you apply it.
+- **People without a device** never block "away". The house sensors decide. For the alarm ("empty confirmed") Bifrost then needs a door to the outside after the last entry.
+- **Probably away**: when only the learned signals say the house is empty (no phone left, no door), Bifrost says "probably away". It becomes "away" after the release gate. "House empty" stays off.
+- **Pets**: when every device is away, motion where pets get is no person (pets cannot open doors). Set per floor where pets cannot get. Pets no longer wake the night.
+- **Modes** count only when a person switched them. A schedule (same minute every day) or an automation never counts. A sleep switch of one person or of "children" is a hint for them, not the whole house.
+- **Learning** never stops on an all-day calendar entry, and every learning step runs on its own. A failed step shows as a red suggestion.
+- **Patterns**: "off" steps count (lights off, door closed). Bedtimes come from the facts. Everyday patterns keep their id after learning again.
+
 ### New in 0.26
 - **Scorecard** (Status): what Bifrost said in the last 24 h next to what hindsight knows for sure. Also `sensor.bifrost_score_24h`.
 - **Asleep** without a sleep switch: night window + 30 min without motion inside, with people home.
@@ -243,6 +252,15 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest nur und legt keine Entitäten an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.26.2
+- **Vorschläge in zwei Arten** (Setup → Vorschläge): zuerst rot **„Blockiert Bifrost“** (eine Einstellung oder ein Sensor macht „weg“, „schläft“, das Lernen oder den Alarm unmöglich), dann **„Verbessern“**. Jede Karte nennt den Raum, was Bifrost gesehen hat (Zahlen, Zeitraum) und was beim Übernehmen passiert.
+- **Personen ohne Gerät** blockieren „weg“ nie. Die Haussensoren entscheiden. Für den Alarm („leer bestätigt“) braucht Bifrost dann eine Tür nach draussen nach dem letzten Eintritt.
+- **Wahrscheinlich weg**: Sagen nur die gelernten Signale, dass das Haus leer ist (kein Handy weg, keine Tür), zeigt Bifrost „wahrscheinlich weg“. Nach der Freigabe wird daraus „weg“. „Haus leer“ bleibt aus.
+- **Haustiere**: Sind alle Geräte weg, ist Bewegung, wo Tiere hinkommen, kein Mensch (Tiere öffnen keine Türen). Stelle pro Stockwerk ein, wo keine Tiere hinkommen. Tiere wecken die Nacht nicht mehr.
+- **Modi** zählen nur, wenn eine Person sie schaltet. Ein Zeitplan (jeden Tag zur gleichen Minute) oder eine Automation zählt nie. Ein Schlafschalter einer Person oder der „Kinder“ ist ein Hinweis für sie, nicht fürs ganze Haus.
+- **Lernen** stoppt nie mehr bei einem ganztägigen Kalendertermin, und jeder Lernschritt läuft für sich. Ein fehlgeschlagener Schritt erscheint als roter Vorschlag.
+- **Muster**: „Aus“-Schritte zählen (Licht aus, Tür zu). Schlafenszeiten kommen aus den Fakten. Alltagsmuster behalten ihre ID nach dem Neu-Lernen.
 
 ### Neu in 0.26
 - **Zeugnis** (Status): was Bifrost in den letzten 24 h gesagt hat, neben dem, was der Rückblick sicher weiss. Auch als `sensor.bifrost_score_24h`.

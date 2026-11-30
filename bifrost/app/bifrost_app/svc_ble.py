@@ -35,6 +35,15 @@ class BleMixin:
     def _ble_tick(self, states: dict) -> None:
         if not self.ble.settings.get("on", True) or (self.ble.status.get("bridge") or {}).get("state") != _bridge.OK:  # 0.25: no bridge, no Bluetooth
             self._ble_rows = []
+            # 0.26.2: without the bridge a zone must not stay "on" with its last value – switch the zones off once
+            for z in getattr(self, "_ble_zones", None) or []:
+                if z.get("on"):
+                    self.out.set_state(
+                        f"binary_sensor.bifrost_zone_{z['slug']}",
+                        "off",
+                        {"attribution": "Bifrost", "friendly_name": f"Bifrost zone {z['name']}", "device_class": "occupancy", "people": [], "floor": z.get("floor"), "reason": "no_bridge"},
+                    )
+            self._ble_zones = []
             return
         maps = self._maps()
         with self._lock:
@@ -94,8 +103,14 @@ class BleMixin:
                     if self._bridge_kick.wait(5) or self._stop.is_set():
                         break
                 continue
+
+            def connected(*a, **kw):  # noqa: ANN002, ANN003, ANN202
+                nonlocal backoff
+                backoff = 5  # 0.26.2: a working connection resets the wait
+                return self._ble_connected(*a, **kw)
+
             try:
-                self.client.stream_bridge(self.ble.tracker.apply_bridge, self._stop, on_connected=self._ble_connected)
+                self.client.stream_bridge(self.ble.tracker.apply_bridge, self._stop, on_connected=connected)
                 backoff = 5
             except Exception as err:  # noqa: BLE001 – reconnect on any problem
                 msg = str(err)[:200]

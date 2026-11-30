@@ -428,6 +428,13 @@ class BleHub:
                 key = f"{floor}|{z['name']}"
                 on = self.zones.update(key, bool(inside), now)
                 zones.append({"name": z["name"], "slug": _slug(z["name"]), "floor": floor, "on": on, "people": sorted({r["person"] for r in inside}) if on else []})
+        # 0.26.2: two zones with the same name on two floors must not share one entity – the second one gets the floor
+        seen: dict[str, int] = {}
+        for z in zones:
+            seen[z["slug"]] = seen.get(z["slug"], 0) + 1
+        for z in zones:
+            if seen[z["slug"]] > 1:
+                z["slug"] = f"{z['slug']}_{_slug(str(z['floor']))}"
         locs = {}
         for p in people:
             mine = [r for r in rows if r["person"] == p.name and r["pos"]]

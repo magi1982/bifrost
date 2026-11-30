@@ -61,9 +61,16 @@ def test_ledger_child_who_never_stays_alone_leaves_with_adults():
     assert r["people"][2]["reason"] == "never_alone" and r["all_away"] is True
 
 
-def test_ledger_child_without_source_who_may_be_alone_stays_unclear():
+def test_ledger_child_without_source_never_blocks_away():
+    # 0.26.2 (maintainer): a child without a device is not "unclear" – the house sensors decide
     r = ledger(people(), {"device_tracker.a": "not_home", "device_tracker.b": "not_home"})
-    assert r["all_away"] is False and r["unclear"] == ["Kind B"]
+    assert r["all_away"] is True and r["unclear"] == [] and r["no_device"] == ["Kind B"]
+    assert r["people"][3]["state"] == "no_device"
+
+
+def test_ledger_without_any_device_falls_back_to_the_house():
+    r = ledger([validate({"name": "Kind A"}), validate({"name": "Kind B"})], {})
+    assert r["all_away"] is None and r["no_device"] == ["Kind A", "Kind B"]
 
 
 def test_ledger_unknown_people_block_empty_and_strength_is_reported():

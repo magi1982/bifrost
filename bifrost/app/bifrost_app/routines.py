@@ -33,6 +33,33 @@ OR_MAX_BOTH = 0.15
 MAX_STEPS = 12
 MAX_PER_GOAL = 8
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+OFF_STEP_CATS = ("manual", "openings", "media")  # 0.26.2: off edges that a person makes
+GOAL_TOLERANCE = timedelta(minutes=2)
+BEFORE = timedelta(minutes=15)  # 0.26.2: "possible" looks at the state a little before the chain ends
+
+
+NIGHT_QUIET = timedelta(hours=3)
+PERSON_CATS = ("motion", "manual", "media")
+
+
+def bedtimes_from_events(events: list[dict], label_at, skip: set[str] | None = None) -> list[datetime]:  # noqa: ANN001
+    """0.26.2: bedtimes from the facts, not from Bifrost's own "asleep": the last person signal before at least
+    three quiet hours that start between 20:00 and 02:00, while hindsight says somebody is home.
+    ``label_at(t)`` gives the hindsight label; ``skip`` are sensors that are no person (pets, floor groups)."""
+    skip = skip or set()
+    ts = sorted(
+        (datetime.fromisoformat(e["ts"]) if isinstance(e["ts"], str) else e["ts"])
+        for e in events
+        if e.get("kind") in ("on", "off") and e.get("category") in PERSON_CATS and e.get("entity_id") not in skip
+    )
+    out: list[datetime] = []
+    for a, b in zip(ts, ts[1:], strict=False):
+        if b - a < NIGHT_QUIET:
+            continue
+        h = a.astimezone().hour
+        if (h >= 20 or h < 2) and label_at(a + (b - a) / 2) == "home":
+            out.append(a)
+    return out
 
 
 def outcomes_from_decisions(decisions: list[dict], parse) -> list[tuple[str, datetime]]:  # noqa: ANN001
@@ -57,6 +84,8 @@ def token_of(e: dict) -> str | None:
     eid = e.get("entity_id", "")
     if k in ("on", "home", "away"):
         return f"{eid}:{k}"
+    if k == "off" and e.get("category") in OFF_STEP_CATS:
+        return f"{eid}:off"  # 0.26.2: "lights off upstairs", "bedroom door closed", "TV off" are steps too
     if k in ("block", "person"):
         return f"{k}:{e.get('state')}"
     if k == "access":  # who unlocked: person id, "household" or "unknown" (authorised, not assigned)
@@ -136,8 +165,18 @@ def cluster_times(times: list[datetime], goal: str = "") -> list[tuple[str, list
     return out
 
 
-def mine(events: list[dict], outcomes: list[tuple[str, datetime]], calendar_words: dict[str, list[tuple[datetime, datetime]]] | None = None, owners: dict[str, str] | None = None) -> list[dict]:
-    """Build routine plans. owners: token → person name (for the 'who' of a plan)."""
+def mine(
+    events: list[dict],
+    outcomes: list[tuple[str, datetime]],
+    calendar_words: dict[str, list[tuple[datetime, datetime]]] | None = None,
+    owners: dict[str, str] | None = None,
+    possible=None,  # noqa: ANN001
+    candidates: list[dict] | None = None,
+) -> list[dict]:
+    """Build routine plans. owners: token → person name (for the 'who' of a plan).
+
+    ``possible(goal, t)`` (0.26.2): True when the goal could happen at t (hindsight state before). ``candidates``
+    collects plans that are seen often but not precise enough yet ("almost there", decided 27.11.)."""
     calendar_words = calendar_words or {}
     owners = owners or {}
     seq = sorted(((datetime.fromisoformat(e["ts"]) if isinstance(e["ts"], str) else e["ts"], tok) for e in events if (tok := token_of(e))), key=lambda x: x[0])
@@ -249,9 +288,22 @@ def mine(events: list[dict], outcomes: list[tuple[str, datetime]], calendar_word
             conds["calendar"] = cal
         # precision of the required core: how often did the core happen and was followed by the goal?
         core = [s for s in steps if s["kind"] in ("step", "and", "or")]
-        prec, seen = _precision(seq, core, sorted(by_goal[goal]))  # the goal after the core counts, whichever habit it was
+        could = (lambda t, g=goal: possible(g, t - BEFORE)) if possible is not None else None
+        prec, seen = _precision(seq, core, sorted(by_goal[goal]), could)  # the goal after the core counts, whichever habit it was
         best_single = max((present[t] / max(1, sum(1 for _, x in seq if x == t)) for t in chosen), default=0)
         if seen < MIN_SEEN or prec < MIN_PRECISION or (prec + 0.01 < best_single and len(core) > 1):  # worse than one step alone
+            if candidates is not None and seen >= 2 and n >= MIN_SEEN:
+                candidates.append(
+                    {
+                        "goal": goal,
+                        "cluster": ckey,
+                        "seen": seen,
+                        "occurrences": n,
+                        "precision": round(prec, 3),
+                        "need": MIN_PRECISION,
+                        "tokens": sorted({x for s in steps for x in s["tokens"]})[:MAX_STEPS],
+                    }
+                )
             continue
         tokens = sorted({x for s in steps for x in s["tokens"]} | {c["token"] for c in comp})
         pid = "r" + hashlib.sha1((goal + "|" + ckey + "|" + "|".join(tokens)).encode(), usedforsecurity=False).hexdigest()[:8]
@@ -276,8 +328,11 @@ def mine(events: list[dict], outcomes: list[tuple[str, datetime]], calendar_word
     return hygiene(plans)
 
 
-def _precision(seq: list[tuple[datetime, str]], core: list[dict], outcomes: list[datetime]) -> tuple[float, int]:
-    """Replay history: every time the core chain completed, did the goal follow within 30 min?"""
+def _precision(seq: list[tuple[datetime, str]], core: list[dict], outcomes: list[datetime], could=None) -> tuple[float, int]:  # noqa: ANN001
+    """Replay history: every time the core chain completed, did the goal follow within 30 min?
+
+    ``could(t)`` (0.26.2): the goal was possible at ``t`` (a departure needs somebody home before, an arrival an
+    empty house). A bin run or a dog walk while somebody stays home is no failed departure."""
     if not core:
         return 0.0, 0
     hits = fires = 0
@@ -288,8 +343,12 @@ def _precision(seq: list[tuple[datetime, str]], core: list[dict], outcomes: list
         if tok in core[idx]["tokens"]:
             idx, last = idx + 1, t
             if idx == len(core):
+                if could is not None and not could(t):
+                    idx, last = 0, None
+                    continue
                 fires += 1
-                if any(t <= o <= t + timedelta(minutes=30) for o in outcomes):
+                # 0.26.2: an off step (door closed) may come a moment after the goal itself – 2 min of tolerance
+                if any(t - GOAL_TOLERANCE <= o <= t + timedelta(minutes=30) for o in outcomes):
                     hits += 1
                 idx, last = 0, None
     return (hits / fires if fires else 0.0), fires

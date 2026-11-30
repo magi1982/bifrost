@@ -11,6 +11,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 HOME, ASLEEP, LEAVING, AWAY, ARRIVING, UNKNOWN = "home", "asleep", "leaving", "away", "arriving", "unknown"
+# 0.26.2 (maintainer): "away" from the learned scale alone (no device left, no door) – shown as "probably away" until
+# the release gate is passed. Never "house empty", never "empty confirmed", the alarm recommendation stays "off".
+PROBABLY_AWAY = "probably_away"
 MIN_HEALTH_FOR_AWAY = 60  # below this share of available signals Bifrost refuses to say "empty"
 
 ON_STATES = {"on", "home", "playing", "open", "unlocked", "detected", "occupied"}
@@ -74,6 +77,7 @@ class Decision:
     last_activity: datetime | None = None
     anomaly: bool = False
     ignored_unreliable: list[str] = field(default_factory=list)
+    hard: bool = False  # 0.26.2: from a hard rule (Blocker set by a person, guest mode, proof) – never made "unclear"
 
     @property
     def house_empty(self) -> bool:
@@ -98,7 +102,7 @@ def decide(signals: list[Signal], settings: Settings, now: datetime, unreliable:
     they no longer count as "activity right now" (only when settings.use_learning).
     """
     if settings.guest_mode:
-        return Decision(HOME, 95, ["Guest mode is on in Bifrost"], 100, [], now)
+        return Decision(HOME, 95, ["Guest mode is on in Bifrost"], 100, [], now, hard=True)
     used = [s for s in signals if s.role != "Noise"]
     if not used:
         return Decision(UNKNOWN, 0, ["No signals selected yet – run the scanner in Setup"], 0)
@@ -113,12 +117,12 @@ def decide(signals: list[Signal], settings: Settings, now: datetime, unreliable:
         sleep = [b for b in blockers if b.category in ("mode_home", "modes") and any(k in (b.entity_id + b.name).lower() for k in ("sleep", "schlaf", "night", "nacht", "bed", "bett"))]
         state = ASLEEP if sleep else HOME
         reasons = [f"{b.name} is active" for b in blockers[:3]]
-        return Decision(state, round(95 * cap), reasons, health, [], now)
+        return Decision(state, round(95 * cap), reasons, health, [], now, hard=True)
 
     # 1b. A proof set up by the owner (a mode "away" pressed by a person …): certain, but Heimdall still checks
     pf = settings.proof
     if pf and pf.get("means") == "home":
-        return Decision(HOME, round(95 * cap), [f"Proof: {pf['name']} says home"], health, [], now)
+        return Decision(HOME, round(95 * cap), [f"Proof: {pf['name']} says home"], health, [], now, hard=True)
 
     # 2. People and their devices
     trackers = [s for s in available if s.category == "devices" and (s.entity_id.startswith("device_tracker.") or s.entity_id.startswith("person."))]
@@ -147,6 +151,13 @@ def decide(signals: list[Signal], settings: Settings, now: datetime, unreliable:
         # switched by an automation or a learned timer – not a person
         by_machine = [s.name for s in activity if s.entity_id in automated and s.active]
         activity = [s for s in activity if s.entity_id not in automated]
+    pet_only: list[str] = []
+    if settings.pets != "none" and trackers and not home:
+        # 0.26.2: every device is away – pets cannot open doors. Motion where pets get is no person then; a person
+        # needs a door, a window, a phone, manual use, media or motion where pets cannot get (fail closed stays for
+        # the alarm: "empty confirmed" still needs the release gate and a seen exit)
+        pet_only = [s.name for s in activity if s.category == "motion" and s.entity_id not in settings.pet_free and s.active]
+        activity = [s for s in activity if not (s.category == "motion" and s.entity_id not in settings.pet_free)]
     # Every state change of an activity signal counts – a motion sensor that just switched off saw someone a moment ago
     last_act = max((s.last_changed for s in activity), default=None)
     # Motion and media say "somebody is here" while they are on. A light that is on or a blind that is open says
@@ -179,9 +190,11 @@ def decide(signals: list[Signal], settings: Settings, now: datetime, unreliable:
 
     if health < MIN_HEALTH_FOR_AWAY:
         return Decision(UNKNOWN, round(30 * cap), [f"Only {health}% of signals are available – too little data to decide"], health, [], last_act)
-    if not activity or last_act is None:
+    pets_filtered = settings.pets != "none" and bool(trackers) and not home
+    if (not activity or last_act is None) and not pets_filtered:
         return Decision(UNKNOWN, round(30 * cap), ["No motion, door or manual-use signals selected – Bifrost cannot see activity"], health, [], last_act)
-    mins_since_act = _minutes(now, last_act)
+    # with every device away and pets in the house, only signals pets cannot make count; none at all = none since leaving
+    mins_since_act = _minutes(now, last_act) if last_act is not None else _minutes(now, max(s.last_changed for s in away))
     if not trackers:
         # Fail closed: absence of motion alone is never enough for "empty"
         hint = f"No activity for {_ago(mins_since_act)}" if mins_since_act >= settings.no_motion_minutes else "Recent activity is unclear"
@@ -210,6 +223,8 @@ def decide(signals: list[Signal], settings: Settings, now: datetime, unreliable:
         reasons.append(f"Not counted: {', '.join(by_machine[:2])} – switched by an automation or timer")
     if skipped:
         reasons.append(f"Ignored {', '.join(skipped[:2])} – learned to fire when nobody is home")
+    if pet_only:
+        reasons.append(f"Only motion where pets get: {', '.join(pet_only[:2])} – pets cannot open doors")
     return Decision(AWAY, round(min(99, conf) * cap), reasons, health, [], last_act, ignored_unreliable=skipped)
 
 
@@ -218,9 +233,12 @@ def parse_time(value: str | None, fallback: datetime) -> datetime:
     if not value:
         return fallback
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         return fallback
+    # an all-day calendar entry is a date without a time zone – it means local midnight; a naive value would
+    # crash every comparison with the aware timestamps of the history (0.26.2)
+    return dt if dt.tzinfo is not None else dt.astimezone()
 
 
 __all__ = ["Decision", "Settings", "Signal", "decide", "parse_time"]

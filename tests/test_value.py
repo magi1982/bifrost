@@ -37,4 +37,5 @@ def test_useless_signals_are_only_suggested_to_switch_off():
     v = judged()
     ents = [{"entity_id": "binary_sensor.zone_ground_floor", "name": "Zone", "domain": "binary_sensor", "device_class": "occupancy", "status": "included", "category": "motion"}]
     out = suggestions(ents, values=v)
-    assert out and out[0]["key"] == "value_slow" and out[0]["suggest"]["status"] == "ignored"
+    # 0.26.2: a slow motion zone is a floor or zone group – it stays on, but no longer keeps the night awake
+    assert out and out[0]["key"] == "floor_group" and out[0]["action"]["type"] == "floor_group"

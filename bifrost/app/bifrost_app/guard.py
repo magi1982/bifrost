@@ -18,7 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
-from .engine import ARRIVING, ASLEEP, AWAY, HOME, UNKNOWN, Decision  # noqa: F401
+from .engine import ARRIVING, ASLEEP, AWAY, HOME, PROBABLY_AWAY, UNKNOWN, Decision  # noqa: F401
 
 ENTRY_HOLD = timedelta(minutes=15)  # a detected entry keeps the house "not empty" this long
 EXPLAIN_BEFORE = timedelta(minutes=3)
@@ -158,11 +158,15 @@ def apply(d: Decision, ledger: dict, gs: GuardState, now: datetime, can_see_dire
     checks.append({"id": "last_out", "ok": exit_seen or not can_see_direction, "detail": gs.last_exit["door"] if gs.last_exit else None, "active": can_see_direction})
     checks.append({"id": "data", "ok": d.data_health >= min_health, "detail": d.data_health})
     checks.append({"id": "startup", "ok": not warming_up, "detail": None, "active": warming_up})
+    # 0.26.2: people without a device do not block "away" – but a sleeping child makes no motion. For the alarm
+    # ("empty confirmed") Bifrost then needs a seen exit after the last entry. Alarm only: "away" itself may show.
+    no_device = ledger.get("no_device") or []
+    checks.append({"id": "no_device_exit", "ok": not no_device or exit_seen, "detail": ", ".join(no_device) or None, "active": bool(no_device), "alarm_only": True})
 
-    if entry_recent and d.state in (AWAY, UNKNOWN) and gs.last_entry:
-        return replace(d, state=ARRIVING if d.state == AWAY else HOME, confidence=max(d.confidence, 80), reasons=["Entry detected at " + gs.last_entry["door"], *d.reasons]), checks
-    if d.state == AWAY:
-        blocking = [c for c in checks if not c["ok"] and c["id"] != "entry"]
+    if entry_recent and d.state in (AWAY, UNKNOWN, PROBABLY_AWAY) and gs.last_entry:
+        return replace(d, state=ARRIVING if d.state in (AWAY, PROBABLY_AWAY) else HOME, confidence=max(d.confidence, 80), reasons=["Entry detected at " + gs.last_entry["door"], *d.reasons]), checks
+    if d.state in (AWAY, PROBABLY_AWAY):
+        blocking = [c for c in checks if not c["ok"] and c["id"] != "entry" and not c.get("alarm_only")]
         if blocking:
             why = {
                 "people": "Not everyone is accounted for: " + (checks[1]["detail"] or "?"),

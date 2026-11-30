@@ -5,7 +5,13 @@ from bifrost_app.engine import ARRIVING, ASLEEP, AWAY, HOME, UNKNOWN, Decision
 
 
 def _p(home, asleep, away):
-    return {"home": home, "asleep": asleep, "away": away}
+    return {"home": home, "asleep": asleep, "away": away, "source": "evidence"}
+
+
+def test_without_the_learned_scale_the_rule_decision_stands():
+    # 0.26.2: data health alone never turns a rule "home" into "unclear"; a hard rule is never demoted
+    assert Brain._apply_certainty(Decision(HOME, 69, ["Activity right now"]), {**_p(62, 4, 34), "source": "rules"}).state == HOME
+    assert Brain._apply_certainty(Decision(ASLEEP, 95, [], hard=True), _p(30, 60, 10)).state == ASLEEP
 
 
 def test_home_below_70_is_unclear():
