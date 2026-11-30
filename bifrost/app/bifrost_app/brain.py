@@ -18,7 +18,7 @@ from collections import deque
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from . import balance, baseline, blocks, calwords, corrections, echo, evidence, guard, hindsight, house, special, timing, value
+from . import balance, baseline, blocks, calwords, corrections, echo, evidence, guard, hindsight, house, scorecard, special, timing, value
 from . import routines as rt
 from .engine import ASLEEP, AWAY, HOME, LEAVING, UNKNOWN, Decision, parse_time
 from .floorplan import validate_floorplan
@@ -483,8 +483,12 @@ class Brain:
             ][-60:],
             "sleep": _sleep_window(bedtimes),
             "calibration": evidence.calibration(self._predictions(now), hind),
+            "score": scorecard.last_day(hind["segments"], decisions, now, _p),
         }
         self.store.put_obj("model", "hindsight", self.hind)
+        sc = self.hind["score"]
+        days = [x for x in (self.store.get_obj("model", "score_days") or {}).get("days", []) if x.get("to") != sc["to"]]
+        self.store.put_obj("model", "score_days", {"days": [*days, {k: sc[k] for k in ("from", "to", "minutes", "right_pct")}][-30:]})
         self._hind_full = hind
         routine_days: dict[str, set] = {}
         for g, t in outs:
@@ -774,7 +778,8 @@ class Brain:
             "kpis": k,
             "gate": g,
             "signal_option": bool(self.options.get("alarm_signal", False)),
-            "hindsight": {x: self.hind.get(x) for x in ("updated", "stats", "departures", "disturbances", "wrong_empty", "calibration")},
+            "hindsight": {x: self.hind.get(x) for x in ("updated", "stats", "departures", "disturbances", "wrong_empty", "calibration", "score")},
+            "score_days": (self.store.get_obj("model", "score_days") or {}).get("days", []),
             "evidence": {"ready": bool(self.evidence.get("ready")), "samples": self.evidence.get("samples", {}), "min": evidence.MIN_SAMPLES},
         }
 

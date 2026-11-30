@@ -641,6 +641,24 @@ class BifrostService:
                 str(q.get("question", 0) + q.get("suggestion", 0)),
                 {**common, "friendly_name": "Bifrost open questions", "icon": "mdi:help-circle-outline", "questions": q.get("question", 0), "suggestions": q.get("suggestion", 0)},
             )
+            sc = (self.brain.hind or {}).get("score") or {}
+            if sc.get("right_pct") is not None:
+                m = sc.get("minutes") or {}
+                self.out.set_state(
+                    "sensor.bifrost_score_24h",
+                    str(sc["right_pct"]),
+                    {
+                        **common,
+                        "friendly_name": "Bifrost right in the last 24 h",
+                        "unit_of_measurement": "%",
+                        "icon": "mdi:check-decagram",
+                        "wrong_empty_min": m.get("wrong_empty", 0),
+                        "wrong_home_min": m.get("wrong_home", 0),
+                        "unclear_min": m.get("unclear", 0),
+                        "no_truth_min": m.get("no_truth", 0),
+                        "period_end": sc.get("to"),
+                    },
+                )
             self.out.set_state(
                 "sensor.bifrost_unknown_people",
                 str(ex.get("unknown_min", 0)),
@@ -975,6 +993,7 @@ class BifrostService:
             "guard": {k: (self.extra or {}).get(k) for k in ("checks", "suspicion", "unknown_min", "people_inside_min", "in_progress", "learning", "questions")},
             "ledger": (self.extra or {}).get("ledger"),
             "probabilities": (self.extra or {}).get("probabilities"),
+            "score": (self.brain.hind or {}).get("score"),
             "new_entities": sum(1 for e in self.snap.entities.values() if e.new),
             "work": self._work(),
             "capability": self.brain.detector.model.get("capability", {}),
