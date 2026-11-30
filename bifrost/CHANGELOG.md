@@ -2,6 +2,17 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.27.3] – 2026-11-30
+
+### Added
+- **Only lights that are on** (dashboard card, settings → Content → Lights): lights that are off are not drawn at all. The option `lights: on_only` sets it in the card. Default: all lights, as before.
+
+### Changed
+- **Room names**: they no longer look like devices.
+  - Dashboard card, styles Modell and Stockwerke: the name is written on the wall of the room that faces you. It follows the wall and gets smaller or hides when it does not fit.
+  - Dashboard card, styles Aurora, Glas and Rückblick, and the app's live map: the name is written on the floor of the room in large, faint letters.
+  - The room info (people, °C, light %) stays, without the name.
+
 ## [0.27.2] – 2026-11-30
 
 ### Added

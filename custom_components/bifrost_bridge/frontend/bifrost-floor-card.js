@@ -20,7 +20,7 @@ const TX = {
   missing: "Bifrost Bridge 0.27 fehlt", missingSub: "Diese Karte braucht die Integration Bifrost Bridge ab Version 0.27. Bitte aktualisieren und Home Assistant neu starten.",
   failed: "Keine Verbindung zu Bifrost", failedSub: "Neuer Versuch in Kürze …", noFloors: "Die Hauskarte hat noch keine Stockwerke.",
   errConfig: "Ungültige Konfiguration", errType: "Falscher Typ für „{k}“", errStyle: "Unbekannter Stil „{v}“. Erlaubt: aurora, glas, modell, stockwerke, rueckblick",
-  errColor: "color muss auto, light oder dark sein", errRotate: "rotate muss 0 oder 90 sein", errEntity: "protection muss eine Entitäts-ID sein", errZoom: "zoom muss eine Zahl von 1 bis 6 sein",
+  errColor: "color muss auto, light oder dark sein", errRotate: "rotate muss 0 oder 90 sein", errEntity: "protection muss eine Entitäts-ID sein", errZoom: "zoom muss eine Zahl von 1 bis 6 sein", errLights: "lights muss all oder on_only sein",
   zoomIn: "Vergrössern", zoomOut: "Verkleinern", zoomFit: "Ganze Karte zeigen ({v} %)",
   person1: "{n} Person", personN: "{n} Personen", light1: "{n} Licht", lightN: "{n} Lichter", openN: "{n} offen", allClosed: "Alles zu", kw: "{v} kW", stale: "Daten veraltet",
   alarmIn: "Alarm: {a} · {r}", alarmOnly: "Alarm: {a}", prot1: "Hülle geschützt", prot2: "Scharf · weg", trig: "Alarm ausgelöst",
@@ -55,6 +55,7 @@ const TX = {
   l_presence: "Präsenz", d_presence: "Ruhiges Leuchten im Raum, ein Punkt pro Person",
   l_motion: "Bewegung", d_motion: "Melder leuchtet, Raumrand, Zeit seit der Bewegung",
   l_lights: "Licht", d_lights: "Lampe mit Helligkeit, Licht in der echten Farbe",
+  l_lightsOn: "Nur eingeschaltete Lichter", d_lightsOn: "Lichter, die aus sind, zeigt die Karte nicht",
   l_openings: "Fenster und Türen", d_openings: "Zu grau-blau, offen rot, gekippt orange",
   l_covers: "Rollläden", d_covers: "Position in Prozent am Fenster",
   l_media: "TV und Musik", d_media: "Läuft gerade: Symbol mit Play",
@@ -64,7 +65,7 @@ const TX = {
   l_gateways: "Gateways", d_gateways: "Bluetooth-Empfänger",
   l_robot: "Saugroboter", d_robot: "Fährt langsam durch seinen Raum, zählt nie als Mensch",
   l_grid: "Raster", d_grid: "Linien alle 1 m und 0,5 m",
-  l_chips: "Raum-Infos", d_chips: "Glas-Karte pro Raum, bei wenig Platz nur der Name",
+  l_chips: "Raum-Infos", d_chips: "Kleine Info im Raum: Personen, °C, Licht, offene Fenster, TV",
   l_outdoor: "Aussenbereiche", d_outdoor: "Terrasse, Garten, Einfahrt",
   l_floors: "Stockwerk-Leiste", d_floors: "Andere Stockwerke klein rechts, zum Antippen",
   l_areaLines: "Bereichsgrenzen", d_areaLines: "Feine Punktlinie, wo eine Wand offen ist",
@@ -75,7 +76,7 @@ const TX = {
   missing: "Bifrost Bridge 0.27 is missing", missingSub: "This card needs the Bifrost Bridge integration 0.27 or newer. Please update it and restart Home Assistant.",
   failed: "No connection to Bifrost", failedSub: "Trying again shortly …", noFloors: "The house map has no floors yet.",
   errConfig: "Invalid configuration", errType: "Wrong type for \"{k}\"", errStyle: "Unknown style \"{v}\". Allowed: aurora, glas, modell, stockwerke, rueckblick",
-  errColor: "color must be auto, light or dark", errRotate: "rotate must be 0 or 90", errEntity: "protection must be an entity ID", errZoom: "zoom must be a number from 1 to 6",
+  errColor: "color must be auto, light or dark", errRotate: "rotate must be 0 or 90", errEntity: "protection must be an entity ID", errZoom: "zoom must be a number from 1 to 6", errLights: "lights must be all or on_only",
   zoomIn: "Zoom in", zoomOut: "Zoom out", zoomFit: "Show the whole map ({v} %)",
   person1: "{n} person", personN: "{n} people", light1: "{n} light", lightN: "{n} lights", openN: "{n} open", allClosed: "All closed", kw: "{v} kW", stale: "Data is stale",
   alarmIn: "Alarm: {a} · {r}", alarmOnly: "Alarm: {a}", prot1: "Perimeter armed", prot2: "Armed · away", trig: "Alarm triggered",
@@ -110,6 +111,7 @@ const TX = {
   l_presence: "Presence", d_presence: "Calm glow in the room, one dot per person",
   l_motion: "Motion", d_motion: "Sensor lights up, room edge, time since the motion",
   l_lights: "Lights", d_lights: "Lamp with brightness, light in its real colour",
+  l_lightsOn: "Only lights that are on", d_lightsOn: "The map does not show lights that are off",
   l_openings: "Windows and doors", d_openings: "Closed grey-blue, open red, tilted orange",
   l_covers: "Blinds", d_covers: "Position in percent at the window",
   l_media: "TV and music", d_media: "Playing now: symbol with play",
@@ -119,7 +121,7 @@ const TX = {
   l_gateways: "Gateways", d_gateways: "Bluetooth receivers",
   l_robot: "Robot vacuum", d_robot: "Moves slowly through its room, never counted as a person",
   l_grid: "Grid", d_grid: "Lines every 1 m and 0.5 m",
-  l_chips: "Room info", d_chips: "Glass card per room, only the name when space is short",
+  l_chips: "Room info", d_chips: "Small info in the room: people, °C, light, open windows, TV",
   l_outdoor: "Outdoor areas", d_outdoor: "Terrace, garden, driveway",
   l_floors: "Floor rail", d_floors: "Other floors small on the right, tap to switch",
   l_areaLines: "Area borders", d_areaLines: "Fine dotted line where a wall is open",
@@ -689,8 +691,124 @@ function renderStatic(style, c, L, id) {
   }
  }
  if (L.areaLines) F.open.forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${c.sec}" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="2 6" stroke-linecap="round"`); });
- if (pr.iso && !L.chips) outs.forEach(r => { const m = P(r.c[0], r.c[1], 0); h += T(m[0], m[1] + 4, r.name, { a: "middle", s: 12, w: 700, c: c[r.col] }); });
  return h;
+}
+
+/* ================= room names: large and faint on the floor (flat), on the front wall (3D) ================= */
+/* text width at font size 1; measured once with a canvas (no DOM change), a rough estimate as fallback */
+let MCTX = null;
+const TWC = new Map();
+function tw1(s, w) {
+ const key = w + "|" + s; let v = TWC.get(key); if (v != null) return v;
+ try { if (MCTX === null) MCTX = document.createElement("canvas").getContext("2d") || false; if (MCTX) { MCTX.font = `${w} 100px ${FONT}`; v = MCTX.measureText(s).width / 100; } } catch (e) { MCTX = false; }
+ if (!(v > 0)) v = s.length * 0.6;
+ if (TWC.size > 600) TWC.clear();
+ TWC.set(key, v); return v;
+}
+/* boxes for a text block at origin o with text direction u and down direction d (unit vectors), width w, from y0 to y1;
+   a slanted block becomes n thin boxes, so the occupancy test stays close to the real shape */
+function blockBoxes(o, u, d, w, y0, y1, n) {
+ const out = [];
+ for (let i = 0; i < n; i++) {
+  const xa = -w / 2 + w * i / n, xb = -w / 2 + w * (i + 1) / n;
+  const ps = [[xa, y0], [xb, y0], [xb, y1], [xa, y1]].map(([x, y]) => [o[0] + u[0] * x + d[0] * y, o[1] + u[1] * x + d[1] * y]), xs = ps.map(p => p[0]), ys = ps.map(p => p[1]);
+  out.push([Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]);
+ }
+ return out;
+}
+/* two lines: split at the space or dash nearest to the middle */
+function split2(s) {
+ let best = -1;
+ for (let i = 1; i < s.length - 1; i++) if (s[i] === " " || s[i] === "-") { if (best < 0 || Math.abs(i - s.length / 2) < Math.abs(best - s.length / 2)) best = i; }
+ if (best < 0) return null;
+ return [s.slice(0, s[best] === "-" ? best + 1 : best).trim(), s.slice(best + 1).trim()];
+}
+/* every room name goes on a free place after the icons are drawn; no free place = no name */
+function roomNames(c, pr, vis) {
+ const F = X.F, P = pr.P, px = 1 / X.pxk, dark = c.mode === "dark", res = { g: "", w: "" }, W8 = 700;
+ const put = (o, u, d, lines, lw, fs, n) => {
+  const hh = lines.length * fs * 1.12, bs = blockBoxes(o, u, d, lw * fs + 4 * px, -hh / 2, hh / 2, n);
+  if (!bs.every(occFree)) return false;
+  bs.forEach(occAdd); return true;
+ };
+ const svg = (o, u, d, lines, fs, col, op) => {
+  const m = [u[0], u[1], d[0], d[1], o[0], o[1]].map(v => v.toFixed(3)).join(","), n = lines.length;
+  return `<text transform="matrix(${m})" font-family="${FONT}" font-size="${fs.toFixed(2)}" font-weight="${W8}" fill="${col}" fill-opacity="${op}" text-anchor="middle" aria-hidden="true">${lines.map((l, i) => `<tspan x="0" y="${((i - (n - 1) / 2) * fs * 1.12 + fs * 0.36).toFixed(2)}">${esc(l)}</tspan>`).join("")}</text>`;
+ };
+ const sizes = (fs, min) => { const a = []; if (!(fs >= min)) return a; for (let f = fs; f > min * 1.0001 && a.length < 8; f *= 0.86) a.push(f); a.push(min); return a; };
+ /* flat: centred in the biggest rectangle, one or two lines */
+ const flat = r => {
+  const q = quad(P, r.big, 0), xs = q.map(p => p[0]), ys = q.map(p => p[1]), e = (r.out ? 6 : 10) * px + (r.out ? 0 : 4);
+  let x0 = Math.min(...xs) + e, x1 = Math.max(...xs) - e, y0 = Math.min(...ys) + e, y1 = Math.max(...ys) - e;
+  if (X.vis) { const v = X.vis, g = 4 * px; x0 = Math.max(x0, v[0] + g); y0 = Math.max(y0, v[1] + g); x1 = Math.min(x1, v[0] + v[2] - g); y1 = Math.min(y1, v[1] + v[3] - g); }
+  const W = x1 - x0, H = y1 - y0, minF = 10 * px, maxF = (r.out ? 20 : 28) * px;
+  if (W < minF * 2 || H < minF * 1.2) return;
+  const lays = [[r.name]], two = split2(r.name); if (two) lays.push(two);
+  const opts = lays.map(lines => { const lw = Math.max(...lines.map(l => tw1(l, W8))); return { lines, lw, fs: Math.min(maxF, W * 0.94 / lw, H / (lines.length * 1.15)) }; });
+  if (opts[1] && opts[1].fs < opts[0].fs * 1.25) opts.pop(); else if (opts[1]) opts.reverse();
+  const col = c[r.col], op = r.out ? (dark ? ".3" : ".38") : (dark ? ".38" : ".46");
+  for (const o of opts) for (const fs of sizes(o.fs, minF)) {
+   const bw = o.lw * fs, bh = o.lines.length * fs * 1.12, ax = Math.max(0, W - bw), ay = Math.max(0, H - bh), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+   for (const [fx, fy] of [[0, 0], [0, -0.5], [0, 0.5], [-0.5, 0], [0.5, 0], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
+    const p = [mx + fx * ax, my + fy * ay];
+    if (put(p, [1, 0], [0, 1], o.lines, o.lw, fs, 1)) { res.g += svg(p, [1, 0], [0, 1], o.lines, fs, col, op); return; }
+   }
+  }
+ };
+ /* 3D ground: in the plane of the floor, along the longer side, faint */
+ const ground = r => {
+  const b = r.big, cpt = [b[0] + b[2] / 2, b[1] + b[3] / 2], o = P(cpt[0], cpt[1], 0), e1 = P(cpt[0] + 1, cpt[1], 0), e2 = P(cpt[0], cpt[1] + 1, 0);
+  const v1 = [e1[0] - o[0], e1[1] - o[1]], v2 = [e2[0] - o[0], e2[1] - o[1]], l1 = Math.hypot(...v1), l2 = Math.hypot(...v2), long1 = b[2] >= b[3];
+  let u = long1 ? [v1[0] / l1, v1[1] / l1] : [v2[0] / l2, v2[1] / l2], d = long1 ? [v2[0] / l2, v2[1] / l2] : [v1[0] / l1, v1[1] / l1];
+  if (u[0] < 0) u = [-u[0], -u[1]];
+  if (u[0] * d[1] - u[1] * d[0] < 0) d = [-d[0], -d[1]];
+  const W = (long1 ? b[2] * l1 : b[3] * l2) * 0.86, H = (long1 ? b[3] * l2 : b[2] * l1) * 0.8, lw = tw1(r.name, W8), minF = 9 * px;
+  const fs0 = Math.min(18 * px, W / lw, H / 1.2);
+  for (const fs of sizes(fs0, minF)) {
+   const ax = Math.max(0, W - lw * fs) / 2, ay = Math.max(0, H - fs * 1.12) / 2;
+   for (const [fx, fy] of [[0, 0], [0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, 1]]) {
+    const p = [o[0] + u[0] * fx * ax + d[0] * fy * ay, o[1] + u[1] * fx * ax + d[1] * fy * ay];
+    if (put(p, u, d, [r.name], lw, fs, 6)) { res.g += svg(p, u, d, [r.name], fs, r.out ? c[r.col] : c.text, dark ? ".34" : ".42"); return; }
+   }
+  }
+ };
+ /* 3D wall: the longest free piece of a wall that faces the viewer; text follows the wall, between floor and wall top */
+ const wall = r => {
+  if (!r.ws) r.ws = outline(r.rects, F.open);
+  const pieces = [];
+  r.ws.forEach(g => {
+   const L0 = Math.hypot(g[2] - g[0], g[3] - g[1]); if (L0 < 0.5) return;
+   const d = [(g[2] - g[0]) / L0, (g[3] - g[1]) / L0], mid = [(g[0] + g[2]) / 2, (g[1] + g[3]) / 2];
+   let nrm = [-d[1], d[0]]; if (r.rects.some(q => inRe(mid[0] + nrm[0] * 0.1, mid[1] + nrm[1] * 0.1, q))) nrm = [-nrm[0], -nrm[1]];
+   const pm = P(mid[0], mid[1], 0), po = P(mid[0] + nrm[0] * 0.5, mid[1] + nrm[1] * 0.5, 0);
+   if (po[1] <= pm[1] + 1e-6) return;
+   /* doors and windows on this wall are cut out */
+   let free = [[0.15, L0 - 0.15]];
+   F.marks.forEach(m => {
+    if (segDist(m.x, m.y, g) > 0.2 || Math.abs(m.d[0] * d[0] + m.d[1] * d[1]) < 0.9) return;
+    const ta = (m.a[0] - g[0]) * d[0] + (m.a[1] - g[1]) * d[1], tb = (m.b[0] - g[0]) * d[0] + (m.b[1] - g[1]) * d[1], lo = Math.min(ta, tb) - 0.1, hi = Math.max(ta, tb) + 0.1;
+    free = free.flatMap(([a, z]) => hi <= a || lo >= z ? [[a, z]] : [[a, lo], [hi, z]].filter(([s0, s1]) => s1 - s0 > 0.3));
+   });
+   free.forEach(([a, z]) => pieces.push({ a: [g[0] + d[0] * a, g[1] + d[1] * a], b: [g[0] + d[0] * z, g[1] + d[1] * z], len: z - a }));
+  });
+  if (!pieces.length) return ground(r);
+  pieces.sort((p, q) => q.len - p.len);
+  const H = 1.05 * pr.s, lw = tw1(r.name, W8), minF = 8 * px;
+  for (const pc of pieces.slice(0, 3)) {
+   let A = P(pc.a[0], pc.a[1], 0), B = P(pc.b[0], pc.b[1], 0); if (A[0] > B[0]) { const t0 = A; A = B; B = t0; }
+   const Ls = Math.hypot(B[0] - A[0], B[1] - A[1]), u = [(B[0] - A[0]) / Ls, (B[1] - A[1]) / Ls], d = [0, 1];
+   const fs0 = Math.min(20 * px, H * 0.62, Ls * 0.92 / lw);
+   for (const fs of sizes(fs0, minF)) {
+    const tw = lw * fs, slack = Math.max(0, Ls - tw) / 2;
+    for (const f of [0, -0.6, 0.6]) {
+     const o = [(A[0] + B[0]) / 2 + u[0] * f * slack, (A[1] + B[1]) / 2 + u[1] * f * slack - H / 2];
+     if (put(o, u, d, [r.name], lw, fs, 6)) { res.w += svg(o, u, d, [r.name], fs, c[r.col], dark ? ".9" : ".85"); return; }
+    }
+   }
+  }
+ };
+ vis.slice().sort((a, b) => (a.out - b.out) || (F.area(b) - F.area(a))).forEach(r => { if (!pr.iso) flat(r); else if (r.out) ground(r); else wall(r); });
+ return res;
 }
 
 /* ================= dynamic layer ================= */
@@ -714,12 +832,15 @@ function renderDyn(style, c, L, id, V) {
  const vis = F.rooms.filter(r => !r.out || L.outdoor), visSet = new Set(vis.map(r => r.id)), shown = rid => visSet.has(rid), at = (x, y, z) => P(x, y, z || 0), sq = pr.iso ? 0.58 : 1, up = z => pr.iso ? z : 0;
  const off = c.mode === "dark" ? "#2a2f45" : "#c9cedb", bg = c.mode === "dark" ? "#0b0d17" : "#ffffff", vv = (id === "m" && X.vis) || vb, right = p => p[0] > vv[0] + vv[2] / 2;
  X.occ = id === "m" && X.seed ? X.seed.slice() : []; X.labs = [];
+ const nSeed = X.occ.length;
  const hit = (p, r, kind, ref) => { if (id === "m" && X.hits.length < 600) X.hits.push({ x: p[0], y: p[1], r: Math.max(r, 12) * ICS, kind, ref }); };
  const inView = (x, y) => { const r = roomAtF(F, x, y); return r && shown(r); };
  if (L.climate) vis.forEach(r => { const tv = RD(V, r.id).temp; if (!tv) return; r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${tempCol(tv.v, c)}" fill-opacity=".09"/>`; }); });
+ /* room names are placed after all icons (they must not cover them) but drawn below them: mark0 = floor, mark1 = walls */
+ const mark0 = h.length; let mark1 = mark0;
  /* lights */
  if (L.lights) vis.forEach(r => {
-  const R = RD(V, r.id); if (!R.lights.length) return;
+  const R = RD(V, r.id); if (!R.lights.length || (X.lightsOn && !R.lightOn)) return;
   const b = V.lb[r.id] != null ? V.lb[r.id] : (R.lightOn ? R.bri : 0), on = R.lightOn && b > 0.05, q = posOf(F, R.lights.map(l => l.eid), r.c), p = at(q[0], q[1]), lcol = HEX_RE.test(R.col) ? R.col : "#ffbf66";
   if (b > 0.02) {
    const rad = Math.max(r.big[2], r.big[3]) * s * (0.5 + 0.45 * b);
@@ -806,7 +927,7 @@ function renderDyn(style, c, L, id, V) {
  if (pr.iso) {
   const segs = [...F.ext, ...F.roomSegs].map(g => { const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0); return { g, k: (a[1] + b[1]) / 2 }; }).sort((p, q) => p.k - q.k);
   segs.forEach(({ g }) => { const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0), bt = P(g[2], g[3], 1.05), atp = P(g[0], g[1], 1.05); h += `<polygon points="${pts([a, b, bt, atp])}" fill="${c.wall}"/>` + line(atp, bt, `stroke="${c.wallHi}" stroke-width="2"`); });
-  h += ops;
+  h += ops; mark1 = h.length;
  }
  h += protectSVG(c, pr, t, id, V);
  /* replay: ghost trails from the recorded snapshots */
@@ -829,42 +950,56 @@ function renderDyn(style, c, L, id, V) {
   if (g0) h += `<g${fade}>${g0}</g>`;
  }
  h += alarmSVG(c, pr, t, V);
+ if (id === "m") {
+  X.icoB = X.occ.slice(nSeed);
+  /* names: placed again on every info refresh (twice a second), in between drawn from the cache, so they do not jump */
+  if (X.pxk) {
+   const key = [style, F.fi, X.rot, X.mapv, X.vis.map(v => v.toFixed(1)).join(","), c.mode, L.outdoor ? 1 : 0].join("|");
+   let nm = X.nmC;
+   if (X.nmDue || !nm || nm.key !== key) { const n0 = X.occ.length; nm = roomNames(c, pr, vis); nm.key = key; nm.boxes = X.occ.slice(n0); X.nmC = nm; }
+   else nm.boxes.forEach(occAdd);
+   h = h.slice(0, mark0) + nm.g + h.slice(mark0, mark1) + nm.w + h.slice(mark1);
+  }
+ }
  h += placeLabels();
  X.occ = null; X.labs = null;
  return h;
 }
 
-/* ================= room chips: no overlaps, shrink or hide ================= */
-/* vw = the current view (map units → pixels: (p - [vx, vy]) * k), keep = boxes in pixels that chips must leave free.
+/* ================= room info: a small chip without the name, only when the room has something to show ================= */
+/* vw = the current view (map units → pixels: (p - [vx, vy]) * k), keep = boxes in pixels that chips must leave free,
+   X.icoB = icon boxes (map units) of the last drawn frame: chips do not cover icons.
    Returns the HTML and the chip boxes in pixels. Chips that leave the visible area are not shown. */
 function chipsHTML(style, c, L, cw, ch, V, keep, vw) {
  const F = X.F, pr = proj(style, L); if (!L.chips || !cw || !ch) return { html: "", boxes: [] };
  const k = vw.k, toPx = p => [(p[0] - vw.vx) * k, (p[1] - vw.vy) * k];
- const vis = F.rooms.filter(r => !r.out || L.outdoor), placed = keep.map(b => b.slice()), nKeep = placed.length, out = [], hitB = b => placed.some(q => b[0] < q[0] + q[2] + 3 && b[0] + b[2] + 3 > q[0] && b[1] < q[1] + q[3] + 3 && b[1] + b[3] + 3 > q[1]);
+ const icons = (X.icoB || []).map(b => [(b[0] - vw.vx) * k, (b[1] - vw.vy) * k, b[2] * k, b[3] * k]);
+ const vis = F.rooms.filter(r => !r.out || L.outdoor), placed = keep.map(b => b.slice()), nKeep = placed.length, out = [];
+ const near = (b, q, g) => b[0] < q[0] + q[2] + g && b[0] + b[2] + g > q[0] && b[1] < q[1] + q[3] + g && b[1] + b[3] + g > q[1];
+ const hitB = b => placed.some(q => near(b, q, 3)) || icons.some(q => near(b, q, 1));
  const small = cw < 560, alarms = V.D ? V.D.alarms.filter(a => a.fi === F.fi) : [];
  vis.slice().sort((a, b) => (a.out - b.out) || (F.area(a) - F.area(b))).forEach(r => {
   const q4 = quad(pr.P, r.big, 0).map(toPx), x0 = Math.min(...q4.map(p => p[0])), x1 = Math.max(...q4.map(p => p[0])), y0 = Math.min(...q4.map(p => p[1])), y1 = Math.max(...q4.map(p => p[1])), rw = x1 - x0, rh = y1 - y0;
   const R = RD(V, r.id), ppl = V.ppl.filter(w => w.rid === r.id), al = alarms.find(a => a.rid === r.id);
   const win = F.marks.filter(m => m.room === r.id && !m.front && m.k === "window" && V.D && V.D.marks[m.id] && V.D.marks[m.id].st !== "closed");
-  const nm = (al ? tx(al.type) + "! " : "") + r.name, dw = L.people && ppl.length ? 14 + Math.min(ppl.length, 5) * 12 : 0, fullW = Math.min(200, 30 + nm.length * 7.2 + dw), miniW = Math.min(fullW, 22 + nm.length * 6.6 + dw);
-  const rowOK = !small && !pr.iso && rh > 78 && rw > 110;
-  const tries = [], add = (w, hh, mode) => { const cand = pr.iso ? [[(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - hh / 2], [(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - hh / 2 - hh - 4], [(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 + hh / 2 + 4]] : [[x0 + 6, y0 + 6], [x1 - w - 6, y0 + 6], [x0 + 6, y1 - hh - 6], [x1 - w - 6, y1 - hh - 6], [(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - hh / 2]]; cand.forEach(p => tries.push({ x: p[0], y: p[1], w, h: hh, mode })); };
-  if (rowOK) add(Math.min(fullW + 40, rw - 12), 44, "full");
-  add(Math.min(miniW, pr.iso ? 160 : Math.max(46, rw - 10)), 28, "mini");
-  const pick = tries.find(b => (pr.iso || (b.w <= rw - 8 && b.h <= rh - 8) || b.mode === "mini") && !hitB([b.x, b.y, b.w, b.h]) && b.x >= 4 && b.y >= 4 && b.x + b.w <= cw - 4 && b.y + b.h <= ch - 4);
+  const pm = R.media.find(m => m.playing);
+  /* items: [html, text length] – the text length gives a width estimate before the browser measures */
+  let it = [];
+  if (al) it.push([`<span class="al">${icoSVG(ALG[al.type], "#fff")}${esc(tx(al.type))}</span>`, tx(al.type).length + 2]);
+  if (L.people && ppl.length) it.push([`<span style="color:${c.teal}">${icoSVG("person")}${ppl.length}</span>`, String(ppl.length).length]);
+  if (R.temp && !L.climate) it.push([`<span>${icoSVG("thermo")}${esc(f1(R.temp.v))}°</span>`, 5]);
+  if (L.lights && R.lightOn) it.push([`<span style="color:#e3972b">${icoSVG("bulb")}${Math.round(R.bri * 100)} %</span>`, 5]);
+  if (L.openings && win.length) it.push([`<span style="color:${c.red}">${icoSVG("window")}${win.length}</span>`, 1]);
+  if (L.media && pm) it.push([`<span style="color:${c.mag}">${icoSVG(pm.kind === "tv" ? "tv" : "music")}${icoSVG("play")}</span>`, 1]);
+  if (!it.length) return;
+  if (small) it = it.slice(0, al ? 2 : 3);
+  const w = 12 + it.reduce((a, x) => a + 17 + x[1] * 6.6, 0) + (it.length - 1) * 6, hh = 22;
+  const cand = pr.iso ? [[(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - hh / 2], [(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - hh * 1.6], [(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 + hh * 0.6]]
+   : [[x0 + 6, y0 + 6], [x1 - w - 6, y0 + 6], [x0 + 6, y1 - hh - 6], [x1 - w - 6, y1 - hh - 6], [(x0 + x1) / 2 - w / 2, y1 - hh - 6], [(x0 + x1) / 2 - w / 2, y0 + 6]];
+  const pick = cand.find(p => (pr.iso || (w <= rw - 8 && hh <= rh - 8)) && !hitB([p[0], p[1], w, hh]) && p[0] >= 4 && p[1] >= 4 && p[0] + w <= cw - 4 && p[1] + hh <= ch - 4);
   if (!pick) return;
-  placed.push([pick.x, pick.y, pick.w, pick.h]);
-  let row = "";
-  if (pick.mode === "full") {
-   if (R.temp) row += `<span style="color:${L.climate ? tempCol(R.temp.v, c) : "inherit"}">${icoSVG("thermo")}${esc(f1(R.temp.v))}°</span>`;
-   if (L.climate && R.hum) row += `<span>${icoSVG("drop")}${Math.round(R.hum.v)} %</span>`;
-   if (L.lights && R.lightOn) row += `<span style="color:#e3972b">${icoSVG("bulb")}${Math.round(R.bri * 100)} %${R.rgb && HEX_RE.test(R.col) ? `<i style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:3px;background:${R.col}"></i>` : ""}</span>`;
-   if (L.openings && win.length) row += `<span style="color:${c.red}">${icoSVG("window")}${esc(win.slice(0, 3).map(m => V.D.marks[m.id].st === "tilt" ? tx("tilted") : tx("open")).join(", "))}</span>`;
-   const pm = R.media.find(m => m.playing);
-   if (L.media && pm) row += `<span style="color:${c.mag}">${icoSVG(pm.kind === "tv" ? "tv" : "music")}${esc(tx("playing"))}</span>`;
-  }
-  const dots = dw ? `<span class="dots">${ppl.slice(0, 5).map(() => `<i style="background:${c.teal}">${icoSVG("person", "#fff")}</i>`).join("")}</span>` : "";
-  out.push(`<div class="rchip${pick.mode === "mini" ? " mini" : ""}${r.out ? " out" : ""}${al ? " alert" : ""}" title="${esc(r.name)}" style="left:${pick.x.toFixed(0)}px;top:${pick.y.toFixed(0)}px;max-width:${pick.w.toFixed(0)}px"><b><span class="nm">${esc(nm)}</span>${dots}</b>${row ? `<div class="row">${row}</div>` : ""}</div>`);
+  placed.push([pick[0], pick[1], w, hh]);
+  out.push(`<div class="rchip${r.out ? " out" : ""}${al ? " alert" : ""}" style="left:${pick[0].toFixed(0)}px;top:${pick[1].toFixed(0)}px">${it.map(x => x[0]).join("")}</div>`);
  });
  return { html: out.join(""), boxes: placed.slice(nKeep) };
 }
@@ -928,32 +1063,17 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--c-cyan);outline
 .zbar button:disabled{opacity:.35;cursor:default}
 .zbar button:focus-visible{outline-offset:-3px}
 .over{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.rchip{position:absolute;display:flex;flex-direction:column;gap:4px;padding:7px 9px 8px;border-radius:12px;background:var(--c-glass);border:1px solid var(--c-glassline);backdrop-filter:blur(12px) saturate(1.3);-webkit-backdrop-filter:blur(12px) saturate(1.3);color:var(--c-text);font:600 11.5px/1.2 var(--body);box-shadow:0 6px 20px rgba(0,0,0,.18);max-width:44%}
-.rchip b{font:600 12.5px/1.15 var(--body);display:flex;align-items:center;gap:6px;white-space:nowrap;min-width:0}
-.rchip .nm{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.rchip.mini{padding:3px 7px;border-radius:9px}
-.rchip.mini b{font-size:11px}
-.rchip.mini .row{display:none}
-.rchip .row{display:flex;flex-wrap:wrap;max-height:16px;overflow:hidden;gap:4px 8px;align-items:center;color:var(--c-sec);font-variant-numeric:tabular-nums}
-.rchip .row span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
-.rchip .row svg{width:13px;height:13px;flex:0 0 auto}
+.rchip{position:absolute;display:flex;align-items:center;gap:6px;height:22px;padding:0 7px;border-radius:11px;background:var(--c-glass);border:1px solid var(--c-glassline);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:var(--c-sec);font:700 11px/1 var(--body);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rchip span{display:inline-flex;align-items:center;gap:2px}
+.rchip svg{width:13px;height:13px;flex:0 0 auto}
+.rchip .al{color:#fff;background:var(--c-red);border-radius:8px;padding:1px 5px 1px 3px;margin-left:-4px}
 .rchip.out{border-style:dashed}
-.rchip.alert{border-color:var(--c-red);box-shadow:0 0 0 2px var(--c-red),0 0 24px var(--c-red)}
-.dots{display:inline-flex}.dots i{width:16px;height:16px;border-radius:50%;margin-left:-4px;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid var(--c-card)}
-.dots i svg{width:11px;height:11px}.dots i:first-child{margin-left:0}
-.fcard[data-size="s"] .rchip .row{display:none}
-.fcard[data-size="s"] .rchip{padding:4px 7px}
+.rchip.alert{border-color:var(--c-red);box-shadow:0 0 0 2px var(--c-red),0 0 18px var(--c-red)}
 .fcard[data-size="s"] .fhead .chip.opt{display:none}
-.fcard[data-size="xs"] .rchip .row{display:none}
-.fcard[data-size="xs"] .rchip{padding:2px 6px;border-radius:8px}
-.fcard[data-size="xs"] .rchip b{font-size:10.5px}
 .fcard[data-size="xs"] .fhead .chip.opt{display:none}
 .fcard[data-size="xs"] .fhead h3{font-size:16px}
 .fcard[data-size="xs"] .fhead{padding:10px 10px 4px 14px;gap:6px}
 .fcard[data-size="xs"] .mapbox{margin:4px 6px 8px}
-.fcard[data-size="l"] .rchip{padding:5px 8px 6px;font-size:10.5px}
-.fcard[data-size="l"] .rchip b{font-size:11.5px}
-.fcard[data-size="l"] .rchip .row svg{width:11px;height:11px}
 .rail{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:6px;z-index:3;max-height:calc(100% - 16px);overflow-y:auto}
 .rail[hidden]{display:none}
 .rail button{min-height:0;height:auto;width:92px;padding:4px 4px 5px;border-radius:12px;flex-direction:column;gap:3px;background:var(--c-glass);border:1px solid var(--c-glassline);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--c-text);font:700 11px/1.1 var(--body)}
@@ -1027,6 +1147,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--c-cyan);outline
 .lrow .tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
 .lrow .tx b{font:600 14px/1.2 var(--body)}
 .lrow .tx small{font:400 12px/1.3 var(--body);color:var(--c-sec)}
+.lrow.sub{padding-left:30px;min-height:48px}
+.lrow.sub .ic{width:24px;height:24px;border-radius:7px}
+.lrow.sub .ic svg{width:15px;height:15px}
+.lrow.sub.off{opacity:.45;cursor:default}
 .sw{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:14px;background:var(--c-line);position:relative;flex:0 0 auto;cursor:pointer;transition:background .2s;margin:0}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:left .2s}
 .sw:checked{background:var(--c-cyan)}
@@ -1079,6 +1203,7 @@ class BifrostFloorCard extends HTMLElement {
    if (config.style != null) { if (typeof config.style !== "string" || !own(CFG2INT, config.style)) fail("errStyle", { v: String(config.style).slice(0, 30) }); c.style = config.style; } else c.style = "aurora";
    if (config.color != null) { if (!["auto", "light", "dark"].includes(config.color)) fail("errColor"); c.color = config.color; } else c.color = "auto";
    if (config.rotate != null) { if (config.rotate !== 0 && config.rotate !== 90) fail("errRotate"); c.rotate = config.rotate; } else c.rotate = 0;
+   if (config.lights != null) { if (!["all", "on_only"].includes(config.lights)) fail("errLights"); c.lights = config.lights; } else c.lights = "all";
    if (config.hide != null) { if (!Array.isArray(config.hide) || config.hide.some(h => typeof h !== "string")) fail("errType", { k: "hide" }); c.hide = config.hide.filter(h => LAYKEYS.includes(h)); } else c.hide = DEF_HIDE.slice();
    if (config.protection != null) { if (!validEid(config.protection)) fail("errEntity"); c.protection = config.protection; }
    if (config.title != null) { if (typeof config.title !== "string") fail("errType", { k: "title" }); c.title = config.title.slice(0, 80); }
@@ -1100,6 +1225,7 @@ class BifrostFloorCard extends HTMLElement {
    if (own(CFG2INT, o.style)) ov.style = o.style;
    if (["auto", "light", "dark"].includes(o.color)) ov.color = o.color;
    if (o.rotate === 0 || o.rotate === 90) ov.rotate = o.rotate;
+   if (o.lights === "all" || o.lights === "on_only") ov.lights = o.lights;
    if (Array.isArray(o.hide)) ov.hide = o.hide.filter(h => typeof h === "string" && LAYKEYS.includes(h));
    this._ov = ov;
   } catch (e) { this._ov = null; }
@@ -1108,7 +1234,7 @@ class BifrostFloorCard extends HTMLElement {
  _eff() { return Object.assign({}, this._yaml, this._ov || {}); }
  _applyCfg() {
   const e = this._eff(), k = this._k, oldRot = k.rot;
-  k.style = CFG2INT[e.style] || "aurora"; k.color = e.color || "auto"; k.rot = e.rotate === 90 ? 90 : 0;
+  k.style = CFG2INT[e.style] || "aurora"; k.color = e.color || "auto"; k.rot = e.rotate === 90 ? 90 : 0; k.lightsOn = e.lights === "on_only";
   k.layers = {}; LAYKEYS.forEach(l => { k.layers[l] = !(e.hide || []).includes(l); });
   if (oldRot !== k.rot) k.pc = {};
   const pe = this._yaml.protection || (this._map && this._map.protection) || null;
@@ -1118,7 +1244,7 @@ class BifrostFloorCard extends HTMLElement {
  _setOv(patch) {
   const e = this._eff(), ov = Object.assign({}, this._ov || {}, patch);
   /* only keep what differs from the YAML */
-  for (const n of ["style", "color", "rotate"]) if (ov[n] === this._yaml[n]) delete ov[n];
+  for (const n of ["style", "color", "rotate", "lights"]) if (ov[n] === this._yaml[n]) delete ov[n];
   if (ov.hide && JSON.stringify(ov.hide.slice().sort()) === JSON.stringify((this._yaml.hide || []).slice().sort())) delete ov.hide;
   this._ov = Object.keys(ov).length ? ov : null; void e;
   this._saveOv(); this._applyCfg(); this._full(); this._syncSheet();
@@ -1470,7 +1596,7 @@ class BifrostFloorCard extends HTMLElement {
   </div>
   <div class="sbody" id="pane-lay" role="tabpanel" hidden>
    <h5>${esc(tx("hPresets"))}</h5><div class="presets" id="presets">${PRESETS.map(([n], i) => `<button type="button" data-p="${i}">${esc(tx(n))}</button>`).join("")}</div>
-   ${LAYERS.map(([g, items]) => `<h5>${esc(tx("grp_" + g))}</h5><div class="lgroup">${items.map(([key, ic, col]) => `<label class="lrow" for="lay-${key}"><span class="ic" style="background:var(--c-${col === "grey" ? "sec" : col})">${icoSVG(ic, "#fff")}</span><span class="tx"><b>${esc(tx("l_" + key))}</b><small>${esc(tx("d_" + key))}</small></span><input type="checkbox" role="switch" class="sw" id="lay-${key}" data-l="${key}"></label>`).join("")}</div>`).join("")}
+   ${LAYERS.map(([g, items]) => `<h5>${esc(tx("grp_" + g))}</h5><div class="lgroup">${items.map(([key, ic, col]) => `<label class="lrow" for="lay-${key}"><span class="ic" style="background:var(--c-${col === "grey" ? "sec" : col})">${icoSVG(ic, "#fff")}</span><span class="tx"><b>${esc(tx("l_" + key))}</b><small>${esc(tx("d_" + key))}</small></span><input type="checkbox" role="switch" class="sw" id="lay-${key}" data-l="${key}"></label>` + (key === "lights" ? `<label class="lrow sub" for="lay-lightsOn" id="row-lightsOn"><span class="ic" style="background:var(--c-yellow)">${icoSVG("bulb", "#fff")}</span><span class="tx"><b>${esc(tx("l_lightsOn"))}</b><small>${esc(tx("d_lightsOn"))}</small></span><input type="checkbox" role="switch" class="sw" id="lay-lightsOn"></label>` : "")).join("")}</div>`).join("")}
    <p class="note">${esc(tx("alarmNote"))}</p>
    ${this._yamlBlock()}
   </div>
@@ -1491,7 +1617,8 @@ class BifrostFloorCard extends HTMLElement {
   this.shadowRoot.querySelectorAll("#mseg button").forEach(b => { b.onclick = () => this._setOv({ color: b.dataset.m }); });
   this.shadowRoot.querySelectorAll("#rseg button").forEach(b => { b.onclick = () => this._setOv({ rotate: +b.dataset.r }); });
   this.shadowRoot.querySelectorAll("#presets button").forEach(b => { b.onclick = () => { const on = PRESETS[+b.dataset.p][1]; this._setOv({ hide: LAYKEYS.filter(l => !on.includes(l)) }); }; });
-  this.shadowRoot.querySelectorAll(".sw").forEach(sw => { sw.onchange = () => { const hide = LAYKEYS.filter(l => l === sw.dataset.l ? !sw.checked : !this._k.layers[l]); this._setOv({ hide }); }; });
+  $("#lay-lightsOn").onchange = e => this._setOv({ lights: e.target.checked ? "on_only" : "all" });
+  this.shadowRoot.querySelectorAll(".sw[data-l]").forEach(sw => { sw.onchange = () => { const hide = LAYKEYS.filter(l => l === sw.dataset.l ? !sw.checked : !this._k.layers[l]); this._setOv({ hide }); }; });
   this.shadowRoot.querySelectorAll(".ycopy").forEach(b => { b.onclick = () => this._copyYaml(b); });
   $("#scrub").oninput = e => { k.scrub = clamp(+e.target.value, 0, 1000); k.playing = false; this._syncTline(); this._frame(true); };
   $("#rplay").onclick = () => { k.playing = !k.playing; if (k.playing && k.scrub >= 1000) k.scrub = 0; this._syncTline(); this._syncScrub(); if (this._reduced && k.playing) this._reducedPlay(); this._frame(true); };
@@ -1515,6 +1642,7 @@ class BifrostFloorCard extends HTMLElement {
   const fl = this._yaml.floor || this._defFloorName; if (fl) y += `floor: ${q(fl)}\n`;
   y += `style: ${e.style || "aurora"}\ncolor: ${e.color || "auto"}\n`;
   if (e.rotate === 90) y += `rotate: 90\n`;
+  y += `lights: ${e.lights === "on_only" ? "on_only" : "all"}\n`;
   y += hide.length ? `hide:\n${hide.map(l => "  - " + l).join("\n")}\n` : `hide: []\n`;
   if (this._yaml.protection) y += `protection: ${this._yaml.protection}\n`;
   if (this._yaml.title) y += `title: ${q(this._yaml.title)}\n`;
@@ -1582,22 +1710,28 @@ class BifrostFloorCard extends HTMLElement {
    const now = performance.now(), due = force || now - this._lastChip > 500;
    if (due) this._renderRail();
    const vw = this._layout(pr);
-   if (due) {
-    this._lastChip = now;
-    /* rail, zoom buttons and the replay pill stay free of chips and labels */
-    const m = mb.getBoundingClientRect(), keep = [];
-    ["#rail", "#zbar"].forEach(sel => { const el = this.$(sel); if (el.hidden) return; const r = el.getBoundingClientRect(); keep.push([r.left - m.left, r.top - m.top, r.width, r.height]); });
-    let pill = "";
-    if (k.style === "replay" && k.scrub < 1000) { pill = `<div class="rpill">${esc(tx("replay"))} · ${esc(V.noRec ? tx("noRec") : this._scrubText())}</div>`; keep.push([vw.cw / 2 - 110, 4, 220, 36]); }
-    const res = chipsHTML(k.style, k.C, L, vw.cw, vw.ch, V, keep, vw);
-    this.$("#over").innerHTML = res.html + pill;
-    /* the real chip boxes (fonts differ a little from the estimate) */
-    this._keepPx = keep.concat([...this.$("#over").querySelectorAll(".rchip")].map(el => { const r = el.getBoundingClientRect(); return [r.left - m.left - 2, r.top - m.top - 2, r.width + 4, r.height + 4]; }));
-   }
+   const toMap = bs => bs.map(b => [vw.vx + b[0] / vw.k, vw.vy + b[1] / vw.k, b[2] / vw.k, b[3] / vw.k]);
    ICS = clamp(0.75 / vw.k0, 1, 2.6) / Math.sqrt(vw.z); k.hits = [];
-   X.seed = (this._keepPx || []).map(b => [vw.vx + b[0] / vw.k, vw.vy + b[1] / vw.k, b[2] / vw.k, b[3] / vw.k]);
-   X.vis = [vw.vx, vw.vy, vw.cw / vw.k, vw.ch / vw.k]; X.small = vw.cw < 560;
-   try { this.$("#gD").innerHTML = renderDyn(k.style, k.C, L, "m", V); } finally { ICS = 1; X.seed = null; X.vis = null; X.small = true; X.occ = null; X.labs = null; }
+   X.vis = [vw.vx, vw.vy, vw.cw / vw.k, vw.ch / vw.k]; X.small = vw.cw < 560; X.pxk = vw.k; X.nmDue = due;
+   try {
+    if (due) {
+     this._lastChip = now;
+     /* rail, zoom buttons and the replay pill stay free of chips and labels */
+     const m = mb.getBoundingClientRect(), keep = [];
+     ["#rail", "#zbar"].forEach(sel => { const el = this.$(sel); if (el.hidden) return; const r = el.getBoundingClientRect(); keep.push([r.left - m.left, r.top - m.top, r.width, r.height]); });
+     let pill = "";
+     if (k.style === "replay" && k.scrub < 1000) { pill = `<div class="rpill">${esc(tx("replay"))} · ${esc(V.noRec ? tx("noRec") : this._scrubText())}</div>`; keep.push([vw.cw / 2 - 110, 4, 220, 36]); }
+     /* the room info avoids the icons of the last frame; after a change of style, floor or turn, draw once to learn them */
+     const ik = [k.style, k.F.fi, k.rot, k.mapv, L.outdoor ? 1 : 0, L.chips ? 1 : 0].join("|");
+     if (k.icoKey !== ik && L.chips) { k.icoKey = ik; X.seed = toMap(keep); renderDyn(k.style, k.C, L, "m", V); k.hits = []; }
+     const res = chipsHTML(k.style, k.C, L, vw.cw, vw.ch, V, keep, vw);
+     this.$("#over").innerHTML = res.html + pill;
+     /* the real chip boxes (fonts differ a little from the estimate) */
+     this._keepPx = keep.concat([...this.$("#over").querySelectorAll(".rchip")].map(el => { const r = el.getBoundingClientRect(); return [r.left - m.left - 2, r.top - m.top - 2, r.width + 4, r.height + 4]; }));
+    }
+    X.seed = toMap(this._keepPx || []);
+    this.$("#gD").innerHTML = renderDyn(k.style, k.C, L, "m", V);
+   } finally { ICS = 1; X.seed = null; X.vis = null; X.small = true; X.occ = null; X.labs = null; X.pxk = null; X.nmDue = false; }
    if (due) {
     this._headChips(V);
     if (k.style === "replay" && (force || now - this._lastTicks > 1000)) { this._lastTicks = now; this._ticks(); }
@@ -1861,7 +1995,8 @@ class BifrostFloorCard extends HTMLElement {
   this.shadowRoot.querySelectorAll(".scard").forEach(b => b.setAttribute("aria-pressed", b.dataset.s === k.style ? "true" : "false"));
   this.shadowRoot.querySelectorAll("#mseg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === k.color ? "true" : "false"));
   this.shadowRoot.querySelectorAll("#rseg button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.r === k.rot ? "true" : "false"));
-  this.shadowRoot.querySelectorAll(".sw").forEach(sw => { sw.checked = !!k.layers[sw.dataset.l]; });
+  this.shadowRoot.querySelectorAll(".sw[data-l]").forEach(sw => { sw.checked = !!k.layers[sw.dataset.l]; });
+  const lo = this.$("#lay-lightsOn"); lo.checked = !!k.lightsOn; lo.disabled = !k.layers.lights; this.$("#row-lightsOn").classList.toggle("off", !k.layers.lights);
   const y = this._yamlText(); this.shadowRoot.querySelectorAll("pre.yaml").forEach(p => { p.textContent = y; });
   void e;
   if (!this.$("#sheet").hidden) { if (this._sheetTab === "look") this._with(() => this._renderPreviews()); if (this._sheetTab === "fl") this._with(() => this._renderAlign()); }

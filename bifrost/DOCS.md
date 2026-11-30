@@ -138,6 +138,8 @@ The bridge reads only and creates no entities. It sends nothing out of Home Assi
 - **Blinds on their window**: pick the blind in the window's settings. A blind with the same name as the window contact is linked by itself.
 - **Devices appear in their room** when they have an HA area. Drag them to the exact place and save.
 - **Dashboard card zoom**: + / −, pinch, Ctrl + wheel, fit. Option `zoom:` sets the start value.
+- **Only lights that are on**: switch in the card settings (Content → Lights) or option `lights: on_only`.
+- **Room names** are written on the wall (Modell, Stockwerke) or on the floor (Aurora, Glas, Rückblick, app live map).
 
 ### New in 0.26.2
 - **Suggestions in two kinds** (Setup → Suggestions): red **"Blocks Bifrost"** first (a setting or sensor that makes "away", "asleep", learning or the alarm impossible), then **"Improve"**. Every card names the room, what Bifrost saw (numbers, time span) and what happens when you apply it.
@@ -310,6 +312,8 @@ Die Bridge liest nur und legt keine Entitäten an. Sie sendet nichts aus Home As
 - **Rollläden am Fenster**: Wähle den Rollladen in den Einstellungen des Fensters. Ein Rollladen mit dem gleichen Namen wie der Fensterkontakt wird selbst verbunden.
 - **Geräte stehen in ihrem Raum**, wenn sie einen HA-Bereich haben. Zieh sie an die genaue Stelle und speichere.
 - **Zoom in der Dashboard-Karte**: + / −, zwei Finger, Strg + Mausrad, Einpassen. Die Option `zoom:` setzt den Startwert.
+- **Nur eingeschaltete Lichter**: Schalter in den Karten-Einstellungen (Inhalt → Licht) oder Option `lights: on_only`.
+- **Raumnamen** stehen an der Wand (Modell, Stockwerke) oder auf dem Boden (Aurora, Glas, Rückblick, Live-Karte der App).
 
 ### Neu in 0.26.2
 - **Vorschläge in zwei Arten** (Setup → Vorschläge): zuerst rot **„Blockiert Bifrost“** (eine Einstellung oder ein Sensor macht „weg“, „schläft“, das Lernen oder den Alarm unmöglich), dann **„Verbessern“**. Jede Karte nennt den Raum, was Bifrost gesehen hat (Zahlen, Zeitraum) und was beim Übernehmen passiert.

@@ -32,7 +32,7 @@
  <button type="button" data-house="beispiel" aria-pressed="true">Beispielhaus</button><button type="button" data-house="gross">Haus mit grossem Garten</button></div>
 <div class="bar"><span class="lbl">Seite</span>
  <button type="button" id="lang">Sprache: Deutsch</button><button type="button" id="dark">Dunkel: aus</button><button type="button" id="smoke">Rauchmelder: aus</button><button type="button" id="stale">Live-Daten: frisch</button>
- <button type="button" id="bridge">Bridge: ok</button></div>
+ <button type="button" id="bridge">Bridge: ok</button><button type="button" id="lightsOnly" aria-pressed="false">lights: all</button></div>
 <div class="bar" id="prot"><span class="lbl">Alarmanlage</span>
  <button type="button" data-p="disarmed" aria-pressed="true">Aus</button><button type="button" data-p="armed_night">Hülle (Nacht)</button><button type="button" data-p="armed_away">Scharf (weg)</button><button type="button" data-p="triggered">Ausgelöst</button></div>
 <div class="bar" id="zoombar"><span class="lbl">Zoom-Start</span>
@@ -51,8 +51,9 @@
 const HOUSES = {
  beispiel: [{ name: "Erdgeschoss", level: 0,
   rooms: [["Wohnen", [[0,0,7,6]], "lrvCc"], ["Essen", [[7,0,4,4]], "lm"], ["Küche", [[11,0,5,4]], "lpes"], ["Flur", [[7,4,5,2]], "lp"],
-   ["Arbeiten", [[12,4,4,6]], "lpR"], ["Bad", [[0,6,4,4]], "lpa"], ["Gast", [[4,6,3,4]], "r"], ["Eingang", [[7,6,5,4]], "pk"],
+   ["Arbeiten", [[12,4,4,6]], "lpR"], ["Bad", [[0,6,4,4]], "lpa"], ["Gäste- und Bügelzimmer im Erdgeschoss", [[4,6,3,4]], "r"], ["Eingang", [[7,6,4,4],[11,7.2,1,2.8]], "pk"], ["WC", [[11,6,1,1.2]], "l"],
    ["Terrasse", [[0.5,-3.2,10,3]], "l", 1], ["Garten", [[-3.6,0,3.2,10]], "", 1], ["Einfahrt", [[8.5,10.4,7.5,3]], "p", 1], ["Pool", [[16.6,-2.5,10.5,7]], "", 1]],
+  /* "Gäste- und Bügelzimmer …" = very long name, "WC" = tiny room, "Eingang" = L-shaped */
   /* windows with cover: blind drawn on that window (positions 0, 40, 100) */
   marks: [{ kind: "window", x: 9, y: 0, r: 0, len: 2, entity_id: "binary_sensor.window_essen", cover: "cover.rollladen_essen" }, { kind: "window", x: 3.25, y: 0, r: 0, len: 3.5, entity_id: "binary_sensor.window_wohnen", cover: "cover.rollladen_wohnen" },
    { kind: "window", x: 13.75, y: 0, r: 0, len: 2.5, cover: "cover.rollladen_kueche" }, { kind: "window", x: 1.9, y: 10, r: 0, len: 1.8, entity_id: "sensor.window_bad_handle", cover: "cover.rollladen_bad" }, { kind: "window", x: 16, y: 7.3, r: 90, len: 2.6, cover: "cover.rollladen_arbeiten" },
@@ -68,7 +69,7 @@ const HOUSES = {
    marks: [{ kind: "window", x: 2, y: 0.3, r: 0, len: 1.2, cover: "cover.rollladen_technik" }, { kind: "window", x: 6, y: 0.3, r: 0, len: 1.2, entity_id: "sensor.window_flur_ug_handle" }, { kind: "window", x: 11.8, y: 7.2, r: 90, len: 1.4, entity_id: "binary_sensor.window_kino" }],
    devices: [{ id: "s1", kind: "scanner", x: 0.6, y: 0.6 }, { id: "s2", kind: "scanner", x: 11.5, y: 8.4 }], stairs: [], open: [] },
   { name: "Erdgeschoss", level: 0,
-   rooms: [["Spielraum", [[3.8,2.6,3.4,3.2]], "l"], ["Flur EG", [[7.2,2.6,3.3,3.2],[3.8,5.8,6.7,1.6]], "lp"], ["Wohnen & Essen", [[11.8,2.6,3.7,8.7],[10.5,2.6,1.3,5]], "lrvCc"],
+   rooms: [["Spiel- und Bastelraum der Kinder", [[3.8,2.6,3.4,3.2]], "l"], ["Flur EG", [[7.2,2.6,3.3,3.2],[3.8,5.8,6.7,1.6]], "lp"], ["Wohnen & Essen", [[11.8,2.6,3.7,8.7],[10.5,2.6,1.3,5]], "lrvCc"],
     ["Garderobe", [[3.8,7.6,3,3.6]], "p"], ["Gäste WC", [[6.8,7.6,2,1.8]], "la"], ["Küche", [[8.8,7.6,3,3.7]], "lpes"], ["Abstell", [[6.8,9.4,2,1.8]], ""], ["Garage", [[2.6,11.3,6.4,6]], "lp"],
     ["Eingang aussen", [[0.6,5.3,2.6,1.6]], "p", 1], ["Zugang", [[0.6,8.3,1.7,13.5]], "", 1], ["Einfahrt", [[2.6,17.6,6.4,4.3]], "p", 1], ["Sitzplatz", [[9.5,11.6,5.8,3.2]], "l", 1],
     ["Garten", [[9.5,15.1,15.5,6.8]], "", 1], ["Poolgarten", [[15.7,0.5,9.3,14.2]], "l", 1], ["Pooltechnik", [[15.7,0.5,4.2,2]], "e", 1], ["Laube", [[15.7,2.8,4.2,6.4]], "l", 1]],
@@ -187,8 +188,8 @@ function makeHass() {
 
 /* ---------- cards ---------- */
 const cards = [];
-let zoomStart = null;
-const cfgFor = i => Object.assign(i === 3 ? { style, hide: ["climate", "grid", "devices"] } : { style }, zoomStart ? { zoom: zoomStart } : {});
+let zoomStart = null, lightsOnly = false;
+const cfgFor = i => Object.assign(i === 3 ? { style, hide: ["climate", "grid", "devices"] } : { style }, zoomStart ? { zoom: zoomStart } : {}, lightsOnly ? { lights: "on_only" } : {});
 function mountCards() {
  cards.length = 0;
  ["s0", "s1", "s2", "s3"].forEach((id, i) => {
@@ -231,6 +232,7 @@ document.getElementById("dark").onclick = function () { dark = !dark; document.d
 document.getElementById("smoke").onclick = function () { smoke = !smoke; const e = Object.keys(states).find(x => x.endsWith("_smoke")); if (e) setState(e, smoke ? "on" : "off"); this.textContent = "Rauchmelder: " + (smoke ? "Alarm" : "aus"); pushHass(); };
 document.getElementById("stale").onclick = function () { staleLive = !staleLive; this.textContent = "Live-Daten: " + (staleLive ? "veraltet" : "frisch"); const live = liveNow(); subs.forEach(cb => cb({ live })); };
 document.getElementById("bridge").onclick = function () { bridge = bridge === "ok" ? "wait" : bridge === "wait" ? "missing" : "ok"; this.textContent = "Bridge: " + ({ ok: "ok", wait: "wartet", missing: "fehlt" })[bridge]; subs.clear(); mountCards(); };
+document.getElementById("lightsOnly").onclick = function () { lightsOnly = !lightsOnly; this.textContent = "lights: " + (lightsOnly ? "on_only" : "all"); this.setAttribute("aria-pressed", String(lightsOnly)); cards.forEach((c, i) => c.setConfig(cfgFor(i))); };
 document.querySelectorAll("#prot [data-p]").forEach(b => b.onclick = () => { prot = b.dataset.p; press("#prot [data-p]", b); setState("alarm_control_panel.demo", prot); pushHass(); });
 
 buildHouse();
