@@ -1,0 +1,229 @@
+{
+ "name": "Night without a sleep switch: quiet from 22:15 to 07:00, phones home",
+ "start": "2026-11-03T21:00:00+00:00",
+ "minutes": 660,
+ "entities": {
+  "device_tracker.phone_a": {
+   "name": "Phone A",
+   "platform": "mobile_app",
+   "attrs": {
+    "source_type": "gps"
+   }
+  },
+  "device_tracker.phone_b": {
+   "name": "Phone B",
+   "platform": "mobile_app",
+   "attrs": {
+    "source_type": "gps"
+   }
+  },
+  "binary_sensor.front_door": {
+   "name": "Front door",
+   "area": "Entrance",
+   "attrs": {
+    "device_class": "door"
+   }
+  },
+  "binary_sensor.motion_hall": {
+   "name": "Motion hall",
+   "area": "Hall",
+   "attrs": {
+    "device_class": "motion"
+   }
+  },
+  "binary_sensor.motion_living": {
+   "name": "Motion living",
+   "area": "Living",
+   "attrs": {
+    "device_class": "motion"
+   }
+  },
+  "binary_sensor.motion_upstairs": {
+   "name": "Motion upstairs",
+   "area": "Upstairs",
+   "attrs": {
+    "device_class": "motion"
+   }
+  }
+ },
+ "initial": {
+  "device_tracker.phone_a": "home",
+  "device_tracker.phone_b": "home",
+  "binary_sensor.front_door": "off",
+  "binary_sensor.motion_hall": "off",
+  "binary_sensor.motion_living": "off",
+  "binary_sensor.motion_upstairs": "off"
+ },
+ "changes": [
+  [
+   0,
+   "binary_sensor.motion_hall",
+   "on"
+  ],
+  [
+   1,
+   "binary_sensor.motion_hall",
+   "off"
+  ],
+  [
+   8,
+   "binary_sensor.motion_hall",
+   "on"
+  ],
+  [
+   9,
+   "binary_sensor.motion_hall",
+   "off"
+  ],
+  [
+   18,
+   "binary_sensor.motion_hall",
+   "on"
+  ],
+  [
+   19,
+   "binary_sensor.motion_hall",
+   "off"
+  ],
+  [
+   28,
+   "binary_sensor.motion_living",
+   "on"
+  ],
+  [
+   29,
+   "binary_sensor.motion_living",
+   "off"
+  ],
+  [
+   37,
+   "binary_sensor.motion_upstairs",
+   "on"
+  ],
+  [
+   38,
+   "binary_sensor.motion_upstairs",
+   "off"
+  ],
+  [
+   45,
+   "binary_sensor.motion_upstairs",
+   "on"
+  ],
+  [
+   46,
+   "binary_sensor.motion_upstairs",
+   "off"
+  ],
+  [
+   54,
+   "binary_sensor.motion_living",
+   "on"
+  ],
+  [
+   55,
+   "binary_sensor.motion_living",
+   "off"
+  ],
+  [
+   65,
+   "binary_sensor.motion_upstairs",
+   "on"
+  ],
+  [
+   66,
+   "binary_sensor.motion_upstairs",
+   "off"
+  ],
+  [
+   600,
+   "binary_sensor.motion_upstairs",
+   "on"
+  ],
+  [
+   601,
+   "binary_sensor.motion_upstairs",
+   "off"
+  ],
+  [
+   610,
+   "binary_sensor.motion_upstairs",
+   "on"
+  ],
+  [
+   611,
+   "binary_sensor.motion_upstairs",
+   "off"
+  ],
+  [
+   619,
+   "binary_sensor.motion_hall",
+   "on"
+  ],
+  [
+   620,
+   "binary_sensor.motion_hall",
+   "off"
+  ],
+  [
+   626,
+   "binary_sensor.motion_living",
+   "on"
+  ],
+  [
+   627,
+   "binary_sensor.motion_living",
+   "off"
+  ],
+  [
+   636,
+   "binary_sensor.motion_living",
+   "on"
+  ],
+  [
+   637,
+   "binary_sensor.motion_living",
+   "off"
+  ],
+  [
+   646,
+   "binary_sensor.motion_living",
+   "on"
+  ],
+  [
+   647,
+   "binary_sensor.motion_living",
+   "off"
+  ],
+  [
+   654,
+   "binary_sensor.motion_upstairs",
+   "on"
+  ],
+  [
+   655,
+   "binary_sensor.motion_upstairs",
+   "off"
+  ]
+ ],
+ "truth": [
+  [
+   0,
+   75,
+   "home"
+  ],
+  [
+   130,
+   570,
+   "asleep"
+  ],
+  [
+   602,
+   660,
+   "home"
+  ]
+ ],
+ "expect": {
+  "max_wrong_empty_min": 0
+ }
+}

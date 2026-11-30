@@ -2,6 +2,33 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.26.0] – 2026-11-30
+
+### Fixed
+- **Asleep without a sleep switch**: at night Bifrost said "home" instead of "asleep" when no sleep switch was on. Now "home" becomes "asleep" when the learned night window and 30 min without motion inside make "asleep" likely (at least 70 %). Motion inside wakes the house again.
+- **Bluetooth trackers that keep "home"**: an iBeacon or BLE tracker can keep "home" for hours after the device left. Bifrost now judges every Bluetooth tracker by "last seen" (see Added).
+- **Signals list**: the list was slow with many signals. Translations are cached, the list shows 80 rows at a time with "Show more", and the search waits until you stop typing.
+
+### Added
+- **Daily scorecard**: every learning run compares what Bifrost said in the last 24 h with what hindsight knows for sure – right, wrong "empty", wrong "home", unclear. Shown on the Status tab and as `sensor.bifrost_score_24h` (% right).
+- **Golden days**: whole days and nights are replayed through the real pipeline in the tests. A change that makes a day worse fails. `tools/record_golden.py` records an anonymised real day from a copy of your database.
+- **State with a memory**: the Status tab shows since when the state holds and the last changes with their reason. Falling asleep needs 5 min of "asleep"; a short "unclear" dip keeps "home". "Away" and "somebody is here" always count at once.
+- **Bluetooth trackers by "last seen"** (Setup → Signals): last seen from the Bifrost Bridge or the tracker's own distance and signal sensors, never from the tracker state.
+  - Not seen for longer than the timeout (default 3 min, per tracker) = away.
+  - The distance rose over 10 m and then the signal stopped = "probably left", after 60 s.
+  - Foreign devices (for example a neighbour's car with the same beacon UUID) are learned or marked by you and never count.
+- **Numbers relative to their own normal**: power, data rate, CO₂, humidity, water and counters. Bifrost learns the normal of every number (3 days) and creates "in use" when a value is clearly above it. This helps patterns and hindsight. Servers and phones never count. A switch "Numbers in the live decision" (off by default) lets a TV or laptop in use count like media – it can only prevent "empty".
+- **Alarm system in both directions**:
+  - `sensor.bifrost_alarm_recommendation`: off / shell (everybody asleep for 15 min, no motion) / armed (= house empty confirmed).
+  - Setup → Signals → Alarm system: pick the entity with the real state and the entity "switched by". Only a change by a person is proof: armed = the house was empty, switched off = somebody came home.
+  - Bifrost never writes the real state and never disarms anything.
+- **How Bifrost uses a signal**: every row in the Signals list says it in one line – counts directly, only for patterns, number with its normal, or not used.
+- **People**: everything assigned to a person shows with a readable name, also signals that only show "home" (for example a laptop).
+
+### Changed
+- `service.py` is split into parts (house map, Bluetooth, Bluetooth freshness, publishing) without a change in behaviour.
+- Data rate sensors are suggested as signals (servers and network devices are ignored).
+
 ## [0.25.4] – 2026-11-29
 
 ### Added

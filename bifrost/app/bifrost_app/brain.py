@@ -18,7 +18,7 @@ from collections import deque
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from . import balance, baseline, blocks, calwords, corrections, echo, evidence, guard, hindsight, house, special, timing, value
+from . import alarm, balance, baseline, blocks, calwords, corrections, echo, evidence, guard, hindsight, house, scorecard, special, timing, value
 from . import routines as rt
 from .engine import ASLEEP, AWAY, HOME, LEAVING, UNKNOWN, Decision, parse_time
 from .floorplan import validate_floorplan
@@ -215,6 +215,7 @@ class Brain:
             can_dir = any(e.get("direction") for e in self.detector.model.get("entrances", []))
             prob = self.probabilities(d, states, now)
             d = self._apply_evidence(d, prob)
+            d = self._derive_sleep(d, prob)
             d = self._apply_certainty(d, prob)
             warming = now - self.started_at < guard.STARTUP_HOLD
             d2, checks = guard.apply(d, led, self.gs, now, can_dir, warming_up=warming)
@@ -303,6 +304,18 @@ class Brain:
         return replace(d, confidence=min(d.confidence, p_away))
 
     SURE = 70  # % – below this Bifrost names no state: "unclear"
+
+    @classmethod
+    def _derive_sleep(cls, d: Decision, prob: dict) -> Decision:
+        """0.26: "home" at night becomes "asleep" without a sleep switch – when the learned sleep window and 30 min
+        without indoor motion make "asleep" the likely state (at least SURE %). Motion inside wakes the house again
+        (the sleep probability drops), and a sleep switch still works as before."""
+        if d.state != HOME or not prob:
+            return d
+        asleep, awake = prob.get("asleep", 0), prob.get("home", 0)
+        if asleep < cls.SURE or asleep <= awake:
+            return d
+        return replace(d, state=ASLEEP, reasons=["Night time and no motion inside for 30 min – everybody home is asleep", *d.reasons])
 
     @classmethod
     def _apply_certainty(cls, d: Decision, prob: dict) -> Decision:
@@ -423,6 +436,7 @@ class Brain:
         if robot:
             events = [e for e in events if (e["entity_id"], str(e["ts"])) not in robot]
         proofs = special.proof_events(events, {p["entity_id"]: p for p in self.store.list_objs("proof")})
+        proofs += alarm.proof_spans(events, self.store.get_obj("model", "alarm_cfg"))  # 0.26: switched by a person only
         # 0.8: the truth comes from hindsight facts and the owner – never from the live decision
         prev_sides = (self.detector.model or {}).get("sides", {})
         exceptions = {x["sensor"] for x in self.inbox.exceptions()}
@@ -470,8 +484,12 @@ class Brain:
             ][-60:],
             "sleep": _sleep_window(bedtimes),
             "calibration": evidence.calibration(self._predictions(now), hind),
+            "score": scorecard.last_day(hind["segments"], decisions, now, _p),
         }
         self.store.put_obj("model", "hindsight", self.hind)
+        sc = self.hind["score"]
+        days = [x for x in (self.store.get_obj("model", "score_days") or {}).get("days", []) if x.get("to") != sc["to"]]
+        self.store.put_obj("model", "score_days", {"days": [*days, {k: sc[k] for k in ("from", "to", "minutes", "right_pct")}][-30:]})
         self._hind_full = hind
         routine_days: dict[str, set] = {}
         for g, t in outs:
@@ -761,7 +779,8 @@ class Brain:
             "kpis": k,
             "gate": g,
             "signal_option": bool(self.options.get("alarm_signal", False)),
-            "hindsight": {x: self.hind.get(x) for x in ("updated", "stats", "departures", "disturbances", "wrong_empty", "calibration")},
+            "hindsight": {x: self.hind.get(x) for x in ("updated", "stats", "departures", "disturbances", "wrong_empty", "calibration", "score")},
+            "score_days": (self.store.get_obj("model", "score_days") or {}).get("days", []),
             "evidence": {"ready": bool(self.evidence.get("ready")), "samples": self.evidence.get("samples", {}), "min": evidence.MIN_SAMPLES},
         }
 

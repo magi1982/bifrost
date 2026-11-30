@@ -99,6 +99,9 @@ VIEWS = {
     "/api/incidents": "incidents_view",
     "/api/corrections": "corrections_view",
     "/api/pets": "pets_view",
+    "/api/ble_trackers": "ble_trackers_view",
+    "/api/numbers": "numbers_view",
+    "/api/alarm": "alarm_view",
 }
 
 ACTIONS = {
@@ -143,6 +146,9 @@ ACTIONS = {
     "/api/notify/deviations": lambda svc, b: svc.set_dev_push(b.get("on")),
     "/api/proof": lambda svc, b: svc.set_proof(b),
     "/api/pets/mark": lambda svc, b: svc.mark_pet(),
+    "/api/ble_tracker": lambda svc, b: svc.set_ble_tracker(b),
+    "/api/numbers": lambda svc, b: svc.set_numbers(b),
+    "/api/alarm": lambda svc, b: svc.set_alarm(b),
 }
 
 

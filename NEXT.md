@@ -1090,7 +1090,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 
 **"Everyday" and sequences**: yes – the Patterns tab "Everyday" contains sequences (chains in minutes, ≥ 3 devices in ≥ 2 rooms or ≥ 4 steps, seen on ≥ 5 of the last 28 days), phases, weekly blocks, couplings and timers. "Routines" (same tab) are the arrival/departure/bedtime plans. With a few days of data, the list is still empty: sequences need 5 days; the progress bar runs to 14 days. With only summarised Loxone zones (few separate sensors), chains of ≥ 3 devices are rare – single motion sensors per room would help a lot.
 
-### Version 0.26.x · Numbers relative to their own normal (data rate, power, CO₂, humidity, water) (29.11., maintainer) – concept, waiting for "mach es"
+### Version 0.26.x · Numbers relative to their own normal (data rate, power, CO₂, humidity, water) (29.11., maintainer) – built in 0.26.0 with the proposals as defaults (phones and servers never count, live switch built but off, sensitivity per kind)
 **Checked in the code (0.25.4)** – the starting point is right, with three corrections:
 1. Data rate is ignored: `data_rate` falls to the last line of `classifier.py` ("Sensor without a known link to presence", `relevant=False`). ✔
 2. Fixed jumps (`live.py`, `THRESHOLDS`), but **different windows per kind**: humidity +8 % in 10 min, CO₂ +150 ppm in 20 min, power +300 W in 60 min, water +0.5 in 5 min; base = minimum in the window; kW is converted to W. ✔ (correction: not 60 min for all)
@@ -1253,6 +1253,74 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - unknown receiver → its own entry with the reported name;
 - a gateway placed as `ble:` → not in "not placed yet";
 - MAC +3 → no longer a match.
+
+### Bluetooth trackers by "last seen" (30.11., maintainer spec) – built
+Problem: an iBeacon car left at 08:16 (last distance 15 m, then silence for 3 h), but its `device_tracker` stayed "home"; a neighbour's car with the same beacon UUID showed up now and then at ~30 m.
+- `blefresh.py`: last seen per Bluetooth tracker from the Bifrost Bridge (beacon id or resolved IRK) or the `last_reported`/`last_updated` of its own distance/signal sensors (same HA device) – never from the tracker state.
+- Timeout (default 180 s, 30 s–1 h per tracker in Setup) ⇒ away. Distance rose to ≥ 10 m (≥ 5 m above the recent median) and then 60 s silence ⇒ "probably left". Distance falls by ≥ 5 m and the signal stays ⇒ "arrived".
+- Foreign devices learned per tracker over 14 days (after 3 days): never longer than 5 min in one go, or never closer than 20 m, or seen on ≤ 2 of ≥ 7 days ⇒ foreign, ignored for presence. Own: ≥ 30 min on ≥ 3 days, or closer than 8 m, or assigned to a person. The owner can mark own/foreign. Only the concrete tracker counts.
+- The decision and the people ledger see the corrected state; a change is recorded as a home/away event for hindsight.
+- Setup → Signals: card "Bluetooth trackers: last seen" with last seen, distance, gateway, class, timeout and the mark.
+- Open: tune the thresholds with real data (scorecard).
+
+### Architecture review (30.11., maintainer: "it gets more complex, we have so much data, and it still does not work") – steps 1–5 built in 0.26.0 (sleep fix, scorecard, golden days, state with a memory, service split); 6 and 7 are rules
+**Goal of Bifrost, in one sentence**: say reliably whether the house is empty, asleep or home – and only signal "empty confirmed" when it is certain. Everything else (maps, Bluetooth positions, patterns, dashboards) serves this goal or is an extra.
+
+**Bug found (30.11.)**: Bifrost said "home" the whole night instead of "asleep".
+- Cause in the code: the rule engine (`engine.decide`) names `asleep` **only** when a sleep/night switch (`switch`/`input_boolean` with "sleep/night/Schlaf/Nacht") is on. Without such a switch, phones at home always give `home 92 %`.
+- The sleep probability (`brain._sleep_likely`: learned sleep window + 30 min without motion) only feeds the percentages, never the state. `_apply_certainty` counts home + asleep together for "home", so the state stays "home".
+- Since 0.22 an `input_select` "mode/Modus" is an operating mode that Bifrost learns (`mode_learn`), not a sleep blocker – a night mode chosen there no longer gives "asleep" directly.
+- Fix proposal (small, 0.25.5): someone is home **and** the sleep probability is higher than "awake" (learned window + quiet) → state `asleep`, reason "Night window and no motion for 30 min". Motion in a common room → back to `home`. Plus a replay test for one night.
+
+**What I see in the code** (≈ 12 300 lines Python, one UI file, 52 test files):
+1. **Two truths side by side.** The rules decide the state; the evidence scale computes percentages; Heimdall and the certainty step then change the state again. The UI shows "Weg 50 % / Daheim 47 %" and a state from another path. Nobody can say in one line why Bifrost says what it says.
+2. **No memory in the state.** Every tick decides anew from the current signals. Arriving, leaving and falling asleep are events in time, but the core does not model them as transitions (only Heimdall keeps a little state).
+3. **`service.py` does everything** (2 300 lines, 138 functions: scan, live stream, decision, publishing, maps, Bluetooth, notifications, API). A change in one corner can break another one unseen.
+4. **Many learners, no common measure.** Hindsight, evidence weights, baseline, routines, everyday, patterns, echo, corrections, value per signal – each learns on its own. There is no daily number that says: "yesterday Bifrost was right for 22 h, unclear for 2 h, wrong 0 h".
+5. **Updates can break behaviour silently.** The tests check single functions; no test replays a real day or night through the whole pipeline. The sleep bug shows this.
+6. **Features grow faster than the core gets better.** Maps, styles, Bluetooth, dashboards take most of the work; the decision core has changed little since 0.12.
+
+**Proposals (in this order)**:
+1. **Fix the sleep bug** (above) – small, at once.
+2. **Measure first: a daily scorecard.** Every morning hindsight compares the last 24 h with what Bifrost said: right / unclear / wrong "empty" / wrong "home", per hour. Shown on the Status tab and as an HA sensor. This is the one number every change must improve.
+3. **Replay tests ("golden days").** Record a few real days and nights as anonymised event logs (entity ids replaced, example names). CI replays them through the whole pipeline and fails if the scorecard gets worse. No update may break sleep or "empty" again unseen.
+4. **One core with a state machine.** States home · asleep · leaving · away · arriving · unclear, and explicit transitions ("last phone left + door + quiet 10 min → away"; "night window + quiet 30 min → asleep"; "motion in a common room → home"). The evidence scale gives the certainty of each transition; Heimdall checks only the transition to "empty". One explanation list: the transition and the facts that caused it.
+5. **Cut `service.py` into parts** without changing behaviour: scan, stream, decision, publish, web views, map/Bluetooth. Each with its own tests.
+6. **Feature freeze for extras** until the scorecard is good for two weeks: maps (0.25.5/0.27), number signals (0.26.x) and new UI wait. The alarm direction (Bifrost → Loxone) stays, because it is the goal.
+7. **Every signal must earn its place.** `value.py` already rates signals; use it to switch off signals that never change the decision, and show "used for the decision / only for patterns / not used" per sensor (the maintainer's wish for a clear sensor list).
+
+**Open**: which of 1–7 now, and in which order? Proposal: 1 → 2 → 3 → 4, then 5; 6 and 7 at once as rules.
+
+### Version 0.26 · Alarm system in both directions: Bifrost recommends, the alarm system reports back (30.11., maintainer) – built in 0.26.0 (Bifrost reads helper/select entities the owner picks; writable selects via the Bridge stay for the Bridge entities step)
+**Goal**: Loxone arms its alarm from Bifrost's recommendation, and Bifrost learns from what the alarm system really did. Two separate entities, one per direction, so Bifrost never confirms itself.
+
+**Entities** (names must explain themselves; German names shown, English in the English UI):
+
+| Entity | Written by | Values | German name |
+|---|---|---|---|
+| `sensor.bifrost_alarm_recommendation` | Bifrost only | `off` · `shell` · `armed` | „Bifrost empfiehlt für die Alarmanlage“ – „Aus (jemand ist wach)“, „Nur Hülle (alle schlafen)“, „Scharf (Haus leer)“ |
+| `select.bifrost_alarm_actual_state` | Loxone (or a person) only | `off` · `shell` · `armed` | „Alarmanlage – echter Zustand (schreibt Loxone)“ |
+| `select.bifrost_alarm_switched_by` | Loxone only | `person_nfc` · `person_code` · `person_button` · `automation` · `unknown` | „Alarmanlage – geschaltet von (schreibt Loxone)“ |
+
+- `binary_sensor.bifrost_empty_confirmed` stays as it is (existing Loxone logic keeps working).
+- The two `select` entities need the Bridge (writable entities, see the next section). Until then: an `input_select` helper in HA that Loxone writes, set up in Bifrost Setup → Beweise.
+- Recommendation rules:
+  - `armed` = the same rule as `empty_confirmed` (Heimdall gate, release gate).
+  - `shell` = state „Schläft“ held for 15 min, no motion in the ground floor, everybody accounted for.
+  - `off` otherwise.
+- The maintainer arms the shell only on the ground floor, not in the bedrooms (Loxone side).
+
+**How Bifrost uses the reported state**:
+- `armed` switched by a person → certain „empty“ in hindsight and a strong live clue. `off` switched by a person (NFC) → certain „someone came home“.
+- Switched by `automation` right after Bifrost's own recommendation → echo, never a proof (echo guard).
+- `unknown` → treated like `automation` until NFC exists.
+- Bifrost never writes the actual state and never disarms anything.
+
+**UI**: the Status tab shows both lines side by side („Bifrost empfiehlt: Scharf“ – „Alarmanlage: Scharf, von Person mit NFC“). On the map: the protection display (violet shell, red armed) follows the **actual** state, never the recommendation.
+
+**Tests** (example data): recommendation off/shell/armed; shell needs 15 min sleep and no ground-floor motion; actual state by a person → proof; by automation after Bifrost → echo, no proof; Bifrost never writes the actual state; old `empty_confirmed` unchanged.
+
+**Open**: 1. Shell recommendation in the evening before sleep („alle daheim, Türen zu“) too, or only while asleep? 2. Does Loxone need a separate on/off entity per value (easier in Loxone Config) in addition to the text sensor?
 
 ### Version 0.26 · Entities through the Bifrost Bridge instead of MQTT (29.11., maintainer) – waiting for "mach es"
 **Why**:

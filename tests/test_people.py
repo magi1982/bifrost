@@ -179,3 +179,20 @@ def test_assigning_a_suggested_calendar_switches_it_on(tmp_path):
     res = svc.set_owner("calendar.work_b", "person_b")
     assert res["switched_on"] and svc.snap.entities["calendar.work_b"].status == "included"
     assert "calendar.work_b" in svc.brain.people.get("person_b").calendars
+
+
+def test_people_view_lists_everything_assigned_with_readable_names(tmp_path):
+    from demo import build
+
+    svc = build(str(tmp_path / "d.db"))
+    p = svc.brain.people.all()[0]
+    svc.brain.people.set_owner("binary_sensor.work_laptop_active", p.id, hint=True)
+    row = next(x for x in svc.people_view()["people"] if x["id"] == p.id)
+    assert {"entity_id": "binary_sensor.work_laptop_active", "name": "Work laptop active"} in row["hint_names"]
+
+
+def test_pretty_names():
+    from bifrost_app.service import _pretty
+
+    assert _pretty("binary_sensor.work_laptop_active") == "Work laptop active"
+    assert _pretty("MacBook Pro") == "MacBook Pro"

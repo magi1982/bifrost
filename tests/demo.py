@@ -63,6 +63,27 @@ class DemoClient:
         self.states.append({"entity_id": "input_boolean.night_mode", "state": "off", "last_changed": now.isoformat(), "attributes": {"friendly_name": "Night mode"}})
         for eid, name, st, attrs in EXTRA:
             self.states.append({"entity_id": eid, "state": st, "last_changed": (now - timedelta(hours=2)).isoformat(), "attributes": {"friendly_name": name, **attrs}})
+        # 0.26: two iBeacon cars – ours left 20 min ago (HA still says "home"), a neighbour's car seen only far away
+        for eid, name, dist, ago in (("example_car", "Example car", 15.2, 20), ("other_car", "Other car", 31.0, 1)):
+            t = (now - timedelta(minutes=ago)).isoformat()
+            self.states.append(
+                {
+                    "entity_id": f"device_tracker.{eid}",
+                    "state": "home",
+                    "last_changed": t,
+                    "last_updated": t,
+                    "attributes": {"friendly_name": name, "source_type": "bluetooth_le", "source": "Shelly Plus 1 Hall"},
+                }
+            )
+            self.states.append(
+                {
+                    "entity_id": f"sensor.{eid}_estimated_distance",
+                    "state": str(dist),
+                    "last_changed": t,
+                    "last_updated": t,
+                    "attributes": {"friendly_name": f"{name} distance", "device_class": "distance", "unit_of_measurement": "m", "source": "Shelly Plus 1 Hall"},
+                }
+            )
 
     def bridge_info(self):
         """0.25: the demo has a connected Bifrost Bridge; BIFROST_DEMO_BRIDGE=missing shows the card without it."""
@@ -84,6 +105,11 @@ class DemoClient:
         areas = sorted({m["area"] for m in META.values() if m.get("area")} | set(EXTRA_AREA.values()) | {"Bathroom"})
         ents = [{"entity_id": eid, "platform": PLATFORM.get(eid, "zha"), "area_id": (m.get("area") or "").lower() or None} for eid, m in META.items()]
         ents += [{"entity_id": eid, "platform": "zha", "area_id": EXTRA_AREA[eid].lower()} for eid, *_ in EXTRA]
+        for eid in ("example_car", "other_car"):
+            ents += [
+                {"entity_id": f"device_tracker.{eid}", "platform": "ibeacon", "device_id": f"beacon_{eid}"},
+                {"entity_id": f"sensor.{eid}_estimated_distance", "platform": "ibeacon", "device_id": f"beacon_{eid}"},
+            ]
         return {
             "entities": ents,
             "devices": [
@@ -168,6 +194,8 @@ def build(path: str) -> BifrostService:
     svc.brain.people.save({"name": "Person B", "trackers": ["device_tracker.phone_b"], "calendars": ["calendar.family"], "nfc_user": "Person B"})
     svc.brain.people.save({"name": "Kind A", "may_be_alone": False})
     svc.brain.people.save({"name": "Cleaner", "kind": "visitor", "nfc_user": "Cleaner"})
+    pa = next(p for p in svc.brain.people.all() if p.name == "Person A")
+    svc.brain.people.set_owner("input_boolean.night_mode", pa.id, hint=True)  # 0.26: a signal that only shows "home"
     svc.learn_job(now)
     svc.evaluate()
     # one suspicious entry at night for the inbox and deviations
