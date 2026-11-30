@@ -113,7 +113,7 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 ### New in 0.28
 - **Plan editor** (House → Configuration → Edit): tools at the top, the context on the right (below the map on a phone): rooms with their devices, "Not placed yet", furniture and the details of your selection.
 - **Place a device:** drag it from "Not placed yet" onto the map. On a phone, tap it, then tap the map. Bifrost places nothing by itself any more.
-- **Lamps and LED strips:** select a light on the map. Choose ceiling lamp, pendant, floor lamp or spot. "As an LED strip" makes a line: drag its points, add points (up to 20), choose ceiling, wall or floor.
+- **Lamps and LED strips:** select a light on the map. Choose ceiling lamp, pendant, floor lamp or spot. "As an LED strip" makes a line: drag its points, add points (up to 20) or lay it "Round the room", choose ceiling, wall or floor.
 - **Furniture:** tab "Furniture", drag a piece into a room. Drag the corner handle for the size; "Rotate 90°" turns it.
 - **Hide a light:** the × next to a light, or "Hide" in its details. Hidden lights show on no map and never count as "light on".
 - **Open a wall:** tool "Open wall", then tap the wall between two rooms. Tap again to close it.
@@ -303,7 +303,7 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 ### Neu in 0.28
 - **Plan-Editor** (Haus → Konfiguration → Bearbeiten): Werkzeuge oben, rechts der Kontext (am Handy unter der Karte): Räume mit ihren Geräten, „Nicht platziert“, Möbel und die Details der Auswahl.
 - **Gerät platzieren:** Ziehe es aus „Nicht platziert“ auf die Karte. Am Handy: antippen, dann auf die Karte tippen. Bifrost platziert nichts mehr von selbst.
-- **Lampen und LED-Streifen:** Wähle ein Licht auf der Karte. Wähle Deckenlampe, Pendel, Stehlampe oder Spot. „Als LED-Streifen“ macht eine Linie: Ziehe die Punkte, füge Punkte hinzu (bis 20), wähle Decke, Wand oder Boden.
+- **Lampen und LED-Streifen:** Wähle ein Licht auf der Karte. Wähle Deckenlampe, Pendel, Stehlampe oder Spot. „Als LED-Streifen“ macht eine Linie: Ziehe die Punkte, füge Punkte hinzu (bis 20) oder lege ihn „Rund um den Raum“, wähle Decke, Wand oder Boden.
 - **Möbel:** Reiter „Möbel“, ziehe ein Möbel in einen Raum. Ziehe den Griff an der Ecke für die Grösse; „Drehen 90°“ dreht es.
 - **Licht ausblenden:** das × neben einem Licht oder „Ausblenden“ in seinen Details. Ausgeblendete Lichter erscheinen auf keiner Karte und zählen nie als „Licht an“.
 - **Wand öffnen:** Werkzeug „Wand öffnen“, dann auf die Wand zwischen zwei Räumen tippen. Nochmals tippen schliesst sie.

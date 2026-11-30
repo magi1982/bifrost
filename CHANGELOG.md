@@ -7,7 +7,7 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 ### Added
 - **Plan editor like a configurator.** The tool bar is at the top. On the right is the context: the rooms of the floor with their devices, "Not placed yet", furniture and the details of what you select. On a phone the context is below the map.
 - **Drag and drop.** Drag a device from "Not placed yet" onto the map. On a phone, tap it and then tap the map.
-- **Lamps and LED strips.** Every light of Home Assistant can go on the map. A lamp is a ceiling lamp, pendant, floor lamp or spot. "As an LED strip" turns a light into a line of 2 to 20 points at the ceiling, on the wall or on the floor. Lamps and strips glow in their real colour and brightness, in the app and in the dashboard card.
+- **Lamps and LED strips.** Every light of Home Assistant can go on the map. A lamp is a ceiling lamp, pendant, floor lamp or spot. "As an LED strip" turns a light into a line of 2 to 20 points at the ceiling, on the wall or on the floor. "Round the room" lays it once round the room; every point stays movable. Lamps and strips glow in their real colour and brightness, in the app and in the dashboard card.
 - **Furniture.** Kitchen row, kitchen island, dining table, sofa, bed, wardrobe, desk, bathtub, shower, WC and wash basin. Drag a piece into a room. The corner handle sets the size, "Rotate 90°" turns it. In the 3D styles furniture is a low block at its real height. Furniture never counts for any logic.
 - **Hide a light.** A light you hide shows on no map and never counts as "light on". Light groups never count as a lamp.
 
