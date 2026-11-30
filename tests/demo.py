@@ -194,6 +194,8 @@ def build(path: str) -> BifrostService:
     svc.brain.people.save({"name": "Person B", "trackers": ["device_tracker.phone_b"], "calendars": ["calendar.family"], "nfc_user": "Person B"})
     svc.brain.people.save({"name": "Kind A", "may_be_alone": False})
     svc.brain.people.save({"name": "Cleaner", "kind": "visitor", "nfc_user": "Cleaner"})
+    pa = next(p for p in svc.brain.people.all() if p.name == "Person A")
+    svc.brain.people.set_owner("input_boolean.night_mode", pa.id, hint=True)  # 0.26: a signal that only shows "home"
     svc.learn_job(now)
     svc.evaluate()
     # one suspicious entry at night for the inbox and deviations

@@ -100,6 +100,14 @@ CATALOG_KINDS = ("motion", "openings", "access", "phones", "bluetooth", "light",
 _CAR_WORDS = ("car", "auto", "tesla", "vehicle", "fahrzeug")
 
 
+def _pretty(name: str) -> str:
+    """A readable name: the HA name, or – when there is none – the entity id without domain and underscores."""
+    if "." in name and " " not in name and name.split(".", 1)[0].isidentifier():
+        rest = name.split(".", 1)[1].replace("_", " ").strip()
+        return rest[:1].upper() + rest[1:] if rest else name
+    return name
+
+
 def catalog_kind(info: EntityInfo, category: str | None, source_type: str | None = None) -> str | None:  # noqa: C901
     """Map an entity to a catalogue kind by HA standards only."""
     d, dc, eid = info.domain, (info.device_class or "").lower(), info.entity_id.lower()
@@ -1287,9 +1295,10 @@ class BifrostService:
             vis = self.brain.visibility(p)
             out.append({
                 **person_public(p), "now": rows.get(p.id), "visibility": vis["level"],
-                "source_kinds": [{**k, "name": names.get(k["entity_id"], k["entity_id"])} for k in vis["sources"]],
+                "source_kinds": [{**k, "name": _pretty(names.get(k["entity_id"], k["entity_id"]))} for k in vis["sources"]],
                 "tracker_names": [names.get(e, e) for e in p.trackers + p.tags],
-                "calendar_names": [names.get(e, e) for e in p.calendars],
+                "hint_names": [{"entity_id": e, "name": _pretty(names.get(e, e))} for e in p.hints],
+                "calendar_names": [_pretty(names.get(e, e)) for e in p.calendars],
                 "irks": [k["label"] for k in irks if k.get("owner") == p.id],
                 "unlocks": stats.get(p.id, 0),
                 "moves": self.ble.moves.get(p.name, []),
