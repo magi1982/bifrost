@@ -1254,6 +1254,43 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - a gateway placed as `ble:` → not in "not placed yet";
 - MAC +3 → no longer a match.
 
+### Version 0.26.1 · Structural audit with the real house (30.11., local session with the HA and Loxone MCPs, read only) – waiting for "mach es"
+Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names here are examples.
+
+**High**
+1. **Learning stops every night**: all-day calendar entries are dates without a time zone → `TypeError: can't compare offset-naive and offset-aware datetimes` in `calwords.py` (69–77, 87). Everything after it (routines, timing) is not learned. → All-day dates get the local zone; calendar learning in its own try.
+2. **Sleep never detected in this house**: floor-wide presence groups ("presence ground floor/upper floor", 10 min run-on) count as indoor motion; at night they were on for 3.2 h and 1.9 h, so 30 min quiet never happens. → A new kind "floor presence group" (not motion for sleep/quiet); detected by name/area pattern and by long on-times; the owner can change it.
+3. **Per-person sleep switches** ("child X sleeps") count as the sleep mode of the whole house (Bifrost said asleep 9 s after "children sleep" while adults were awake). → A sleep switch with a person in its name, or assigned to a person, is a hint for that person only; the house sleeps only via a house night mode or all people.
+4. **Night mode switch was on 23:00–04:42 but did not give asleep** – probably set to another category in Setup (to check in the UI). → Show it in the Signals list ("Sleep mode – counts for the whole house").
+5. **`binary_sensor.bifrost_empty_confirmed` exists as `…_2` in HA**: the old REST state is removed only after the MQTT discovery (`outlet.py` 102–116); with MQTT down, REST writes the id without `_2` (153–155, 168–170). → Remove old states before discovery; no REST fallback for MQTT entities (or use the registry id).
+6. **Echo guard misses `sensor.bifrost_alarm_recommendation` and `home_status`** (`outlet.py` 144) – the loop comes as soon as Loxone uses them. → Record them too.
+7. **A pattern slug may be `empty_confirmed`/`house_empty`** and overwrite a safety entity (`house.py` 192–206). → Reserve fixed names (also `zone_*`, `person_*`).
+8. **Bridge stream can go silent**: after a reload of the integration the timer stops but the WebSocket stays open; the app shows 0 devices and still "connected" (`bifrost_bridge/__init__.py` 54–67, `ha_client.py` 231–249). → Unsubscribe on unload; app reconnects after N s without data.
+
+**Medium**
+- Two person sensors per person from two code paths (`svc_publish.py` 179–185, 218–230) → one path.
+- Sleep words in three places with three rules (engine, brain, classifier) → one rule (`KW_SLEEP`).
+- Sleep window learned from Bifrost's own "asleep" decisions – a feedback loop since 0.26 (`brain.py` 472/485 → 258) → learn it from hindsight/sensors.
+- Scorecard counts "wrong empty" without the tolerance hindsight uses (`scorecard.py` vs `hindsight.wrong_empty`) → one rule.
+- Bluetooth: raw home/not_home edges of BLE trackers still reach learning, also for foreign trackers (`service.py` ~1380–1416) → filter; `unavailable` distance counts as "seen" (`blefresh.py` 138–147) → ignore; a new far tracker (≥ 20 m) is "unclear" at once, not proof; `Device.irk` is never set, so bridge "last seen" never works for IRK phones → map via the IRK addresses.
+- Location flickers between rooms and mixes floors and rooms (586 changes in 21 h) → more damping; floor and room as two values; nameless devices fall back to "Bluetooth" after an update (`bluetooth.py` 323–325).
+- Alarm: "shell" ignores the ground-floor-only rule and the release gate; shadow mode only changes a text (`alarm.py`, `svc_publish.py`) → bind "shell" to the gate, filter ground floor, make shadow mode act.
+- `suspicious_entry_level` 0/1 is bypassed by Bluetooth (`svc_publish.py` 140).
+- `publish_entities=false` does not stop zones, location and window entry.
+- House state "unknown" vs "unclear" (HA reads "unknown" as no value; 8 h in 48 h) → publish "unclear".
+
+**Low**
+- `expected_return` sends "unknown" to a timestamp sensor (2 790 HA warnings) → None.
+- Data rate rx/tx sensors flood "new sensors" every 5 min → network traffic of infrastructure "not relevant", others quietly suggested.
+- Same room twice (a template mirroring a Loxone sensor) → duplicate detection hint.
+- `people_home` lists one person three times (phone, IRK tracker, person) → per person.
+- Tesla: catalogue "Bluetooth" vs classifier "vehicle" → one rule.
+- Duplicates (state labels, time parsers, WebSocket login, default sleep window), unused code (store functions, `guard.suspicion_active`, `calwords.active_words`, 4 API routes, old v0.1 UI block, 5 JS functions), missing UI texts (`saved`, `nav_menu`), English state words in "Still … must hold …".
+- Option `bluetooth` read but not in `config.yaml`. HACS shows a commit, not a version → GitHub releases with tags.
+- Tests on Windows: `time.tzset` missing → skip that fixture on Windows.
+
+**Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
+
 ### Bluetooth trackers by "last seen" (30.11., maintainer spec) – built
 Problem: an iBeacon car left at 08:16 (last distance 15 m, then silence for 3 h), but its `device_tracker` stayed "home"; a neighbour's car with the same beacon UUID showed up now and then at ~30 m.
 - `blefresh.py`: last seen per Bluetooth tracker from the Bifrost Bridge (beacon id or resolved IRK) or the `last_reported`/`last_updated` of its own distance/signal sensors (same HA device) – never from the tracker state.
