@@ -1315,6 +1315,26 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
+### Version 0.27.5 · 3D card: room names, lights, room values (30.11., maintainer) – waiting for screenshots and "mach es"
+**Report**: in the 3D styles the room names sit on the outer walls; colours and sizes differ from room to room. A living/dining room shows "light on" although no lamp is on. Temperatures and the other room values do not sit well on the 3D model. "Go through my cards – much is still in the wrong place."
+
+**Causes found in the code** (`custom_components/bifrost_bridge/frontend/bifrost-floor-card.js`, `roomNames`)
+1. *Outer walls*: `wall()` takes the longest free wall piece whose outside faces the viewer – that is the front wall, often an outer wall. The far walls, whose inside you see, are never used.
+2. *Colours*: wall names use the room colour (`c[r.col]`), floor names use the text colour for inside rooms and the room colour for outside rooms.
+3. *Sizes*: every room gets its own size (`min(20 px, wall height × 0.62, wall length / text)`), so short names are big and long names small.
+4. *"Light on"*: the card counts every `light.*` of the HA area (without entity category) as a lamp. One that is on is enough. Likely a light that is no lamp: a light controller (e.g. a Loxone mood "light controller" is `on` while any mood is active), a light group, or a status LED without category. To check on the real house (laptop session, read only).
+
+**Proposal**
+- Names on the *inside of the far walls* (the walls you look at). Prefer a wall shared with another room (inner wall) over an outer wall; doors and windows stay cut out. No far wall free → on the floor.
+- *One colour* for all names (the text colour, faint glow in dark mode; neon only for the selected room).
+- *One size per card*: the largest size at which most names fit. A name that does not fit gets two lines, then 85 % of the size; still too long → shown on tap only.
+- *Lights*: count only lamps. Ignore light groups (attribute `entity_id`) and light controllers; the room info lists which light is on. In the app (Setup → map) the owner can exclude a light from the map.
+- *Room values* (°C, %, kW): one small value plate per room at a fixed spot (inside corner near the far wall, at floor level), same size everywhere, never over a name or icon.
+
+**Needed from the maintainer**: screenshots of each floor in every style (light and dark, phone) – kept local, never in the repo; and the list of lights in the living/dining area with their state (laptop session).
+
+**Tests**: names only on far walls; one colour; same size for every name that fits; groups and controllers do not switch a room to "light on"; value plates do not overlap names or icons; light, dark, 390 px.
+
 ### Version 0.27.4 · The app loses the Bifrost Bridge and does not find it again (30.11., maintainer report) – built in 0.27.4 (maintainer: MQTT gone once the bridge carries the entities)
 **Report**: after an HA restart the cards stay empty and Bluetooth is missing (data quality 97 → 53); the bridge itself is healthy (`bifrost_bridge/info` ok, 11 gateways). After a restart of the app only, the log shows only "MQTT broker found".
 
