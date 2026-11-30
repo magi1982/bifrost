@@ -134,7 +134,7 @@ def test_editor_layout_has_a_tool_bar_a_context_pane_and_no_sheet_over_the_map()
     assert "data-pechip" in HTML and "function peDrop" in HTML
     assert "dg.pc" in HTML and "hmInnerWalls(m).filter" in HTML  # a tap opens or closes the whole wall
     assert 'id="peSpRoom"' in HTML and "s.pts=[[q0[0]+i,q0[1]+i]" in HTML  # an LED strip round the room in one tap
-    assert 'drag.moved=true;redraw();}}return;}' in HTML  # dragging along a wall still opens only parts of it
+    assert "drag.moved=true;redraw();}}return;}" in HTML  # dragging along a wall still opens only parts of it
     for key in ("pe_sp_room", "pe_t_walls", "pe_t_furn", "pe_tab_dev", "pe_tab_furn", "fu_island", "lamp_pendant", "lev_ceiling", "pe_to_strip", "pe_walls_tap", "sum_furniture_changed"):
         assert HTML.count(key + ":") == 2, key  # German and English
 
