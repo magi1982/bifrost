@@ -1410,7 +1410,7 @@ Found while going through the 0.28 editor:
 12. *Preview*: a button that shows the floor in the 3D style of the dashboard card while editing.
 13. *Phone*: the context pane folds away, bigger handles for fingers.
 
-### Ideas · More for the map (1.12.)
+### Ideas · More for the map (1.12.) – chosen: blinds darken their room (yes), real wall height in 3D (yes), smooth flight between floors (yes); not: roof, room page on tap
 - Blinds darken their room by their position; the sun through windows on the floor (with idea 1).
 - Real wall height in 3D and an optional roof (on/off).
 - Tap a room: a small room page with its sensors and the last 24 h.
