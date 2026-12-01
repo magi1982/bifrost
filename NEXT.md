@@ -1315,23 +1315,35 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
-### Version 0.28.1 · Gaps from "unavailable" and restarts of a source (1.12., maintainer spec) – waiting for the end of the spec and "mach es"
+### Version 0.28.1 · Gaps from "unavailable" and restarts of a source (1.12., maintainer spec, complete) – waiting for "mach es"
 **Context** (real data, anonymised): the Loxone Miniserver restarts on every save in Loxone Config. All its entities (lights, motion, sensors, access) are `unavailable` for 1–60 s at the same time and come back with their old value – about 20× in one evening. The same happens on HA restarts, integration reloads, Zigbee/Hue bridge restarts and WLAN drops of one device.
 **Rule**: a sensor that is not available says nothing about presence. It is never activity, never "off", and it never makes Bifrost learn worse.
-**Already right (keep)**: `preprocess.EdgeFilter` – unavailable/unknown is `KIND_GAP`, never "off"; the value after the gap is no edge.
+**Keep**: `preprocess.EdgeFilter` – unavailable/unknown is `KIND_GAP`, never "off"; the value after the gap is no edge.
 
 **Checked in the code (1.12.)**
-1. *Access / "last user" – confirmed bug.* `service.on_state_changed` calls `_on_identity` for every state message of an identity entity or lock. "unavailable" is skipped, but the old text that comes back ("Person A") counts as a new access – and so does every message that only changes an attribute. An `event` entity whose time stamp is restored after a restart counts too. → Remember the last value per entity (text sensor: state; event: the event time stamp; lock: the unlock change); count only a real change; a value after a gap that equals the value before the gap is no access.
-2. *Sensor doctor and Setup suggestions – confirmed.* `blocks.py` (problem "gaps", ~l. 338–365) counts every gap per sensor; `optimize.py` (l. 126) then suggests switching it off. After Miniserver restarts every Loxone sensor gets "N× unavailable". → Gaps that belong to a source outage (5) do not count for the single sensor.
-3. *Numbers – checked, no bug found.* `live.NumericEvents.feed` ignores "unavailable" (no float) and compares with the lowest value of its window, so "value → unavailable → same value" gives no event. `normal.feed` ignores it as well; a counter that comes back with the same value gives rate 0. → Add a test for each, so it stays like this; a counter that starts again at 0 after a restart must give no negative rate (check `counter_rate`).
+1. *Access / "last user" – bug confirmed.* `on_state_changed` → `_on_identity` for every state message of an identity entity or a lock. The old text that comes back after a gap ("Person A") counts as a new access; so does a message that only changes an attribute, and an `event` entity whose time stamp is restored. → Remember the value before the gap per entity (text: state; event: event time stamp; lock: unlock transition). Count only a real change.
+2. *Sensor doctor – bug confirmed.* `blocks.py` (~l. 338–365, "gaps") counts every gap per sensor; `optimize.py` (l. 126) suggests switching it off.
+3. *Numbers – no bug found.* `live.NumericEvents.feed` ignores "unavailable" and compares with the lowest value of its window; `normal.feed` ignores it too; a counter that comes back with the same value gives rate 0. → Tests that keep it so; a counter that restarts at 0 must give no negative rate.
+6. *Learning and live view – found too:* gap edges go into `duplicates.feed` and into `live.note` (the live list shows "unavailable" as a line). Evidence ignores gaps (`evidence.py` l. 104).
 
-**New**
-4. *Source outage*: ≥ 5 entities of the same integration (or ≥ 50 % of them) go `unavailable` within ~10 s → one outage of the source ("Loxone restarted"), not a sensor problem.
-   - Store each outage: integration, start, end, duration, number of entities (event kind `source_out`, shown under Setup → Signals and in the sensor doctor).
-   - During an outage: keep the decision (last state, certainty a little lower); no jump to "Unknown" because of low data health.
-   - After ~10 min without return: *(the spec ends here – please send the rest)*.
+**Concept**
+4. *Source outage* (new module `outages.py`, pure logic):
+   - Trigger: ≥ 5 entities of one integration, or ≥ 50 % of them (at least 2), go `unavailable`/`unknown` within 10 s → one outage of that source. Integration = the entity's platform (HA registry), e.g. `loxone`, `hue`, `zha`.
+   - HA restart (whole stream lost) counts as an outage of source "Home Assistant".
+   - Stored as event kind `source_out` with integration, start, end, duration, number of entities (one row at the end; an open outage is kept in memory).
+   - During an outage: the decision is held (last state, certainty −10 points), no jump to "Unknown" because of low data health. After 10 min without return: normal data gap (as today).
+   - Guard (Heimdall): an outage never leads to "house empty"; "empty confirmed" stays off while one is open (fail closed).
+   - Data health: outages shown apart ("Loxone: 20 restarts today, together 4 min").
+5. *Gaps of a single sensor* (only it drops): a hint for the sensor doctor from ≥ 5 gaps per day or ≥ 30 min per day, with the reason in the text ("12 drops today, 41 min in total"). Gaps inside a source outage never count.
+6. *Learning*: gaps and the first value after a gap never reach evidence, hindsight, routines, patterns, duplicate detection (`duplicates.feed`) or the origin learner (timer detection). The live view never shows a gap or the return as activity.
+7. *UI*: Setup → data health: list "Source outages (24 h / 7 days)" per integration (count, total time, longest, last). Sensor doctor hint: "Belongs to an outage of the source – not a sensor problem". Light, dark, 390 px, DE/EN.
+8. *Settings with description* (Setup → advanced): minimum entities (5) and time window (10 s) for a source outage; longest hold of the decision (10 min).
 
-**Tests**: old user text after a gap is no access; attribute-only change is no access; restored event time stamp is no access; a real new user still counts; 20 Loxone restarts give no "gaps" problem and no switch-off suggestion; one sensor with its own drops still gets "gaps"; numbers through a gap give no event and no "in use"; a counter reset gives no negative rate; an outage holds the decision.
+**Limits**: a source with fewer than 2 entities in Bifrost can never be an outage (then the single-sensor rule applies). The time window uses the time stamps HA sends; a slow WebSocket after an HA restart is the "Home Assistant" outage.
+
+**Open questions**: certainty −10 points during an outage – ok? Should a long outage (> 10 min) of the access system send a push?
+
+**Tests (demo household)**: Miniserver restart (30 entities gone 20 s, same value back) → one outage, no access, no edge, no "gaps", decision held; restart with a real change during the gap → the change counts once; access text back after the restart → no access; a real new user → access; one shaky sensor (6 drops in a day) → hint with reason; CO₂ through a gap → no jump, no "in use"; counter reset → no negative rate; outage > 10 min → data gap as today; "empty confirmed" stays off during an outage; live view shows no gap lines; duplicates and origin learner get no gap edges.
 
 ### Version 0.29 · Map: more kinds of lights, objects with data, hide anything (1.12., maintainer) – waiting for "mach es"
 **Wishes**
