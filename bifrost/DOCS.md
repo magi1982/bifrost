@@ -110,6 +110,27 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### New in 0.29
+- **Fresh air** (`sensor.bifrost_fresh_air`): CO₂ / eCO₂ above 1000 ppm – air the room. **Windows left open** (`binary_sensor.bifrost_window_left_open`): open windows when the house turns away or asleep; a push while away.
+- **Setup → Signals:** a signal with a finding shows the reason and "Switch off for a test"; a switched-off signal keeps the reason.
+- **Pets:** one card with every motion sensor – tick where pets get.
+- **Plan editor:** search, hide any device, bedside lamp, spot group, mirror cabinet / nightstand / TV board with their device, duplicate, sizes, keyboard and Ctrl + wheel zoom.
+- **Dashboard card:** night, rain and snow, blinds, moon while asleep, the doorbell, a flickering TV, a smooth change of floors.
+
+### New in 0.28.1
+- **Outages of a source** (Setup → Outages of sources): when many entities of one integration go away at once (a Loxone restart, an HA restart), Bifrost holds its decision and never says "empty". The list shows each source for 24 h and 7 days.
+- **Sensor check** (Setup → Sensor check): each signal in use is checked every 6 h. Apply a finding with one tap, or press "Not right".
+- **Doorbell:** a ring explains the next entry (2 min). While everybody is away, a ring sends a push.
+
+### New in 0.28
+- **Plan editor** (House → Configuration → Edit): tools at the top, the context on the right (below the map on a phone): rooms with their devices, "Not placed yet", furniture and the details of your selection.
+- **Place a device:** drag it from "Not placed yet" onto the map. On a phone, tap it, then tap the map. Bifrost places nothing by itself any more.
+- **Lamps and LED strips:** select a light on the map. Choose ceiling lamp, pendant, floor lamp or spot. "As an LED strip" makes a line: drag its points, add points (up to 20) or lay it "Round the room", choose ceiling, wall or floor.
+- **Furniture:** tab "Furniture", drag a piece into a room. Drag the corner handle for the size; "Rotate 90°" turns it.
+- **Hide a light:** the × next to a light, or "Hide" in its details. Hidden lights show on no map and never count as "light on".
+- **Open a wall:** tool "Open wall", then tap the wall between two rooms. Tap again to close it.
+- **Dashboard card:** room names on the inside of a far wall, one colour and one size; one value plate per room (°C, %, kW); lamps, LED strips and furniture in every style.
+
 ### New in 0.27.4
 - **The app finds the bridge again by itself.** It checks the bridge at its start. After an HA restart it tries again after 5, 10, 20, 40, then every 60 s.
 - After each new connection, the maps, Bluetooth and all entities come back at once.
@@ -290,6 +311,27 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.29
+- **Frische Luft** (`sensor.bifrost_fresh_air`): CO₂ / eCO₂ über 1000 ppm – den Raum lüften. **Fenster offen gelassen** (`binary_sensor.bifrost_window_left_open`): offene Fenster, wenn das Haus „weg“ oder „schläft“; ein Push, wenn niemand daheim ist.
+- **Setup → Signale:** Ein Signal mit Befund zeigt den Grund und „Testweise ausschalten“. Ein ausgeschaltetes Signal behält den Grund.
+- **Haustiere:** eine Kachel mit allen Bewegungsmeldern – markiere, wo Tiere hinkommen.
+- **Plan-Editor:** Suche, jedes Gerät ausblenden, Nachttischleuchte, Spot-Gruppe, Spiegelschrank / Nachttisch / TV-Möbel mit ihrem Gerät, Kopieren, Masse, Tastatur und Zoom mit Strg + Mausrad.
+- **Dashboard-Karte:** Nacht, Regen und Schnee, Rollläden, Mond beim Schlafen, die Klingel, ein flimmernder Fernseher, ein sanfter Wechsel der Stockwerke.
+
+### Neu in 0.28.1
+- **Ausfälle von Quellen** (Setup → Ausfälle von Quellen): Gehen viele Entitäten einer Integration gleichzeitig weg (Loxone- oder HA-Neustart), hält Bifrost die Entscheidung und sagt nie „leer“. Die Liste zeigt jede Quelle für 24 h und 7 Tage.
+- **Sensor-Prüfung** (Setup → Sensor-Prüfung): Bifrost prüft alle 6 h jedes genutzte Signal. Übernimm einen Befund mit einem Tippen, oder tippe „Stimmt nicht“.
+- **Klingel:** Ein Klingeln erklärt den nächsten Eintritt (2 Min.). Ist niemand daheim, sendet ein Klingeln eine Push-Nachricht.
+
+### Neu in 0.28
+- **Plan-Editor** (Haus → Konfiguration → Bearbeiten): Werkzeuge oben, rechts der Kontext (am Handy unter der Karte): Räume mit ihren Geräten, „Nicht platziert“, Möbel und die Details der Auswahl.
+- **Gerät platzieren:** Ziehe es aus „Nicht platziert“ auf die Karte. Am Handy: antippen, dann auf die Karte tippen. Bifrost platziert nichts mehr von selbst.
+- **Lampen und LED-Streifen:** Wähle ein Licht auf der Karte. Wähle Deckenlampe, Pendel, Stehlampe oder Spot. „Als LED-Streifen“ macht eine Linie: Ziehe die Punkte, füge Punkte hinzu (bis 20) oder lege ihn „Rund um den Raum“, wähle Decke, Wand oder Boden.
+- **Möbel:** Reiter „Möbel“, ziehe ein Möbel in einen Raum. Ziehe den Griff an der Ecke für die Grösse; „Drehen 90°“ dreht es.
+- **Licht ausblenden:** das × neben einem Licht oder „Ausblenden“ in seinen Details. Ausgeblendete Lichter erscheinen auf keiner Karte und zählen nie als „Licht an“.
+- **Wand öffnen:** Werkzeug „Wand öffnen“, dann auf die Wand zwischen zwei Räumen tippen. Nochmals tippen schliesst sie.
+- **Dashboard-Karte:** Raumnamen an der Innenseite einer hinteren Wand, in einer Farbe und einer Grösse; ein Werte-Schild pro Raum (°C, %, kW); Lampen, LED-Streifen und Möbel in jedem Stil.
 
 ### Neu in 0.27.4
 - **Die App findet die Bridge wieder von selbst.** Sie prüft die Bridge beim Start. Nach einem HA-Neustart versucht sie es nach 5, 10, 20, 40, dann alle 60 s.

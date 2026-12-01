@@ -33,6 +33,16 @@ TURNS = (0, 90, 180, 270)
 MAX_OPEN = 200  # open wall pieces per floor
 ALIGN_MAX = 80.0
 NO_ALIGN = {"turn": 0, "dx": 0.0, "dy": 0.0}
+# 0.28: lamps, LED strips, furniture and lights that are not shown on the map
+LAMP_KINDS = ("ceiling", "pendant", "floor", "spot", "bedside")  # 0.29: bedside lamp
+STRIP_LEVELS = ("ceiling", "wall", "floor")
+FURN_KINDS = ("kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand")
+FURN_LINK = {"mirror": "light", "tv": "media_player", "nightstand": "light"}  # 0.29: furniture with a device
+MAX_STRIPS = 60
+MAX_STRIP_PTS = 20
+MAX_FURN = 120
+MAX_HIDE = 200
+_LIGHT = re.compile(r"^light\.[a-z0-9_]{1,120}$")
 _ID = re.compile(r"^(?:[a-z_]+\.[a-z0-9_]+|dev:[A-Za-z0-9_-]{1,64}|ble:[0-9A-F:]{2,40})$")
 
 
@@ -68,8 +78,9 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
     rooms_in, stairs_in = body.get("rooms") or [], body.get("stairs") or []
     marks_in, devs_in = body.get("marks") or [], body.get("devices") or []
     hull_in, layers_in, zones_in = body.get("hull") or [], body.get("layers") or [], body.get("zones") or []
-    if not all(isinstance(x, list) for x in (rooms_in, stairs_in, marks_in, devs_in, hull_in, layers_in, zones_in)):
-        raise ValueError("rooms, stairs, marks, devices, hull and layers must be lists")
+    strips_in, furn_in, hide_in = body.get("strips") or [], body.get("furniture") or [], body.get("hide") or []
+    if not all(isinstance(x, list) for x in (rooms_in, stairs_in, marks_in, devs_in, hull_in, layers_in, zones_in, strips_in, furn_in, hide_in)):
+        raise ValueError("rooms, stairs, marks, devices, hull, layers, strips, furniture and hide must be lists")
     all_areas = {a for v in floor_areas.values() for a in v}
     rooms: list[dict] = []
     seen: set[str] = set()
@@ -167,8 +178,17 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
         if not isinstance(did, str) or len(did) > 120 or not _ID.match(did) or did in ids:
             raise ValueError("invalid or duplicate device id")
         ids.add(did)
-        devices.append({"id": did, "kind": d["kind"], "x": _num(d.get("x"), 0, w, "x"), "y": _num(d.get("y"), 0, h, "y")})
+        dev = {"id": did, "kind": d["kind"], "x": _num(d.get("x"), 0, w, "x"), "y": _num(d.get("y"), 0, h, "y")}
+        if d.get("lamp") is not None:  # 0.28: what kind of lamp a light is
+            if not _LIGHT.match(did) or d["lamp"] not in LAMP_KINDS:
+                raise ValueError(f"lamp: a light with {', '.join(LAMP_KINDS)}")
+            dev["lamp"] = d["lamp"]
+        devices.append(dev)
+    strips, sids = _strips(strips_in, w, h, ids)
     out = {"w": w, "h": h, "rooms": rooms, "stairs": stairs, "marks": marks, "devices": devices, "hull": hull, "layers": layers, "zones": zones}
+    out["strips"] = strips
+    out["furniture"] = _furniture(furn_in, w, h)
+    out["hide"] = _hide(hide_in, ids | sids)
     out["align"] = validate_align(body.get("align"))
     out["open"] = clean_open(out, validate_open(body.get("open"), w, h))
     return floor, out
@@ -181,6 +201,66 @@ _KIND_WORDS = re.compile(
     r"blinds|blind|shutter|cover|sensor|öffnung|opening|tür|tuer|door"
 )
 MARK_LEN = (0.4, 6.0)  # width of a door or window in metres
+
+
+def _strips(items: list, w: float, h: float, device_ids: set[str]) -> tuple[list[dict], set[str]]:
+    """0.28: LED strips – a light drawn as a line of 2…20 points at the ceiling, on the wall or on the floor."""
+    if len(items) > MAX_STRIPS:
+        raise ValueError(f"at most {MAX_STRIPS} LED strips")
+    out, ids = [], set()
+    for s in items:
+        sid = s.get("id") if isinstance(s, dict) else None
+        if not isinstance(sid, str) or not _LIGHT.match(sid) or sid in ids or sid in device_ids:
+            raise ValueError("LED strip: a light that is not on the map yet")
+        pts = s.get("pts")
+        if not isinstance(pts, list) or not 2 <= len(pts) <= MAX_STRIP_PTS:
+            raise ValueError(f"LED strip: 2–{MAX_STRIP_PTS} points")
+        clean_pts = []
+        for p in pts:
+            if not (isinstance(p, list) and len(p) == 2):
+                raise ValueError("LED strip: points [x, y]")
+            clean_pts.append([_num(p[0], 0, w, "x"), _num(p[1], 0, h, "y")])
+        level = s.get("level", "ceiling")
+        if level not in STRIP_LEVELS:
+            raise ValueError(f"LED strip height: {', '.join(STRIP_LEVELS)}")
+        style = s.get("style", "line")
+        if style not in ("line", "spots"):
+            raise ValueError("LED strip style: line or spots")
+        ids.add(sid)
+        out.append({"id": sid, "pts": clean_pts, "level": level, **({"style": "spots"} if style == "spots" else {})})
+    return out, ids
+
+
+def _furniture(items: list, w: float, h: float) -> list[dict]:
+    """0.28: furniture (kitchen row, island, table …) – drawing only, never part of any logic."""
+    if len(items) > MAX_FURN:
+        raise ValueError(f"at most {MAX_FURN} pieces of furniture")
+    out = []
+    for f in items:
+        if not isinstance(f, dict) or f.get("kind") not in FURN_KINDS:
+            raise ValueError("furniture: unknown kind")
+        item = {"kind": f["kind"], "r": _rect(f.get("r"), w, h)}
+        link = f.get("link")
+        if link is not None:  # 0.29: the light of a mirror cabinet, the TV on a TV board
+            dom = FURN_LINK.get(f["kind"])
+            if not dom or not isinstance(link, str) or not re.match(rf"^{dom}\.[a-z0-9_]{{1,120}}$", link):
+                raise ValueError("furniture: the linked device does not fit")
+            item["link"] = link
+        out.append(item)
+    return out
+
+
+def _hide(items: list, placed_ids: set[str]) -> list[str]:
+    """0.28: lights the owner does not want on the map (not drawn, never "light on" in the card)."""
+    if len(items) > MAX_HIDE:
+        raise ValueError(f"at most {MAX_HIDE} hidden lights")
+    out = []
+    for eid in items:
+        if not isinstance(eid, str) or len(eid) > 120 or not _ID.match(eid) or eid.startswith(("dev:", "ble:")):
+            raise ValueError("hide: entity ids")  # 0.29: anything can be hidden, not only lights
+        if eid not in out and eid not in placed_ids:
+            out.append(eid)
+    return out
 
 
 def default_len(m: dict) -> float:
@@ -357,6 +437,9 @@ def clean(m: dict, areas: list[str]) -> dict:
         "zones": m.get("zones", []),
         "align": m.get("align") or {"turn": 0, "dx": 0.0, "dy": 0.0},
         "open": m.get("open", []),
+        "strips": m.get("strips", []),  # 0.28
+        "furniture": m.get("furniture", []),
+        "hide": m.get("hide", []),
     }
     out["open"] = clean_open(out) if out["open"] else []
     return out

@@ -60,7 +60,11 @@ const HOUSES = {
    { kind: "window", x: 5.5, y: 10, r: 0, len: 1.2, cover: "cover.rollladen_gast" },
    { kind: "door", x: 9, y: 10, r: 0, len: 1.4, contact: "door", entity_id: "binary_sensor.front_door" }, { kind: "door", x: 5.5, y: 6, r: 0, len: 0.9, opening: "swing", hinge: "right", swing: "in", entity_id: "binary_sensor.door_gast" },
    { kind: "door", x: 4.6, y: 0, r: 0, len: 1.6, opening: "slide", entity_id: "binary_sensor.door_terrasse" }],
-  devices: [{ id: "scanner_a", kind: "scanner", x: 0.3, y: 0.3 }, { id: "scanner_b", kind: "scanner", x: 15.7, y: 0.3 }, { id: "scanner_c", kind: "scanner", x: 11.7, y: 9.7 }, { id: "binary_sensor.kuche_motion", kind: "sensor", x: 11.4, y: 3.6 }],
+  devices: [{ id: "scanner_a", kind: "scanner", x: 0.3, y: 0.3 }, { id: "scanner_b", kind: "scanner", x: 15.7, y: 0.3 }, { id: "scanner_c", kind: "scanner", x: 11.7, y: 9.7 }, { id: "binary_sensor.kuche_motion", kind: "sensor", x: 11.4, y: 3.6 }, { id: "light.essen", kind: "sensor", x: 9, y: 2, lamp: "pendant" }],
+  /* 0.28: an LED strip at the ceiling of the living room, furniture, one hidden light (WC) */
+  strips: [{ id: "light.wohnen", pts: [[0.3, 0.3], [6.7, 0.3], [6.7, 2.5]], level: "ceiling" }],
+  furniture: [{ kind: "tv", r: [2.4, 5.4, 1.8, 0.45], link: "media_player.wohnen_tv" }, { kind: "mirror", r: [0.3, 6.2, 0.8, 0.15], link: "light.bad" }, { kind: "kitchen", r: [11.2, 0.2, 4.6, 0.6] }, { kind: "island", r: [12.6, 1.9, 2, 0.9] }, { kind: "table", r: [8, 1.3, 2, 1] }, { kind: "sofa", r: [1, 4.6, 3, 0.9] }, { kind: "bed", r: [4.4, 7, 1.4, 2] }, { kind: "bath", r: [0.2, 8.9, 1.7, 0.8] }],
+  hide: ["light.wc"],
   stairs: [], open: [[11, 0.2, 11, 3.8]] }],
  gross: [
   { name: "Untergeschoss", level: -1,
@@ -105,8 +109,14 @@ function setState(eid, state, attrs, keepTime) {
 function buildHouse() {
  const floors = HOUSES[house];
  MAP = { v: 1, ts: iso(Date.now()), protection: "alarm_control_panel.demo", floors: floors.map(f => ({ name: f.name, level: f.level, w: 20, h: 20, align: f.align || { turn: 0, dx: 0, dy: 0 },
-  rooms: f.rooms.map(r => Object.assign({ area: r[0], rects: r[1] }, r[3] ? { outside: true } : {})), stairs: f.stairs, marks: f.marks, devices: f.devices, open: f.open })) };
+  rooms: f.rooms.map(r => Object.assign({ area: r[0], rects: r[1] }, r[3] ? { outside: true } : {})), stairs: f.stairs, marks: f.marks, devices: f.devices, open: f.open, strips: f.strips || [], furniture: f.furniture || [], hide: f.hide || [] })) };
  areas = {}; entities = {}; devices = {}; states = {};
+ /* 0.29: the world around the house – ?night shows the night, rain outside, one room needs fresh air */
+ const night = /night/.test(location.search), lc0 = iso(Date.now() - 600000);
+ states["sun.sun"] = { entity_id: "sun.sun", state: night ? "below_horizon" : "above_horizon", attributes: { elevation: night ? -20 : 30 }, last_changed: lc0 };
+ states["weather.home"] = { entity_id: "weather.home", state: "rainy", attributes: {}, last_changed: lc0 };
+ states["sensor.bifrost_fresh_air"] = { entity_id: "sensor.bifrost_fresh_air", state: "1", attributes: { rooms: [{ area: "Arbeiten", ppm: 1250, level: "air" }] }, last_changed: lc0 };
+ states["sensor.bifrost_home_status"] = { entity_id: "sensor.bifrost_home_status", state: night ? "asleep" : "home", attributes: {}, last_changed: lc0 };
  const add = (eid, area, state, attrs, viaDevice) => {
   if (viaDevice) { const d = "dev_" + slug(eid); devices[d] = { id: d, area_id: area }; entities[eid] = { entity_id: eid, device_id: d, area_id: null }; }
   else entities[eid] = { entity_id: eid, area_id: area };

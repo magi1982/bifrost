@@ -19,6 +19,13 @@ MAX_DEVICES = 240
 MAX_OPEN = 200
 MAX_PEOPLE = 30
 MAX_BLE = 300
+MAX_STRIPS = 60  # 0.28
+MAX_STRIP_PTS = 20
+MAX_FURN = 120
+MAX_HIDE = 200
+LAMPS = ("ceiling", "pendant", "floor", "spot", "bedside")
+LEVELS = ("ceiling", "wall", "floor")
+FURN = ("kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand")
 COORD = (-100.0, 200.0)
 _ENTITY = re.compile(r"^[a-z_]+\.[a-z0-9_]{1,120}$")
 _DEV_ID = re.compile(r"^(?:[a-z_]+\.[a-z0-9_]+|dev:[A-Za-z0-9_-]{1,64}|ble:[0-9A-F:]{2,40})$")
@@ -104,7 +111,37 @@ def _floor(f: object) -> dict:
     for d in _list(f.get("devices"), MAX_DEVICES):
         if not isinstance(d, dict) or d.get("kind") not in ("scanner", "sensor", "ble") or not isinstance(d.get("id"), str) or not _DEV_ID.match(d["id"]):
             raise CardDataError("device: id and kind expected")
-        devices.append({"id": d["id"], "kind": d["kind"], "x": _f(d.get("x")), "y": _f(d.get("y"))})
+        dev = {"id": d["id"], "kind": d["kind"], "x": _f(d.get("x")), "y": _f(d.get("y"))}
+        lamp = _word(d.get("lamp"), LAMPS) if d["id"].startswith("light.") else None
+        if lamp:
+            dev["lamp"] = lamp
+        devices.append(dev)
+    strips = []
+    for s in _list(f.get("strips"), MAX_STRIPS):
+        if not isinstance(s, dict) or not isinstance(s.get("id"), str) or not _ENTITY.match(s["id"]) or not s["id"].startswith("light."):
+            raise CardDataError("LED strip: a light entity id")
+        pts = _list(s.get("pts"), MAX_STRIP_PTS)
+        if len(pts) < 2 or not all(isinstance(p, list) and len(p) == 2 for p in pts):
+            raise CardDataError("LED strip: 2 or more points [x, y]")
+        st = {"id": s["id"], "pts": [[_f(p[0]), _f(p[1])] for p in pts], "level": _word(s.get("level"), LEVELS) or "ceiling"}
+        if s.get("style") == "spots":
+            st["style"] = "spots"
+        strips.append(st)
+    furniture = []
+    for fu in _list(f.get("furniture"), MAX_FURN):
+        if not isinstance(fu, dict):
+            raise CardDataError("furniture: object expected")
+        kind = _word(fu.get("kind"), FURN)
+        if kind:
+            item = {"kind": kind, "r": _rect(fu.get("r"))}
+            link = fu.get("link")
+            if isinstance(link, str) and _ENTITY.match(link) and link.split(".")[0] in ("light", "media_player"):
+                item["link"] = link
+            furniture.append(item)
+    hide = []
+    for eid in _list(f.get("hide"), MAX_HIDE):
+        if isinstance(eid, str) and _ENTITY.match(eid) and eid not in hide:
+            hide.append(eid)
     opens = []
     for p in _list(f.get("open"), MAX_OPEN):
         if not (isinstance(p, list) and len(p) == 4):
@@ -121,6 +158,9 @@ def _floor(f: object) -> dict:
         "stairs": [_rect(q) for q in _list(f.get("stairs"), 40)],
         "marks": [_mark(m) for m in _list(f.get("marks"), MAX_MARKS)],
         "devices": devices,
+        "strips": strips,
+        "furniture": furniture,
+        "hide": hide,
         "open": opens,
         "align": {"turn": al.get("turn") if al.get("turn") in (0, 90, 180, 270) else 0, "dx": _f(al.get("dx", 0), -80, 80), "dy": _f(al.get("dy", 0), -80, 80)},
     }

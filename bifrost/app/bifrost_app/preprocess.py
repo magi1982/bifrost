@@ -87,6 +87,7 @@ class EdgeFilter:
         self._meaning: dict[str, str] = {}
         self._last_off: dict[str, datetime] = {}
         self._suppressed: set[str] = set()
+        self._before_gap: dict[str, str] = {}  # 0.28.1: the meaning before a gap – the same value after it is no edge
 
     def feed(self, entity_id: str, new_state: str | None, ts: datetime) -> list[Edge]:
         meaning = _meaning(entity_id, new_state)
@@ -98,6 +99,8 @@ class EdgeFilter:
             if _is_number(state) or prev == "value:" + state:
                 return []
             self._meaning[entity_id] = "value:" + state
+            if prev == KIND_GAP and self._before_gap.pop(entity_id, None) in (None, "value:" + state):
+                return []  # 0.28.1: back after a gap with the old text (e.g. "last user") – nothing happened
             return [Edge(ts, entity_id, KIND_CHANGE, state)]
 
         if meaning == prev:
@@ -105,12 +108,18 @@ class EdgeFilter:
         self._meaning[entity_id] = meaning
 
         if meaning == KIND_GAP:
+            if prev is not None:
+                self._before_gap[entity_id] = prev
             return [Edge(ts, entity_id, KIND_GAP, state)]
         if prev is None or prev == KIND_GAP:
-            # first value or back after a gap: remember it, but it is not an edge
+            # first value or back after a gap: the same value as before the gap is no edge; a real change during
+            # the gap (0.28.1) counts once
+            before = self._before_gap.pop(entity_id, None) if prev == KIND_GAP else None
             if meaning == KIND_OFF:
                 self._last_off[entity_id] = ts
-            return []
+            if before is None or before == meaning or before.startswith("value:"):
+                return []
+            return [Edge(ts, entity_id, meaning, state)]
         if meaning == KIND_OFF:
             self._last_off[entity_id] = ts
             return [Edge(ts, entity_id, KIND_OFF, state)]

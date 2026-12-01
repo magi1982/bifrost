@@ -20,6 +20,23 @@ from .people import is_room_source
 LOG = logging.getLogger(__name__.rsplit(".", 1)[0] + ".service")
 
 
+def _light_look(st: dict) -> dict:
+    """On/off, brightness 0–100 and colour (#rrggbb or None) of a light state – for the glow on the maps."""
+    at = st.get("attributes") or {}
+    bri = at.get("brightness")
+    rgb = at.get("rgb_color")
+    col = None
+    if isinstance(rgb, (list, tuple)) and len(rgb) == 3 and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in rgb):
+        col = "#" + "".join(f"{max(0, min(255, int(v))):02x}" for v in rgb)
+    members = at.get("entity_id")
+    return {
+        "on": st.get("state") == "on",
+        "bri": round(max(0, min(255, bri)) / 2.55) if isinstance(bri, (int, float)) and not isinstance(bri, bool) else None,
+        "rgb": col,
+        "group": isinstance(members, list) and bool(members),
+    }
+
+
 class HouseMixin:
     """Mixed into BifrostService; uses its attributes (store, brain, snap, ble …)."""
 
@@ -94,7 +111,6 @@ class HouseMixin:
         gaps += [{"kind": "signal_without_area", "entity_id": x["entity_id"]} for x in areas.get(None, [])]
         led = (self.extra or {}).get("ledger") or {}
         layouts = {}
-        auto_skip = {d["id"] for m0 in self._maps().values() for d in m0.get("devices", [])}  # placed on some floor
         for f in floor_list:
             key = house_mod.floor_key(f["name"])
             names_f = [a["name"] for a in f["areas"]]
@@ -106,7 +122,7 @@ class HouseMixin:
                 LOG.info("Blinds of %s now belong to their windows", f["name"])
             stored = self.store.get_obj("map", key)
             hmap = _clean_map(stored, names_f) if stored else _housemap.from_cells(cells)
-            hmap = self._auto_devices(f["name"] or "", hmap, auto_skip)
+            # 0.28 (maintainer): nothing is placed by itself any more – devices wait in "Not placed yet"
             layouts[f["name"] or ""] = {
                 "key": key,
                 "cells": cells,
@@ -198,6 +214,14 @@ class HouseMixin:
             for eid, e in sorted(ents.items())
             if e.status == STATUS_INCLUDED and e.category in ("motion", "openings", "access") and eid.split(".", 1)[0] in ("binary_sensor", "lock", "event", "sensor", "cover")
         ]
+        # 0.28: every light of Home Assistant can go on the map (as a lamp or an LED strip) – also the ones Bifrost
+        # does not use; a light group is marked, the card never counts it as a lamp
+        lights = []
+        for eid, e in sorted(ents.items()):
+            if not eid.startswith("light.") or e.info.disabled:
+                continue
+            members = ((self._states.get(eid) or {}).get("attributes") or {}).get("entity_id")
+            lights.append({"id": eid, "name": e.info.name or eid, "area": e.info.area, "category": "light", "group": isinstance(members, list) and bool(members)})
         # 0.25.2: one entry per real receiver – a receiver that matches an HA device is that device (alias: its ble: ID)
         owner = self.ble.owners(scanners)
         alias: dict[str, list[str]] = {}
@@ -212,7 +236,7 @@ class HouseMixin:
             if r["fixed"]
         ]
         ble.sort(key=lambda x: (not x["ha"], x["area"] or "~", x["name"]))
-        return {"scanners": scanners + extra, "sensors": sensors[:200], "ble": ble[:200]}
+        return {"scanners": scanners + extra, "sensors": sensors[:200], "ble": ble[:200], "lights": lights[:300]}
 
     def set_map(self, body: object) -> dict:
         floor, m = _housemap.validate_map(body, self._floor_areas())
@@ -264,7 +288,7 @@ class HouseMixin:
             raise ValueError("mode: add or replace")
         cur = self._base_map(floor, body)
         sug = _housemap.from_cells(_house.auto_layout(self._floor_areas().get(floor, []), self.brain.paths))
-        new = _mv.add_missing(cur, sug) if mode == "add" else {**sug, "layers": cur.get("layers", [])}
+        new = _mv.add_missing(cur, sug) if mode == "add" else {**sug, "layers": cur.get("layers", []), "hide": cur.get("hide", [])}
         _, new = _housemap.validate_map({"floor": floor, **new}, self._floor_areas())
         summary = _mv.diff(cur, new)
         if body.get("preview", True) is not False:
@@ -463,19 +487,6 @@ class HouseMixin:
         self._save_map(floor, new, "migrate")
         return True
 
-    def _auto_devices(self, floor: str, m: dict, skip: set[str]) -> dict:
-        """Devices with an HA area on this floor that are not on any map yet: shown in their room (not saved until
-        the owner saves the plan). They carry "auto": true."""
-        if not floor or not m.get("rooms"):
-            return m
-        here = set(self._floor_areas().get(floor, []))
-        items = [i for k in self.AUTO_KINDS for i in self._place_items(k)[0] if i.get("area") in here and i["id"] not in skip]
-        if not items:
-            return m
-        res = _mv.place(m, items)
-        new = {d["id"] for d in res["devices"]} - {d["id"] for d in m.get("devices", [])}
-        return {**m, "devices": m.get("devices", []) + [{**d, "auto": True} for d in res["devices"] if d["id"] in new]}
-
     def device_info(self) -> dict:
         """Name, entity, HA area, kind and state of everything placed on a map – for the info strip and the list."""
         names = self._names()
@@ -488,6 +499,8 @@ class HouseMixin:
         placeable = [eid for eid, e in ents.items() if e.status == STATUS_INCLUDED and (e.category in ("motion", "openings", "manual", "access", "media", "climate") or e.info.domain == "cover")]
         on_maps = [i for m in self._maps().values() for i in [d["id"] for d in m.get("devices", [])] + [k[f] for k in m.get("marks", []) for f in ("entity_id", "cover") if k.get(f)]]
         placeable += [c["id"] for c in self._covers()]  # 0.27.2: every blind can belong to a window
+        placeable += [eid for eid in ents if eid.startswith("light.")]  # 0.28: lamps and LED strips
+        on_maps += [s["id"] for m in self._maps().values() for s in m.get("strips", [])]
         for eid in on_maps + list(scanners) + placeable:  # also what is not placed yet – the editor names it right away
             if eid in out:
                 continue
@@ -509,6 +522,8 @@ class HouseMixin:
                 "state": st.get("state"),
                 "since": st.get("last_changed"),
             }
+            if eid.startswith("light."):  # 0.28: lamps and LED strips glow in their colour and brightness
+                out[eid].update(_light_look(st))
             if eid.startswith("cover."):  # 0.27.2: blind position (100 = open) for the window on the map
                 pos = (st.get("attributes") or {}).get("current_position")
                 out[eid]["pos"] = pos if isinstance(pos, (int, float)) and not isinstance(pos, bool) else (0 if st.get("state") == "closed" else 100 if st.get("state") == "open" else None)

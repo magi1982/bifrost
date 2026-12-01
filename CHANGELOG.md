@@ -2,6 +2,54 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.29.0] – 2026-12-01
+
+### Added
+- **Fresh air:** a CO₂ or eCO₂ sensor (e.g. on an ESP32) above 1000 ppm says "air the room", above 1400 ppm "air it now"; the hint ends below 900 ppm. `sensor.bifrost_fresh_air` lists the rooms; the dashboard card shows a sign in the room.
+- **Windows left open:** when the house turns "away" or "asleep" with open windows, `binary_sensor.bifrost_window_left_open` turns on, and a push goes out while everybody is away.
+- **Switch a signal off for a test:** each signal with a finding of the sensor check shows its reason and a button "Switch off for a test". A signal switched off this way keeps the reason in plain words and a button "Switch on again".
+- **Pets in one card:** the pets card lists every motion sensor in use, by room – tick where pets get.
+- **Plan editor:** search in "Not placed yet"; hide any device (not only lights); bedside lamp; spot group (one light, several spots); furniture with a device – mirror cabinet and nightstand with their light, TV board with its TV; "Duplicate"; the size of the selected room or furniture on the map; Ctrl+Z / Ctrl+Y, Ctrl+D, Delete, Esc; zoom with Ctrl + mouse wheel or a trackpad pinch.
+- **Dashboard card:** night and dusk from `sun.sun` (outside gets dark, lit windows glow outside); rain or snow outside from the weather entity; closed blinds darken their room; a moon on the beds while Bifrost says "asleep"; a swinging bell at the front door after a ring; the TV on a TV board flickers while it plays; a mirror cabinet or nightstand glows with its light; spot groups; a short flight between floors.
+
+## [0.28.1] – 2026-12-01
+
+### Fixed
+- **Restarts of a source no longer look like activity or access.** A Loxone save restarts the Miniserver: all its entities are "unavailable" for up to a minute and come back with their old value.
+  - The same value after a gap is no edge and no access. A real change during the gap counts once.
+  - The old "last user" text, a restored event time stamp or a change of an attribute only is no new access any more.
+  - One door with three access entities (event, user text, "access ok") counts as one access.
+- **Sensor doctor:** gaps that belong to an outage of the whole source no longer count for the single sensor. A sensor that drops on its own gets a hint from 5 drops or 30 min per day, with the numbers in the text.
+- A gap no longer ends a mode (e.g. "away") and never reaches duplicate detection or the live view.
+
+### Added
+- **Outages of a source:** 5 or more entities of one integration (or half of them) that go away within 10 s are one outage. An HA restart is an outage too.
+  - Bifrost keeps its last decision, 10 points less sure, and never says "empty" or "empty confirmed" while a source is out.
+  - After 10 min without return it is a normal data gap. An outage of the access system longer than that sends one push.
+  - Setup shows the outages of the last 24 h and 7 days per source. Minimum entities, time window and hold time are settings.
+- **Sensor check** (Setup): every 6 h Bifrost checks each signal in use – does it help, is the category right, does it do harm. It finds sensors that fire while the house was certainly empty, presence groups, timers, windows marked as doors, outdoor motion, signals that say nothing and signals without information. Each finding has its numbers and one button; "Not right" hides it.
+- **Doorbell:** a ring is "a visitor at the door". A door that opens up to 2 min later is a visitor, no suspicious entry. While everybody is away, a ring sends a push.
+
+## [0.28.0] – 2026-11-30
+
+### Added
+- **Plan editor like a configurator.** The tool bar is at the top. On the right is the context: the rooms of the floor with their devices, "Not placed yet", furniture and the details of what you select. On a phone the context is below the map.
+- **Drag and drop.** Drag a device from "Not placed yet" onto the map. On a phone, tap it and then tap the map.
+- **Lamps and LED strips.** Every light of Home Assistant can go on the map. A lamp is a ceiling lamp, pendant, floor lamp or spot. "As an LED strip" turns a light into a line of 2 to 20 points at the ceiling, on the wall or on the floor. "Round the room" lays it once round the room; every point stays movable. Lamps and strips glow in their real colour and brightness, in the app and in the dashboard card.
+- **Furniture.** Kitchen row, kitchen island, dining table, sofa, bed, wardrobe, desk, bathtub, shower, WC and wash basin. Drag a piece into a room. The corner handle sets the size, "Rotate 90°" turns it. In the 3D styles furniture is a low block at its real height. Furniture never counts for any logic.
+- **Hide a light.** A light you hide shows on no map and never counts as "light on". Light groups never count as a lamp.
+
+### Changed
+- **Nothing is placed by itself any more.** Devices of an area wait in "Not placed yet". "Place all in their room" stays under "Device".
+- **Open a wall with one tap.** Tool "Open wall", then tap the wall between two rooms: the whole wall opens. Tap again to close it. Drag along the wall to open only parts.
+- **Dashboard card, room names:** in the 3D styles on the inside of a far wall (an inner wall when it is almost as good), in one colour for all rooms and in one size (the size most names fit). A name that does not fit gets smaller.
+- **Dashboard card, room values:** one plate per room with temperature (in its colour), humidity and power. In the 3D styles it sits in the far corner of the room.
+
+### Fixed
+- The details of a selection no longer cover the map. The resize handle at the bottom right of a room is always free.
+- A light group or a status light no longer shows a room as "light on" when you hide it.
+- A test no longer fails at night ("asleep" instead of "home" in guest mode).
+
 ## [0.27.4] – 2026-11-30
 
 ### Fixed

@@ -38,6 +38,8 @@ def diff(old: dict | None, new: dict) -> dict:
         "marks_changed": int(old.get("marks", []) != new.get("marks", [])),
         "shape_changed": int(_rects(old, "hull") != _rects(new, "hull") or _rects(old, "stairs") != _rects(new, "stairs") or (old.get("w"), old.get("h")) != (new.get("w"), new.get("h"))),
         "plans_changed": int(old.get("layers", []) != new.get("layers", [])),
+        "furniture_changed": int(old.get("furniture", []) != new.get("furniture", [])),  # 0.28
+        "lights_changed": int(old.get("strips", []) != new.get("strips", []) or old.get("hide", []) != new.get("hide", [])),
     }
     return {k: v for k, v in out.items() if v}
 

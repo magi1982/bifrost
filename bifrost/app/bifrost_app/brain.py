@@ -19,7 +19,7 @@ from collections import deque
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from . import alarm, balance, baseline, blocks, calwords, corrections, echo, evidence, guard, hindsight, house, scorecard, special, timing, value
+from . import alarm, balance, baseline, blocks, calwords, corrections, echo, evidence, guard, hindsight, house, scorecard, sensorcheck, special, timing, value
 from . import routines as rt
 from .engine import ASLEEP, AWAY, HOME, LEAVING, PROBABLY_AWAY, UNKNOWN, Decision, parse_time
 from .floorplan import validate_floorplan
@@ -212,6 +212,9 @@ class Brain:
                 ts = _p(o["ts"])
                 night = ts.astimezone().hour < 6
                 exc = [x for x in self.inbox.exceptions() if x.get("door") == o["door"]]
+                # 0.28.2: somebody rang the doorbell up to 2 min before – a visitor, no suspicious entry
+                if any(timedelta(0) <= ts - r <= timedelta(minutes=2) for r in getattr(self, "rings", [])):
+                    exc = [*exc, {"label": "visitor (doorbell)", "strength": "medium"}]
                 if o["result"] == blocks.DOOR_USED:
                     # quiet after the door is no proof – a phone leaving the zone confirms the exit
                     ex = guard.explain_exit(ts, ids)
@@ -494,7 +497,7 @@ class Brain:
         model = blocks.learn(events, self.meta, pseudo)
         model["roles"] = blocks.with_owner_roles(model.get("roles", {}), self.store.list_objs("door_role"))  # 0.27.1
         days = max(0.0, (now - _p(events[0]["ts"])).total_seconds() / 86400) if events else 0.0
-        model["doctor"] = blocks.sensor_doctor(events, self.meta, days, current)
+        model["doctor"] = blocks.sensor_doctor(events, self.meta, days, current, getattr(self, "outage_log", None))
         persons = self.people.all()
         model["capability"] = blocks.capability(model, len(persons), sum(1 for p in persons if p.sources))
         with self._lock:
@@ -514,6 +517,14 @@ class Brain:
         self.evidence = evidence.learn(events, hind, self.meta)
         self.value = value.judge(events, self.meta, self.evidence, model.get("doctor", []), duplicates, days)
         self.store.put_obj("model", "value", self.value)
+        try:  # 0.28.2: the sensor check – reads only, every finding is a suggestion
+            sides = model.get("sides", {})
+            meta2 = {eid: {**m, "outside": (sides.get(eid) or {}).get("side") == "outside"} for eid, m in self.meta.items()}
+            dismissed = self.store.get_obj("model", "sensorcheck_dismissed") or {}
+            self.sensorcheck = sensorcheck.check(events, meta2, hind, self.value, days, now, getattr(self, "origin_seen", None), set(self.echo_ids), dismissed)
+            self.store.put_obj("model", "sensorcheck", self.sensorcheck)
+        except Exception:  # noqa: BLE001 – the check is a help, learning goes on
+            LOG.exception("Sensor check failed")
         self.baseline = baseline.learn(events, self.meta)
         self.store.put_obj("model", "baseline", self.baseline)
         self.paths = baseline.paths(events, self.meta, model.get("sides", {}))

@@ -258,7 +258,9 @@ def test_service_moves_blinds_to_windows_and_shows_devices_in_their_room(tmp_pat
     v = svc.live_view()
     floor = next(f for f in v["floors"] if len(f["areas"]) >= 2)
     a1, a2 = floor["areas"][0]["name"], floor["areas"][1]["name"]
-    assert any(d.get("auto") for lay in v["layouts"].values() for d in lay["map"]["devices"])  # sensors with an area show up
+    # 0.28 (maintainer): nothing is placed by itself any more – the devices wait in "Not placed yet"
+    assert not any(d.get("auto") for lay in v["layouts"].values() for d in lay["map"]["devices"])
+    assert v["placeable"]["sensors"] or v["placeable"]["lights"]
     monkeypatch.setattr(svc, "_covers", lambda: [{"id": "cover.rollladen_a", "name": "Rollladen A", "area": a1}, {"id": "cover.b", "name": "Storen B", "area": a2}])
     monkeypatch.setattr(svc, "_contacts", lambda: [{"id": "binary_sensor.fenster_b", "area": a2, "contact": "window", "name": "Fenster B"}])
     svc.set_map(

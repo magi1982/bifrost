@@ -55,6 +55,19 @@ Bifrost listens live to every used sensor (exact time and order, short door open
 
 New entities: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (only with `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
 
+### New in 0.29
+- Fresh air from CO₂/eCO₂, windows left open, "switch off for a test" with the reason, all pet settings in one card.
+- Editor: search, hide anything, bedside lamp, spots, furniture with a device, keyboard and zoom. Card: night, weather, blinds, moon, doorbell, flickering TV.
+
+### New in 0.28.1
+- Restarts of a source (Loxone, HA) are one outage: no false access, no sensor warnings, the decision is held and never "empty".
+- Sensor check in Setup (help, category, harm) and the doorbell as "a visitor at the door".
+
+### New in 0.28
+- Plan editor like a configurator: tools on top, context on the right, drag and drop from "Not placed yet" – nothing is placed by itself any more.
+- Lamps (4 kinds), LED strips (ceiling, wall, floor) and furniture on the map; lamps and strips glow in their real colour; hide lights you do not want.
+- Open a wall with one tap. Dashboard card: names on far walls in one colour and size, one value plate per room.
+
 ### New in 0.27.4
 - The app finds the Bifrost Bridge again by itself after an HA restart (tries again every 5–60 s); maps, Bluetooth and entities come back at once.
 - MQTT is gone once the bridge carries the entities. New: status banner and `binary_sensor.bifrost_bridge_connected`.
@@ -179,6 +192,19 @@ Bifrost hört live auf jeden genutzten Sensor (genaue Uhrzeit und Reihenfolge, a
 **Bilanz.** Bifrost führt Buch: falsches „leer“, erkannte leere Zeit, Verdachte und Fehlalarme. Die Option `alarm_signal` wirkt erst, wenn die Freigabe grün ist (30 Tage Schattenmodus, 20 erkannte Abfahrten, 0 falsches „leer“, Datengesundheit ≥ 90 %, mindestens eine Person im Haushalt).
 
 Neue Entitäten: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (nur mit `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
+
+### Neu in 0.29
+- Frische Luft aus CO₂/eCO₂, offen gelassene Fenster, „testweise ausschalten“ mit Grund, alle Haustier-Einstellungen in einer Kachel.
+- Editor: Suche, alles ausblenden, Nachttischleuchte, Spots, Möbel mit Gerät, Tastatur und Zoom. Karte: Nacht, Wetter, Rollläden, Mond, Klingel, flimmernder Fernseher.
+
+### Neu in 0.28.1
+- Neustarts einer Quelle (Loxone, HA) sind ein Ausfall: kein falscher Zutritt, keine Sensor-Warnungen, die Entscheidung bleibt und ist nie „leer“.
+- Sensor-Prüfung im Setup (Nutzen, Kategorie, Schaden) und die Klingel als „Besuch an der Tür“.
+
+### Neu in 0.28
+- Plan-Editor wie ein Konfigurator: Werkzeuge oben, Kontext rechts, Drag-and-drop aus „Nicht platziert“ – nichts wird mehr von selbst platziert.
+- Lampen (4 Arten), LED-Streifen (Decke, Wand, Boden) und Möbel auf der Karte; Lampen und Streifen leuchten in ihrer echten Farbe; ungewollte Lichter ausblenden.
+- Wand mit einem Tippen öffnen. Dashboard-Karte: Namen an hinteren Wänden in einer Farbe und Grösse, ein Werte-Schild pro Raum.
 
 ### Neu in 0.27.4
 - Die App findet die Bifrost Bridge nach einem HA-Neustart von selbst wieder (neuer Versuch alle 5–60 s); Karten, Bluetooth und Entitäten kommen sofort zurück.

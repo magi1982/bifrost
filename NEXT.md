@@ -1315,6 +1315,156 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
+### Version 0.28.1 · Gaps from "unavailable" and restarts of a source (1.12., maintainer spec, complete) – built in 0.28.1
+**Context** (real data, anonymised): the Loxone Miniserver restarts on every save in Loxone Config. All its entities (lights, motion, sensors, access) are `unavailable` for 1–60 s at the same time and come back with their old value – about 20× in one evening. The same happens on HA restarts, integration reloads, Zigbee/Hue bridge restarts and WLAN drops of one device.
+**Rule**: a sensor that is not available says nothing about presence. It is never activity, never "off", and it never makes Bifrost learn worse.
+**Keep**: `preprocess.EdgeFilter` – unavailable/unknown is `KIND_GAP`, never "off"; the value after the gap is no edge.
+
+**Checked in the code (1.12.)**
+1. *Access / "last user" – bug confirmed.* `on_state_changed` → `_on_identity` for every state message of an identity entity or a lock. The old text that comes back after a gap ("Person A") counts as a new access; so does a message that only changes an attribute, and an `event` entity whose time stamp is restored. → Remember the value before the gap per entity (text: state; event: event time stamp; lock: unlock transition). Count only a real change.
+2. *Sensor doctor – bug confirmed.* `blocks.py` (~l. 338–365, "gaps") counts every gap per sensor; `optimize.py` (l. 126) suggests switching it off.
+3. *Numbers – no bug found.* `live.NumericEvents.feed` ignores "unavailable" and compares with the lowest value of its window; `normal.feed` ignores it too; a counter that comes back with the same value gives rate 0. → Tests that keep it so; a counter that restarts at 0 must give no negative rate.
+6. *Learning and live view – found too:* gap edges go into `duplicates.feed` and into `live.note` (the live list shows "unavailable" as a line). Evidence ignores gaps (`evidence.py` l. 104).
+
+**Concept**
+4. *Source outage* (new module `outages.py`, pure logic):
+   - Trigger: ≥ 5 entities of one integration, or ≥ 50 % of them (at least 2), go `unavailable`/`unknown` within 10 s → one outage of that source. Integration = the entity's platform (HA registry), e.g. `loxone`, `hue`, `zha`.
+   - HA restart (whole stream lost) counts as an outage of source "Home Assistant".
+   - Stored as event kind `source_out` with integration, start, end, duration, number of entities (one row at the end; an open outage is kept in memory).
+   - During an outage: the decision is held (last state, certainty −10 points), no jump to "Unknown" because of low data health. After 10 min without return: normal data gap (as today).
+   - Guard (Heimdall): an outage never leads to "house empty"; "empty confirmed" stays off while one is open (fail closed).
+   - Data health: outages shown apart ("Loxone: 20 restarts today, together 4 min").
+5. *Gaps of a single sensor* (only it drops): a hint for the sensor doctor from ≥ 5 gaps per day or ≥ 30 min per day, with the reason in the text ("12 drops today, 41 min in total"). Gaps inside a source outage never count.
+6. *Learning*: gaps and the first value after a gap never reach evidence, hindsight, routines, patterns, duplicate detection (`duplicates.feed`) or the origin learner (timer detection). The live view never shows a gap or the return as activity.
+7. *UI*: Setup → data health: list "Source outages (24 h / 7 days)" per integration (count, total time, longest, last). Sensor doctor hint: "Belongs to an outage of the source – not a sensor problem". Light, dark, 390 px, DE/EN.
+8. *Settings with description* (Setup → advanced): minimum entities (5) and time window (10 s) for a source outage; longest hold of the decision (10 min).
+
+**Limits**: a source with fewer than 2 entities in Bifrost can never be an outage (then the single-sensor rule applies). The time window uses the time stamps HA sends; a slow WebSocket after an HA restart is the "Home Assistant" outage.
+
+**Decided (maintainer, 1.12.)**: certainty −10 points during an outage – yes. A long outage (> 10 min) of the access system sends a push – yes.
+
+**Tests (demo household)**: Miniserver restart (30 entities gone 20 s, same value back) → one outage, no access, no edge, no "gaps", decision held; restart with a real change during the gap → the change counts once; access text back after the restart → no access; a real new user → access; one shaky sensor (6 drops in a day) → hint with reason; CO₂ through a gap → no jump, no "in use"; counter reset → no negative rate; outage > 10 min → data gap as today; "empty confirmed" stays off during an outage; live view shows no gap lines; duplicates and origin learner get no gap edges.
+
+### Version 0.28.2 · Sensor check – does every sensor help, is it in the right category, does it do harm? (1.12., maintainer) – built in 0.28.1
+**Wish**: one complete, internal check of all signals – beyond the single suggestions and problems of today: which sensors bring nothing, which are in the wrong category, which do something wrong.
+
+**What exists**: `value.py` (verdict per signal: valuable / little / nothing / slow), `blocks.py` sensor doctor (dead, gaps …), `optimize.py` suggestions, `evidence.py` weights, `hindsight.py` labels (certainly empty / home / unclear), the origin learner (timers), the echo guard.
+
+**Proposal** – new `sensorcheck.py` (pure logic), runs with the learning job (every 6 h), reads only, never changes a setting by itself:
+1. *Benefit*: weight and verdict over the last 14 days. "Brings nothing" = no learned weight, never part of a pattern, never a proof → suggestion "switch off" (one tap, with undo).
+2. *Wrong category* (behaviour does not fit the category):
+   - "motion" on for more than half of the time → a presence group (counts for home, never for quiet nights);
+   - "manual" (switch/light) that changes on the same minute every day → a timer, not a person;
+   - "openings" with only a few openings a day and long open times → a window, not a door;
+   - "motion" outside ("outdoor" in the name or an outside area) → never activity inside;
+   - a numeric sensor without a normal (always the same value) → not useful.
+3. *Does harm*: active while hindsight says "certainly empty" (≥ 3 times in 14 days) → it can block "empty" (pets, rats, automations, a neighbour's device) → suggestion "mark as noise / pets / automation", with the times it fired; a sensor that follows Bifrost's own entities (echo) → never learned; a source that drops often (0.28.1) → reported once per source, not per sensor.
+4. *Result*: Setup → "Sensor check": a short summary ("41 good · 6 little use · 3 wrong category · 2 do harm"), then one row per finding with the reason in numbers ("on 61 % of the time", "fired 4× while the house was empty: Mon 02:13 …") and one button for the suggestion. Sorted: harm first, then wrong category, then little use. Light, dark, 390 px, DE/EN.
+5. Findings that the owner dismisses stay dismissed (until the behaviour changes clearly).
+
+**Limits**: needs about 7 days of hindsight; before that it says "too few days" per sensor. It never switches a sensor off by itself.
+
+**Tests**: a motion sensor that fires 3× while certainly empty → "does harm"; a presence group → "wrong category"; a timer light → "wrong category"; a sensor with no weight for 14 days → "brings nothing"; a good motion sensor → no finding; a dismissed finding stays hidden; too few days → no verdict.
+
+### Version 0.29 · Map: more kinds of lights, objects with data, hide anything (1.12., maintainer) – built in 0.29.0 (data block per element: the existing info strip; open: all tools visible in groups, handles on every side, snap guides, context menu, draft, 3D preview, foldable pane)
+**Wishes**
+- Kinds of lights: LED strip at the ceiling and on the floor (exists), ceiling lamp, pendant, *spots – several points for one light circuit*, floor lamp, *bedside lamp*, *mirror cabinet with light* (and with an LED strip), *TV on a piece of furniture* that flickers while it plays.
+- While building the map, always see the data of an element (entity, HA area, state, attributes, last change) and drag it in.
+- Hide everything you do not use (not only lights), so it is never offered again.
+- Everything freely placeable.
+
+**Proposal**
+- *Light kinds*: ceiling, pendant, spot group, floor lamp, bedside lamp, LED strip (ceiling / wall / floor). A *spot group* is one light with 1–20 points (like a strip, but drawn as single spots that glow together).
+- *Furniture with a device*: mirror cabinet (+ light, optional LED strip along its edge), TV board (+ `media_player`: the screen on top flickers while playing, in the app and the card), bedside table (+ bedside lamp). The link is set in the details of the furniture ("Light: …", "TV: …").
+- *Details pane*: for every element the data block – name, entity id, HA area, room on the map, state with unit, the important attributes (brightness, colour, position, media title), last change; for furniture the linked devices. Always visible while the element is selected.
+- *Hide anything*: × on every chip in "Not placed yet" (today only lights) – hidden per floor, list "Hidden" with "Show".
+- *Free placement*: devices, lamps, furniture move freely; doors and windows keep snapping to walls (magnet switch already exists).
+
+**Open questions**: more furniture kinds (desk lamp, shelf, piano …)? Should a TV that plays count as activity on the map only, or also as a hint for Bifrost (it is already a signal)?
+
+### Ideas · What the map still needs to be great (1.12., maintainer asked) – chosen: 1, 3, 4, 5, 6, 8 (and 9 from 0.29); not: 2 (energy flows), 7 (kiosk); 10 open
+1. *Day and night*: the map follows the sun (sun entity); outside gets dark in the evening, the house glows from inside, lit windows throw a soft light outside.
+2. *Energy flows*: PV on the roof, battery, pool, jacuzzi, the car in the garage – glowing lines show where the power goes right now, with kW.
+3. *Outside lives*: pool and jacuzzi with water temperature, water moves while the pump runs; the car shows in the garage or the driveway when its tracker is home.
+4. *Weather*: rain or snow outside, from the weather entity.
+5. *Night*: while Bifrost says "asleep" a small moon on the beds, the house calm and dim, the shell of the ground floor as a protected outline.
+6. *Doorbell*: a bell swings at the front door; a visitor symbol in the hall when somebody came in after the ring.
+7. *Wall tablet (kiosk)*: floors change by themselves, full screen, dimmed at night, tiny shifts against burn-in.
+8. *Warnings in the room*: "window open, heating on", "light on, nobody there for 30 min" – a small sign in the room.
+9. *Data on tap* (planned in 0.29).
+10. *Optional: switch a light with one tap* on the card – new (Bifrost never acts today); never for safety things.
+
+### Review · Plan editor usability (1.12., maintainer asked) – proposals, waiting for the choice
+Found while going through the 0.28 editor:
+1. *Hidden tools*: size, alignment, plan picture, zones, hull, stairs and erase are behind "More". → All tools visible in four groups: Draw (room, outside, stairs, zone, hull) · Walls (door/window, open wall) · Furnish (devices, lamps, furniture) · Plan (picture, size, align).
+2. *One resize handle only* (bottom right). → Handles on all corners and sides; drag an edge to move only that wall.
+3. *No sizes while drawing*. → Live size on the rectangle ("4,50 × 3,00 m") and the wall lengths of the selected room.
+4. *Snap guides*: lines that show when an edge lines up with another room (like a drawing program).
+5. *Zoom with the mouse wheel / trackpad* (today only buttons and two fingers); drag the empty map to move it.
+6. *Keyboard*: Delete, Ctrl+Z / Ctrl+Y, arrows to nudge, Ctrl+D duplicate, Esc ends the tool.
+7. *Duplicate* furniture, lamps and rooms (Ctrl+D or the context menu).
+8. *Context menu* on long press / right click: rotate, duplicate, details, delete.
+9. *Search* in "Not placed yet" (many entities) and a filter per kind.
+10. *Draft*: unsaved work stays when the page reloads; a warning before leaving with changes.
+11. *Room names in the editor* too small → bigger, with the size of the room.
+12. *Preview*: a button that shows the floor in the 3D style of the dashboard card while editing.
+13. *Phone*: the context pane folds away, bigger handles for fingers.
+
+### Ideas · More for the map (1.12.) – chosen: blinds darken their room (yes), real wall height in 3D (yes), smooth flight between floors (yes); not: roof, room page on tap
+- Blinds darken their room by their position; the sun through windows on the floor (with idea 1).
+- Real wall height in 3D and an optional roof (on/off).
+- Tap a room: a small room page with its sensors and the last 24 h.
+- Smooth flight between floors instead of a jump.
+
+### Doorbell = a visitor may be there (1.12., maintainer) – built in 0.28.1 (explains the next entry for 2 min, push while away; map bell comes with the map ideas)
+Today a doorbell is classified "Noise – a visitor, not the family" (`classifier.py` l. 381, 393) and Bifrost ignores it. Proposal: the ring is the event "Visitor at the door": no proof of family, but (a) a door opening within 2 min after a ring is "visitor came in" (house not empty, no "suspicious entry"), (b) while everybody is away: push "Somebody rang at the door" (setting, default on), (c) the map shows a bell at the front door for 2 min.
+
+### Review of the real sensors (1.12., maintainer) – for the laptop session (read only)
+Check every included signal: category, role, area, direction of doors, whether motion sensors are all included now, doorbell, identity/"last user" sensor, and whether first patterns (sequences) appear. Report findings only; nothing changes in HA.
+
+### Version 0.28 · Plan editor like a configurator, lamps and LED strips, drag and drop (30.11., maintainer) – built in 0.28.0 with layout B, "Place all in their room" kept under "Device", LED strips in every card style, the 11 furniture kinds of the mockup
+**Wishes**
+1. Place lamps on the map – also LED strips on the ceiling, the wall or the floor. Lamps glow in their real colour and brightness (from HA, live).
+2. Editor bug: the sheet of the selection opens at the bottom centre over the map. When a room is selected, its bottom-right corner cannot be resized – the sheet covers it.
+3. A layout like Loxone Config: menu at the top (not at the top left), on the right a context pane and the details below it.
+4. Bifrost places every device of an area by itself (0.27.2) – the map gets crowded at once. Instead: a list "Not placed yet" in the context pane; drag a device into a room.
+
+**Proposals** (HTML mockup with example data: A three columns, B like Loxone Config – recommended, C focus)
+- *Layout B*: menu bar (Map · Edit · View · Versions · Help) and the floor switch on top; tool bar below (Select, Room, Open wall, Lamp, LED strip, Door/window); right pane: context tree (rooms → their devices), "Not placed yet" with a count, details of the selection. Status bar: grid, zoom, selection.
+- *Phone*: the right pane moves below the map. Nothing covers the map any more, so the resize handles stay free. The map pans so the selection stays visible.
+- *No auto-placement*: devices of an area wait in "Not placed yet". A button "Place all in their room" stays for those who want it. Already placed devices stay where they are.
+- *Drag and drop*: from the list into a room (mouse and touch). Dropped outside a room → back in the list. "Take off the map" puts a device back.
+- *Lamps*: kinds ceiling lamp, pendant, floor lamp, spot (symbol only). *LED strip*: a line with 2…20 points along walls, height ceiling / wall / floor; drawn as a glowing line in the light's colour, in the app map and in all card styles (3D: at its height on the wall).
+- Lights the owner does not want are "Not shown on the map" (fixes the "light on" question of 0.27.5 too).
+- *Furniture* (maintainer, 30.11.): a tab "Furniture" next to "Devices" with the most important pieces – kitchen row, kitchen island, dining table, sofa, bed, wardrobe, desk, bathtub, shower, WC, wash basin. Drag into a room, drag to move, corner handle for the size, "Rotate 90°", "Remove". Drawn as soft teal shapes; the name shows only while editing furniture or when selected, so the map stays calm. 3D styles: low blocks (kitchen 0.9 m, island 0.9 m, table 0.75 m, bed 0.5 m, wardrobe 2 m). Never counts for any logic.
+- *Open a wall* (maintainer: "hard today"): tool "Open wall", then tap the wall between two rooms – it opens (dashed); tap again to close. Only walls shared by two rooms react; they light up under the pointer. Doors and windows stay.
+
+**Open questions**: which layout (A/B/C)? Should "Place all in their room" stay? LED strips also in the 2D styles (Aurora, Glas, Rückblick) or only in 3D? More furniture kinds?
+
+**Review of the real maps** (maintainer: "no screenshots, look yourself"): this cloud session cannot reach HA. The laptop session (HA access) opens the dashboard and the app locally, compares each floor and style with this list and reports only findings – screenshots stay on the laptop, never in the repo.
+
+**Tests**: no sheet over the map (390 px and desktop); drop in a room → placed with that room; drop outside → stays unplaced; old maps keep their devices; LED strip points saved and validated (server, bridge `card.accept` limits); lamp colour and brightness from HA; light, dark, 390 px.
+
+### Version 0.27.5 · 3D card: room names, lights, room values (30.11., maintainer) – built in 0.28.0 (the room chip is the one value plate; names on the wall where they fit best, an inner wall when it is almost as good)
+**Report**: in the 3D styles the room names sit on the outer walls; colours and sizes differ from room to room. A living/dining room shows "light on" although no lamp is on. Temperatures and the other room values do not sit well on the 3D model. "Go through my cards – much is still in the wrong place."
+
+**Causes found in the code** (`custom_components/bifrost_bridge/frontend/bifrost-floor-card.js`, `roomNames`)
+1. *Outer walls*: `wall()` takes the longest free wall piece whose outside faces the viewer – that is the front wall, often an outer wall. The far walls, whose inside you see, are never used.
+2. *Colours*: wall names use the room colour (`c[r.col]`), floor names use the text colour for inside rooms and the room colour for outside rooms.
+3. *Sizes*: every room gets its own size (`min(20 px, wall height × 0.62, wall length / text)`), so short names are big and long names small.
+4. *"Light on"*: the card counts every `light.*` of the HA area (without entity category) as a lamp. One that is on is enough. Likely a light that is no lamp: a light controller (e.g. a Loxone mood "light controller" is `on` while any mood is active), a light group, or a status LED without category. To check on the real house (laptop session, read only).
+
+**Proposal**
+- Names on the *inside of the far walls* (the walls you look at). Prefer a wall shared with another room (inner wall) over an outer wall; doors and windows stay cut out. No far wall free → on the floor.
+- *One colour* for all names (the text colour, faint glow in dark mode; neon only for the selected room).
+- *One size per card*: the largest size at which most names fit. A name that does not fit gets two lines, then 85 % of the size; still too long → shown on tap only.
+- *Lights*: count only lamps. Ignore light groups (attribute `entity_id`) and light controllers; the room info lists which light is on. In the app (Setup → map) the owner can exclude a light from the map.
+- *Room values* (°C, %, kW): one small value plate per room at a fixed spot (inside corner near the far wall, at floor level), same size everywhere, never over a name or icon.
+
+**Needed from the maintainer**: screenshots of each floor in every style (light and dark, phone) – kept local, never in the repo; and the list of lights in the living/dining area with their state (laptop session).
+
+**Tests**: names only on far walls; one colour; same size for every name that fits; groups and controllers do not switch a room to "light on"; value plates do not overlap names or icons; light, dark, 390 px.
+
 ### Version 0.27.4 · The app loses the Bifrost Bridge and does not find it again (30.11., maintainer report) – built in 0.27.4 (maintainer: MQTT gone once the bridge carries the entities)
 **Report**: after an HA restart the cards stay empty and Bluetooth is missing (data quality 97 → 53); the bridge itself is healthy (`bifrost_bridge/info` ok, 11 gateways). After a restart of the app only, the log shows only "MQTT broker found".
 
