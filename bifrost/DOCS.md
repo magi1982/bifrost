@@ -110,6 +110,14 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### New in 0.31
+- **Plan editor:** the tools sit in four groups (Draw, Openings, Place, Tools). A selected rectangle has eight handles. Dashed guide lines show when an edge lines up with another room. Right click or long press opens a menu: copy, rotate, hide, delete. Lamps, LED strips and devices are entities, so you cannot copy them.
+- **Draft:** unsaved work stays in this browser for 7 days. After a reload, the editor offers "Load draft". The browser warns before you close the page with changes.
+- **3D preview** and, on a phone, a button that folds the side pane away. When zoomed, drag the empty map to move it.
+- **New furniture:** pool and jacuzzi (link: the pump switch), parking space (link: the car tracker). The card shows moving water while the pump runs, the water temperature (a temperature sensor with pool, jacuzzi, whirlpool or spa in its id) and the car when it is home.
+- **Card:** at night, while the alarm recommendation is "shell", the outer walls of the entrance floor glow. A visitor sign at the front door during a visit or after a ring. Warnings in the room: "window open, heating on" and "light on, nobody there" (30 min). The popup of a light has a button to switch it. The card never switches anything else.
+- **Options:** `bluetooth`, `doorbell_push`, `window_left_push` and `visit_quiet_minutes` are now in the app options.
+
 ### New in 0.30
 - **Holiday mode with a visitor:** switch on your away / holiday mode by hand. Every entry is then a visit. When the visitor has gone out and the house stays quiet for 10 min, the house is empty again – with a push. `binary_sensor.bifrost_visit` shows a visit. Loxone can arm the alarm from "empty confirmed".
 
@@ -314,6 +322,14 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.31
+- **Plan-Editor:** Die Werkzeuge stehen in vier Gruppen (Zeichnen, Öffnungen, Platzieren, Werkzeuge). Ein gewähltes Rechteck hat acht Griffe. Gestrichelte Hilfslinien zeigen, wenn eine Kante mit einem anderen Raum fluchtet. Rechtsklick oder langes Drücken öffnet ein Menü: Kopieren, Drehen, Ausblenden, Löschen. Lampen, LED-Streifen und Geräte sind Entitäten, darum kannst du sie nicht kopieren.
+- **Entwurf:** Ungespeicherte Arbeit bleibt 7 Tage in diesem Browser. Nach dem Neuladen bietet der Editor „Entwurf laden“ an. Der Browser warnt, bevor du die Seite mit Änderungen schliesst.
+- **3D-Vorschau** und auf dem Handy ein Knopf, der die Seitenleiste einklappt. Gezoomt: ziehe die leere Karte, um sie zu verschieben.
+- **Neue Möbel:** Pool und Whirlpool (Verknüpfung: Schalter der Pumpe), Parkplatz (Verknüpfung: Tracker des Autos). Die Karte zeigt bewegtes Wasser, wenn die Pumpe läuft, die Wassertemperatur (ein Temperatursensor mit pool, jacuzzi, whirlpool oder spa in der ID) und das Auto, wenn es daheim ist.
+- **Karte:** Nachts, wenn die Alarm-Empfehlung „Hülle“ ist, leuchten die Aussenwände des Eingangs-Stockwerks. Ein Besuchs-Zeichen an der Haustür während eines Besuchs oder nach dem Klingeln. Warnungen im Raum: „Fenster offen, Heizung an“ und „Licht an, niemand da“ (30 Min.). Das Popup einer Lampe hat einen Knopf zum Schalten. Sonst schaltet die Karte nichts.
+- **Optionen:** `bluetooth`, `doorbell_push`, `window_left_push` und `visit_quiet_minutes` stehen jetzt in den App-Optionen.
 
 ### Neu in 0.30
 - **Ferien-Modus mit Besuch:** Schalte deinen Abwesend- oder Ferien-Modus von Hand ein. Jeder Eintritt ist dann ein Besuch. Ist der Besuch hinaus und bleibt das Haus 10 Min. ruhig, ist es wieder leer – mit einem Push. `binary_sensor.bifrost_visit` zeigt einen Besuch. Loxone kann den Alarm über „leer bestätigt“ scharf schalten.

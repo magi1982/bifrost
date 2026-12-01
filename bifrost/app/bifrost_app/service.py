@@ -369,9 +369,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         first = not seen.get("first_scan")
         fresh = []
         for eid, e in result.items():
+            quiet = (e.info.device_class or "") == "data_rate" or (e.info.unit or "").lower().endswith(("bit/s", "b/s"))  # rx/tx per client come and go
             if eid not in known:
-                known[eid] = {"first": now, "ack": first}
-                if not first and not e.info.disabled and e.status != STATUS_IGNORED:
+                known[eid] = {"first": now, "ack": first or quiet}
+                if not first and not quiet and not e.info.disabled and e.status != STATUS_IGNORED:
                     fresh.append(e)
             # only what is worth a look counts as new – the same rule as the notification (not disabled, not ignored)
             e.new = not known[eid].get("ack", True) and not e.info.disabled and e.status != STATUS_IGNORED
@@ -1033,6 +1034,8 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         self._window_events(self.windows.tick(now))
         a = self.windows.alarm
         on = self.windows.alarm_on(now)
+        if not self.options.get("publish_entities", True):
+            return
         self.out.set_state(
             "binary_sensor.bifrost_window_entry",
             "on" if on else "off",
@@ -1814,6 +1817,8 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             self._doorbell(ent, ts)
             if ent.role == "Identity":
                 return
+        if entity_id in self._ble_trackers and not gap:
+            return  # 0.31: raw Bluetooth home/not_home – svc_blefresh writes the learned edges (never for foreign trackers)
         cat = ent.category or ""
         with self._stream_lock:
             edges = self.edges.feed(entity_id, state, ts)

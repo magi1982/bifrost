@@ -2,6 +2,28 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.31.0] – 2026-12-02
+
+### Added
+- **Plan editor:** all tools visible in four groups (Draw, Openings, Place, Tools); eight handles on every selected rectangle; dashed guide lines when an edge lines up with another room; a context menu on right click or long press (copy, rotate, hide, delete); a draft in the browser for 7 days with "Load draft" after a reload and a warning before the page closes; bigger room names; a 3D preview; a button that folds the side pane on a phone; drag the empty map to move it when zoomed. Lamps, LED strips and devices are entities and cannot be copied.
+- **Furniture with water and a car:** pool and jacuzzi (linked to the pump switch) and a parking space (linked to the car tracker or a binary sensor).
+- **Dashboard card:** water moves while the pump runs and shows its temperature; the car shows on its parking space when it is home; the outer walls of the entrance floor glow at night while the alarm recommendation is "shell"; a visitor sign at the front door during a visit or after a ring with the door open; room warnings "window open, heating on" and "light on, nobody there" (30 min); a switch button in the popup of a light. The card switches nothing else.
+- **Options:** `bluetooth`, `doorbell_push`, `window_left_push` and `visit_quiet_minutes` are declared in the app options.
+
+### Fixed
+- `sensor.bifrost_person_<id>` is written once per run; `person_entities: false` is respected for `person.*` too.
+- Sleep words are whole words everywhere: "bedroom" or "Weihnacht" is no sleep mode any more.
+- The daily score forgives a few minutes of delay at an arrival, like hindsight does.
+- Raw Bluetooth tracker changes are no longer stored as edges; only the learned "last seen" edges count, never for foreign trackers.
+- An unavailable distance or RSSI sensor no longer counts as "seen". A new tracker seen only far away is "unknown", not "home".
+- A phone resolved by Private BLE Device is matched by its current address.
+- A vague Bluetooth advert no longer replaces a known label (Apple, iBeacon …).
+- `binary_sensor.bifrost_suspicious_entry` respects the suspicious entry level for Bluetooth moves too.
+- With `publish_entities: false`, zone, location and window entry entities are not written any more.
+- `people_home` lists each person once.
+- New data-rate sensors (rx/tx per network client) are no longer reported as new signals.
+- Two missing texts in the UI ("saved", main menu).
+
 ## [0.30.0] – 2026-12-02
 
 ### Added

@@ -1274,7 +1274,7 @@ Every sub-section gets its own address (`#house/signal`), so a link or a notific
 - a gateway placed as `ble:` → not in "not placed yet";
 - MAC +3 → no longer a match.
 
-### Version 0.26.1 · Structural audit with the real house (30.11., local session with the HA and Loxone MCPs, read only) – waiting for "mach es"
+### Version 0.26.1 · Structural audit with the real house (30.11., local session with the HA and Loxone MCPs, read only) – high points built in 0.26.2; medium and low points built in 0.31.0 except M9, M12 and L7 (see "Version 0.31")
 Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names here are examples.
 
 **High**
@@ -1314,6 +1314,16 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 - Tests on Windows: `time.tzset` missing → skip that fixture on Windows.
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
+
+### Version 0.31 · Everything still open from the map and editor lists, the rest of the audit (1.12., maintainer: "mach es alles jetzt") – built in 0.31.0
+- *Editor*: all tools visible in four groups; eight handles per rectangle; guide lines when an edge lines up; context menu (right click, long press): copy, rotate, hide, delete; a draft in this browser for 7 days and a warning before the page closes; bigger room names; a 3D preview; the side pane folds away on a phone; drag the empty map to move it when zoomed.
+- *Card*: furniture kinds pool, jacuzzi (link: pump switch) and parking space (link: car tracker or binary sensor); the water moves while the pump runs; the water temperature comes from a temperature sensor with pool / jacuzzi / whirlpool / spa in its id; the outer walls of the entrance floor glow at night while the alarm recommendation is "shell"; a visitor sign at the front door; "window open, heating on" and "light on, nobody there" (30 min); a switch button for lights in the popup.
+- *Audit*: M1–M8, M10, M11, L1–L3, L5 built.
+- *Open questions for the maintainer*:
+  1. M9 – shadow mode: `sensor.bifrost_alarm_recommendation` still says "shell" in shadow mode. Should it say "off" while shadow mode is on? This changes what Loxone reads.
+  2. M12 – `sensor.bifrost_home_status` shows "unknown", which Home Assistant reads as "no value". Should it say "unclear"? Automations that test "unknown" must change.
+  3. L5 – the option `use_learning` is declared but never read. Remove it?
+  4. L7 – unused functions and API routes (store trust/patterns/calendar stats, guard `suspicion_active`, calwords `active_words`, people `delete_irk`, sensorcheck `since_days`, `/api/correct/candidates`, `/api/layout/reset`, `/api/map/reset`, JS `calName`, `hmName`, `sigKind`, `trName`, `viewDev`). Delete them?
 
 ### Version 0.30 · Holiday mode: a visitor looks after the house, then the alarm is on again (1.12., maintainer) – built in 0.30.0 (10 min of quiet; the push names the visitor when an access code knows it)
 **Facts (maintainer)**: "Haus im Tiefschlaf" (a Loxone switch) = holiday mode, always switched by hand. Some children have no phone – Bifrost must see "nobody home" from the house sensors (doors, motion, light …), never from phones alone.
@@ -1383,7 +1393,7 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Tests**: a motion sensor that fires 3× while certainly empty → "does harm"; a presence group → "wrong category"; a timer light → "wrong category"; a sensor with no weight for 14 days → "brings nothing"; a good motion sensor → no finding; a dismissed finding stays hidden; too few days → no verdict.
 
-### Version 0.29 · Map: more kinds of lights, objects with data, hide anything (1.12., maintainer) – built in 0.29.0 (data block per element: the existing info strip; open: all tools visible in groups, handles on every side, snap guides, context menu, draft, 3D preview, foldable pane)
+### Version 0.29 · Map: more kinds of lights, objects with data, hide anything (1.12., maintainer) – built in 0.29.0 (data block per element: the existing info strip); the editor items followed in 0.31.0
 **Wishes**
 - Kinds of lights: LED strip at the ceiling and on the floor (exists), ceiling lamp, pendant, *spots – several points for one light circuit*, floor lamp, *bedside lamp*, *mirror cabinet with light* (and with an LED strip), *TV on a piece of furniture* that flickers while it plays.
 - While building the map, always see the data of an element (entity, HA area, state, attributes, last change) and drag it in.
@@ -1399,7 +1409,7 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Open questions**: more furniture kinds (desk lamp, shelf, piano …)? Should a TV that plays count as activity on the map only, or also as a hint for Bifrost (it is already a signal)?
 
-### Ideas · What the map still needs to be great (1.12., maintainer asked) – chosen: 1, 3, 4, 5, 6, 8 (and 9 from 0.29); not: 2 (energy flows), 7 (kiosk); 10 open
+### Ideas · What the map still needs to be great (1.12., maintainer asked) – chosen: 1, 3, 4, 5, 6, 8 (and 9 from 0.29); not: 2 (energy flows), 7 (kiosk) – 1, 4, 9 built in 0.29.0; 3, 5, 6, 8 and 10 built in 0.31.0 (10 = a switch button for lights in the card popup only)
 1. *Day and night*: the map follows the sun (sun entity); outside gets dark in the evening, the house glows from inside, lit windows throw a soft light outside.
 2. *Energy flows*: PV on the roof, battery, pool, jacuzzi, the car in the garage – glowing lines show where the power goes right now, with kW.
 3. *Outside lives*: pool and jacuzzi with water temperature, water moves while the pump runs; the car shows in the garage or the driveway when its tracker is home.
@@ -1411,7 +1421,7 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 9. *Data on tap* (planned in 0.29).
 10. *Optional: switch a light with one tap* on the card – new (Bifrost never acts today); never for safety things.
 
-### Review · Plan editor usability (1.12., maintainer asked) – proposals, waiting for the choice
+### Review · Plan editor usability (1.12., maintainer asked) – 5, 6, 7 (furniture), 9 built in 0.29.0; 1, 2, 3, 4, 5 (pan), 7 (rooms, stairs, hull, zones), 8, 10, 11, 12, 13 built in 0.31.0. Lamps and LED strips cannot be copied: each one is a Home Assistant entity
 Found while going through the 0.28 editor:
 1. *Hidden tools*: size, alignment, plan picture, zones, hull, stairs and erase are behind "More". → All tools visible in four groups: Draw (room, outside, stairs, zone, hull) · Walls (door/window, open wall) · Furnish (devices, lamps, furniture) · Plan (picture, size, align).
 2. *One resize handle only* (bottom right). → Handles on all corners and sides; drag an edge to move only that wall.

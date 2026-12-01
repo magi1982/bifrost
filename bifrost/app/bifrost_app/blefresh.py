@@ -136,6 +136,8 @@ class Freshness:
         if bridge:
             seen, source = bridge
         for eid in sib.get("distance", []) + sib.get("rssi", []):
+            if str((states.get(eid) or {}).get("state") or "").lower() in ("", "unavailable", "unknown"):
+                continue  # 0.31: no value = not seen
             t = _ts(states.get(eid), now)
             if t and (seen is None or t > seen):
                 seen = t
@@ -233,6 +235,8 @@ class Freshness:
             recent = [m for t, m in q if (q[-1][0] - t).total_seconds() <= 300]
             if recent and recent[0] - dist >= LEAVE_RISE and (q[-1][0] - next(t for t, m in q if m == recent[0])).total_seconds() >= ARRIVE_STABLE:
                 return {**out, "state": ARRIVED, "why": "distance_falls_signal_stays"}
+        if cls == UNCLEAR and why == "learning" and dist is not None and dist >= FOREIGN_DISTANCE:
+            return {**out, "state": UNKNOWN, "why": "new_far"}  # 0.31: a new tracker seen only far away is no proof
         return {**out, "state": HOME, "why": "seen"}
 
 

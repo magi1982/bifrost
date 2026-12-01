@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.29.0";
+const CARD_VERSION = "0.31.0";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -39,6 +39,7 @@ const TX = {
   now: "jetzt", agoS: "vor {n} s", agoM: "vor {n} min", agoH: "vor {n} h",
   open: "Offen", closed: "Zu", tilted: "Gekippt", on: "An", off: "Aus", playing: "Läuft", idle: "Bereit", locked: "Verriegelt", unlocked: "Nicht verriegelt",
   cleaning: "Reinigt", docked: "Angedockt", motion: "Bewegung", noMotion: "Keine Bewegung", presence: "Präsenz", alarmOn: "Alarm",
+  pool: "Pool", jacuzzi: "Whirlpool", winHeat: "Fenster offen, Heizung an", lightIdle: "Licht an, niemand da", visitor: "Besuch", switchOn: "Einschalten", switchOff: "Ausschalten",
   air: "Lüften", ring: "Es klingelt", running: "läuft", devicesN: "{n} Geräte", below: "{f} darunter", emptyF: "leer", persShort: "{n} Pers.", openShort: "{n} offen",
   inHouse: "Im Haus", roomUnknown: "Raum unbekannt", seen: "Gesehen {a}", changed: "Geändert {a}", brightness: "Helligkeit {v} %", position: "Position {v} %",
   devPhone: "Handy", devWatch: "Uhr", devTablet: "Tablet", devOther: "Gerät",
@@ -95,6 +96,7 @@ const TX = {
   now: "now", agoS: "{n} s ago", agoM: "{n} min ago", agoH: "{n} h ago",
   open: "Open", closed: "Closed", tilted: "Tilted", on: "On", off: "Off", playing: "Playing", idle: "Idle", locked: "Locked", unlocked: "Unlocked",
   cleaning: "Cleaning", docked: "Docked", motion: "Motion", noMotion: "No motion", presence: "Presence", alarmOn: "Alarm",
+  pool: "Pool", jacuzzi: "Jacuzzi", winHeat: "Window open, heating on", lightIdle: "Light on, nobody there", visitor: "Visitor", switchOn: "Switch on", switchOff: "Switch off",
   air: "Air the room", ring: "Doorbell", running: "playing", devicesN: "{n} devices", below: "{f} below", emptyF: "empty", persShort: "{n} ppl", openShort: "{n} open",
   inHouse: "In the house", roomUnknown: "Room unknown", seen: "Seen {a}", changed: "Changed {a}", brightness: "Brightness {v} %", position: "Position {v} %",
   devPhone: "Phone", devWatch: "Watch", devTablet: "Tablet", devOther: "Device",
@@ -273,7 +275,7 @@ function cleanFloor(f) {
   id: validEid(t.id), level: ["ceiling", "wall", "floor"].includes(t.level) ? t.level : "ceiling", spots: t.style === "spots",
   pts: t.pts.slice(0, 20).filter(q => Array.isArray(q) && q.length >= 2).map(q => [CO(q[0]), CO(q[1])])
  })).filter(t => t.pts.length >= 2);
- const FK = ["kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand"];
+ const FK = ["kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car"];
  const furniture = (Array.isArray(f.furniture) ? f.furniture : []).slice(0, 120).filter(u => u && typeof u === "object" && FK.includes(u.kind) && Array.isArray(u.r) && u.r.length >= 4).map(u => ({ kind: u.kind, r: [CO(u.r[0]), CO(u.r[1]), SZ(u.r[2]), SZ(u.r[3])], link: validEid(u.link) }));
  const hide = (Array.isArray(f.hide) ? f.hide : []).slice(0, 200).map(validEid).filter(Boolean);
  const stairs = (Array.isArray(f.stairs) ? f.stairs : []).slice(0, 40).filter(q => Array.isArray(q) && q.length >= 4).map(q => [CO(q[0]), CO(q[1]), SZ(q[2]), SZ(q[3])]);
@@ -434,7 +436,7 @@ function deriveAll(k, getS, now) {
  for (const f of k.floors) {
   for (const r of f.rooms) {
    const ids = k.roomEnts[r.id]; if (!ids || !ids.length) continue;
-   const R = { lights: [], lightOn: false, bri: 0, col: "#ffbf66", rgb: false, motion: null, presence: null, covers: [], media: [], temp: null, hum: null, kw: 0, robot: null, lock: null };
+   const R = { lights: [], lightOn: false, bri: 0, col: "#ffbf66", rgb: false, motion: null, presence: null, covers: [], media: [], temp: null, hum: null, kw: 0, robot: null, lock: null, heat: null };
    for (const eid of ids) {
     const s = getS(eid); if (!s || typeof s !== "object") continue;
     const st = String(s.state), at = s.attributes && typeof s.attributes === "object" ? s.attributes : {}, dc = at.device_class, dom = eid.slice(0, eid.indexOf("."));
@@ -463,6 +465,7 @@ function deriveAll(k, getS, now) {
      else if (dc === "power") { const u = String(at.unit_of_measurement || ""); const kw = u === "kW" ? v : u === "W" ? v / 1000 : NaN; if (Number.isFinite(kw)) R.kw += clamp(kw, -1e4, 1e4); }
     } else if (dom === "vacuum") { if (!R.robot) R.robot = { eid, on: st === "cleaning", state: st }; }
     else if (dom === "lock") { if (!R.lock) R.lock = { eid, locked: st === "locked" }; }
+    else if (dom === "climate") { if (lc(at.hvac_action) === "heating" || (at.hvac_action == null && st === "heat")) R.heat = eid; } /* 0.31: window open while heating */
    }
    if (D.alarms.length > 40) D.alarms.length = 40;
    D.rooms[r.id] = R;
@@ -483,7 +486,11 @@ function deriveAll(k, getS, now) {
  const fa = getS("sensor.bifrost_fresh_air"), rooms = fa && fa.attributes && Array.isArray(fa.attributes.rooms) ? fa.attributes.rooms : [];
  D.air = new Set(rooms.map(r => lc(r && r.area)).filter(Boolean));
  D.ring = (k.extraEnts || []).filter(e => /klingel|doorbell/.test(e)).some(e => { const x = getS(e); if (!x) return false; const t0 = Date.parse(x.last_changed) || 0; return now - t0 < 120000 && lc(x.state) !== "unavailable"; });
- D.links = {}; k.floors.forEach(f => f.furn.forEach(u => { if (!u.link) return; const x = getS(u.link); D.links[u.link] = u.link.startsWith("light.") ? lampSt(x) : { playing: !!x && lc(x.state) === "playing" }; }));
+ D.links = {}; k.floors.forEach(f => f.furn.forEach(u => { if (!u.link) return; const x = getS(u.link), xs = x ? lc(x.state) : ""; D.links[u.link] = u.link.startsWith("light.") ? lampSt(x) : { playing: xs === "playing", on: xs === "on" || xs === "home", known: !!x && xs !== "unavailable" && xs !== "unknown" }; }));
+ /* 0.31: water temperature of pool and jacuzzi, a visitor, the shell at night */
+ D.water = {}; (k.waterEnts || []).forEach(e => { const x = getS(e), v = x ? parseFloat(x.state) : NaN; if (Number.isFinite(v)) D.water[/jacuzzi|whirl|spa\b|hot.?tub/.test(e) ? "jacuzzi" : "pool"] = clamp(v, -20, 60); });
+ const vs = getS("binary_sensor.bifrost_visit"); D.visit = !!vs && lc(vs.state) === "on";
+ D.shell = D.night && lc((getS("sensor.bifrost_alarm_recommendation") || {}).state) === "shell";
  return D;
 }
 
@@ -728,10 +735,12 @@ function renderStatic(style, c, L, id) {
  }
  /* 0.28: furniture – real heights in metres, the walls are 2.5 m (1.05 units) */
  if (F.furn.length) {
-  const FH = { kitchen: 0.9, island: 0.9, table: 0.75, sofa: 0.8, bed: 0.5, wardrobe: 2, desk: 0.75, bath: 0.55, shower: 0.25, wc: 0.4, sink: 0.85 };
-  const ok = q => vis.some(r => !r.out && r.rects.some(rq => q[0] + q[2] / 2 >= rq[0] && q[0] + q[2] / 2 <= rq[0] + rq[2] && q[1] + q[3] / 2 >= rq[1] && q[1] + q[3] / 2 <= rq[1] + rq[3]));
-  F.furn.filter(u => ok(u.r)).forEach(u => {
+  const FH = { kitchen: 0.9, island: 0.9, table: 0.75, sofa: 0.8, bed: 0.5, wardrobe: 2, desk: 0.75, bath: 0.55, shower: 0.25, wc: 0.4, sink: 0.85, pool: 0.02, jacuzzi: 0.35, car: 0.02 };
+  const WET = { pool: 1, jacuzzi: 1, car: 1 };
+  const ok = (q, kind) => vis.some(r => (!r.out || WET[kind]) && r.rects.some(rq => q[0] + q[2] / 2 >= rq[0] && q[0] + q[2] / 2 <= rq[0] + rq[2] && q[1] + q[3] / 2 >= rq[1] && q[1] + q[3] / 2 <= rq[1] + rq[3]));
+  F.furn.filter(u => ok(u.r, u.kind)).forEach(u => {
    const q = u.r;
+   if (WET[u.kind]) return; /* 0.31: pool, jacuzzi and car are drawn live (water moves, the car comes and goes) */
    if (!pr.iso) { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c.teal}" fill-opacity="${c.mode === "dark" ? .16 : .13}" stroke="${c.teal}" stroke-opacity=".55" stroke-width="1.3" stroke-linejoin="round"/>`; return; }
    const z = (FH[u.kind] || 0.8) * 0.42, base = corners(q), faces = [0, 1, 2, 3].map(i => { const a = base[i], b = base[(i + 1) % 4]; return [P(a[0], a[1], 0), P(b[0], b[1], 0), P(b[0], b[1], z), P(a[0], a[1], z)]; }).sort((A, B) => (A[0][1] + A[1][1]) - (B[0][1] + B[1][1]));
    faces.forEach(fc => { h += `<polygon points="${pts(fc)}" fill="${c.teal}" fill-opacity="${c.mode === "dark" ? .3 : .26}" stroke="${c.teal}" stroke-opacity=".5" stroke-width="1"/>`; });
@@ -1029,6 +1038,35 @@ function renderDyn(style, c, L, id, V) {
   if ((u.kind === "mirror" || u.kind === "nightstand") && L0 && L0.on) { const p = at(cx, cy, up(u.kind === "mirror" ? 0.6 : 0.3)), col = HEX_RE.test(L0.col) ? L0.col : "#ffbf66"; h += `<ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${(1.1 * s).toFixed(0)}" ry="${(1.1 * s * sq).toFixed(0)}" fill="${col}" fill-opacity="${(0.25 + 0.3 * L0.bri).toFixed(2)}" filter="url(#${id}bl)"/>`; h += disc(p[0], p[1], 9, col, "bulb"); hit(p, 12, "ent", { eid: u.link, rid }); }
   if (u.kind === "bed" && VD.asleep) { const p = at(cx, cy, up(0.3)); h += disc(p[0], p[1], 10, c.violet, "moon"); }
  });
+ /* 0.31: at night, while the house sleeps with the shell armed, the outer walls of the entrance floor glow softly */
+ if (VD.shell && !VD.prot && F.marks.some(m => m.front)) { const gz = pr.iso ? 1.05 : 0, ga = 0.35 + 0.15 * Math.sin(t * 0.8); F.ext.forEach(g => { const a = at(g[0], g[1], gz), b = at(g[2], g[3], gz); h += line(a, b, `stroke="${c.violet}" stroke-width="12" stroke-opacity="${ga.toFixed(2)}" filter="url(#${id}bl)" stroke-linecap="round"`) + line(a, b, `stroke="${c.violet}" stroke-width="2.5" stroke-opacity=".9" stroke-linecap="round"`); }); }
+ /* 0.31: water temperature, the car, a visitor, room warnings */
+ F.furn.forEach(u => {
+  if (u.kind !== "pool" && u.kind !== "jacuzzi" && u.kind !== "car") return; const rid = roomAtF(F, u.r[0] + u.r[2] / 2, u.r[1] + u.r[3] / 2); if (rid && !shown(rid)) return;
+  const q = u.r;
+  if (u.kind === "pool" || u.kind === "jacuzzi") { /* 0.31: water – it moves while the pump runs */
+   const L0 = u.link && VD.links ? VD.links[u.link] : null, run = !!(L0 && L0.on), z = pr.iso ? (u.kind === "jacuzzi" ? 0.15 : 0.01) : 0, ph = run ? t * 1.6 : 0;
+   h += `<polygon points="${pts(quad(P, q, z))}" fill="${c.cyan}" fill-opacity="${c.mode === "dark" ? .34 : .42}" stroke="${c.cyan}" stroke-width="2" stroke-linejoin="round"/>`;
+   for (let i = 1; i <= 3; i++) { const yy = q[1] + q[3] * i / 4, a = []; for (let j = 0; j <= 12; j++) { const xx = q[0] + q[2] * j / 12; a.push(P(xx, clamp(yy + Math.sin(j * 1.3 + ph + i) * Math.min(0.12, q[3] / 14), q[1], q[1] + q[3]), z)); } h += `<polyline points="${pts(a)}" fill="none" stroke="#fff" stroke-opacity="${run ? .75 : .35}" stroke-width="1.4" stroke-linecap="round"/>`; }
+  }
+  if (u.kind === "car") { /* 0.31: a parking space – the car shows when it is home */
+   const L0 = u.link && VD.links ? VD.links[u.link] : null, home = !u.link || !!(L0 && L0.on);
+   h += `<polygon points="${pts(quad(P, q, 0))}" fill="none" stroke="${c.sec}" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+   if (home) { const ins = [q[0] + q[2] * 0.12, q[1] + q[3] * 0.08, q[2] * 0.76, q[3] * 0.84]; h += `<polygon points="${pts(quad(P, ins, pr.iso ? 0.25 : 0))}" fill="${c.blue}" fill-opacity="${c.mode === "dark" ? .55 : .6}" stroke="${c.blue}" stroke-width="1.5" stroke-linejoin="round"/>`; }
+  }
+  const L0 = u.link && VD.links ? VD.links[u.link] : null, p = at(u.r[0] + u.r[2] / 2, u.r[1] + u.r[3] / 2, up(0.4));
+  if (u.kind === "car") { if (u.link && !(L0 && L0.on)) return; h += disc(p[0], p[1], 12, c.blue, "car"); if (u.link) hit(p, 14, "ent", { eid: u.link, rid }); return; }
+  const w = VD.water ? VD.water[u.kind] : null; h += disc(p[0], p[1], 11, c.cyan, "drop");
+  lab(p, 11, w != null ? f1(w) + "°" : tx(u.kind), c.cyan, { left: right(p) }); if (u.link) hit(p, 14, "ent", { eid: u.link, rid });
+ });
+ vis.forEach(r => {
+  if (r.out) return; const R = RD(V, r.id), b = r.big;
+  const openWin = F.marks.some(m => m.room === r.id && m.k === "window" && VD.marks && VD.marks[m.id] && VD.marks[m.id].st !== "closed");
+  if (R.heat && openWin) { const p = at(b[0] + 0.6, b[1] + 0.5, up(0.9)); h += disc(p[0], p[1], 11, c.red, "thermo"); lab(p, 11, tx("winHeat"), c.red, { left: right(p) }); hit(p, 14, "ent", { eid: R.heat, rid: r.id }); }
+  const M = R.motion || R.presence, nobody = !V.ppl.some(w => w.rid === r.id);
+  if (R.lightOn && M && !M.on && nobody && motionAge(M, V.now) > 1800) { const p = at(b[0] + 0.6, b[1] + b[3] - 0.6, up(0.9)); h += disc(p[0], p[1], 11, c.yellow, "bulb"); lab(p, 11, tx("lightIdle"), c.yellow, { left: right(p) }); const le = R.lights.find(x => x.on); if (le) hit(p, 14, "ent", { eid: le.eid, rid: r.id }); }
+ });
+ if (VD.visit || (VD.ring && F.marks.some(m => m.front && VD.marks && VD.marks[m.id] && VD.marks[m.id].st !== "closed"))) { const fm = F.marks.find(m => m.front); if (fm) { const p = at(fm.x - fm.n[0] * 1.8, fm.y - fm.n[1] * 1.8, up(0.5)); h += disc(p[0], p[1], 13, c.orange, "person"); lab(p, 13, tx("visitor"), c.orange, { left: right(p) }); } }
  if (VD.air && VD.air.size) vis.forEach(r => { if (!VD.air.has(lc(r.area))) return; const b = r.big, p = at(b[0] + b[2] - 0.5, b[1] + 0.5, up(0.9)); h += disc(p[0], p[1], 11, c.orange, "alert"); lab(p, 11, tx("air"), c.orange, { left: right(p) }); hit(p, 14, "room", r); });
  if (VD.ring) F.marks.forEach(m => { if (!m.front) return; const sw = Math.sin(t * 9) * 18, p = at(m.x - m.n[0] * 0.8, m.y - m.n[1] * 0.8, up(1)); h += `<g transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) rotate(${sw.toFixed(1)})">${disc(0, 0, 13, c.yellow, "bell")}</g>`; lab(p, 13, tx("ring"), c.yellow, { left: right(p) }); });
  /* 0.28: LED strips */
@@ -1205,6 +1243,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--c-cyan);outline
 .pop small{color:var(--c-sec);font-size:12px;overflow-wrap:anywhere}
 .pop .px{position:absolute;top:4px;right:4px;width:32px;height:32px;min-height:32px;border-radius:10px;padding:0;background:transparent;border:0;color:var(--c-sec)}
 .pop .px svg{width:16px;height:16px}
+.pop .tg{display:inline-flex;align-items:center;gap:6px;margin-top:6px;min-height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--c-yellow,#ffd23f);background:transparent;color:inherit;font:600 13px/1 var(--display);cursor:pointer}
+.pop .tg svg{width:16px;height:16px}
+.pop .tg[aria-pressed="true"]{background:color-mix(in srgb,#ffd23f 22%,transparent)}
 .rpill{position:absolute;left:50%;top:10px;transform:translateX(-50%);padding:6px 14px;border-radius:16px;background:var(--c-glass);border:1px solid var(--c-glassline);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:700 12.5px/1.2 var(--mono);color:var(--c-text);white-space:nowrap}
 .tline{display:flex;flex-direction:column;gap:6px;margin:0 16px 14px}
 .tline[hidden]{display:none}
@@ -1506,7 +1547,8 @@ class BifrostFloorCard extends HTMLElement {
   /* 0.29: the world around the house – sun, weather, doorbells and Bifrost's own status */
   const st0 = (this._hass && this._hass.states) || {};
   k.extraEnts = Object.keys(st0).filter(e => e.startsWith("weather.")).slice(0, 1).concat(Object.keys(st0).filter(e => /^(event|binary_sensor)\..*(klingel|doorbell)/.test(e)).slice(0, 6));
-  ["sun.sun", "sensor.bifrost_home_status", "sensor.bifrost_fresh_air", ...k.extraEnts].forEach(e => s.add(e));
+  k.waterEnts = Object.keys(st0).filter(e => /^sensor\..*(pool|jacuzzi|whirl|spa_|hot.?tub)/.test(e) && st0[e] && st0[e].attributes && st0[e].attributes.device_class === "temperature").slice(0, 4);
+  ["sun.sun", "sensor.bifrost_home_status", "sensor.bifrost_fresh_air", "binary_sensor.bifrost_visit", "sensor.bifrost_alarm_recommendation", ...k.extraEnts, ...k.waterEnts].forEach(e => s.add(e));
   if (k.protEid) s.add(k.protEid);
   this._tracked = [...s]; this._trackRefs = null;
   return this._tracked;
@@ -1748,7 +1790,12 @@ class BifrostFloorCard extends HTMLElement {
   $("#ftabs").onclick = e => { const b = e.target.closest("button[data-f]"); if (b) this._setFloor(+b.dataset.f); };
   $("#map").addEventListener("click", e => this._tap(e));
   this._zoomEvents();
-  $("#pop").addEventListener("click", e => { if (e.target.closest(".px")) this._closePop(); });
+  $("#pop").addEventListener("click", e => {
+   if (e.target.closest(".px")) { this._closePop(); return; }
+   const b = e.target.closest("[data-tg]"); if (!b || !this._hass) return; const eid = b.getAttribute("data-tg");
+   if (!/^light\.[a-z0-9_]+$/.test(eid)) return; b.disabled = true;
+   Promise.resolve(this._hass.callService("light", "toggle", { entity_id: eid })).catch(() => {}).then(() => { this._closePop(); });
+  });
   if (window.ResizeObserver) {
    if (this._ro) this._ro.disconnect();
    this._ro = new ResizeObserver(() => { const c = this.$("#card"); if (!c) return; const w = c.clientWidth; const sz = w < 440 ? "xs" : w < 760 ? "s" : "l"; if (c.dataset.size !== sz) c.dataset.size = sz; this._lastRail = ""; this._frame(true); });
@@ -2084,7 +2131,8 @@ class BifrostFloorCard extends HTMLElement {
    else if (dom === "vacuum") state = s.state === "cleaning" ? tx("cleaning") : s.state === "docked" ? tx("docked") : state;
    else if (dom === "sensor") { const v = parseFloat(s.state); state = Number.isFinite(v) ? f1(v) + " " + String(at.unit_of_measurement || "").slice(0, 10) : state; }
    const since = Date.parse(s.last_changed);
-   return `<b>${esc(name)}</b>` + rows([roomName(hit.ref.rid), state, Number.isFinite(since) ? tx("changed", { a: agoTxt((now - since) / 1000) }) : ""]);
+   const tg = dom === "light" && (s.state === "on" || s.state === "off") ? `<button type="button" class="tg" data-tg="${esc(eid)}" aria-pressed="${s.state === "on"}">${glyph("bulb", 16, "currentColor") ? `<svg viewBox="0 0 16 16" aria-hidden="true">${glyph("bulb", 16)}</svg>` : ""}${esc(tx(s.state === "on" ? "switchOff" : "switchOn"))}</button>` : ""; /* 0.31: one tap switches the light */
+   return `<b>${esc(name)}</b>` + rows([roomName(hit.ref.rid), state, Number.isFinite(since) ? tx("changed", { a: agoTxt((now - since) / 1000) }) : ""]) + tg;
   }
   if (hit.kind === "room") {
    const r = hit.ref, R = RD(V, r.id), ppl = V.ppl.filter(w => w.rid === r.id).map(w => w.name);

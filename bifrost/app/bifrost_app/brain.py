@@ -21,6 +21,7 @@ from datetime import UTC, datetime, timedelta
 
 from . import alarm, balance, baseline, blocks, calwords, corrections, echo, evidence, guard, hindsight, house, scorecard, sensorcheck, special, timing, value
 from . import routines as rt
+from .classifier import is_sleep_text
 from .engine import ASLEEP, AWAY, HOME, LEAVING, PROBABLY_AWAY, UNKNOWN, Decision, parse_time
 from .floorplan import validate_floorplan
 from .people import WEAK, PeopleStore, ledger, source_strength, visibility
@@ -294,7 +295,7 @@ class Brain:
         for eid, m in self.meta.items():
             if eid in skip:
                 continue  # a person's own sleep switch, or a mode switched by a timer/automation, is not the house asleep
-            if m.get("category") == "mode_home" and any(w in (eid + " " + (m.get("name") or "")).lower() for w in ("sleep", "schlaf", "night", "nacht", "bett", "bed")):
+            if m.get("category") == "mode_home" and is_sleep_text(eid + " " + (m.get("name") or "")):
                 if ((states.get(eid) or {}).get("state") or "").lower() == "on":
                     return 0.95
         sw = self.hind.get("sleep") or {"from": 22 * 60 + 30, "to": 6 * 60 + 30}

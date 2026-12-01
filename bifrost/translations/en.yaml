@@ -29,6 +29,18 @@ configuration:
   person_entities:
     name: Person sensors
     description: Creates one sensor.bifrost_person_<id> (home / away / unclear) per person defined in Bifrost. No Home Assistant users are created.
+  bluetooth:
+    name: Bluetooth
+    description: Uses Bluetooth trackers and gateways. Default is on.
+  doorbell_push:
+    name: Doorbell push while away
+    description: Sends a push when the doorbell rings and the house is empty. Default is on.
+  window_left_push:
+    name: Window left open push
+    description: Sends a push when the house turns empty and a window is still open. Default is on.
+  visit_quiet_minutes:
+    name: Visit end after (minutes)
+    description: In holiday mode, the visit ends after this many minutes without activity after the exit door. Default is 10.
   alarm_signal:
     name: "“House empty confirmed” signal"
     description: >-

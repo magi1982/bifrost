@@ -84,6 +84,13 @@ def _kw(*words: str) -> re.Pattern[str]:
 
 
 KW_SLEEP = _kw("sleep", "schlaf", "night", r"(?<!weih)nacht(?!tisch)", "tiefschlaf", r"\bbed\b", r"\bbett\b")
+
+
+def is_sleep_text(text: str) -> bool:
+    """0.31: one rule for sleep words everywhere – whole words, so "bedroom" and "Weihnacht" are no sleep mode."""
+    return bool(KW_SLEEP.search(re.sub(r"[._]", " ", (text or "").lower())))
+
+
 KW_AWAY = _kw("away", "abwesend", "vacation", "holiday", "urlaub", "ferien")
 KW_GUEST = _kw("guest", "gast", "gäste", "gaste", "gaeste")
 KW_ROOM_NOT_MODE = _kw(r"\bwc\b", "_wc", "toilet", "zimmer", "room", "bad")
