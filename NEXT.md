@@ -1366,7 +1366,7 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Tests**: a motion sensor that fires 3× while certainly empty → "does harm"; a presence group → "wrong category"; a timer light → "wrong category"; a sensor with no weight for 14 days → "brings nothing"; a good motion sensor → no finding; a dismissed finding stays hidden; too few days → no verdict.
 
-### Version 0.29 · Map: more kinds of lights, objects with data, hide anything (1.12., maintainer) – waiting for "mach es"
+### Version 0.29 · Map: more kinds of lights, objects with data, hide anything (1.12., maintainer) – built in 0.29.0 (data block per element: the existing info strip; open: all tools visible in groups, handles on every side, snap guides, context menu, draft, 3D preview, foldable pane)
 **Wishes**
 - Kinds of lights: LED strip at the ceiling and on the floor (exists), ceiling lamp, pendant, *spots – several points for one light circuit*, floor lamp, *bedside lamp*, *mirror cabinet with light* (and with an LED strip), *TV on a piece of furniture* that flickers while it plays.
 - While building the map, always see the data of an element (entity, HA area, state, attributes, last change) and drag it in.

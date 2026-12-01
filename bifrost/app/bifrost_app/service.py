@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from . import __version__, calwords, guard, i18n
+from . import airwatch as _air
 from . import alarm as _alarm
 from . import blefresh as _blefresh
 from . import blemoves as _blemoves
@@ -194,6 +195,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         self._bridge_kick = threading.Event()
         self._link_init()  # 0.27.4: one link to the Bifrost Bridge
         # 0.28.1: outages of a source (Loxone restart, HA restart …), the last good value of each entity, access memory
+        self.air = _air.AirWatch()  # 0.29: fresh air (CO₂ / eCO₂) and windows left open
         self.outages = _outages.OutageWatch()
         self._apply_outage_settings()
         self._last_good: dict[str, str] = {}
@@ -570,6 +572,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 self.store.put_obj("model", "transitions", self.machine.dump())
         except Exception:  # noqa: BLE001 – the memory is a bonus; the checked decision stays
             LOG.exception("State machine failed")
+        try:
+            self._air_tick(states, d, now)
+        except Exception:  # noqa: BLE001 – a hint only
+            LOG.exception("Air / window check failed")
         try:
             d = self._hold_for_outage(d, held, now)
         except Exception:  # noqa: BLE001 – the hold is a correction only
@@ -1643,10 +1649,32 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
     def sensorcheck_view(self) -> dict:
         """0.28.2: the last sensor check (from the learning job)."""
         res = self.store.get_obj("model", "sensorcheck") or {"ready": False, "findings": [], "counts": {}}
+        res["off_reasons"] = self.store.get_obj("model", "off_reasons") or {}
         names = self._names()
         for f in res.get("findings", []):
             f["name"] = names.get(f["entity_id"]) or f.get("name") or f["entity_id"]
         return res
+
+    def sensorcheck_test(self, body: object) -> dict:
+        """0.29: switch a signal off for a test (with the reason in plain words), or on again."""
+        if not isinstance(body, dict) or not isinstance(body.get("entity_id"), str) or body.get("on") not in (True, False):
+            raise ValueError("entity_id and on expected")
+        eid = body["entity_id"][:200]
+        if not re.match(r"^[a-z_]+\.[a-z0-9_]+$", eid):
+            raise ValueError("invalid entity id")
+        reasons = self.store.get_obj("model", "off_reasons") or {}
+        if eid not in self.snap.entities:
+            raise ValueError("unknown entity")
+        if body["on"]:
+            self.update_entity(eid, STATUS_INCLUDED, None, None)
+            reasons.pop(eid, None)
+        else:
+            key = body.get("key") if isinstance(body.get("key"), str) and re.match(r"^[a-z_]{1,40}$", body.get("key") or "") else "test"
+            detail = str(body.get("detail") or "")[:160]
+            self.update_entity(eid, STATUS_IGNORED, None, None)
+            reasons[eid] = {"key": key, "detail": detail, "at": datetime.now(UTC).isoformat(timespec="minutes")}
+        self.store.put_obj("model", "off_reasons", dict(list(reasons.items())[-500:]))
+        return {"entity_id": eid, "on": body["on"]}
 
     def dismiss_sensorcheck(self, body: object) -> dict:
         """The owner does not agree with a finding: it stays hidden until the check finds something else."""
@@ -1817,6 +1845,34 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                     self._window_edge(entity_id, cat, ent, e.ts)
                 except Exception:  # noqa: BLE001 – the window watch must never break the stream
                     LOG.exception("Window watch could not process an edge")
+
+    def _air_tick(self, states: dict, d: Decision, now: datetime) -> None:
+        """0.29: rooms that need fresh air (CO₂ / eCO₂ ≥ 1000 ppm) and windows left open when the house turns away or asleep."""
+        with self._lock:
+            ents = list(self.snap.entities.values())
+        vals, wins = [], []
+        for e in ents:
+            st = (states.get(e.info.entity_id) or {}).get("state")
+            if e.info.domain == "sensor" and _air.is_co2(e.info.entity_id, e.info.name, e.info.device_class, e.info.unit):
+                try:
+                    vals.append((e.info.entity_id, e.info.area, float(st)))
+                except (TypeError, ValueError):
+                    pass
+            elif e.info.domain == "binary_sensor" and st == "on" and is_window(e.info.entity_id, e.info.name, e.info.device_class):
+                wins.append(e.info.name or e.info.entity_id)
+        need = self.air.air(vals, now)
+        left = self.air.windows(d.state, wins)
+        if left and d.state == AWAY and self.options.get("window_left_push", True):
+            names = ", ".join(left[:5])
+            self.send_notification(f"Fenster offen gelassen: {names}." if self.language == "de" else f"Windows left open: {names}.")
+        if not self.options.get("publish_entities", True):
+            return
+        common = {"updated_at": now.isoformat(timespec="seconds")}
+        rooms = [{"area": k, **v} for k, v in sorted(need.items())]
+        air_attrs = {**common, "friendly_name": "Bifrost rooms that need fresh air", "icon": "mdi:window-open-variant", "rooms": rooms}
+        self.out.set_state("sensor.bifrost_fresh_air", str(len(rooms)), air_attrs)
+        win_attrs = {**common, "friendly_name": "Bifrost window left open", "device_class": "window", "windows": self.air.left_open}
+        self.out.set_state("binary_sensor.bifrost_window_left_open", "on" if self.air.left_open else "off", win_attrs)
 
     def _hold_for_outage(self, d: Decision, held: int, now: datetime) -> Decision:
         """0.28.1: while a source is out, keep the decision, a little less sure; an outage never makes the house empty."""

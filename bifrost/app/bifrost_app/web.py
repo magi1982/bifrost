@@ -154,6 +154,7 @@ ACTIONS = {
     "/api/alarm": lambda svc, b: svc.set_alarm(b),
     "/api/outages/settings": lambda svc, b: svc.set_outage_settings(b),
     "/api/sensorcheck/dismiss": lambda svc, b: svc.dismiss_sensorcheck(b),
+    "/api/sensorcheck/test": lambda svc, b: svc.sensorcheck_test(b),
 }
 
 

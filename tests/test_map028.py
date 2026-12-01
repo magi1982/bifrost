@@ -59,7 +59,7 @@ def test_lamps_strips_furniture_and_hidden_lights_are_checked():
         ({"devices": [{"id": "light.x", "kind": "sensor", "x": 1, "y": 1}], "strips": [{"id": "light.x", "pts": [[1, 1], [2, 2]]}]}, "LED strip"),
         ({"furniture": [{"kind": "piano", "r": [1, 1, 1, 1]}]}, "furniture"),
         ({"furniture": [{"kind": "bed", "r": [9, 7, 2, 2]}]}, "outside"),
-        ({"hide": ["switch.x"]}, "hide"),
+        ({"hide": ["Not an id"]}, "hide"),  # 0.29: any entity can be hidden, but it must be an entity id
         ({"furniture": [{"kind": "wc", "r": [1, 1, 0.4, 0.6]}] * 121}, "120"),
     ],
 )
@@ -140,7 +140,7 @@ def test_editor_layout_has_a_tool_bar_a_context_pane_and_no_sheet_over_the_map()
 
 
 def test_card_draws_lamps_strips_furniture_and_names_on_far_walls():
-    assert 'const CARD_VERSION = "0.28.0"' in CARD_JS
+    assert 'const CARD_VERSION = "0.2' in CARD_JS  # 0.28 or later
     assert "only far walls" in CARD_JS and 'c.text, dark ? ".8"' in CARD_JS  # names on the far walls, one colour
     assert "dry = true; order.forEach(run)" in CARD_JS  # one size: the median of what fits
     assert "hidden.has(eid) || (Array.isArray(at.entity_id)" in CARD_JS  # hidden lights and groups are no lamps

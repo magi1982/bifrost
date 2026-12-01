@@ -110,6 +110,13 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### New in 0.29
+- **Fresh air** (`sensor.bifrost_fresh_air`): CO₂ / eCO₂ above 1000 ppm – air the room. **Windows left open** (`binary_sensor.bifrost_window_left_open`): open windows when the house turns away or asleep; a push while away.
+- **Setup → Signals:** a signal with a finding shows the reason and "Switch off for a test"; a switched-off signal keeps the reason.
+- **Pets:** one card with every motion sensor – tick where pets get.
+- **Plan editor:** search, hide any device, bedside lamp, spot group, mirror cabinet / nightstand / TV board with their device, duplicate, sizes, keyboard and Ctrl + wheel zoom.
+- **Dashboard card:** night, rain and snow, blinds, moon while asleep, the doorbell, a flickering TV, a smooth change of floors.
+
 ### New in 0.28.1
 - **Outages of a source** (Setup → Outages of sources): when many entities of one integration go away at once (a Loxone restart, an HA restart), Bifrost holds its decision and never says "empty". The list shows each source for 24 h and 7 days.
 - **Sensor check** (Setup → Sensor check): each signal in use is checked every 6 h. Apply a finding with one tap, or press "Not right".
@@ -304,6 +311,13 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.29
+- **Frische Luft** (`sensor.bifrost_fresh_air`): CO₂ / eCO₂ über 1000 ppm – den Raum lüften. **Fenster offen gelassen** (`binary_sensor.bifrost_window_left_open`): offene Fenster, wenn das Haus „weg“ oder „schläft“; ein Push, wenn niemand daheim ist.
+- **Setup → Signale:** Ein Signal mit Befund zeigt den Grund und „Testweise ausschalten“. Ein ausgeschaltetes Signal behält den Grund.
+- **Haustiere:** eine Kachel mit allen Bewegungsmeldern – markiere, wo Tiere hinkommen.
+- **Plan-Editor:** Suche, jedes Gerät ausblenden, Nachttischleuchte, Spot-Gruppe, Spiegelschrank / Nachttisch / TV-Möbel mit ihrem Gerät, Kopieren, Masse, Tastatur und Zoom mit Strg + Mausrad.
+- **Dashboard-Karte:** Nacht, Regen und Schnee, Rollläden, Mond beim Schlafen, die Klingel, ein flimmernder Fernseher, ein sanfter Wechsel der Stockwerke.
 
 ### Neu in 0.28.1
 - **Ausfälle von Quellen** (Setup → Ausfälle von Quellen): Gehen viele Entitäten einer Integration gleichzeitig weg (Loxone- oder HA-Neustart), hält Bifrost die Entscheidung und sagt nie „leer“. Die Liste zeigt jede Quelle für 24 h und 7 Tage.

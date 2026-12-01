@@ -34,9 +34,10 @@ MAX_OPEN = 200  # open wall pieces per floor
 ALIGN_MAX = 80.0
 NO_ALIGN = {"turn": 0, "dx": 0.0, "dy": 0.0}
 # 0.28: lamps, LED strips, furniture and lights that are not shown on the map
-LAMP_KINDS = ("ceiling", "pendant", "floor", "spot")
+LAMP_KINDS = ("ceiling", "pendant", "floor", "spot", "bedside")  # 0.29: bedside lamp
 STRIP_LEVELS = ("ceiling", "wall", "floor")
-FURN_KINDS = ("kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink")
+FURN_KINDS = ("kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand")
+FURN_LINK = {"mirror": "light", "tv": "media_player", "nightstand": "light"}  # 0.29: furniture with a device
 MAX_STRIPS = 60
 MAX_STRIP_PTS = 20
 MAX_FURN = 120
@@ -222,8 +223,11 @@ def _strips(items: list, w: float, h: float, device_ids: set[str]) -> tuple[list
         level = s.get("level", "ceiling")
         if level not in STRIP_LEVELS:
             raise ValueError(f"LED strip height: {', '.join(STRIP_LEVELS)}")
+        style = s.get("style", "line")
+        if style not in ("line", "spots"):
+            raise ValueError("LED strip style: line or spots")
         ids.add(sid)
-        out.append({"id": sid, "pts": clean_pts, "level": level})
+        out.append({"id": sid, "pts": clean_pts, "level": level, **({"style": "spots"} if style == "spots" else {})})
     return out, ids
 
 
@@ -235,7 +239,14 @@ def _furniture(items: list, w: float, h: float) -> list[dict]:
     for f in items:
         if not isinstance(f, dict) or f.get("kind") not in FURN_KINDS:
             raise ValueError("furniture: unknown kind")
-        out.append({"kind": f["kind"], "r": _rect(f.get("r"), w, h)})
+        item = {"kind": f["kind"], "r": _rect(f.get("r"), w, h)}
+        link = f.get("link")
+        if link is not None:  # 0.29: the light of a mirror cabinet, the TV on a TV board
+            dom = FURN_LINK.get(f["kind"])
+            if not dom or not isinstance(link, str) or not re.match(rf"^{dom}\.[a-z0-9_]{{1,120}}$", link):
+                raise ValueError("furniture: the linked device does not fit")
+            item["link"] = link
+        out.append(item)
     return out
 
 
@@ -245,8 +256,8 @@ def _hide(items: list, placed_ids: set[str]) -> list[str]:
         raise ValueError(f"at most {MAX_HIDE} hidden lights")
     out = []
     for eid in items:
-        if not isinstance(eid, str) or not _LIGHT.match(eid):
-            raise ValueError("hide: light entity ids")
+        if not isinstance(eid, str) or len(eid) > 120 or not _ID.match(eid) or eid.startswith(("dev:", "ble:")):
+            raise ValueError("hide: entity ids")  # 0.29: anything can be hidden, not only lights
         if eid not in out and eid not in placed_ids:
             out.append(eid)
     return out

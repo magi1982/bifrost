@@ -2,6 +2,16 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.29.0] – 2026-12-01
+
+### Added
+- **Fresh air:** a CO₂ or eCO₂ sensor (e.g. on an ESP32) above 1000 ppm says "air the room", above 1400 ppm "air it now"; the hint ends below 900 ppm. `sensor.bifrost_fresh_air` lists the rooms; the dashboard card shows a sign in the room.
+- **Windows left open:** when the house turns "away" or "asleep" with open windows, `binary_sensor.bifrost_window_left_open` turns on, and a push goes out while everybody is away.
+- **Switch a signal off for a test:** each signal with a finding of the sensor check shows its reason and a button "Switch off for a test". A signal switched off this way keeps the reason in plain words and a button "Switch on again".
+- **Pets in one card:** the pets card lists every motion sensor in use, by room – tick where pets get.
+- **Plan editor:** search in "Not placed yet"; hide any device (not only lights); bedside lamp; spot group (one light, several spots); furniture with a device – mirror cabinet and nightstand with their light, TV board with its TV; "Duplicate"; the size of the selected room or furniture on the map; Ctrl+Z / Ctrl+Y, Ctrl+D, Delete, Esc; zoom with Ctrl + mouse wheel or a trackpad pinch.
+- **Dashboard card:** night and dusk from `sun.sun` (outside gets dark, lit windows glow outside); rain or snow outside from the weather entity; closed blinds darken their room; a moon on the beds while Bifrost says "asleep"; a swinging bell at the front door after a ring; the TV on a TV board flickers while it plays; a mirror cabinet or nightstand glows with its light; spot groups; a short flight between floors.
+
 ## [0.28.1] – 2026-12-01
 
 ### Fixed

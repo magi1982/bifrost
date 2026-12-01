@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.28.0";
+const CARD_VERSION = "0.29.0";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -39,7 +39,7 @@ const TX = {
   now: "jetzt", agoS: "vor {n} s", agoM: "vor {n} min", agoH: "vor {n} h",
   open: "Offen", closed: "Zu", tilted: "Gekippt", on: "An", off: "Aus", playing: "Läuft", idle: "Bereit", locked: "Verriegelt", unlocked: "Nicht verriegelt",
   cleaning: "Reinigt", docked: "Angedockt", motion: "Bewegung", noMotion: "Keine Bewegung", presence: "Präsenz", alarmOn: "Alarm",
-  running: "läuft", devicesN: "{n} Geräte", below: "{f} darunter", emptyF: "leer", persShort: "{n} Pers.", openShort: "{n} offen",
+  air: "Lüften", ring: "Es klingelt", running: "läuft", devicesN: "{n} Geräte", below: "{f} darunter", emptyF: "leer", persShort: "{n} Pers.", openShort: "{n} offen",
   inHouse: "Im Haus", roomUnknown: "Raum unbekannt", seen: "Gesehen {a}", changed: "Geändert {a}", brightness: "Helligkeit {v} %", position: "Position {v} %",
   devPhone: "Handy", devWatch: "Uhr", devTablet: "Tablet", devOther: "Gerät",
   gateway: "Bluetooth-Empfänger", robot: "Saugroboter", blePlaced: "Bluetooth-Sensor", bleDot: "Bluetooth-Gerät",
@@ -95,7 +95,7 @@ const TX = {
   now: "now", agoS: "{n} s ago", agoM: "{n} min ago", agoH: "{n} h ago",
   open: "Open", closed: "Closed", tilted: "Tilted", on: "On", off: "Off", playing: "Playing", idle: "Idle", locked: "Locked", unlocked: "Unlocked",
   cleaning: "Cleaning", docked: "Docked", motion: "Motion", noMotion: "No motion", presence: "Presence", alarmOn: "Alarm",
-  running: "playing", devicesN: "{n} devices", below: "{f} below", emptyF: "empty", persShort: "{n} ppl", openShort: "{n} open",
+  air: "Air the room", ring: "Doorbell", running: "playing", devicesN: "{n} devices", below: "{f} below", emptyF: "empty", persShort: "{n} ppl", openShort: "{n} open",
   inHouse: "In the house", roomUnknown: "Room unknown", seen: "Seen {a}", changed: "Changed {a}", brightness: "Brightness {v} %", position: "Position {v} %",
   devPhone: "Phone", devWatch: "Watch", devTablet: "Tablet", devOther: "Device",
   gateway: "Bluetooth receiver", robot: "Robot vacuum", blePlaced: "Bluetooth sensor", bleDot: "Bluetooth device",
@@ -267,15 +267,15 @@ function cleanFloor(f) {
   entity_id: validEid(m.entity_id), contact: str(m.contact, 20),
   cover: (c => c && c.startsWith("cover.") ? c : null)(validEid(m.cover))
  }));
- const devices = (Array.isArray(f.devices) ? f.devices : []).slice(0, 240).filter(d => d && typeof d === "object" && ["scanner", "sensor", "ble"].includes(d.kind)).map(d => ({ id: str(d.id, 255), kind: d.kind, x: CO(d.x), y: CO(d.y), lamp: ["ceiling", "pendant", "floor", "spot"].includes(d.lamp) ? d.lamp : null }));
+ const devices = (Array.isArray(f.devices) ? f.devices : []).slice(0, 240).filter(d => d && typeof d === "object" && ["scanner", "sensor", "ble"].includes(d.kind)).map(d => ({ id: str(d.id, 255), kind: d.kind, x: CO(d.x), y: CO(d.y), lamp: ["ceiling", "pendant", "floor", "spot", "bedside"].includes(d.lamp) ? d.lamp : null }));
  /* 0.28: LED strips (a light as a line at the ceiling, on the wall or on the floor), furniture, lights not on the map */
  const strips = (Array.isArray(f.strips) ? f.strips : []).slice(0, 60).filter(t => t && typeof t === "object" && validEid(t.id) && String(t.id).startsWith("light.") && Array.isArray(t.pts)).map(t => ({
-  id: validEid(t.id), level: ["ceiling", "wall", "floor"].includes(t.level) ? t.level : "ceiling",
+  id: validEid(t.id), level: ["ceiling", "wall", "floor"].includes(t.level) ? t.level : "ceiling", spots: t.style === "spots",
   pts: t.pts.slice(0, 20).filter(q => Array.isArray(q) && q.length >= 2).map(q => [CO(q[0]), CO(q[1])])
  })).filter(t => t.pts.length >= 2);
- const FK = ["kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink"];
- const furniture = (Array.isArray(f.furniture) ? f.furniture : []).slice(0, 120).filter(u => u && typeof u === "object" && FK.includes(u.kind) && Array.isArray(u.r) && u.r.length >= 4).map(u => ({ kind: u.kind, r: [CO(u.r[0]), CO(u.r[1]), SZ(u.r[2]), SZ(u.r[3])] }));
- const hide = (Array.isArray(f.hide) ? f.hide : []).slice(0, 200).map(validEid).filter(e => e && e.startsWith("light."));
+ const FK = ["kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand"];
+ const furniture = (Array.isArray(f.furniture) ? f.furniture : []).slice(0, 120).filter(u => u && typeof u === "object" && FK.includes(u.kind) && Array.isArray(u.r) && u.r.length >= 4).map(u => ({ kind: u.kind, r: [CO(u.r[0]), CO(u.r[1]), SZ(u.r[2]), SZ(u.r[3])], link: validEid(u.link) }));
+ const hide = (Array.isArray(f.hide) ? f.hide : []).slice(0, 200).map(validEid).filter(Boolean);
  const stairs = (Array.isArray(f.stairs) ? f.stairs : []).slice(0, 40).filter(q => Array.isArray(q) && q.length >= 4).map(q => [CO(q[0]), CO(q[1]), SZ(q[2]), SZ(q[3])]);
  const open = (Array.isArray(f.open) ? f.open : []).slice(0, 200).filter(g => Array.isArray(g) && g.length >= 4).map(g => [CO(g[0]), CO(g[1]), CO(g[2]), CO(g[3])]);
  if (!rooms.length) return null;
@@ -473,6 +473,17 @@ function deriveAll(k, getS, now) {
   }
  }
  if (k.protEid) { const p = protOf(getS(k.protEid)); D.prot = p.p; D.trig = p.trig; }
+ /* 0.29: day and night, weather, Bifrost asleep, rooms that need fresh air, a fresh ring, devices linked to furniture */
+ const sun = getS("sun.sun"), sa = sun && sun.attributes ? sun.attributes : {};
+ D.night = !!sun && (sun.state === "below_horizon" || (typeof sa.elevation === "number" && sa.elevation < -2));
+ D.dusk = !!sun && typeof sa.elevation === "number" && sa.elevation < 6 && !D.night;
+ const wx = (k.extraEnts || []).find(e => e.startsWith("weather.")), ws = wx ? lc((getS(wx) || {}).state) : "";
+ D.weather = /snow/.test(ws) ? "snow" : /rain|pour|lightning/.test(ws) ? "rain" : "";
+ D.asleep = lc((getS("sensor.bifrost_home_status") || {}).state) === "asleep";
+ const fa = getS("sensor.bifrost_fresh_air"), rooms = fa && fa.attributes && Array.isArray(fa.attributes.rooms) ? fa.attributes.rooms : [];
+ D.air = new Set(rooms.map(r => lc(r && r.area)).filter(Boolean));
+ D.ring = (k.extraEnts || []).filter(e => /klingel|doorbell/.test(e)).some(e => { const x = getS(e); if (!x) return false; const t0 = Date.parse(x.last_changed) || 0; return now - t0 < 120000 && lc(x.state) !== "unavailable"; });
+ D.links = {}; k.floors.forEach(f => f.furn.forEach(u => { if (!u.link) return; const x = getS(u.link); D.links[u.link] = u.link.startsWith("light.") ? lampSt(x) : { playing: !!x && lc(x.state) === "playing" }; }));
  return D;
 }
 
@@ -887,6 +898,21 @@ function renderDyn(style, c, L, id, V) {
  const hit = (p, r, kind, ref) => { if (id === "m" && X.hits.length < 600) X.hits.push({ x: p[0], y: p[1], r: Math.max(r, 12) * ICS, kind, ref }); };
  const inView = (x, y) => { const r = roomAtF(F, x, y); return r && shown(r); };
  if (L.climate) vis.forEach(r => { const tv = RD(V, r.id).temp; if (!tv) return; r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${tempCol(tv.v, c)}" fill-opacity=".09"/>`; }); });
+ /* 0.29: blinds darken their room in daylight */
+ const VD = V.D || {};
+ if (!VD.night) { const cm = coverMap(F, V); vis.forEach(r => { const ps = []; F.marks.forEach(m => { if (m.room === r.id && cm.map.has(m.id)) ps.push(cm.map.get(m.id).pos); }); if (!ps.length) return; const closed = 1 - ps.reduce((a, v) => a + v, 0) / ps.length / 100; if (closed < 0.15) return; r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="#0b1020" fill-opacity="${(0.32 * closed).toFixed(2)}"/>`; }); }); }
+ /* 0.29: night (or dusk) – everything outside the house gets dark, lit windows throw a soft light outside */
+ if (VD.night || VD.dusk) {
+  const dark = VD.night ? 0.42 : 0.18, big = [vb[0] - vb[2], vb[1] - vb[3], vb[2] * 3, vb[3] * 3];
+  h += `<defs><mask id="${id}nm"><rect x="${big[0]}" y="${big[1]}" width="${big[2]}" height="${big[3]}" fill="#fff"/>${F.inside.map(r => r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}" fill="#000"/>`).join("")).join("")}</mask></defs><rect x="${big[0]}" y="${big[1]}" width="${big[2]}" height="${big[3]}" fill="#020412" fill-opacity="${dark}" mask="url(#${id}nm)"/>`;
+  F.marks.forEach(m => { if (m.k !== "window" || !m.room || !shown(m.room)) return; const R0 = RD(V, m.room); if (!R0.lightOn) return; const o = at(m.x - m.n[0] * 0.9, m.y - m.n[1] * 0.9), col = HEX_RE.test(R0.col) ? R0.col : "#ffbf66", rad = Math.max(1.2, m.len) * s * 0.75; h += `<ellipse cx="${o[0].toFixed(1)}" cy="${o[1].toFixed(1)}" rx="${rad.toFixed(0)}" ry="${(rad * sq * 0.8).toFixed(0)}" fill="${col}" fill-opacity="${(0.28 * R0.bri + 0.12).toFixed(2)}" filter="url(#${id}bl)"/>`; });
+ }
+ /* 0.29: rain or snow outside */
+ if (VD.weather) {
+  const big = [vb[0], vb[1], vb[2], vb[3]], snow = VD.weather === "snow"; let g0 = "";
+  for (let i = 0; i < 70; i++) { const x = big[0] + ((i * 977) % 1000) / 1000 * big[2], sp = snow ? 26 : 160, y = big[1] + (((t * sp + i * 131) % big[3]) + big[3]) % big[3]; g0 += snow ? `<circle cx="${(x + Math.sin(t + i) * 6).toFixed(1)}" cy="${y.toFixed(1)}" r="${(1.6 * ICS).toFixed(1)}" fill="#fff" fill-opacity=".8"/>` : `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x - 3).toFixed(1)}" y2="${(y + 11).toFixed(1)}" stroke="${c.cyan}" stroke-opacity=".45" stroke-width="1.3"/>`; }
+  h += (VD.night || VD.dusk) ? `<g mask="url(#${id}nm)">${g0}</g>` : `<defs><mask id="${id}wm"><rect x="${big[0]}" y="${big[1]}" width="${big[2]}" height="${big[3]}" fill="#fff"/>${F.inside.map(r => r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}" fill="#000"/>`).join("")).join("")}</mask></defs><g mask="url(#${id}wm)">${g0}</g>`;
+ }
  /* room names are placed after all icons (they must not cover them) but drawn below them: mark0 = floor, mark1 = walls */
  const mark0 = h.length; let mark1 = mark0;
  /* lights */
@@ -896,9 +922,9 @@ function renderDyn(style, c, L, id, V) {
   const own = placedIn(r.id); if (!own.length) return;
   own.forEach(l => {
    const S = V.D && V.D.lamps ? V.D.lamps[l.eid] : null; if (!S || (X.lightsOn && !S.on)) return;
-   const b = S.on ? S.bri : 0, lcol = HEX_RE.test(S.col) ? S.col : "#ffbf66", zz = l.lamp === "floor" ? 0.55 : l.lamp === "pendant" ? 0.7 : 0.85, gp = at(l.x, l.y), fx = at(l.x, l.y, up(zz)), R0 = S.on ? 12 : 9;
+   const b = S.on ? S.bri : 0, lcol = HEX_RE.test(S.col) ? S.col : "#ffbf66", zz = l.lamp === "floor" ? 0.55 : l.lamp === "bedside" ? 0.3 : l.lamp === "pendant" ? 0.7 : 0.85, gp = at(l.x, l.y), fx = at(l.x, l.y, up(zz)), R0 = S.on ? 12 : 9;
    if (b > 0.02) { const rad = (1.4 + 1.6 * b) * s; h += `<g clip-path="url(#${id}c${r.id})"><ellipse cx="${gp[0].toFixed(1)}" cy="${gp[1].toFixed(1)}" rx="${rad.toFixed(0)}" ry="${(rad * sq).toFixed(0)}" fill="${lcol}" fill-opacity="${(c.mode === "dark" ? .34 : .26) * (0.5 + b / 2)}" filter="url(#${id}bl)"/></g>`; }
-   if (pr.iso && l.lamp !== "floor") h += line(at(l.x, l.y, 1.05), fx, `stroke="${c.sec}" stroke-opacity=".5" stroke-width="1.2"`);
+   if (pr.iso && l.lamp !== "floor" && l.lamp !== "bedside") h += line(at(l.x, l.y, 1.05), fx, `stroke="${c.sec}" stroke-opacity=".5" stroke-width="1.2"`);
    if (pr.iso && l.lamp === "floor") h += line(gp, fx, `stroke="${c.sec}" stroke-opacity=".6" stroke-width="1.5"`);
    h += disc(fx[0], fx[1], R0, S.on ? (S.rgb ? lcol : "#f0a63a") : off, "bulb", S.on ? "" : ` opacity=".8"`);
    hit(fx, R0 + 4, "ent", { eid: l.eid, rid: r.id });
@@ -995,11 +1021,22 @@ function renderDyn(style, c, L, id, V) {
   segs.forEach(({ g }) => { const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0), bt = P(g[2], g[3], 1.05), atp = P(g[0], g[1], 1.05); h += `<polygon points="${pts([a, b, bt, atp])}" fill="${c.wall}"/>` + line(atp, bt, `stroke="${c.wallHi}" stroke-width="2"`); });
   h += ops; mark1 = h.length;
  }
+ /* 0.29: devices on furniture, moons on the beds, rooms that need fresh air, a ring at the front door */
+ F.furn.forEach(u => {
+  const rid = roomAtF(F, u.r[0] + u.r[2] / 2, u.r[1] + u.r[3] / 2); if (rid && !shown(rid)) return;
+  const cx = u.r[0] + u.r[2] / 2, cy = u.r[1] + u.r[3] / 2, L0 = u.link && VD.links ? VD.links[u.link] : null, top = pr.iso ? 0.45 : 0;
+  if (u.kind === "tv" && L0 && L0.playing) { const fl = 0.45 + 0.55 * Math.abs(Math.sin(t * 6.1) * Math.sin(t * 1.7)), p = at(cx, cy, up(top + 0.35)); h += `<ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${(Math.max(u.r[2], u.r[3]) * s * 0.9).toFixed(0)}" ry="${(Math.max(u.r[2], u.r[3]) * s * 0.55).toFixed(0)}" fill="${c.mag}" fill-opacity="${(fl * 0.4).toFixed(2)}" filter="url(#${id}bl)"/>`; h += disc(p[0], p[1], 11, c.mag, "tv"); hit(p, 14, "ent", { eid: u.link, rid }); }
+  if ((u.kind === "mirror" || u.kind === "nightstand") && L0 && L0.on) { const p = at(cx, cy, up(u.kind === "mirror" ? 0.6 : 0.3)), col = HEX_RE.test(L0.col) ? L0.col : "#ffbf66"; h += `<ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${(1.1 * s).toFixed(0)}" ry="${(1.1 * s * sq).toFixed(0)}" fill="${col}" fill-opacity="${(0.25 + 0.3 * L0.bri).toFixed(2)}" filter="url(#${id}bl)"/>`; h += disc(p[0], p[1], 9, col, "bulb"); hit(p, 12, "ent", { eid: u.link, rid }); }
+  if (u.kind === "bed" && VD.asleep) { const p = at(cx, cy, up(0.3)); h += disc(p[0], p[1], 10, c.violet, "moon"); }
+ });
+ if (VD.air && VD.air.size) vis.forEach(r => { if (!VD.air.has(lc(r.area))) return; const b = r.big, p = at(b[0] + b[2] - 0.5, b[1] + 0.5, up(0.9)); h += disc(p[0], p[1], 11, c.orange, "alert"); lab(p, 11, tx("air"), c.orange, { left: right(p) }); hit(p, 14, "room", r); });
+ if (VD.ring) F.marks.forEach(m => { if (!m.front) return; const sw = Math.sin(t * 9) * 18, p = at(m.x - m.n[0] * 0.8, m.y - m.n[1] * 0.8, up(1)); h += `<g transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) rotate(${sw.toFixed(1)})">${disc(0, 0, 13, c.yellow, "bell")}</g>`; lab(p, 13, tx("ring"), c.yellow, { left: right(p) }); });
  /* 0.28: LED strips */
  if (L.lights) F.strips.forEach(tq => {
   const S = V.D && V.D.lamps ? V.D.lamps[tq.id] : null, rid = F.lampRoom.get(tq.id); if (rid && !shown(rid)) return; if (X.lightsOn && !(S && S.on)) return;
   const zz = tq.level === "floor" ? 0.03 : tq.level === "wall" ? 0.5 : 1.0, ps = tq.pts.map(q => at(q[0], q[1], up(zz))), d = ps.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join("");
   const on = !!(S && S.on), col = S && HEX_RE.test(S.col) ? S.col : "#ffbf66", b = S ? S.bri : 0;
+  if (tq.spots) { ps.forEach(q => { if (on) h += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${(0.55 * s).toFixed(1)}" fill="${col}" fill-opacity="${(0.3 + 0.35 * b).toFixed(2)}" filter="url(#${id}bl)"/>`; h += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${(4.5 * ICS).toFixed(1)}" fill="${on ? col : off}" stroke="${bg}" stroke-width="1.5"/>`; }); hit(ps[0], 12, "ent", { eid: tq.id, rid }); return; }
   if (on) h += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${(10 * ICS).toFixed(1)}" stroke-opacity="${(0.35 + 0.4 * b).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" filter="url(#${id}bl)"/>`;
   h += `<path d="${d}" fill="none" stroke="${on ? col : off}" stroke-width="${((on ? 3.2 : 2.2) * ICS).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"${on ? "" : ` stroke-dasharray="${(5 * ICS).toFixed(1)} ${(4 * ICS).toFixed(1)}"`}/>`;
   const mid = ps[Math.floor((ps.length - 1) / 2)]; hit(mid, 12, "ent", { eid: tq.id, rid });
@@ -1465,7 +1502,11 @@ class BifrostFloorCard extends HTMLElement {
   const k = this._k, s = new Set();
   for (const rid in k.roomEnts) k.roomEnts[rid].forEach(e => s.add(e));
   k.floors.forEach(f => f.marks.forEach(m => { if (m.eid) s.add(m.eid); if (m.cov) s.add(m.cov); }));
-  k.floors.forEach(f => { f.lamps.forEach(l => s.add(l.eid)); f.strips.forEach(t => s.add(t.id)); });
+  k.floors.forEach(f => { f.lamps.forEach(l => s.add(l.eid)); f.strips.forEach(t => s.add(t.id)); f.furn.forEach(u => { if (u.link) s.add(u.link); }); });
+  /* 0.29: the world around the house – sun, weather, doorbells and Bifrost's own status */
+  const st0 = (this._hass && this._hass.states) || {};
+  k.extraEnts = Object.keys(st0).filter(e => e.startsWith("weather.")).slice(0, 1).concat(Object.keys(st0).filter(e => /^(event|binary_sensor)\..*(klingel|doorbell)/.test(e)).slice(0, 6));
+  ["sun.sun", "sensor.bifrost_home_status", "sensor.bifrost_fresh_air", ...k.extraEnts].forEach(e => s.add(e));
   if (k.protEid) s.add(k.protEid);
   this._tracked = [...s]; this._trackRefs = null;
   return this._tracked;
@@ -1760,7 +1801,12 @@ class BifrostFloorCard extends HTMLElement {
   this._startLoop();
  }
  _mode() { const k = this._k; if (k.color === "light" || k.color === "dark") return k.color; const h = this._hass; if (h && h.themes && typeof h.themes.darkMode === "boolean") return h.themes.darkMode ? "dark" : "light"; return window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
- _setFloor(fi) { const k = this._k; if (!k.floors[fi] || (k.F && k.F.fi === fi)) return; this._flushZoom(); k.F = k.floors[fi]; this._closePop(); this._lastRail = ""; this._full(); }
+ _setFloor(fi) {
+  const k = this._k; if (!k.floors[fi] || (k.F && k.F.fi === fi)) return;
+  const up = k.F && k.floors[fi].level > k.F.level; this._flushZoom(); k.F = k.floors[fi]; this._closePop(); this._lastRail = ""; this._full();
+  /* 0.29: a short flight to the next floor instead of a jump */
+  const st = this.shadowRoot && this.shadowRoot.querySelector("#mapbox"); if (st && st.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) st.animate([{ opacity: 0.2, transform: `translateY(${up ? 24 : -24}px) scale(.97)` }, { opacity: 1, transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+ }
  _full() {
   if (!this._ok()) return;
   const k = this._k;
