@@ -1382,6 +1382,18 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Open questions**: more furniture kinds (desk lamp, shelf, piano …)? Should a TV that plays count as activity on the map only, or also as a hint for Bifrost (it is already a signal)?
 
+### Ideas · What the map still needs to be great (1.12., maintainer asked) – waiting for the choice
+1. *Day and night*: the map follows the sun (sun entity); outside gets dark in the evening, the house glows from inside, lit windows throw a soft light outside.
+2. *Energy flows*: PV on the roof, battery, pool, jacuzzi, the car in the garage – glowing lines show where the power goes right now, with kW.
+3. *Outside lives*: pool and jacuzzi with water temperature, water moves while the pump runs; the car shows in the garage or the driveway when its tracker is home.
+4. *Weather*: rain or snow outside, from the weather entity.
+5. *Night*: while Bifrost says "asleep" a small moon on the beds, the house calm and dim, the shell of the ground floor as a protected outline.
+6. *Doorbell*: a bell swings at the front door; a visitor symbol in the hall when somebody came in after the ring.
+7. *Wall tablet (kiosk)*: floors change by themselves, full screen, dimmed at night, tiny shifts against burn-in.
+8. *Warnings in the room*: "window open, heating on", "light on, nobody there for 30 min" – a small sign in the room.
+9. *Data on tap* (planned in 0.29).
+10. *Optional: switch a light with one tap* on the card – new (Bifrost never acts today); never for safety things.
+
 ### Doorbell = a visitor may be there (1.12., maintainer) – proposal
 Today a doorbell is classified "Noise – a visitor, not the family" (`classifier.py` l. 381, 393) and Bifrost ignores it. Proposal: the ring is the event "Visitor at the door": no proof of family, but (a) a door opening within 2 min after a ring is "visitor came in" (house not empty, no "suspicious entry"), (b) while everybody is away: push "Somebody rang at the door" (setting, default on), (c) the map shows a bell at the front door for 2 min.
 
