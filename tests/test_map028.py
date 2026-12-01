@@ -1,6 +1,7 @@
 """0.28: lamps, LED strips, furniture, hidden lights, no auto-placement, the editor layout and the dashboard card."""
 
 import importlib
+import re
 import sys
 import types
 from datetime import UTC, datetime
@@ -140,7 +141,7 @@ def test_editor_layout_has_a_tool_bar_a_context_pane_and_no_sheet_over_the_map()
 
 
 def test_card_draws_lamps_strips_furniture_and_names_on_far_walls():
-    assert 'const CARD_VERSION = "0.2' in CARD_JS  # 0.28 or later
+    assert re.search(r'const CARD_VERSION = "0\.(2[89]|[3-9]\d)\.', CARD_JS)  # 0.28 or later
     assert "only far walls" in CARD_JS and 'c.text, dark ? ".8"' in CARD_JS  # names on the far walls, one colour
     assert "dry = true; order.forEach(run)" in CARD_JS  # one size: the median of what fits
     assert "hidden.has(eid) || (Array.isArray(at.entity_id)" in CARD_JS  # hidden lights and groups are no lamps

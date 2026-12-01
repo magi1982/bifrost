@@ -21,6 +21,8 @@ import re
 import unicodedata
 from dataclasses import asdict, dataclass, field
 
+from .classifier import is_sleep_text
+
 KIND = "person"
 KINDS = ("household", "visitor")
 ENTITY_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
@@ -469,7 +471,7 @@ def person_sleep_switches(items: list[tuple[str, str]], persons: list[Person]) -
     out: set[str] = set()
     for eid, name in items:
         text = f"{eid} {name}".lower()
-        if not any(w in text for w in SLEEP_WORDS):
+        if not is_sleep_text(text):
             continue
         words = set(re.split(r"[\s_\-.]+", text))
         if words & tokens or words & set(GROUP_WORDS):

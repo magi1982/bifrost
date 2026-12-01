@@ -36,8 +36,9 @@ NO_ALIGN = {"turn": 0, "dx": 0.0, "dy": 0.0}
 # 0.28: lamps, LED strips, furniture and lights that are not shown on the map
 LAMP_KINDS = ("ceiling", "pendant", "floor", "spot", "bedside")  # 0.29: bedside lamp
 STRIP_LEVELS = ("ceiling", "wall", "floor")
-FURN_KINDS = ("kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand")
-FURN_LINK = {"mirror": "light", "tv": "media_player", "nightstand": "light"}  # 0.29: furniture with a device
+FURN_KINDS = ("kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car")
+# 0.29: furniture with a device; 0.31: pool and jacuzzi with their pump, a parking space with the car
+FURN_LINK = {"mirror": ("light",), "tv": ("media_player",), "nightstand": ("light",), "pool": ("switch",), "jacuzzi": ("switch",), "car": ("device_tracker", "binary_sensor")}
 MAX_STRIPS = 60
 MAX_STRIP_PTS = 20
 MAX_FURN = 120
@@ -243,7 +244,7 @@ def _furniture(items: list, w: float, h: float) -> list[dict]:
         link = f.get("link")
         if link is not None:  # 0.29: the light of a mirror cabinet, the TV on a TV board
             dom = FURN_LINK.get(f["kind"])
-            if not dom or not isinstance(link, str) or not re.match(rf"^{dom}\.[a-z0-9_]{{1,120}}$", link):
+            if not dom or not isinstance(link, str) or not re.match(rf"^({'|'.join(dom)})\.[a-z0-9_]{{1,120}}$", link):
                 raise ValueError("furniture: the linked device does not fit")
             item["link"] = link
         out.append(item)

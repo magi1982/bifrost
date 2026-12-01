@@ -10,6 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from .classifier import is_sleep_text
+
 HOME, ASLEEP, LEAVING, AWAY, ARRIVING, UNKNOWN = "home", "asleep", "leaving", "away", "arriving", "unknown"
 # 0.26.2 (maintainer): "away" from the learned scale alone (no device left, no door) – shown as "probably away" until
 # the release gate is passed. Never "house empty", never "empty confirmed", the alarm recommendation stays "off".
@@ -117,7 +119,7 @@ def decide(signals: list[Signal], settings: Settings, now: datetime, unreliable:
     # 1. Blockers: they make “empty” impossible
     blockers = [s for s in available if s.role == "Blocker" and s.active]
     if blockers:
-        sleep = [b for b in blockers if b.category in ("mode_home", "modes") and any(k in (b.entity_id + b.name).lower() for k in ("sleep", "schlaf", "night", "nacht", "bed", "bett"))]
+        sleep = [b for b in blockers if b.category in ("mode_home", "modes") and is_sleep_text(f"{b.entity_id} {b.name}")]
         state = ASLEEP if sleep else HOME
         reasons = [f"{b.name} is active" for b in blockers[:3]]
         return Decision(state, round(95 * cap), reasons, health, [], now, hard=True)

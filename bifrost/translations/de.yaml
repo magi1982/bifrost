@@ -29,6 +29,18 @@ configuration:
   person_entities:
     name: Personen-Sensoren
     description: Erstellt pro Person in Bifrost einen sensor.bifrost_person_<id> (daheim / weg / unklar). Es werden keine Benutzer in Home Assistant angelegt.
+  bluetooth:
+    name: Bluetooth
+    description: Nutzt Bluetooth-Tracker und Gateways. Standard ist ein.
+  doorbell_push:
+    name: Push bei Klingeln, wenn niemand daheim ist
+    description: Sendet einen Push, wenn es klingelt und das Haus leer ist. Standard ist ein.
+  window_left_push:
+    name: Push bei offenem Fenster
+    description: Sendet einen Push, wenn das Haus leer wird und ein Fenster noch offen ist. Standard ist ein.
+  visit_quiet_minutes:
+    name: Besuch endet nach (Minuten)
+    description: Im Ferienmodus endet der Besuch nach so vielen Minuten ohne Aktivität nach der Ausgangstür. Standard ist 10.
   alarm_signal:
     name: Signal „Haus leer bestätigt“
     description: >-

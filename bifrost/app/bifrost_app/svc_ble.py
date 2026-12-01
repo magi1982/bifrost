@@ -37,7 +37,7 @@ class BleMixin:
             self._ble_rows = []
             # 0.26.2: without the bridge a zone must not stay "on" with its last value – switch the zones off once
             for z in getattr(self, "_ble_zones", None) or []:
-                if z.get("on"):
+                if z.get("on") and self.options.get("publish_entities", True):
                     self.out.set_state(
                         f"binary_sensor.bifrost_zone_{z['slug']}",
                         "off",
@@ -55,13 +55,13 @@ class BleMixin:
         res = self.ble.evaluate(rows, maps, people)
         self._ble_zones = res["zones"]
         common = {"attribution": "Bifrost"}
-        for z in res["zones"]:
+        for z in res["zones"] if self.options.get("publish_entities", True) else []:
             self.out.set_state(
                 f"binary_sensor.bifrost_zone_{z['slug']}",
                 "on" if z["on"] else "off",
                 {**common, "friendly_name": f"Bifrost zone {z['name']}", "device_class": "occupancy", "people": z["people"], "floor": z["floor"]},
             )
-        for name, loc in res["people"].items():
+        for name, loc in res["people"].items() if self.options.get("publish_entities", True) else []:
             self.out.set_state(f"sensor.bifrost_{loc['slug']}_location", loc["where"], {**common, "friendly_name": f"Bifrost {name} location", "icon": "mdi:map-marker-account", "floor": loc["floor"]})
         self.ble.persist(keep={v["id"][4:] for m in maps.values() for v in m.get("devices", []) if v["id"].startswith("ble:")})
 

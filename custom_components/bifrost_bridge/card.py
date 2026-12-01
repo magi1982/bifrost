@@ -25,7 +25,7 @@ MAX_FURN = 120
 MAX_HIDE = 200
 LAMPS = ("ceiling", "pendant", "floor", "spot", "bedside")
 LEVELS = ("ceiling", "wall", "floor")
-FURN = ("kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand")
+FURN = ("kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car")
 COORD = (-100.0, 200.0)
 _ENTITY = re.compile(r"^[a-z_]+\.[a-z0-9_]{1,120}$")
 _DEV_ID = re.compile(r"^(?:[a-z_]+\.[a-z0-9_]+|dev:[A-Za-z0-9_-]{1,64}|ble:[0-9A-F:]{2,40})$")
@@ -135,7 +135,7 @@ def _floor(f: object) -> dict:
         if kind:
             item = {"kind": kind, "r": _rect(fu.get("r"))}
             link = fu.get("link")
-            if isinstance(link, str) and _ENTITY.match(link) and link.split(".")[0] in ("light", "media_player"):
+            if isinstance(link, str) and _ENTITY.match(link) and link.split(".")[0] in ("light", "media_player", "switch", "device_tracker", "binary_sensor"):
                 item["link"] = link
             furniture.append(item)
     hide = []

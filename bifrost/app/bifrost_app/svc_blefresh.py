@@ -22,10 +22,11 @@ class BleFreshMixin:
     def _bridge_seen(self, eid: str, attrs: dict) -> tuple[datetime, str] | None:
         """Last advertisement of this tracker's device in the Bifrost Bridge stream (beacon id or resolved IRK)."""
         bid = _blefresh.beacon_id(attrs)
+        addr = str(attrs.get("current_address") or "").upper()  # 0.31: Private BLE Device – the phone's current address
         tr = self.ble.tracker
         best = None
         for d in list(tr.devices.values()):
-            if d.irk != eid and not (bid and d.beacon == bid):
+            if d.irk != eid and not (addr and d.address == addr) and not (bid and d.beacon == bid):
                 continue
             if best is None or d.last > best.last:
                 best = d

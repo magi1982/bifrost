@@ -30,7 +30,8 @@ def test_score_counts_minutes_and_hours():
     dec = [_dec(0, "asleep"), _dec(8, "unknown"), _dec(9, "away"), _dec(12, "away"), _dec(13, "home")]
     r = scorecard.score(segs, dec, T0, T0 + timedelta(hours=24), datetime.fromisoformat)
     m = r["minutes"]
-    assert m["right"] == (8 + 3 + 11) * 60 and m["unclear"] == 60 and m["wrong_empty"] == 60 and m["wrong_home"] == 0
+    # 0.31: the first 5 min of an arrival are forgiven (as in hindsight) – unclear, not wrong
+    assert m["right"] == (8 + 3 + 11) * 60 and m["unclear"] == 65 and m["wrong_empty"] == 55 and m["wrong_home"] == 0
     assert r["right_pct"] == round(100 * 22 / 24)
     assert len(r["hours"]) == 24 and r["hours"][12]["result"] == "wrong_empty" and r["hours"][8]["result"] == "unclear"
 

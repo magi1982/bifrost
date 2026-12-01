@@ -58,6 +58,8 @@ def score(segments: list[dict], decisions: list[dict], start: datetime, end: dat
     hour_start = start
     while t < end:
         r = judge(_said_at(dec, t), _truth_at(segs, t))
+        if r == "wrong_empty" and any(s["label"] == HOME_LABEL and s["start"] <= t < s["start"] + timedelta(minutes=5) for s in segs):
+            r = "unclear"  # 0.31: same tolerance as hindsight – a few minutes of delay at an arrival are no mistake
         mins[r] += step_min
         cur_hour[r] = cur_hour.get(r, 0) + step_min
         t += timedelta(minutes=step_min)

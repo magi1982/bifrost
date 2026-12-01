@@ -328,7 +328,7 @@ class Tracker:
                 if name and name != d.name and not d.name.startswith(name):
                     d.name = name  # 0.25.2: a renamed device shows its new name; a shortened advert never replaces the full one
                 label, kind, guess = classify({**a, "name": d.name})
-                if not (d.name and label == "Bluetooth"):
+                if label != "Bluetooth" or d.label == "Bluetooth":  # 0.31: a vague advert never replaces a known label
                     d.label, d.kind, d.guess = label, kind, guess
                 if label == "Find My":
                     d.rotating = True  # Find My tags change their (random static) address every ~15 min

@@ -33,7 +33,7 @@ class PublishMixin:
                     "label": STATE_LABEL.get(d.state, d.state),
                     "confidence": d.confidence,
                     "reasons": [self.tr(r) for r in d.reasons],
-                    "people_home": d.people_home,
+                    "people_home": sorted({r["name"] for r in ((self.extra or {}).get("ledger") or {}).get("people", []) if r.get("state") == HOME}) or d.people_home,
                     "data_health": d.data_health,
                     # 0.27.1: who usually comes home in the next minutes (information only, never "empty")
                     "arriving_soon": [f"{a['name']} ~{a['typical']}" for a in ((self.extra or {}).get("arriving_soon") or [])],
@@ -139,7 +139,7 @@ class PublishMixin:
             sus = ex.get("suspicion")
             self.out.set_state(
                 "binary_sensor.bifrost_suspicious_entry",
-                "on" if (sus and int(self.options.get("suspicious_entry_level", 2)) >= 2) or self.moves.suspicion else "off",
+                "on" if int(self.options.get("suspicious_entry_level", 2)) >= 2 and (sus or self.moves.suspicion) else "off",
                 {
                     **common,
                     "friendly_name": "Bifrost suspicious entry",
@@ -225,9 +225,12 @@ class PublishMixin:
                 "on" if empty_on else "off",
                 {**common, "friendly_name": "Bifrost house empty confirmed", "icon": "mdi:shield-home", "gate_passed": bal["gate"]["passed"], "option": bal["signal_option"]},
             )
+            led_ids = {r["id"] for r in (ex.get("ledger") or {}).get("people", [])}
             for s in signals:
-                if s.entity_id.startswith("person.") and s.available:
+                if s.entity_id.startswith("person.") and s.available and self.options.get("person_entities", True):
                     obj = re.sub(r"[^a-z0-9_]", "_", s.entity_id.split(".", 1)[1])[:60]
+                    if obj in led_ids:
+                        continue  # 0.31: the people ledger already writes this person's sensor – one state per run
                     self.out.set_state(
                         f"sensor.bifrost_person_{obj}",
                         "home" if s.active else "away",
