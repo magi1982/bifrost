@@ -1315,6 +1315,46 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
+### Version 0.28.1 · Gaps from "unavailable" and restarts of a source (1.12., maintainer spec) – waiting for the end of the spec and "mach es"
+**Context** (real data, anonymised): the Loxone Miniserver restarts on every save in Loxone Config. All its entities (lights, motion, sensors, access) are `unavailable` for 1–60 s at the same time and come back with their old value – about 20× in one evening. The same happens on HA restarts, integration reloads, Zigbee/Hue bridge restarts and WLAN drops of one device.
+**Rule**: a sensor that is not available says nothing about presence. It is never activity, never "off", and it never makes Bifrost learn worse.
+**Already right (keep)**: `preprocess.EdgeFilter` – unavailable/unknown is `KIND_GAP`, never "off"; the value after the gap is no edge.
+
+**Checked in the code (1.12.)**
+1. *Access / "last user" – confirmed bug.* `service.on_state_changed` calls `_on_identity` for every state message of an identity entity or lock. "unavailable" is skipped, but the old text that comes back ("Person A") counts as a new access – and so does every message that only changes an attribute. An `event` entity whose time stamp is restored after a restart counts too. → Remember the last value per entity (text sensor: state; event: the event time stamp; lock: the unlock change); count only a real change; a value after a gap that equals the value before the gap is no access.
+2. *Sensor doctor and Setup suggestions – confirmed.* `blocks.py` (problem "gaps", ~l. 338–365) counts every gap per sensor; `optimize.py` (l. 126) then suggests switching it off. After Miniserver restarts every Loxone sensor gets "N× unavailable". → Gaps that belong to a source outage (5) do not count for the single sensor.
+3. *Numbers – checked, no bug found.* `live.NumericEvents.feed` ignores "unavailable" (no float) and compares with the lowest value of its window, so "value → unavailable → same value" gives no event. `normal.feed` ignores it as well; a counter that comes back with the same value gives rate 0. → Add a test for each, so it stays like this; a counter that starts again at 0 after a restart must give no negative rate (check `counter_rate`).
+
+**New**
+4. *Source outage*: ≥ 5 entities of the same integration (or ≥ 50 % of them) go `unavailable` within ~10 s → one outage of the source ("Loxone restarted"), not a sensor problem.
+   - Store each outage: integration, start, end, duration, number of entities (event kind `source_out`, shown under Setup → Signals and in the sensor doctor).
+   - During an outage: keep the decision (last state, certainty a little lower); no jump to "Unknown" because of low data health.
+   - After ~10 min without return: *(the spec ends here – please send the rest)*.
+
+**Tests**: old user text after a gap is no access; attribute-only change is no access; restored event time stamp is no access; a real new user still counts; 20 Loxone restarts give no "gaps" problem and no switch-off suggestion; one sensor with its own drops still gets "gaps"; numbers through a gap give no event and no "in use"; a counter reset gives no negative rate; an outage holds the decision.
+
+### Version 0.29 · Map: more kinds of lights, objects with data, hide anything (1.12., maintainer) – waiting for "mach es"
+**Wishes**
+- Kinds of lights: LED strip at the ceiling and on the floor (exists), ceiling lamp, pendant, *spots – several points for one light circuit*, floor lamp, *bedside lamp*, *mirror cabinet with light* (and with an LED strip), *TV on a piece of furniture* that flickers while it plays.
+- While building the map, always see the data of an element (entity, HA area, state, attributes, last change) and drag it in.
+- Hide everything you do not use (not only lights), so it is never offered again.
+- Everything freely placeable.
+
+**Proposal**
+- *Light kinds*: ceiling, pendant, spot group, floor lamp, bedside lamp, LED strip (ceiling / wall / floor). A *spot group* is one light with 1–20 points (like a strip, but drawn as single spots that glow together).
+- *Furniture with a device*: mirror cabinet (+ light, optional LED strip along its edge), TV board (+ `media_player`: the screen on top flickers while playing, in the app and the card), bedside table (+ bedside lamp). The link is set in the details of the furniture ("Light: …", "TV: …").
+- *Details pane*: for every element the data block – name, entity id, HA area, room on the map, state with unit, the important attributes (brightness, colour, position, media title), last change; for furniture the linked devices. Always visible while the element is selected.
+- *Hide anything*: × on every chip in "Not placed yet" (today only lights) – hidden per floor, list "Hidden" with "Show".
+- *Free placement*: devices, lamps, furniture move freely; doors and windows keep snapping to walls (magnet switch already exists).
+
+**Open questions**: more furniture kinds (desk lamp, shelf, piano …)? Should a TV that plays count as activity on the map only, or also as a hint for Bifrost (it is already a signal)?
+
+### Doorbell = a visitor may be there (1.12., maintainer) – proposal
+Today a doorbell is classified "Noise – a visitor, not the family" (`classifier.py` l. 381, 393) and Bifrost ignores it. Proposal: the ring is the event "Visitor at the door": no proof of family, but (a) a door opening within 2 min after a ring is "visitor came in" (house not empty, no "suspicious entry"), (b) while everybody is away: push "Somebody rang at the door" (setting, default on), (c) the map shows a bell at the front door for 2 min.
+
+### Review of the real sensors (1.12., maintainer) – for the laptop session (read only)
+Check every included signal: category, role, area, direction of doors, whether motion sensors are all included now, doorbell, identity/"last user" sensor, and whether first patterns (sequences) appear. Report findings only; nothing changes in HA.
+
 ### Version 0.28 · Plan editor like a configurator, lamps and LED strips, drag and drop (30.11., maintainer) – built in 0.28.0 with layout B, "Place all in their room" kept under "Device", LED strips in every card style, the 11 furniture kinds of the mockup
 **Wishes**
 1. Place lamps on the map – also LED strips on the ceiling, the wall or the floor. Lamps glow in their real colour and brightness (from HA, live).
