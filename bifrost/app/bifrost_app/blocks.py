@@ -329,21 +329,36 @@ def min_people(model: dict, motion_on: list[dict], now: datetime, window: int = 
     return best
 
 
-def sensor_doctor(events: list[dict], meta: dict[str, dict], days: float, current: dict[str, str | None] | None = None) -> list[dict]:
-    """Dead, chatty and almost-never-home signals."""
+GAPS_PER_DAY = 5  # 0.28.1: a sensor's own drops count from 5 per day …
+GAP_MIN_PER_DAY = 30  # … or 30 minutes per day
+
+
+def sensor_doctor(events: list[dict], meta: dict[str, dict], days: float, current: dict[str, str | None] | None = None, outages: list[dict] | None = None) -> list[dict]:
+    """Dead, chatty and almost-never-home signals; sensors that drop out on their own (0.28.1: not with their source)."""
+    from .outages import in_outage  # noqa: PLC0415 – small module, no cycle at import time
+
     current = current or {}
     if days < 3:
         return []
     ons: dict[str, int] = defaultdict(int)
     gaps: dict[str, int] = defaultdict(int)
+    gap_min: dict[str, float] = defaultdict(float)
     homes: dict[str, int] = defaultdict(int)
-    for e in events:
-        if e.get("kind") == "on":
-            ons[e["entity_id"]] += 1
-        elif e.get("kind") == "gap":
-            gaps[e["entity_id"]] += 1
-        elif e.get("kind") == "home":
-            homes[e["entity_id"]] += 1
+    open_gap: dict[str, datetime] = {}
+    for e in sorted(events, key=lambda x: str(x["ts"])):
+        eid, k = e["entity_id"], e.get("kind")
+        t = _ts(e["ts"])
+        if eid in open_gap and k != "gap":
+            gap_min[eid] += min(1440.0, (t - open_gap.pop(eid)).total_seconds() / 60)
+        if k == "on":
+            ons[eid] += 1
+        elif k == "gap":
+            if in_outage(t, (meta.get(eid) or {}).get("integration"), outages or []):
+                continue  # part of an outage of the whole source – not this sensor's problem
+            gaps[eid] += 1
+            open_gap.setdefault(eid, t)
+        elif k == "home":
+            homes[eid] += 1
     out = []
     by_cat: dict[str, list[float]] = defaultdict(list)
     for eid, m in meta.items():
@@ -361,8 +376,9 @@ def sensor_doctor(events: list[dict], meta: dict[str, dict], days: float, curren
         if eid.startswith("device_tracker.") and m.get("category") == "devices":
             if homes.get(eid, 0) == 0 and (current.get(eid) or "") != "home":
                 out.append({"entity_id": eid, "problem": "never_home", "detail": f"not home once in {days:.0f} days"})
-        if gaps.get(eid, 0) >= max(5, days):
-            out.append({"entity_id": eid, "problem": "gaps", "detail": f"{gaps[eid]}× unavailable"})
+        n, mins = gaps.get(eid, 0), gap_min.get(eid, 0.0)
+        if n >= GAPS_PER_DAY * days or mins >= GAP_MIN_PER_DAY * days:
+            out.append({"entity_id": eid, "problem": "gaps", "detail": f"{n}× unavailable in {days:.0f} days, {mins:.0f} min in total", "count": n, "minutes": round(mins)})
     return out
 
 

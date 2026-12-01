@@ -102,6 +102,8 @@ VIEWS = {
     "/api/ble_trackers": "ble_trackers_view",
     "/api/numbers": "numbers_view",
     "/api/alarm": "alarm_view",
+    "/api/outages": "outages_view",  # 0.28.1
+    "/api/sensorcheck": "sensorcheck_view",  # 0.28.2
 }
 
 ACTIONS = {
@@ -150,6 +152,8 @@ ACTIONS = {
     "/api/ble_tracker": lambda svc, b: svc.set_ble_tracker(b),
     "/api/numbers": lambda svc, b: svc.set_numbers(b),
     "/api/alarm": lambda svc, b: svc.set_alarm(b),
+    "/api/outages/settings": lambda svc, b: svc.set_outage_settings(b),
+    "/api/sensorcheck/dismiss": lambda svc, b: svc.dismiss_sensorcheck(b),
 }
 
 

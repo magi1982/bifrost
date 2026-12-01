@@ -110,6 +110,11 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### New in 0.28.1
+- **Outages of a source** (Setup → Outages of sources): when many entities of one integration go away at once (a Loxone restart, an HA restart), Bifrost holds its decision and never says "empty". The list shows each source for 24 h and 7 days.
+- **Sensor check** (Setup → Sensor check): each signal in use is checked every 6 h. Apply a finding with one tap, or press "Not right".
+- **Doorbell:** a ring explains the next entry (2 min). While everybody is away, a ring sends a push.
+
 ### New in 0.28
 - **Plan editor** (House → Configuration → Edit): tools at the top, the context on the right (below the map on a phone): rooms with their devices, "Not placed yet", furniture and the details of your selection.
 - **Place a device:** drag it from "Not placed yet" onto the map. On a phone, tap it, then tap the map. Bifrost places nothing by itself any more.
@@ -299,6 +304,11 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.28.1
+- **Ausfälle von Quellen** (Setup → Ausfälle von Quellen): Gehen viele Entitäten einer Integration gleichzeitig weg (Loxone- oder HA-Neustart), hält Bifrost die Entscheidung und sagt nie „leer“. Die Liste zeigt jede Quelle für 24 h und 7 Tage.
+- **Sensor-Prüfung** (Setup → Sensor-Prüfung): Bifrost prüft alle 6 h jedes genutzte Signal. Übernimm einen Befund mit einem Tippen, oder tippe „Stimmt nicht“.
+- **Klingel:** Ein Klingeln erklärt den nächsten Eintritt (2 Min.). Ist niemand daheim, sendet ein Klingeln eine Push-Nachricht.
 
 ### Neu in 0.28
 - **Plan-Editor** (Haus → Konfiguration → Bearbeiten): Werkzeuge oben, rechts der Kontext (am Handy unter der Karte): Räume mit ihren Geräten, „Nicht platziert“, Möbel und die Details der Auswahl.

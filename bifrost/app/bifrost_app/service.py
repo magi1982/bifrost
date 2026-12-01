@@ -19,6 +19,7 @@ from . import house as _house
 from . import housemap as _housemap
 from . import mapversions as _mv
 from . import normal as _normal
+from . import outages as _outages
 from . import people as _people
 from . import special as _special
 from . import transitions as _transitions
@@ -26,8 +27,8 @@ from . import windowwatch as _ww
 from .blehub import BleHub
 from .brain import Brain
 from .categories import CATEGORIES, STATUS_IGNORED, STATUS_INCLUDED, derive_role
-from .classifier import Classification, EntityInfo, classify, is_window
-from .engine import ACTIVITY_CATEGORIES, Decision, Settings, Signal, decide, parse_time
+from .classifier import KW_DOORBELL, Classification, EntityInfo, classify, is_window
+from .engine import ACTIVITY_CATEGORIES, AWAY, UNKNOWN, Decision, Settings, Signal, decide, parse_time
 from .ha_client import HAClient, HAError
 from .live import AUTOMATION, SCHEDULED, LiveBoard, NumericEvents, OriginLearner, classify_origin
 from .mqtt import MQTTClient
@@ -169,6 +170,14 @@ def _is_number(v: str | None) -> bool:
     return True
 
 
+def _age_days(iso: object, now: datetime) -> float:
+    """Age of an ISO time stamp in days (very old when it cannot be read)."""
+    try:
+        return (now - datetime.fromisoformat(str(iso))).total_seconds() / 86400
+    except (TypeError, ValueError):
+        return 1e9
+
+
 class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixin, LinkMixin):
     def __init__(self, client: HAClient, store: Store, options: dict) -> None:
         self.client, self.store, self.options = client, store, options
@@ -184,6 +193,13 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         self.ble_move_log: list[dict] = []
         self._bridge_kick = threading.Event()
         self._link_init()  # 0.27.4: one link to the Bifrost Bridge
+        # 0.28.1: outages of a source (Loxone restart, HA restart …), the last good value of each entity, access memory
+        self.outages = _outages.OutageWatch()
+        self._apply_outage_settings()
+        self._last_good: dict[str, str] = {}
+        self._id_last: dict[str, str] = {}
+        self._id_recent: dict[tuple, datetime] = {}
+        self._int_total: dict[str, int] = {}
         self._ble_home_until: dict[str, datetime] = {}
         self._polled: dict[str, str] = {}  # last polled state per signal – events while the live stream is down
         self._last_learn: datetime | None = None
@@ -498,6 +514,12 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         signals: list[Signal] = []
         with self._lock:
             ents = list(self.snap.entities.values())
+        tot: dict[str, int] = {}
+        for e in ents:
+            if e.status == STATUS_INCLUDED and e.info.integration:
+                tot[e.info.integration] = tot.get(e.info.integration, 0) + 1
+        self._int_total = tot
+        held = 0
         for e in ents:
             st = states.get(e.info.entity_id)
             e.state = st.get("state") if st else None
@@ -509,7 +531,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 # Entity vanished or returned garbage: treat as unavailable so data health drops (fail closed)
                 signals.append(Signal(e.info.entity_id, e.info.name or e.info.entity_id, e.category, e.role, "unavailable", now))
                 continue
-            signals.append(Signal(e.info.entity_id, e.info.name or e.info.entity_id, e.category, e.role, st["state"][:255], parse_time(st.get("last_changed"), now)))
+            val = st["state"][:255]
+            if val in ("unavailable", "unknown") and self.outages.holding(e.info.entity_id, now) and e.info.entity_id in self._last_good:
+                val, held = self._last_good[e.info.entity_id][:255], held + 1  # 0.28.1: its source restarts – the last value holds
+            signals.append(Signal(e.info.entity_id, e.info.name or e.info.entity_id, e.category, e.role, val, parse_time(st.get("last_changed"), now)))
         try:
             signals += self._numbers_tick(now)
         except Exception:  # noqa: BLE001 – numbers are a bonus, never break the decision
@@ -545,6 +570,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 self.store.put_obj("model", "transitions", self.machine.dump())
         except Exception:  # noqa: BLE001 – the memory is a bonus; the checked decision stays
             LOG.exception("State machine failed")
+        try:
+            d = self._hold_for_outage(d, held, now)
+        except Exception:  # noqa: BLE001 – the hold is a correction only
+            LOG.exception("Outage hold failed")
         if not self.store.get_value("first_decision"):
             self.store.set_value("first_decision", now.isoformat())
         if not self.stream["connected"]:
@@ -695,6 +724,8 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
     def learn_job(self, now: datetime) -> None:
         """Mine patterns and learn calendars (every few hours). Never raises."""
         self._last_learn = now
+        self.brain.outage_log = self.store.get_obj("model", "outages") or []  # 0.28.1: for the sensor doctor
+        self.brain.origin_seen = self.origins.dump()  # 0.28.2: timers for the sensor check
         cal_entries: dict[str, list[dict]] = {}
         if self.options.get("learn_calendars", True):
             try:
@@ -1579,21 +1610,126 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         """Entities that say who it was: role Identity, plus smart locks (who unlocked is an attribute)."""
         return sorted(k for k, e in self._included().items() if e.role == "Identity" or e.info.domain == "lock")
 
+    OUTAGE_DEFAULTS = {"min_entities": 5, "window_s": 10, "hold_min": 10}
+
+    def outage_settings(self) -> dict:
+        cfg = self.store.get_obj("model", "outage_settings") or {}
+        return {k: cfg.get(k, v) for k, v in self.OUTAGE_DEFAULTS.items()}
+
+    def _apply_outage_settings(self) -> None:
+        c = self.outage_settings()
+        self.outages.configure(int(c["min_entities"]), float(c["window_s"]), float(c["hold_min"]) * 60)
+
+    def set_outage_settings(self, body: object) -> dict:
+        """0.28.1: minimum entities and time window for a source outage, longest hold of the decision."""
+        if not isinstance(body, dict):
+            raise ValueError("invalid body")
+        cur = self.outage_settings()
+        for key, lo, hi in (("min_entities", 2, 50), ("window_s", 2, 120), ("hold_min", 1, 60)):
+            if key in body:
+                v = body[key]
+                if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+                    raise ValueError(f"{key}: {lo}–{hi}")
+                cur[key] = v
+        self.store.put_obj("model", "outage_settings", cur)
+        self._apply_outage_settings()
+        return cur
+
+    def outages_view(self) -> dict:
+        now = datetime.now(UTC)
+        stored = self.store.get_obj("model", "outages") or []
+        return {"open": [o.view(now) for o in self.outages.open.values()], "summary": _outages.summary(stored, now), "settings": self.outage_settings()}
+
+    def sensorcheck_view(self) -> dict:
+        """0.28.2: the last sensor check (from the learning job)."""
+        res = self.store.get_obj("model", "sensorcheck") or {"ready": False, "findings": [], "counts": {}}
+        names = self._names()
+        for f in res.get("findings", []):
+            f["name"] = names.get(f["entity_id"]) or f.get("name") or f["entity_id"]
+        return res
+
+    def dismiss_sensorcheck(self, body: object) -> dict:
+        """The owner does not agree with a finding: it stays hidden until the check finds something else."""
+        if not isinstance(body, dict) or not isinstance(body.get("entity_id"), str) or not isinstance(body.get("key"), str):
+            raise ValueError("entity_id and key expected")
+        eid, key = body["entity_id"][:200], body["key"][:40]
+        if not re.match(r"^[a-z_]+\.[a-z0-9_]+$", eid) or not re.match(r"^[a-z_]{1,40}$", key):
+            raise ValueError("invalid entity id or key")
+        d = self.store.get_obj("model", "sensorcheck_dismissed") or {}
+        d[eid] = key
+        self.store.put_obj("model", "sensorcheck_dismissed", dict(list(d.items())[-500:]))
+        res = self.store.get_obj("model", "sensorcheck") or {}
+        if res.get("findings"):
+            res["findings"] = [f for f in res["findings"] if not (f["entity_id"] == eid and f["key"] == key)]
+            self.store.put_obj("model", "sensorcheck", res)
+        return {"ok": True}
+
+    def _store_outage(self, o: dict) -> None:
+        """Keep the finished outages of the last 7 days (at most 1000)."""
+        now = datetime.now(UTC)
+        keep = [x for x in (self.store.get_obj("model", "outages") or []) if _age_days(x.get("start"), now) <= 7][-999:]
+        self.store.put_obj("model", "outages", [*keep, o])
+        LOG.info("Source outage: %s – %d entities, %d s", o["source"], o["entities"], o["seconds"])
+
+    def _doorbell(self, ent: ScannedEntity, ts: datetime) -> None:
+        """0.28.2: a ring is "a visitor at the door" – never the family, but it explains the next entry (2 min) and,
+        while everybody is away, sends a push (setting doorbell_push, on by default)."""
+        last = getattr(self, "_last_ring", None)
+        if last is not None and abs((ts - last).total_seconds()) < 30:
+            return  # one ring, several entities (button, event, chime)
+        self._last_ring = ts
+        rings = [r for r in getattr(self.brain, "rings", []) if ts - r <= timedelta(minutes=30)]
+        self.brain.rings = [*rings, ts][-20:]
+        with self._stream_lock:
+            self.live.note(ent.info.entity_id, ts, "ring", "person", "doorbell")
+        d = self.snap.decision
+        if d is not None and d.state == AWAY and self.options.get("doorbell_push", True):
+            at = ts.astimezone().strftime("%H:%M")
+            self.send_notification(f"Es hat um {at} an der Tür geklingelt – niemand ist daheim." if self.language == "de" else f"Somebody rang at the door at {at} – nobody is home.")
+
     def _on_identity(self, ent: ScannedEntity, state: str | None, ts: datetime, attrs: dict | None) -> None:
         eid, domain = ent.info.entity_id, ent.info.domain
         attrs = attrs or {}
+        if (state or "").lower() in ("unavailable", "unknown", ""):
+            return  # 0.28.1: a gap says nothing – and the value that comes back after it is no access
         user = next((attrs[k] for k in ("changed_by", "user", "user_name", "username", "code_slot_name", "code_name", "last_user", "user_id", "name") if attrs.get(k)), "")
         if domain == "lock":
             if (state or "").lower() not in ("unlocked", "open", "opening", "unlocking"):
+                self._id_last[eid] = (state or "").lower()
                 return  # locking is an ordinary signal; only an unlock says who came in
+            if self._id_last.get(eid) in ("unlocked", "open", "opening", "unlocking"):
+                return  # 0.28.1: still unlocked (an attribute changed, or back after a gap) – no new access
+            self._id_last[eid] = (state or "").lower()
             reported = user
         elif domain == "event":
+            if self._id_last.get(eid) == state:
+                return  # 0.28.1: the same event time stamp (restored after a restart) is no new access
+            self._id_last[eid] = state or ""
             reported = user or ""
+        elif domain == "binary_sensor":
+            on = (state or "").lower() == "on"
+            was = self._id_last.get(eid)
+            self._id_last[eid] = "on" if on else "off"
+            if not on or was == "on":
+                return  # 0.28.1: only the change to "on" is an access; it never carries a name
+            reported = ""
         else:
             reported = (state or "").strip()
-            if not reported or reported.lower() in ("unknown", "unavailable", "none", "-", "0"):
+            if not reported or reported.lower() in ("none", "-", "0"):
+                self._id_last[eid] = ""
                 return  # value was cleared after the last unlock
+            if self._id_last.get(eid) == reported:
+                return  # 0.28.1: the same text as before (an attribute changed, or back after a gap) – no new access
+            self._id_last[eid] = reported
         reported = reported[:40]
+        # 0.28.1: one door often has three access entities (event, user text, "access ok") – count it once
+        door = ent.info.area or eid
+        last = self._id_recent.get((door, reported or "?"))
+        if last is not None and abs((ts - last).total_seconds()) <= 10:
+            return
+        self._id_recent[(door, reported or "?")] = ts
+        if len(self._id_recent) > 200:
+            self._id_recent = dict(list(self._id_recent.items())[-100:])
         target = self.brain.people.access_target(reported) if reported else None
         target = target or "unknown"
         name = ent.info.name or eid
@@ -1622,8 +1758,19 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         ent = self._included().get(entity_id)
         if ent is None:
             return
+        gap = (state or "").lower() in ("unavailable", "unknown") or state is None
+        integ = ent.info.integration
+        if gap:
+            self.outages.gone(entity_id, integ, self._int_total.get(integ or "", 0), ts, access=ent.category == "access" or ent.role == "Identity")
+        else:
+            fin = self.outages.back(entity_id, ts)
+            if fin:
+                self._store_outage(fin)
+            self._last_good[entity_id] = state or ""
         if ent.role == "Identity" or ent.info.domain == "lock":
             self._on_identity(ent, state, ts, attrs)
+        if not gap and KW_DOORBELL.search(ent.info.text) and ((state or "").lower() == "on" or ent.info.domain == "event"):
+            self._doorbell(ent, ts)
             if ent.role == "Identity":
                 return
         cat = ent.category or ""
@@ -1632,7 +1779,8 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             event = self.numeric.feed(entity_id, state, ts, ent.info.device_class, ent.info.unit)
             use = self.normal.feed(entity_id, ent.info.domain, state, ts, ent.info.device_class, ent.info.unit, ent.info.text)
             for e in edges:
-                self.duplicates.feed(e)
+                if e.kind != "gap":  # 0.28.1: a gap is never "together" with another sensor
+                    self.duplicates.feed(e)
                 self.stream["events"] += 1
             scheduled = False
             if cat == "motion" and any(e.kind == "on" for e in edges):
@@ -1647,7 +1795,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 self.origins.record(entity_id, ts)
                 self.store.set_value("origins", json.dumps(self.origins.dump()))
             how = classify_origin(origin, cat, scheduled)
-            if edges or event:
+            if any(e.kind != "gap" for e in edges) or event:  # 0.28.1: a gap is no activity in the live view
                 self.live.note(entity_id, ts, (state or "")[:64], how, event or "")
         if event:
             edges = [*edges, Edge(ts, entity_id, "event", event)]
@@ -1670,6 +1818,24 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 except Exception:  # noqa: BLE001 – the window watch must never break the stream
                     LOG.exception("Window watch could not process an edge")
 
+    def _hold_for_outage(self, d: Decision, held: int, now: datetime) -> Decision:
+        """0.28.1: while a source is out, keep the decision, a little less sure; an outage never makes the house empty."""
+        open_ = self.outages.any_open(now)
+        for o in self.outages.long_access(now):
+            mins = round((now - o.start).total_seconds() / 60)
+            self.send_notification(f"Zutrittssystem ({o.source}) seit {mins} min nicht verfügbar." if self.language == "de" else f"Access system ({o.source}) unavailable for {mins} min.")
+        if not open_:
+            return d
+        prev = self.snap.decision
+        if prev is not None and d.state != prev.state and (d.state in (AWAY, UNKNOWN) or prev.state == AWAY):
+            d = Decision(prev.state, prev.confidence, list(prev.reasons), d.data_health, list(prev.people_home), prev.last_activity, prev.anomaly, list(prev.ignored_unreliable), prev.hard)
+        if d.state == AWAY and (prev is None or prev.state != AWAY):
+            d.state = UNKNOWN  # an outage never leads to "empty"
+        d.confidence = max(0, d.confidence - 10)
+        names = ", ".join(sorted({o.source for o in open_}))
+        d.reasons = [f"Source out: {names} – decision held" + (f" ({held} signals keep their last value)" if held else ""), *d.reasons][:8]
+        return d
+
     def _stream_loop(self) -> None:
         backoff = 5
 
@@ -1677,6 +1843,9 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             # 0.26.2: a working connection resets the wait – otherwise every reconnect after a few HA restarts waits 120 s
             nonlocal backoff
             backoff = 5
+            fin = self.outages.ha_up(datetime.now(UTC))  # 0.28.1
+            if fin:
+                self._store_outage(fin)
             return self._seed_edges(*a, **kw)
 
         def on_change(*a, **kw):  # noqa: ANN002, ANN003, ANN202
@@ -1694,6 +1863,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             except Exception as err:  # noqa: BLE001 – reconnect on any connection problem
                 with self._stream_lock:
                     self.stream.update(connected=False, error=str(err)[:200])
+                self.outages.ha_down(datetime.now(UTC))  # 0.28.1: the whole source "Home Assistant" is out
                 LOG.warning("Live event stream lost (%s) – retry in %d s", err, backoff)
                 self._stop.wait(backoff)
                 backoff = min(backoff * 2, 120)

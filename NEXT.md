@@ -1315,7 +1315,7 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
-### Version 0.28.1 · Gaps from "unavailable" and restarts of a source (1.12., maintainer spec, complete) – waiting for "mach es"
+### Version 0.28.1 · Gaps from "unavailable" and restarts of a source (1.12., maintainer spec, complete) – built in 0.28.1
 **Context** (real data, anonymised): the Loxone Miniserver restarts on every save in Loxone Config. All its entities (lights, motion, sensors, access) are `unavailable` for 1–60 s at the same time and come back with their old value – about 20× in one evening. The same happens on HA restarts, integration reloads, Zigbee/Hue bridge restarts and WLAN drops of one device.
 **Rule**: a sensor that is not available says nothing about presence. It is never activity, never "off", and it never makes Bifrost learn worse.
 **Keep**: `preprocess.EdgeFilter` – unavailable/unknown is `KIND_GAP`, never "off"; the value after the gap is no edge.
@@ -1345,7 +1345,7 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Tests (demo household)**: Miniserver restart (30 entities gone 20 s, same value back) → one outage, no access, no edge, no "gaps", decision held; restart with a real change during the gap → the change counts once; access text back after the restart → no access; a real new user → access; one shaky sensor (6 drops in a day) → hint with reason; CO₂ through a gap → no jump, no "in use"; counter reset → no negative rate; outage > 10 min → data gap as today; "empty confirmed" stays off during an outage; live view shows no gap lines; duplicates and origin learner get no gap edges.
 
-### Version 0.28.2 · Sensor check – does every sensor help, is it in the right category, does it do harm? (1.12., maintainer) – waiting for "mach es"
+### Version 0.28.2 · Sensor check – does every sensor help, is it in the right category, does it do harm? (1.12., maintainer) – built in 0.28.1
 **Wish**: one complete, internal check of all signals – beyond the single suggestions and problems of today: which sensors bring nothing, which are in the wrong category, which do something wrong.
 
 **What exists**: `value.py` (verdict per signal: valuable / little / nothing / slow), `blocks.py` sensor doctor (dead, gaps …), `optimize.py` suggestions, `evidence.py` weights, `hindsight.py` labels (certainly empty / home / unclear), the origin learner (timers), the echo guard.
@@ -1416,7 +1416,7 @@ Found while going through the 0.28 editor:
 - Tap a room: a small room page with its sensors and the last 24 h.
 - Smooth flight between floors instead of a jump.
 
-### Doorbell = a visitor may be there (1.12., maintainer) – proposal
+### Doorbell = a visitor may be there (1.12., maintainer) – built in 0.28.1 (explains the next entry for 2 min, push while away; map bell comes with the map ideas)
 Today a doorbell is classified "Noise – a visitor, not the family" (`classifier.py` l. 381, 393) and Bifrost ignores it. Proposal: the ring is the event "Visitor at the door": no proof of family, but (a) a door opening within 2 min after a ring is "visitor came in" (house not empty, no "suspicious entry"), (b) while everybody is away: push "Somebody rang at the door" (setting, default on), (c) the map shows a bell at the front door for 2 min.
 
 ### Review of the real sensors (1.12., maintainer) – for the laptop session (read only)

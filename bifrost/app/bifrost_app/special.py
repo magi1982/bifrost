@@ -40,7 +40,7 @@ def periods(events: list[dict], sources: set[str], until: datetime | None = None
         last = t
         k = e.get("kind")
         on = k == "on" or (k in ("change", "auto") and is_active(e.get("state")))
-        off = k in ("off", "gap") or (k in ("change", "auto") and not is_active(e.get("state")))
+        off = k == "off" or (k in ("change", "auto") and not is_active(e.get("state")))  # 0.28.1: a gap says nothing – the mode keeps its value
         if on and e["entity_id"] not in start:
             start[e["entity_id"]] = t
         elif off and e["entity_id"] in start:

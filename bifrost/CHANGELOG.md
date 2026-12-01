@@ -2,6 +2,24 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.28.1] – 2026-12-01
+
+### Fixed
+- **Restarts of a source no longer look like activity or access.** A Loxone save restarts the Miniserver: all its entities are "unavailable" for up to a minute and come back with their old value.
+  - The same value after a gap is no edge and no access. A real change during the gap counts once.
+  - The old "last user" text, a restored event time stamp or a change of an attribute only is no new access any more.
+  - One door with three access entities (event, user text, "access ok") counts as one access.
+- **Sensor doctor:** gaps that belong to an outage of the whole source no longer count for the single sensor. A sensor that drops on its own gets a hint from 5 drops or 30 min per day, with the numbers in the text.
+- A gap no longer ends a mode (e.g. "away") and never reaches duplicate detection or the live view.
+
+### Added
+- **Outages of a source:** 5 or more entities of one integration (or half of them) that go away within 10 s are one outage. An HA restart is an outage too.
+  - Bifrost keeps its last decision, 10 points less sure, and never says "empty" or "empty confirmed" while a source is out.
+  - After 10 min without return it is a normal data gap. An outage of the access system longer than that sends one push.
+  - Setup shows the outages of the last 24 h and 7 days per source. Minimum entities, time window and hold time are settings.
+- **Sensor check** (Setup): every 6 h Bifrost checks each signal in use – does it help, is the category right, does it do harm. It finds sensors that fire while the house was certainly empty, presence groups, timers, windows marked as doors, outdoor motion, signals that say nothing and signals without information. Each finding has its numbers and one button; "Not right" hides it.
+- **Doorbell:** a ring is "a visitor at the door". A door that opens up to 2 min later is a visitor, no suspicious entry. While everybody is away, a ring sends a push.
+
 ## [0.28.0] – 2026-11-30
 
 ### Added

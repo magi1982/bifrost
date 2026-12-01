@@ -198,6 +198,8 @@ class PublishMixin:
             checks = ex.get("checks") or []
             guard_ok = bool(checks) and all(c["ok"] for c in checks)  # no checks = the guard did not run = not ok
             empty_on = _signal(bal["signal_option"], bal["gate"]["passed"], d.state, d.confidence, guard_ok)
+            if getattr(self, "outages", None) is not None and self.outages.any_open(now):
+                empty_on = False  # 0.28.1: never "empty confirmed" while a source is out (fail closed)
             # 0.26 alarm system, direction Bifrost → alarm: off / shell (everybody asleep) / armed (= empty confirmed)
             asleep_since = self.machine.since if self.machine.state == "asleep" else None
             awake_since = self.machine.since if self.machine.state != "asleep" else None
