@@ -33,6 +33,10 @@ TURNS = (0, 90, 180, 270)
 MAX_OPEN = 200  # open wall pieces per floor
 ALIGN_MAX = 80.0
 NO_ALIGN = {"turn": 0, "dx": 0.0, "dy": 0.0}
+ELEVATION = (-20.0, 60.0)  # 0.32: floor above the reference in metres
+HEIGHT = (1.8, 8.0)  # 0.32: clear height of a floor in metres
+MOUNTS = ("ceiling", "wall")  # 0.32: how a motion sensor is mounted
+RANGE = (1.0, 20.0)
 # 0.28: lamps, LED strips, furniture and lights that are not shown on the map
 LAMP_KINDS = ("ceiling", "pendant", "floor", "spot", "bedside")  # 0.29: bedside lamp
 STRIP_LEVELS = ("ceiling", "wall", "floor")
@@ -184,6 +188,15 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
             if not _LIGHT.match(did) or d["lamp"] not in LAMP_KINDS:
                 raise ValueError(f"lamp: a light with {', '.join(LAMP_KINDS)}")
             dev["lamp"] = d["lamp"]
+        if d.get("mount") is not None:  # 0.32: coverage of a motion sensor – ceiling circle or wall cone
+            if d["kind"] != "sensor" or d["mount"] not in MOUNTS:
+                raise ValueError("mount: ceiling or wall, only for a sensor")
+            dev["mount"] = d["mount"]
+            if d.get("range") is not None:
+                dev["range"] = _num(d.get("range"), *RANGE, "range")
+            if d["mount"] == "wall":
+                dev["dir"] = int(_num(d.get("dir", 0), 0, 359, "direction"))
+                dev["angle"] = int(_num(d.get("angle", 100), 30, 180, "angle"))
         devices.append(dev)
     strips, sids = _strips(strips_in, w, h, ids)
     out = {"w": w, "h": h, "rooms": rooms, "stairs": stairs, "marks": marks, "devices": devices, "hull": hull, "layers": layers, "zones": zones}
@@ -192,6 +205,9 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
     out["hide"] = _hide(hide_in, ids | sids)
     out["align"] = validate_align(body.get("align"))
     out["open"] = clean_open(out, validate_open(body.get("open"), w, h))
+    for key, lim in (("elevation_m", ELEVATION), ("height_m", HEIGHT)):  # 0.32: one 3D house
+        if body.get(key) is not None:
+            out[key] = _num(body.get(key), *lim, key.split("_")[0])
     return floor, out
 
 
@@ -442,6 +458,9 @@ def clean(m: dict, areas: list[str]) -> dict:
         "furniture": m.get("furniture", []),
         "hide": m.get("hide", []),
     }
+    for key in ("elevation_m", "height_m"):
+        if isinstance(m.get(key), (int, float)):
+            out[key] = m[key]
     out["open"] = clean_open(out) if out["open"] else []
     return out
 

@@ -2,6 +2,20 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.32.0] – 2026-12-02
+
+### Added
+- **One 3D house:** `elevation_m` and `height_m` per floor (defaults: level × 2.8 m, 2.5 m); `to_house` / `to_floor` with the same turn rule as the dashboard card; "Suggest the position" puts the stairs of a floor on the stairs below and shows the deviation; a warning when stairs do not line up; the floor below shines through in the editor.
+- **3D view** of all floors on the live map: stacked, slightly pulled apart, turn in 90° steps, tap a floor for its 2D map.
+- **Motion sensors with coverage:** mount (ceiling circle or wall cone with direction, angle and range), cut at walls, through doors and open walls; shown in the editor; a hint for motion sensors that are not placed.
+- **Locating as a probability map** (`gridloc.py`): every cell of the house and the garden is scored with a path-loss model (3D distance, ceiling and outer-wall loss by construction), a robust Student-t likelihood, "not heard" as information, a forward filter (walking speed, floors only on stairs, inside ↔ outside near doors) and motion sensors as soft anchors for every device whose own signal fits (most likely assignment, never exclusive, never guessed). Results: floor and room probabilities, best cell, uncertainty, "on the stairs", reasons. Method automatic / classic / probability map; automatic compares both over the calibration points (leave one out).
+- **Garden:** cells up to 15 m around the house (setting 0–40 m), the side of the house from the gateways that hear the device.
+- **Self-learning:** transmit strength per device from the strongest values over days; a gateway that is the strongest almost everywhere gets a damping proposal; clear anchor moments become weak calibration points.
+- **Live map:** a probability cloud per device, the uncertainty circle, a hint when a device is probably on another floor, and "Why here?" (gateways that hear it, gateways that do not, the anchor, floor and room probabilities).
+- **Minimap** (House → Bluetooth): expected error per cell and the top 3 places for one more gateway with the gain in floor hits and metres.
+- **Hot water and showers:** pick the hot water outlet and return sensors in Setup → Signals; a draw of at least 4 min plus a humidity jump in a bathroom within ±10 min is a shower and counts as "someone is home" for 20 min; hot water alone is a weaker hint; circulation pulses (learned as a timer) and thermal disinfection are ignored. The events appear as named steps.
+- **Dashboard card:** the jacuzzi is a box on the ground (about 0.95 m), the pool lies in the ground.
+
 ## [0.31.0] – 2026-12-02
 
 ### Added

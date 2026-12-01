@@ -16,6 +16,7 @@ from . import alarm as _alarm
 from . import blefresh as _blefresh
 from . import blemoves as _blemoves
 from . import everyday as _everyday
+from . import hotwater as _hotwater
 from . import house as _house
 from . import housemap as _housemap
 from . import mapversions as _mv
@@ -197,6 +198,9 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         self._link_init()  # 0.27.4: one link to the Bifrost Bridge
         # 0.28.1: outages of a source (Loxone restart, HA restart …), the last good value of each entity, access memory
         self.visit = _visit.VisitWatch(int(options.get("visit_quiet_minutes", 10)))  # 0.30: holiday mode and visitors
+        self._hw_cfg: dict = store.get_obj("settings", "hotwater") or {}  # 0.32: hot water and showers
+        self.hw = _hotwater.HotWater(int(self._hw_cfg.get("min_minutes", _hotwater.MIN_MINUTES)), int(self._hw_cfg.get("window_min", _hotwater.WINDOW_MIN)))
+        self._hw_baths: tuple[int, dict[str, str]] = (-1, {})
         self.air = _air.AirWatch()  # 0.29: fresh air (CO₂ / eCO₂) and windows left open
         self.outages = _outages.OutageWatch()
         self._apply_outage_settings()
@@ -584,6 +588,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             d = self._visit_tick(d, now)
         except Exception:  # noqa: BLE001 – the visit watch is a help only
             LOG.exception("Visit watch failed")
+        try:
+            d = self._hw_tick(d, now)
+        except Exception:  # noqa: BLE001 – a help only
+            LOG.exception("Shower check failed")
         try:
             self._air_tick(states, d, now)
         except Exception:  # noqa: BLE001 – a hint only
@@ -1798,7 +1806,106 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         self._registry_timer = t
         t.start()
 
+    # --- 0.32: hot water and showers -------------------------------------------------------------
+    BATH_RE = re.compile(r"bad|bath|dusche|shower|wellness", re.I)
+
+    def _bath_sensors(self) -> dict[str, str]:
+        """Humidity sensors in a bathroom (by area name, or picked in Setup): entity → bath."""
+        with self._lock:
+            ents = self.snap.entities
+            n = len(ents)
+            if self._hw_baths[0] == n:
+                return self._hw_baths[1]
+            picked = set(self._hw_cfg.get("humidity") or [])
+            out = {}
+            for eid, e in ents.items():
+                i = e.info
+                if eid.startswith("sensor.") and i.device_class == "humidity" and (eid in picked or (i.area and self.BATH_RE.search(i.area))):
+                    out[eid] = (i.area or i.name or eid)[:60]
+            self._hw_baths = (n, out)
+            return out
+
+    def _hw_feed(self, entity_id: str, state: str | None, ts: datetime) -> None:
+        cfg = self._hw_cfg
+        if not cfg.get("out") and not self._bath_sensors():
+            return
+        try:
+            v = float(str(state).replace(",", "."))
+        except (TypeError, ValueError):
+            return
+        if entity_id == cfg.get("out"):
+            self._hw_events(self.hw.feed_out(ts, v))
+        elif entity_id == cfg.get("return"):
+            self.hw.feed_return(ts, v)
+        elif cfg.get("out") and entity_id in self._bath_sensors():
+            self._hw_events(self.hw.feed_humidity(self._bath_sensors()[entity_id], ts, v))
+
+    def _hw_events(self, events: list[dict]) -> None:
+        for ev in events:
+            name = f"Shower in {ev['bath']}" if ev["kind"] == "shower" else "Hot water used"
+            self.store.add_event(ev["at"], f"bifrost.{ev['kind']}", name, "activity", "", f"{ev['minutes']} min", kind=ev["kind"])
+            self.visit.activity(ev["at"])
+
+    def _hw_tick(self, d: Decision, now: datetime) -> Decision:
+        """A shower in the last 20 min is a strong "someone is home"; hot water alone only adds a reason."""
+        self._hw_events(self.hw.tick(now))
+        sh = self.hw.last("shower", now)
+        if sh and d.state in (AWAY, UNKNOWN):
+            at = sh["at"].astimezone().strftime("%H:%M")
+            return Decision(HOME, max(70, d.confidence), [f"Shower in {sh['bath']} at {at}", *d.reasons][:8], d.data_health, d.people_home, d.last_activity)
+        hw = self.hw.last("hot_water", now, 10)
+        if hw and d.state == UNKNOWN:
+            return Decision(d.state, d.confidence, [*d.reasons, f"Hot water used at {hw['at'].astimezone().strftime('%H:%M')}"][:8], d.data_health, d.people_home, d.last_activity)
+        return d
+
+    def hotwater_view(self) -> dict:
+        with self._lock:
+            temps = sorted(
+                ({"id": eid, "name": e.info.name or eid, "area": e.info.area} for eid, e in self.snap.entities.items() if eid.startswith("sensor.") and e.info.device_class == "temperature"),
+                key=lambda x: (x["area"] or "~", x["name"]),
+            )
+        iso = lambda t: t.isoformat(timespec="minutes")  # noqa: E731
+        return {
+            "config": {"out": self._hw_cfg.get("out"), "return": self._hw_cfg.get("return"), "min_minutes": self.hw.min_minutes, "window_min": self.hw.window_min},
+            "temperature_sensors": temps[:300],
+            "baths": sorted(set(self._bath_sensors().values())),
+            "timers": [f"{s // 4:02d}:{(s % 4) * 15:02d}" for s in self.hw.timer_slots()],
+            "events": [{**e, "at": iso(e["at"])} for e in list(self.hw.events)[-10:]][::-1],
+        }
+
+    def set_hotwater(self, body: object) -> dict:
+        if not isinstance(body, dict):
+            raise ValueError("invalid body")
+        cfg = dict(self._hw_cfg)
+        with self._lock:
+            temps = {eid for eid, e in self.snap.entities.items() if eid.startswith("sensor.") and e.info.device_class == "temperature"}
+        for key in ("out", "return"):
+            if key in body:
+                v = body[key]
+                if v in (None, ""):
+                    cfg.pop(key, None)
+                elif not isinstance(v, str) or v not in temps:
+                    raise ValueError(f"{key}: a temperature sensor")
+                else:
+                    cfg[key] = v
+        for key, lo, hi in (("min_minutes", 1, 30), ("window_min", 2, 60)):
+            if key in body:
+                v = body[key]
+                if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+                    raise ValueError(f"{key}: {lo} … {hi}")
+                cfg[key] = v
+        if cfg.get("out") and cfg.get("out") == cfg.get("return"):
+            raise ValueError("out and return must be two sensors")
+        self._hw_cfg = cfg
+        self.hw.min_minutes, self.hw.window_min = int(cfg.get("min_minutes", _hotwater.MIN_MINUTES)), int(cfg.get("window_min", _hotwater.WINDOW_MIN))
+        self.store.put_obj("settings", "hotwater", cfg)
+        return self.hotwater_view()
+
     def on_state_changed(self, entity_id: str, state: str | None, ts: datetime, origin: str = "device", attrs: dict | None = None) -> None:
+        try:
+            self._hw_feed(entity_id, state, ts)  # 0.32: also sensors Bifrost does not use as signals
+        except Exception:  # noqa: BLE001 – a help only
+            LOG.exception("Hot water check failed")
         ent = self._included().get(entity_id)
         if ent is None:
             return

@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 from . import __version__
 from . import house as _house
+from . import house3d as _h3
 from . import housemap as _housemap
 from . import mapversions as _mv
 from .categories import CATEGORIES, STATUS_INCLUDED
@@ -590,6 +591,15 @@ class HouseMixin:
         _, new = _housemap.validate_map({"floor": floor, **new}, self._floor_areas())
         v = self._save_map(floor, new, "auto_place")
         return {"floor": floor, "kind": kind, **res, "version": v}
+
+    def align_suggest(self, body: object) -> dict:
+        """0.32: a proposal for the floor's align (stairs on stairs) – from the map in the editor; nothing is stored."""
+        if not isinstance(body, dict):
+            raise ValueError("invalid body")
+        floor, m = _housemap.validate_map(body, self._floor_areas())
+        maps = {**self._maps(), floor: m}
+        levels = self._levels()
+        return {"floor": floor, "suggest": _h3.suggest_align(maps, levels, floor), "stairs_m": _h3.stairs_offset(maps, levels, floor), "below": _h3.below(maps, levels, floor)}
 
     def place_counts(self, floor: object) -> dict:
         """How many devices of each kind could be placed on this floor right now (for the buttons)."""

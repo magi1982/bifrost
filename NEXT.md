@@ -1315,6 +1315,38 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
+### Version 0.32 · One 3D house, locating as a probability map (inside and garden), gateway minimap, showers (2.12., maintainer spec; "mach es" given with the spec) – built in 0.32.0 in one version (the method "automatic" uses the map unless the calibration points show it is worse; hot water sensors are picked in Setup → Signals; the minimap sits in House → Bluetooth)
+**Found in the code (0.31):** `bluetooth.locate()` = fingerprint (`knn`) with calibration points, else a weighted centre of the 3 strongest gateways – always inside the gateway hull, so house corners and the garden are never right. `_filtered()` already has a jump gate, a 10 s median and an asymmetric filter. `gateway_offsets()` fits rssi = A − 10·n·log10(d). `RoomKeeper` calms room changes. Floors have `align` {turn, dx, dy}; the dashboard card turns around the centre of the room box (`trn`). **No floor height yet** – "real wall height" was chosen on 1.12. but not built.
+
+**A · One house frame**
+- New per floor: `elevation_m` (floor above the reference, default level × 2.8 m) and `height_m` (clear height, default 2.5 m), validated like `align`.
+- `house3d.to_house(floor, x, y)` → (X, Y, Z) and `to_floor(X, Y, Z)` → (floor, x, y); same turn rule as the card (around the centre of the room box).
+- `suggest_align`: tries the 4 turns and the shift that brings stairs (and then the hull) of a floor on top of the floor below; shows the deviation in metres. The owner confirms – nothing changes by itself.
+- Editor (Size & align sheet): the floor below shines through, height fields, "Suggest" button, a warning when stairs do not line up.
+- Motion sensors on the map get a coverage: mount (ceiling = circle, wall = cone with direction and angle), range (defaults: ceiling 4 m radius, wall 10 m, 100°). Cut at walls, open walls and doors let it reach the next room. Drawn half transparent in the editor; a warning for motion sensors that are not placed.
+- 3D view: stacked floors in the house tab ("3D" switch, default 2D), turn in 90° steps, tap a floor = its 2D map.
+
+**G + B + C · Locating as a probability map** (`gridloc.py`, stdlib only)
+- Cells of 1 m (setting 0.5–2 m) in rooms and outside areas of every floor; outside areas up to 15 m around the house (setting). Distances cell ↔ gateway in 3D are computed once per map change.
+- Expected RSSI = A − 10·n·log10(d3D) − ceiling loss × floors between − outer-wall loss (line crosses the hull). Start values by construction (setting "Construction: wood / solid": ceiling 4 / 12 dB, outer wall 6 / 12 dB); A and n from `gateway_offsets`. Robust Student-t likelihood.
+- "Not heard" is information: a fresh gateway that does not hear the device lowers cells where it should hear it.
+- Transmit offset per device learned by itself: the strongest values per gateway over days (upper percentile) compared with other devices at the same gateway; slow, clamped ±15 dB, "learned from N moments".
+- A gateway that wins almost everywhere (USB stick at the server) is found and gets a damping proposal.
+- Motion sensors as soft anchors for every device whose own signal fits (no exclusivity, several phones in one room all get it). Several sensors and several moving devices: the most likely assignment (Hungarian method); not clear = spread or dropped, never guessed. A child without a phone: the anchor helps only devices that fit, so no phone is pulled into that room. Only cells in the coverage count; without placement the room with a lower weight. Pet and noise settings apply.
+- Time filter: forward filter on the grid (walk ≤ 2 m/s, floor change only on stair cells, inside ↔ outside only near doors).
+- Result per device: floor with probability, room with probability, best cell, uncertainty radius, "on the stairs", reasons. Old fields stay; `RoomKeeper` (calmness) works on the result.
+- Setting "Locating method: automatic / classic / probability map". Automatic takes the map only when its leave-one-out result over the calibration points is not worse (error_m and floor hits).
+- Garden: the side of the house comes from which gateways hear the device; shown as a zone when the radius is large. People in the garden stay "home".
+
+**D · Maps:** a glowing cloud per device on the live map (teal for people), the avatar on the best cell, a circle for the uncertainty; "↑ upper floor 70 %" at the edge; tap → "Why here?" (gateways, not heard by, last anchor, floor and room probabilities).
+
+**E · Minimap (Setup → Bluetooth):** uncertainty per cell (expected error) per floor and the top 3 places for a new gateway (simulated), with the gain ("+35 % floor hits, −1.8 m error"). Candidates in rooms and at the outer wall, not right above or below an existing gateway. A short text what fits (a Shelly or an ESP32 as Bluetooth proxy).
+
+**F · Hot water and showers** (`hotwater.py`): Setup → Signals picks "hot water out" and "return" temperature sensors and the bathroom humidity sensors come from the areas. Draw = fast rise at the outlet, longer than the learned circulation pulses; thermal disinfection (long high plateau, mostly at night, same time every week) is filtered. Draw ≥ 4 min and a humidity jump in a bathroom within ±10 min = "Shower in <bath>"; counts as strong "someone is home" and as a named step; hot water alone = "hot water used" (weaker). Settings: sensors, minimum minutes, time window.
+
+**Limits:** no Bermuda or ESPresense needed; no HA Bayes sensor; Bifrost only reads. A small host: about 2 000 cells × 30 devices – above that the cell size grows by itself.
+**Answers to the open questions:** floor height did not exist → built here. Start losses: wood 4 dB ceiling / 6 dB outer wall, solid 12 / 12 dB. Old calibration points keep their floor and x/y; they become 3D through the floor's height. Tests: frame and align, grid inside and garden, assignment of anchors, offset learning, showers.
+
 ### Version 0.31 · Everything still open from the map and editor lists, the rest of the audit (1.12., maintainer: "mach es alles jetzt") – built in 0.31.0
 - *Editor*: all tools visible in four groups; eight handles per rectangle; guide lines when an edge lines up; context menu (right click, long press): copy, rotate, hide, delete; a draft in this browser for 7 days and a warning before the page closes; bigger room names; a 3D preview; the side pane folds away on a phone; drag the empty map to move it when zoomed.
 - *Card*: furniture kinds pool, jacuzzi (link: pump switch) and parking space (link: car tracker or binary sensor); the water moves while the pump runs; the water temperature comes from a temperature sensor with pool / jacuzzi / whirlpool / spa in its id; the outer walls of the entrance floor glow at night while the alarm recommendation is "shell"; a visitor sign at the front door; "window open, heating on" and "light on, nobody there" (30 min); a switch button for lights in the popup.
