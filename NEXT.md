@@ -1341,9 +1341,30 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Limits**: a source with fewer than 2 entities in Bifrost can never be an outage (then the single-sensor rule applies). The time window uses the time stamps HA sends; a slow WebSocket after an HA restart is the "Home Assistant" outage.
 
-**Open questions**: certainty −10 points during an outage – ok? Should a long outage (> 10 min) of the access system send a push?
+**Decided (maintainer, 1.12.)**: certainty −10 points during an outage – yes. A long outage (> 10 min) of the access system sends a push – yes.
 
 **Tests (demo household)**: Miniserver restart (30 entities gone 20 s, same value back) → one outage, no access, no edge, no "gaps", decision held; restart with a real change during the gap → the change counts once; access text back after the restart → no access; a real new user → access; one shaky sensor (6 drops in a day) → hint with reason; CO₂ through a gap → no jump, no "in use"; counter reset → no negative rate; outage > 10 min → data gap as today; "empty confirmed" stays off during an outage; live view shows no gap lines; duplicates and origin learner get no gap edges.
+
+### Version 0.28.2 · Sensor check – does every sensor help, is it in the right category, does it do harm? (1.12., maintainer) – waiting for "mach es"
+**Wish**: one complete, internal check of all signals – beyond the single suggestions and problems of today: which sensors bring nothing, which are in the wrong category, which do something wrong.
+
+**What exists**: `value.py` (verdict per signal: valuable / little / nothing / slow), `blocks.py` sensor doctor (dead, gaps …), `optimize.py` suggestions, `evidence.py` weights, `hindsight.py` labels (certainly empty / home / unclear), the origin learner (timers), the echo guard.
+
+**Proposal** – new `sensorcheck.py` (pure logic), runs with the learning job (every 6 h), reads only, never changes a setting by itself:
+1. *Benefit*: weight and verdict over the last 14 days. "Brings nothing" = no learned weight, never part of a pattern, never a proof → suggestion "switch off" (one tap, with undo).
+2. *Wrong category* (behaviour does not fit the category):
+   - "motion" on for more than half of the time → a presence group (counts for home, never for quiet nights);
+   - "manual" (switch/light) that changes on the same minute every day → a timer, not a person;
+   - "openings" with only a few openings a day and long open times → a window, not a door;
+   - "motion" outside ("outdoor" in the name or an outside area) → never activity inside;
+   - a numeric sensor without a normal (always the same value) → not useful.
+3. *Does harm*: active while hindsight says "certainly empty" (≥ 3 times in 14 days) → it can block "empty" (pets, rats, automations, a neighbour's device) → suggestion "mark as noise / pets / automation", with the times it fired; a sensor that follows Bifrost's own entities (echo) → never learned; a source that drops often (0.28.1) → reported once per source, not per sensor.
+4. *Result*: Setup → "Sensor check": a short summary ("41 good · 6 little use · 3 wrong category · 2 do harm"), then one row per finding with the reason in numbers ("on 61 % of the time", "fired 4× while the house was empty: Mon 02:13 …") and one button for the suggestion. Sorted: harm first, then wrong category, then little use. Light, dark, 390 px, DE/EN.
+5. Findings that the owner dismisses stay dismissed (until the behaviour changes clearly).
+
+**Limits**: needs about 7 days of hindsight; before that it says "too few days" per sensor. It never switches a sensor off by itself.
+
+**Tests**: a motion sensor that fires 3× while certainly empty → "does harm"; a presence group → "wrong category"; a timer light → "wrong category"; a sensor with no weight for 14 days → "brings nothing"; a good motion sensor → no finding; a dismissed finding stays hidden; too few days → no verdict.
 
 ### Version 0.29 · Map: more kinds of lights, objects with data, hide anything (1.12., maintainer) – waiting for "mach es"
 **Wishes**
