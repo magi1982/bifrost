@@ -2,6 +2,16 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.30.0] – 2026-12-02
+
+### Added
+- **Holiday mode with a visitor.** While a person has switched on the away / holiday mode (e.g. "house in deep sleep" in Loxone), every entry is a visit – never a suspicious entry.
+  - The access code names the visitor, if known.
+  - A door opening during the visit followed by 10 min without motion or manual use: the visitor has left. The house counts as empty again, and a push says "The visitor left at 14:32 – the house is empty again."
+  - Motion more than a minute after the door means the visitor is still inside. Still activity 60 min after the last door: one push "still there?".
+  - `binary_sensor.bifrost_visit` is on while a visitor is in the house. The Status tab shows the visit.
+  - Bifrost never arms or disarms anything: Loxone arms the alarm from "empty confirmed" and the alarm recommendation.
+
 ## [0.29.0] – 2026-12-01
 
 ### Added

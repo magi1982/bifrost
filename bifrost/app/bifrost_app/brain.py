@@ -215,6 +215,8 @@ class Brain:
                 # 0.28.2: somebody rang the doorbell up to 2 min before – a visitor, no suspicious entry
                 if any(timedelta(0) <= ts - r <= timedelta(minutes=2) for r in getattr(self, "rings", [])):
                     exc = [*exc, {"label": "visitor (doorbell)", "strength": "medium"}]
+                if getattr(self, "holiday", False):  # 0.30: during holidays every entry is a visit
+                    exc = [*exc, {"label": "visitor (holiday)", "strength": "medium"}]
                 if o["result"] == blocks.DOOR_USED:
                     # quiet after the door is no proof – a phone leaving the zone confirms the exit
                     ex = guard.explain_exit(ts, ids)

@@ -55,6 +55,9 @@ Bifrost listens live to every used sensor (exact time and order, short door open
 
 New entities: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (only with `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
 
+### New in 0.30
+- Holiday mode with a visitor: entries are visits; when the visitor has left and the house is quiet for 10 min, it is empty again (push, `binary_sensor.bifrost_visit`).
+
 ### New in 0.29
 - Fresh air from CO₂/eCO₂, windows left open, "switch off for a test" with the reason, all pet settings in one card.
 - Editor: search, hide anything, bedside lamp, spots, furniture with a device, keyboard and zoom. Card: night, weather, blinds, moon, doorbell, flickering TV.
@@ -192,6 +195,9 @@ Bifrost hört live auf jeden genutzten Sensor (genaue Uhrzeit und Reihenfolge, a
 **Bilanz.** Bifrost führt Buch: falsches „leer“, erkannte leere Zeit, Verdachte und Fehlalarme. Die Option `alarm_signal` wirkt erst, wenn die Freigabe grün ist (30 Tage Schattenmodus, 20 erkannte Abfahrten, 0 falsches „leer“, Datengesundheit ≥ 90 %, mindestens eine Person im Haushalt).
 
 Neue Entitäten: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (nur mit `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
+
+### Neu in 0.30
+- Ferien-Modus mit Besuch: Eintritte sind Besuche; ist der Besuch weg und das Haus 10 Min. ruhig, ist es wieder leer (Push, `binary_sensor.bifrost_visit`).
 
 ### Neu in 0.29
 - Frische Luft aus CO₂/eCO₂, offen gelassene Fenster, „testweise ausschalten“ mit Grund, alle Haustier-Einstellungen in einer Kachel.

@@ -24,12 +24,13 @@ from . import outages as _outages
 from . import people as _people
 from . import special as _special
 from . import transitions as _transitions
+from . import visit as _visit
 from . import windowwatch as _ww
 from .blehub import BleHub
 from .brain import Brain
 from .categories import CATEGORIES, STATUS_IGNORED, STATUS_INCLUDED, derive_role
 from .classifier import KW_DOORBELL, Classification, EntityInfo, classify, is_window
-from .engine import ACTIVITY_CATEGORIES, AWAY, UNKNOWN, Decision, Settings, Signal, decide, parse_time
+from .engine import ACTIVITY_CATEGORIES, AWAY, HOME, UNKNOWN, Decision, Settings, Signal, decide, parse_time
 from .ha_client import HAClient, HAError
 from .live import AUTOMATION, SCHEDULED, LiveBoard, NumericEvents, OriginLearner, classify_origin
 from .mqtt import MQTTClient
@@ -195,6 +196,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         self._bridge_kick = threading.Event()
         self._link_init()  # 0.27.4: one link to the Bifrost Bridge
         # 0.28.1: outages of a source (Loxone restart, HA restart …), the last good value of each entity, access memory
+        self.visit = _visit.VisitWatch(int(options.get("visit_quiet_minutes", 10)))  # 0.30: holiday mode and visitors
         self.air = _air.AirWatch()  # 0.29: fresh air (CO₂ / eCO₂) and windows left open
         self.outages = _outages.OutageWatch()
         self._apply_outage_settings()
@@ -554,6 +556,11 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         away = [s for s in signals if s.category == "mode_away" and s.active and s.entity_id not in automated]
         self.settings.away_mode = away[0].name if away else None
         self.settings.away_mode_since = away[0].last_changed if away else None
+        # 0.30: holiday mode – a visit that has ended starts the "empty" time again; entries are visits, never suspicious
+        self.visit.holiday(bool(away))
+        self.brain.holiday = self.visit.on
+        if self.visit.left_at and self.settings.away_mode_since and self.visit.left_at > self.settings.away_mode_since:
+            self.settings.away_mode_since = self.visit.left_at
         self._special_now(states, now)
         d = decide(signals, self.settings, now, unreliable, automated)
         try:
@@ -572,6 +579,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 self.store.put_obj("model", "transitions", self.machine.dump())
         except Exception:  # noqa: BLE001 – the memory is a bonus; the checked decision stays
             LOG.exception("State machine failed")
+        try:
+            d = self._visit_tick(d, now)
+        except Exception:  # noqa: BLE001 – the visit watch is a help only
+            LOG.exception("Visit watch failed")
         try:
             self._air_tick(states, d, now)
         except Exception:  # noqa: BLE001 – a hint only
@@ -1059,6 +1070,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             "error_since": err_since.isoformat() if err_since else None,
             "bridge": self._bridge_state(),
             "bridge_link": self.link_view(),  # 0.27.4: the status banner
+            "visit": self.visit.view(),  # 0.30
             "version": __version__,
             "language": self.language,
             "shadow_mode": bool(self.options.get("shadow_mode", True)),
@@ -1764,6 +1776,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         if reported:
             self.store.add_event(ts, eid, name, ent.category or "", ent.role or "", reported, kind="access_raw")
         self.store.add_event(ts, eid, name, ent.category or "", ent.role or "", target, kind="access")
+        self.visit.access(reported or target, ts)  # 0.30: names the visitor during holidays
         with self._stream_lock:
             self.live.note(eid, ts, reported or target, "person", "access_denied" if target == "denied" else "access_ok")
         try:
@@ -1807,6 +1820,11 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             event = self.numeric.feed(entity_id, state, ts, ent.info.device_class, ent.info.unit)
             use = self.normal.feed(entity_id, ent.info.domain, state, ts, ent.info.device_class, ent.info.unit, ent.info.text)
             for e in edges:
+                if e.kind == "on":  # 0.30: doors and activity for the holiday visit watch
+                    if cat == "openings" and not is_window(entity_id, ent.info.name, ent.info.device_class):
+                        self.visit.door(e.ts)
+                    elif cat in ("motion", "manual"):
+                        self.visit.activity(e.ts)
                 if e.kind != "gap":  # 0.28.1: a gap is never "together" with another sensor
                     self.duplicates.feed(e)
                 self.stream["events"] += 1
@@ -1845,6 +1863,28 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                     self._window_edge(entity_id, cat, ent, e.ts)
                 except Exception:  # noqa: BLE001 – the window watch must never break the stream
                     LOG.exception("Window watch could not process an edge")
+
+    def _visit_tick(self, d: Decision, now: datetime) -> Decision:
+        """0.30: while a visitor is in the house during holidays the house is not empty; when the visitor has left, a push."""
+        for ev in self.visit.tick(now):
+            at = ev.get("at") or ev.get("since")
+            hhmm = at.astimezone().strftime("%H:%M") if at else "?"
+            who = ev.get("who")
+            if ev["kind"] == "left":
+                de = f"{who or 'Der Besuch'} ist um {hhmm} gegangen – das Haus ist wieder leer."
+                en = f"{who or 'The visitor'} left at {hhmm} – the house is empty again."
+            else:
+                de = f"{who or 'Der Besuch'} ist seit {hhmm} im Haus – noch da?"
+                en = f"{who or 'The visitor'} has been in the house since {hhmm} – still there?"
+            self.send_notification(de if self.language == "de" else en)
+        if self.visit.since is not None and d.state in (AWAY, UNKNOWN):
+            since = self.visit.since.astimezone().strftime("%H:%M")
+            who = f" ({self.visit.who})" if self.visit.who else ""
+            d = Decision(HOME, max(60, d.confidence), [f"Visit since {since}{who} – holiday mode", *d.reasons][:8], d.data_health, d.people_home, d.last_activity)
+        if self.options.get("publish_entities", True):
+            v = self.visit.view()
+            self.out.set_state("binary_sensor.bifrost_visit", "on" if self.visit.since else "off", {"friendly_name": "Bifrost visit", "device_class": "occupancy", **v})
+        return d
 
     def _air_tick(self, states: dict, d: Decision, now: datetime) -> None:
         """0.29: rooms that need fresh air (CO₂ / eCO₂ ≥ 1000 ppm) and windows left open when the house turns away or asleep."""

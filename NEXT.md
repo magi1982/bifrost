@@ -1315,6 +1315,23 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
+### Version 0.30 · Holiday mode: a visitor looks after the house, then the alarm is on again (1.12., maintainer) – built in 0.30.0 (10 min of quiet; the push names the visitor when an access code knows it)
+**Facts (maintainer)**: "Haus im Tiefschlaf" (a Loxone switch) = holiday mode, always switched by hand. Some children have no phone – Bifrost must see "nobody home" from the house sensors (doors, motion, light …), never from phones alone.
+**Goal (medium term)**: during holidays a person (neighbour, cleaner) looks after the house. When that person has left, the alarm system should be armed again.
+
+**Proposal**
+- *Holiday mode* = the mode switch "away / holiday" switched on by a person (today `mode_away`, already "a strong hint for empty").
+- *While holiday mode is on*, every entry is a **visit** (no suspicious entry, no family): an access code (e.g. the cleaner's code) or the door names the visitor, if known.
+- *End of the visit*: an exit door is used, then the house stays quiet (no motion, no manual use) for 10 min (setting) → "the visitor has left".
+- Then `binary_sensor.bifrost_empty_confirmed` turns on again (with the release gate passed), and `sensor.bifrost_alarm_recommendation` says "armed". Loxone arms the alarm from it – Bifrost never arms or disarms anything itself.
+- A push: "The visitor has left at 14:32 – the house is empty again." If the house is not quiet 60 min after the last door: a push "Visitor still in the house?" (no change).
+- Safety: motion after the "left" moment (without a door) cancels it and raises a suspicious entry as today.
+- Status and House: a visit shows as "Visit since 13:05".
+
+**Open questions**: 10 min of quiet after the exit door – ok? Should the push name the visitor (from the access code) or only "a visitor"?
+
+**Tests**: holiday on, door in, motion, door out, 10 min quiet → empty confirmed on, recommendation armed, one push; motion after "left" → back to visit and suspicious; no door out → no "left"; holiday off → normal rules.
+
 ### Version 0.28.1 · Gaps from "unavailable" and restarts of a source (1.12., maintainer spec, complete) – built in 0.28.1
 **Context** (real data, anonymised): the Loxone Miniserver restarts on every save in Loxone Config. All its entities (lights, motion, sensors, access) are `unavailable` for 1–60 s at the same time and come back with their old value – about 20× in one evening. The same happens on HA restarts, integration reloads, Zigbee/Hue bridge restarts and WLAN drops of one device.
 **Rule**: a sensor that is not available says nothing about presence. It is never activity, never "off", and it never makes Bifrost learn worse.
