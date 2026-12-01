@@ -110,6 +110,9 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### New in 0.30
+- **Holiday mode with a visitor:** switch on your away / holiday mode by hand. Every entry is then a visit. When the visitor has gone out and the house stays quiet for 10 min, the house is empty again – with a push. `binary_sensor.bifrost_visit` shows a visit. Loxone can arm the alarm from "empty confirmed".
+
 ### New in 0.29
 - **Fresh air** (`sensor.bifrost_fresh_air`): CO₂ / eCO₂ above 1000 ppm – air the room. **Windows left open** (`binary_sensor.bifrost_window_left_open`): open windows when the house turns away or asleep; a push while away.
 - **Setup → Signals:** a signal with a finding shows the reason and "Switch off for a test"; a switched-off signal keeps the reason.
@@ -311,6 +314,9 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.30
+- **Ferien-Modus mit Besuch:** Schalte deinen Abwesend- oder Ferien-Modus von Hand ein. Jeder Eintritt ist dann ein Besuch. Ist der Besuch hinaus und bleibt das Haus 10 Min. ruhig, ist es wieder leer – mit einem Push. `binary_sensor.bifrost_visit` zeigt einen Besuch. Loxone kann den Alarm über „leer bestätigt“ scharf schalten.
 
 ### Neu in 0.29
 - **Frische Luft** (`sensor.bifrost_fresh_air`): CO₂ / eCO₂ über 1000 ppm – den Raum lüften. **Fenster offen gelassen** (`binary_sensor.bifrost_window_left_open`): offene Fenster, wenn das Haus „weg“ oder „schläft“; ein Push, wenn niemand daheim ist.

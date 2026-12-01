@@ -1315,7 +1315,7 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
-### Version 0.30 · Holiday mode: a visitor looks after the house, then the alarm is on again (1.12., maintainer) – waiting for "mach es"
+### Version 0.30 · Holiday mode: a visitor looks after the house, then the alarm is on again (1.12., maintainer) – built in 0.30.0 (10 min of quiet; the push names the visitor when an access code knows it)
 **Facts (maintainer)**: "Haus im Tiefschlaf" (a Loxone switch) = holiday mode, always switched by hand. Some children have no phone – Bifrost must see "nobody home" from the house sensors (doors, motion, light …), never from phones alone.
 **Goal (medium term)**: during holidays a person (neighbour, cleaner) looks after the house. When that person has left, the alarm system should be armed again.
 
