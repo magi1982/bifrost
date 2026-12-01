@@ -1382,7 +1382,7 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Open questions**: more furniture kinds (desk lamp, shelf, piano …)? Should a TV that plays count as activity on the map only, or also as a hint for Bifrost (it is already a signal)?
 
-### Ideas · What the map still needs to be great (1.12., maintainer asked) – waiting for the choice
+### Ideas · What the map still needs to be great (1.12., maintainer asked) – chosen: 1, 3, 4, 5, 6, 8 (and 9 from 0.29); not: 2 (energy flows), 7 (kiosk); 10 open
 1. *Day and night*: the map follows the sun (sun entity); outside gets dark in the evening, the house glows from inside, lit windows throw a soft light outside.
 2. *Energy flows*: PV on the roof, battery, pool, jacuzzi, the car in the garage – glowing lines show where the power goes right now, with kW.
 3. *Outside lives*: pool and jacuzzi with water temperature, water moves while the pump runs; the car shows in the garage or the driveway when its tracker is home.
@@ -1393,6 +1393,28 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 8. *Warnings in the room*: "window open, heating on", "light on, nobody there for 30 min" – a small sign in the room.
 9. *Data on tap* (planned in 0.29).
 10. *Optional: switch a light with one tap* on the card – new (Bifrost never acts today); never for safety things.
+
+### Review · Plan editor usability (1.12., maintainer asked) – proposals, waiting for the choice
+Found while going through the 0.28 editor:
+1. *Hidden tools*: size, alignment, plan picture, zones, hull, stairs and erase are behind "More". → All tools visible in four groups: Draw (room, outside, stairs, zone, hull) · Walls (door/window, open wall) · Furnish (devices, lamps, furniture) · Plan (picture, size, align).
+2. *One resize handle only* (bottom right). → Handles on all corners and sides; drag an edge to move only that wall.
+3. *No sizes while drawing*. → Live size on the rectangle ("4,50 × 3,00 m") and the wall lengths of the selected room.
+4. *Snap guides*: lines that show when an edge lines up with another room (like a drawing program).
+5. *Zoom with the mouse wheel / trackpad* (today only buttons and two fingers); drag the empty map to move it.
+6. *Keyboard*: Delete, Ctrl+Z / Ctrl+Y, arrows to nudge, Ctrl+D duplicate, Esc ends the tool.
+7. *Duplicate* furniture, lamps and rooms (Ctrl+D or the context menu).
+8. *Context menu* on long press / right click: rotate, duplicate, details, delete.
+9. *Search* in "Not placed yet" (many entities) and a filter per kind.
+10. *Draft*: unsaved work stays when the page reloads; a warning before leaving with changes.
+11. *Room names in the editor* too small → bigger, with the size of the room.
+12. *Preview*: a button that shows the floor in the 3D style of the dashboard card while editing.
+13. *Phone*: the context pane folds away, bigger handles for fingers.
+
+### Ideas · More for the map (1.12.)
+- Blinds darken their room by their position; the sun through windows on the floor (with idea 1).
+- Real wall height in 3D and an optional roof (on/off).
+- Tap a room: a small room page with its sensors and the last 24 h.
+- Smooth flight between floors instead of a jump.
 
 ### Doorbell = a visitor may be there (1.12., maintainer) – proposal
 Today a doorbell is classified "Noise – a visitor, not the family" (`classifier.py` l. 381, 393) and Bifrost ignores it. Proposal: the ring is the event "Visitor at the door": no proof of family, but (a) a door opening within 2 min after a ring is "visitor came in" (house not empty, no "suspicious entry"), (b) while everybody is away: push "Somebody rang at the door" (setting, default on), (c) the map shows a bell at the front door for 2 min.
