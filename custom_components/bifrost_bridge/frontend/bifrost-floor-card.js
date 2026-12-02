@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.36.7";
+const CARD_VERSION = "0.36.8";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -917,6 +917,7 @@ function furnShapes(kind, r, back, wallH, ex) {
   var ok = sq ? [0, 1, 2, 3] : (kind === "bed" || kind === "wc" ? shortS : (kind === "table" || kind === "bath" || kind === "shower" || kind === "sink" || kind === "mirror" || kind === "nightstand" ? [0, 1, 2, 3] : longS));
   b = ok.reduce(function (a, s) { return back[s] < back[a] ? s : a; }, ok[0]);
  }
+ if (ex && [0, 1, 2, 3].indexOf(ex.back) >= 0) b = ex.back; /* 0.36.8: the side turned by the owner – a full turn in 4 steps */
  var strip = function (side, d, a0, a1) { /* a strip along one side, d deep, from a0 to a1 (0..1) along that side */
   a0 = a0 || 0; a1 = a1 == null ? 1 : a1;
   if (side === 0) return [x + w * a0, y, w * (a1 - a0), d];
@@ -1004,6 +1005,7 @@ function furnShapes(kind, r, back, wallH, ex) {
  } else {
   add("box", r, 0, 0.8, "base");
  }
+ out.side = b;
  return out;
 }
 
@@ -1464,7 +1466,7 @@ function renderDyn(style, c, L, id, V) {
   if (u.kind === "pergola") { const rid0 = roomAtF(F, u.r[0] + u.r[2] / 2, u.r[1] + u.r[3] / 2); if (rid0 && !shown(rid0)) return; h += pergolaSVG(u, pr, c, VD, hit, rid0); return; }
   if (u.kind === "screen") { /* 0.36.4: while the projector is on, a cone of light goes from the ceiling to the screen, the screen glows */
    const L1 = u.link && VD.links ? VD.links[u.link] : null, on = !!(L1 && (L1.on || L1.playing)); if (!on) return;
-   const bk = furnBack(F, u.r), pp = furnProj(u.r, bk, u.throw || 3), WH = F.wh / 0.42, sc = furnShapes("screen", u.r, bk, WH, u)[0], zt = pr.iso ? Math.min(2.3, WH - 0.15) * 0.42 : 0, zb = pr.iso ? 0.8 * 0.42 : 0;
+   const bk = furnBack(F, u.r), WH = F.wh / 0.42, scs = furnShapes("screen", u.r, bk, WH, u), sc = scs[0], pp = furnProj(u.r, scs.side, u.throw || 3), zt = pr.iso ? Math.min(2.3, WH - 0.15) * 0.42 : 0, zb = pr.iso ? 0.8 * 0.42 : 0;
    const horiz = sc.w >= sc.h, e1 = horiz ? [sc.x, sc.y + sc.h / 2] : [sc.x + sc.w / 2, sc.y], e2 = horiz ? [sc.x + sc.w, sc.y + sc.h / 2] : [sc.x + sc.w / 2, sc.y + sc.h], o = P(pp[0], pp[1], pr.iso ? (WH - 0.32) * 0.42 : 0), fl = (0.22 + 0.06 * Math.sin(t * 2.6)).toFixed(2);
    h += `<polygon points="${pts([o, P(e1[0], e1[1], zt), P(e2[0], e2[1], zt), P(e2[0], e2[1], zb), P(e1[0], e1[1], zb)])}" fill="${pr.iso ? "#ffffff" : c.cyan}" fill-opacity="${pr.iso ? fl : (fl * 0.9).toFixed(2)}" stroke="none"/>`;
    h += `<polygon points="${pts([P(e1[0], e1[1], zb), P(e2[0], e2[1], zb), P(e2[0], e2[1], zt), P(e1[0], e1[1], zt)])}" fill="${c.cyan}" fill-opacity=".55" stroke="#ffffff" stroke-width="1.5"/>`;

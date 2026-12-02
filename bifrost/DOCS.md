@@ -110,6 +110,11 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### New in 0.36.8
+- Map editor: gateways and Bluetooth devices in two groups, filtered to this floor; "Show all" shows every floor.
+- Turn: 90° per tap, four taps make a full circle.
+- Map colours: the colour you change lights up in a bigger map.
+
 ### New in 0.36.7
 - Floor position → Measure: draw a line along an outer wall, type its real length; the whole plan converts (width or length).
 
@@ -422,6 +427,11 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.36.8
+- Karten-Editor: Gateways und Bluetooth-Geräte in zwei Gruppen, gefiltert auf dieses Stockwerk; „Alle zeigen“ zeigt alle Stockwerke.
+- Drehen: 90° pro Tipp, vier Tipps ergeben eine volle Runde.
+- Farben der Karte: Die Farbe, die du änderst, leuchtet in einer grösseren Karte auf.
 
 ### Neu in 0.36.7
 - Lage der Stockwerke → Messen: Zieh eine Linie entlang einer Aussenwand und gib die echte Länge ein; der ganze Plan wird umgerechnet (Breite oder Länge).

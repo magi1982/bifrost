@@ -235,8 +235,11 @@ class HouseMixin:
         alias: dict[str, list[str]] = {}
         for src, c in owner.items():
             alias.setdefault(c["id"], []).append(f"ble:{src}")
-        scanners = [{**c, "alias": alias.get(c["id"], [])} for c in scanners]
-        extra = [{"id": f"ble:{s}", "name": v.get("name") or s, "model": "Bluetooth", "area": None} for s, v in sorted(self.ble.tracker.sources.items()) if s not in owner]
+        # 0.36.8: an ESP or Shelly device is only a gateway if Bifrost hears Bluetooth from it (e.g. not a clock
+        # with ESP32 firmware). Without any Bluetooth data yet, every candidate stays a possible gateway.
+        any_src = bool(self.ble.tracker.sources)
+        scanners = [{**c, "alias": alias.get(c["id"], []), "heard": bool(alias.get(c["id"])) or not any_src} for c in scanners]
+        extra = [{"id": f"ble:{s}", "name": v.get("name") or s, "model": "Bluetooth", "area": None, "heard": True} for s, v in sorted(self.ble.tracker.sources.items()) if s not in owner]
         # 0.25.4: fixed devices to place – HA name and HA room first, sorted by room
         ble = [
             {

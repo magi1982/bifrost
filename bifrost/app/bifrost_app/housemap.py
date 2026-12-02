@@ -413,6 +413,10 @@ def _furn_extra(f: dict, item: dict) -> None:
     """0.36: corner sofa (which corner, mirrored, seat depth), pergola (roof cover, a blind per side, height) and the
     extra values of a pool or jacuzzi (cover, redox, pH, water temperature …)."""
     kind = f["kind"]
+    if f.get("back") is not None:  # 0.36.8: the side at the wall after a turn (0 top, 1 right, 2 bottom, 3 left)
+        if f["back"] not in (0, 1, 2, 3) or isinstance(f["back"], bool):
+            raise ValueError("furniture: back 0–3")
+        item["back"] = f["back"]
     if kind == "sofa_corner":
         if f.get("turn") is not None:
             if f["turn"] not in (0, 1, 2, 3) or isinstance(f["turn"], bool):

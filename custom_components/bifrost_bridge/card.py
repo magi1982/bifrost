@@ -227,6 +227,8 @@ _LINK_DOMS = ("light", "media_player", "switch", "device_tracker", "binary_senso
 
 def _furn_extra(fu: dict, item: dict) -> None:
     """0.36: corner sofa, pergola (roof, side blinds, height) and pool values – as the app checks them."""
+    if fu.get("back") in (0, 1, 2, 3) and not isinstance(fu.get("back"), bool):  # 0.36.8: side at the wall after a turn
+        item["back"] = fu["back"]
     if item["kind"] == "sofa_corner":
         if fu.get("turn") in (1, 2, 3) and not isinstance(fu.get("turn"), bool):
             item["turn"] = fu["turn"]
