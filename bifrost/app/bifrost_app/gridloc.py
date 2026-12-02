@@ -30,6 +30,9 @@ DEVICE_Z, GATEWAY_Z = 1.0, 1.5  # m above the floor
 FIT_MIN = 0.25  # an anchor helps a device only when this much of its own probability lies in the coverage
 AMBIG = 1.5  # two anchors that fit about equally: the hint is dropped
 METHODS = ("auto", "classic", "grid")
+MISS_FLOOR = 0.06  # 0.37: "not heard" can lower a cell to at most a quarter
+OUT_LL = {"garden": -0.5, "outside": -0.15}  # 0.37: per look – phones are mostly inside; the garden must be earned
+GARDEN_SURE = 0.6  # 0.37: the garden is named only when it holds this much of the probability
 LOSS_MAX = 20.0  # 0.37: learned wall / ceiling damping stays in 0–20 dB
 FIT_POINTS = 8  # at least this many calibration points before Bifrost learns the damping
 
@@ -39,9 +42,13 @@ def _t_log(r: float) -> float:
 
 
 def _miss_log(e: float) -> float:
-    """log P(not heard | expected rssi e) – a soft detection limit."""
+    """log P(not heard | expected rssi e) – a soft detection limit.
+
+    0.37: a gateway that did not report a device in this look is weak evidence only – Shelly and ESP proxies skip
+    adverts all the time. Before (floor 0.02) one silent gateway next to the phone pushed it far away, often into the
+    garden."""
     p = 1.0 / (1.0 + math.exp((e - DETECT) / 3.0))
-    return math.log(max(0.02, min(0.999, p)))
+    return math.log(max(MISS_FLOOR, min(0.999, p)))
 
 
 class Grid:
@@ -83,6 +90,8 @@ class Grid:
             self.gw[src] = (hx, hy, hz, self.fidx[g["floor"]], inside)
         self.exp: dict[str, list[float]] = {s: self._expected(g) for s, g in self.gw.items()}
         self._neighbours()
+        # 0.37: a small per-look prior – generated garden cells and drawn outside areas must be earned by the signal
+        self.out_ll = [(OUT_LL["garden"] if str(self.room[k]).startswith("garden_") else OUT_LL["outside"]) if self.out[k] else 0.0 for k in range(len(self.cf))]
 
     # --- cells --------------------------------------------------------------------------------
     @staticmethod
@@ -183,7 +192,7 @@ class Grid:
     # --- one look -------------------------------------------------------------------------------
     def loglik(self, vec: dict[str, float], live: set[str], txoff: float = 0.0) -> tuple[list[float], list[str], list[str]]:
         """Log-likelihood per cell. Returns (values, heard gateways, not-heard gateways)."""
-        ll = [0.0] * len(self.cf)
+        ll = list(self.out_ll) if getattr(self, "out_ll", None) else [0.0] * len(self.cf)
         heard, missed = [], []
         for src, ex in self.exp.items():
             off = self.offsets.get(src, 0.0)
@@ -247,7 +256,7 @@ class Grid:
         for k, v in enumerate(p):
             if self.out[k]:
                 outm[self.room[k]] = outm.get(self.room[k], 0.0) + v
-        side = max(outm, key=outm.get) if outm and sum(outm.values()) > 0.5 else None  # garden: the side by its whole probability
+        side = max(outm, key=outm.get) if outm and sum(outm.values()) > GARDEN_SURE else None  # garden: the side by its whole probability
         top = max(p)
         cloud: dict[str, list] = {}
         for k in sorted(range(len(p)), key=lambda i: -p[i])[:90]:
@@ -263,7 +272,7 @@ class Grid:
             "floor_p": {f: round(v, 2) for f, v in sorted(floors.items(), key=lambda kv: -kv[1]) if v >= 0.02},
             "rooms_p": {r: round(v, 2) for r, v in sorted(rooms.items(), key=lambda kv: -kv[1])[:4] if v >= 0.03},
             "zone": side or self.room[best],
-            "outside": self.out[best],
+            "outside": self.out[best] and sum(outm.values()) > GARDEN_SURE,
             "stairs": self.stair[best] and floors[fb] < 0.75,
             "floor_sure": floors[fb] >= 0.75,
             "cloud": cloud,

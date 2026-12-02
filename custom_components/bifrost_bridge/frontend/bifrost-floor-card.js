@@ -330,6 +330,8 @@ function cleanFloor(f) {
   vals: (Array.isArray(u.values) ? u.values : []).slice(0, 6).map(validEid).filter(Boolean),
   /* 0.36.4: heating and cover of pool or jacuzzi */
   throw: num(u.throw, 1, 10, 3), /* 0.36.4: projector distance */
+  back: [0, 1, 2, 3].includes(u.back) ? u.back : null, /* 0.37: the side turned by the owner (before, the card ignored it) */
+  hob: typeof u.hob === "boolean" ? u.hob : null, sink: typeof u.sink === "boolean" ? u.sink : null, /* 0.37: kitchen with or without hob and sink */
   heat: (c => c && /^(switch|binary_sensor|climate|water_heater|input_boolean|select|sensor)\./.test(c) ? c : null)(validEid(u.heat)),
   cov: (c => c && /^(cover|binary_sensor|switch|input_boolean)\./.test(c) ? c : null)(validEid(u.cover)) }));
  const hide = (Array.isArray(f.hide) ? f.hide : []).slice(0, 200).map(validEid).filter(Boolean);
@@ -965,11 +967,15 @@ function furnShapes(kind, r, back, wallH, ex) {
  } else if (kind === "kitchen" || kind === "island") {
   add("box", r, 0, 0.88, "base");
   add("box", inset(r, 0.02), 0.88, 0.92, "light");
-  if (kind === "kitchen") {
-   var cook = strip(front, depth * 0.7, 0.62, 0.92), cw = Math.min(cook[2], cook[3]) * 0.32;
-   [[0.28, 0.28], [0.72, 0.28], [0.28, 0.72], [0.72, 0.72]].forEach(function (c) { add("oval", [cook[0] + cook[2] * c[0] - cw / 2, cook[1] + cook[3] * c[1] - cw / 2, cw, cw], 0.92, 0.93, "dark"); });
-   var sk = inset(strip(front, depth * 0.75, 0.12, 0.38), 0.06); add("oval", sk, 0.92, 0.93, "metal");
+  /* 0.37 (maintainer): a kitchen row or an island with or without a hob and a sink – so you can build a kitchen */
+  var hob = ex && typeof ex.hob === "boolean" ? ex.hob : kind === "kitchen", sinkOn = ex && typeof ex.sink === "boolean" ? ex.sink : kind === "kitchen";
+  var dd = kind === "island" ? depth * 0.85 : depth * 0.7, both = hob && sinkOn;
+  if (hob) {
+   var cook = kind === "island" ? inset(strip(front, depth, both ? 0.58 : 0.33, both ? 0.9 : 0.67), Math.min(0.12, depth * 0.15)) : strip(front, dd, both ? 0.62 : 0.35, both ? 0.92 : 0.65), cw = Math.min(cook[2], cook[3]) * 0.32;
+   add("box", cook, 0.92, 0.925, "dark");
+   [[0.28, 0.28], [0.72, 0.28], [0.28, 0.72], [0.72, 0.72]].forEach(function (c) { add("oval", [cook[0] + cook[2] * c[0] - cw / 2, cook[1] + cook[3] * c[1] - cw / 2, cw, cw], 0.925, 0.93, "light"); });
   }
+  if (sinkOn) { var sk = inset(kind === "island" ? strip(front, depth, both ? 0.1 : 0.35, both ? 0.38 : 0.65) : strip(front, depth * 0.75, both ? 0.12 : 0.38, both ? 0.38 : 0.62), 0.06); add("oval", sk, 0.92, 0.93, "metal"); }
  } else if (kind === "wardrobe" || kind === "cupboard" || kind === "sideboard" || kind === "shelf" || kind === "nightstand") {
   var H = { wardrobe: 2, cupboard: wallH || 2.5, sideboard: 0.8, shelf: 1.9, nightstand: 0.5 }[kind];
   add("box", r, 0, H, "base");
@@ -1058,7 +1064,9 @@ function furnSVG(F, u, pr, c) {
  const P = pr.P, prims = furnShapes(u.kind, u.r, furnBack(F, u.r), F.wh / 0.42, u); if (!prims) return "";
  const S = 0.42, oval = (q, z) => { const a = []; for (let i = 0; i < 18; i++) { const t0 = i / 18 * 2 * Math.PI; a.push(P(q[0] + q[2] / 2 + Math.cos(t0) * q[2] / 2, q[1] + q[3] / 2 + Math.sin(t0) * q[3] / 2, z)); } return a; };
  let h = "";
- const list = prims.map(p0 => ({ ...p0, k: Math.max(...quad(P, [p0.x, p0.y, p0.w, p0.h], 0).map(v => v[1])) })).sort((a, b) => pr.iso ? (a.t === "line") - (b.t === "line") || a.k - b.k || a.z0 - b.z0 : a.z1 - b.z1);
+ /* 0.37: thin parts that lie on top (hob, sink, cushions) come after the blocks – before, a block could cover them */
+ const thin = p0 => (p0.z1 - p0.z0 <= 0.06 && p0.z0 > 0.3) ? 1 : 0;
+ const list = prims.map(p0 => ({ ...p0, k: Math.max(...quad(P, [p0.x, p0.y, p0.w, p0.h], 0).map(v => v[1])) })).sort((a, b) => pr.iso ? (a.t === "line") - (b.t === "line") || thin(a) - thin(b) || (thin(a) ? a.z1 - b.z1 : 0) || a.k - b.k || a.z0 - b.z0 : a.z1 - b.z1);
  list.forEach(p0 => {
   const [col, op] = furnTone(c, p0.tone), q = [p0.x, p0.y, p0.w, p0.h], z0 = pr.iso ? p0.z0 * S : 0, z1 = pr.iso ? p0.z1 * S : 0;
   if (p0.t === "line") {
@@ -1528,8 +1536,18 @@ function renderDyn(style, c, L, id, V) {
  if (!vlist.length && (VD.visit || (VD.ring && F.marks.some(m => m.front && VD.marks && VD.marks[m.id] && VD.marks[m.id].st !== "closed")))) { const fm = F.marks.find(m => m.front); if (fm) { const p = at(fm.x - fm.n[0] * 1.8, fm.y - fm.n[1] * 1.8, up(0.5)); h += disc(p[0], p[1], 13, c.orange, "person"); lab(p, 13, tx("visitor"), c.orange, { left: right(p) }); } }
  if (VD.air && VD.air.size) vis.forEach(r => { if (!VD.air.has(lc(r.area))) return; const b = r.big, p = at(b[0] + b[2] - 0.5, b[1] + 0.5, up(0.9)); h += disc(p[0], p[1], 11, c.orange, "alert"); lab(p, 11, tx("air"), c.orange, { left: right(p) }); hit(p, 14, "room", r); });
  if (VD.ring) F.marks.forEach(m => { if (!m.front) return; const sw = Math.sin(t * 9) * 18, p = at(m.x - m.n[0] * 0.8, m.y - m.n[1] * 0.8, up(1)); h += `<g transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) rotate(${sw.toFixed(1)})">${disc(0, 0, 13, c.yellow, "bell")}</g>`; lab(p, 13, tx("ring"), c.yellow, { left: right(p) }); });
- /* 0.28: LED strips */
+ /* 0.28: LED strips; 0.37 (maintainer): a strip at the floor or on the wall goes behind the furniture – the furniture
+    outlines (block from the floor to its top) cut it out */
+ const FHD = { sideboard: 0.8, shelf: 1.9, cupboard: F.wh / 0.42, kitchen: 0.92, island: 0.92, table: 0.75, sofa: 0.8, sofa_corner: 0.8, bed: 0.5, wardrobe: 2, desk: 0.75, bath: 0.55, shower: 0.25, wc: 0.4, sink: 0.85, tv: 0.5, nightstand: 0.5 };
+ const hull2 = pts0 => { const a = pts0.slice().sort((p1, p2) => p1[0] - p2[0] || p1[1] - p2[1]), cr = (o, p1, p2) => (p1[0] - o[0]) * (p2[1] - o[1]) - (p1[1] - o[1]) * (p2[0] - o[0]), lo = [], up2 = []; a.forEach(p1 => { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p1) <= 0) lo.pop(); lo.push(p1); }); a.slice().reverse().forEach(p1 => { while (up2.length >= 2 && cr(up2[up2.length - 2], up2[up2.length - 1], p1) <= 0) up2.pop(); up2.push(p1); }); return lo.slice(0, -1).concat(up2.slice(0, -1)); };
+ const lowStrips = L.lights && F.strips.some(tq => tq.level === "floor" || tq.level === "wall");
+ if (lowStrips) {
+  const cut = F.furn.filter(u => FHD[u.kind]).map(u => `<polygon points="${pts(hull2(quad(P, u.r, 0).concat(pr.iso ? quad(P, u.r, FHD[u.kind] * 0.42) : [])))}" fill="#000"/>`).join("");
+  const vb2 = vb;
+  h += `<defs><mask id="${id}fm" maskUnits="userSpaceOnUse" x="${vb2[0] - 2000}" y="${vb2[1] - 2000}" width="${vb2[2] + 4000}" height="${vb2[3] + 4000}"><rect x="${vb2[0] - 2000}" y="${vb2[1] - 2000}" width="${vb2[2] + 4000}" height="${vb2[3] + 4000}" fill="#fff"/>${cut}</mask></defs>`;
+ }
  if (L.lights) F.strips.forEach(tq => {
+  const low = lowStrips && (tq.level === "floor" || tq.level === "wall"), h00 = h.length;
   const S = V.D && V.D.lamps ? V.D.lamps[tq.id] : null, rid = F.lampRoom.get(tq.id); if (rid && !shown(rid)) return; if (X.lightsOn && !(S && S.on)) return;
   const zz = tq.level === "floor" ? 0.03 : tq.level === "wall" ? 0.5 : 1.0, ps = tq.pts.map(q => at(q[0], q[1], up(zz))), d = ps.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join("");
   const on = !!(S && S.on), col = S && HEX_RE.test(S.col) ? S.col : "#ffbf66", b = S ? S.bri : 0;
@@ -1545,6 +1563,7 @@ function renderDyn(style, c, L, id, V) {
   }
   h += `<path d="${d}" fill="none" stroke="${on ? col : off}" stroke-width="${((on ? 3.2 : 2.2) * ICS).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"${on ? "" : ` stroke-dasharray="${(5 * ICS).toFixed(1)} ${(4 * ICS).toFixed(1)}"`}/>`;
   if (on) h += `<path d="${d}" fill="none" stroke="#ffffff" stroke-opacity="${(0.45 + 0.4 * b).toFixed(2)}" stroke-width="${(1.2 * ICS).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  if (low) h = h.slice(0, h00) + `<g mask="url(#${id}fm)">` + h.slice(h00) + "</g>";
   const mid = ps[Math.floor((ps.length - 1) / 2)]; hit(mid, 12, "ent", { eid: tq.id, rid });
  });
  h += protectSVG(c, pr, t, id, V);

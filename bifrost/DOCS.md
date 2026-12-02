@@ -115,6 +115,8 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 - Visitors stand at the entrance on the dashboard card; a named visitor can send a push when they come.
 - Bifrost learns the damping of ceilings and walls from 8 calibration points; the Signal view shows the measured coverage.
 - Lamps and LED strips light their room; the projector beam is visible; the projector moves closer or farther.
+- Locating prefers the house: missed adverts count less, the garden needs 60 %; a device names an unplaced gateway that hears it best.
+- Kitchen rows and islands with or without hob and sink; LED strips at the floor go behind furniture.
 - MQTT is gone: install the Bifrost Bridge for Bifrost's entities.
 
 ### New in 0.36.8
@@ -440,6 +442,8 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 - Besuch steht auf der Dashboard-Karte am Eingang; ein benannter Besuch kann beim Kommen einen Push senden.
 - Bifrost lernt die Dämpfung von Decken und Wänden ab 8 Messpunkten; die Signal-Ansicht zeigt die gemessene Abdeckung.
 - Lampen und LED-Streifen beleuchten ihren Raum; der Lichtkegel des Beamers ist sichtbar; der Beamer geht näher oder weiter weg.
+- Die Ortung bevorzugt das Haus: verpasste Signale zählen weniger, der Garten braucht 60 %; ein Gerät nennt einen nicht platzierten Gateway, der es am besten hört.
+- Küchenzeilen und Inseln mit oder ohne Kochfeld und Spülbecken; LED-Streifen am Boden liegen hinter den Möbeln.
 - MQTT ist weg: Installiere die Bifrost Bridge für Bifrosts Entitäten.
 
 ### Neu in 0.36.8

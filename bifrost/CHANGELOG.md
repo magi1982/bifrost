@@ -11,12 +11,19 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 - **Learned damping.** Bifrost learns how much a ceiling and the outer wall weaken the Bluetooth signal from your calibration points and the points from motion sensors (from 8 points, 0–20 dB). House → Bluetooth → Locating shows the values.
 - **Signal map from measurements.** The Signal view shows a soft area around each calibration point and each motion point: lime = 3 or more gateways hear it, orange = 2, red = 1 or none.
 - **Echo signal as a proof.** The echo question has a third answer: "Yes – keep it as a proof". Only what a person switches counts as a proof.
+- **Build a kitchen.** A kitchen row and an island each have the switches "Hob" and "Sink": a cooking island with a hob, rows with or without a sink. The hob is a dark glass plate with four rings.
 - **Projector closer or farther.** The screen has the buttons "closer" and "farther" (25 cm steps).
 
 ### Changed
 - **Light looks real.** A lamp tints its whole room softly and has a bright core under it. An LED strip throws light on the floor of the room, has a soft bloom, a coloured glow and a bright core, and breathes a little.
 - **Projector beam.** The beam is cyan with thin edges and is visible on light and dark floors; the projector is a small device with a lens.
 - **Motion points stay.** The points from motion sensors (one phone near a motion sensor that fires) are kept over a restart.
+
+### Fixed
+- **Locating: the house first.** A gateway that misses one advert counts much less (×0.06 instead of ×0.02) – Shelly and ESP proxies skip adverts often. Garden cells and outside areas get a small penalty per look, and "garden" is named only with 60 % of the probability outside. Before, a phone with weak signals often ended up in the garden.
+- **Hint at the phone.** When the gateway that hears a device best is not on the map, the device says so: "The gateway … hears it best – it is not on the map."
+- **LED strips behind furniture.** A strip at the floor or on the wall is hidden behind the furniture in front of it; its light still falls on the floor.
+- **Turned furniture on the card.** The dashboard card now keeps the turn of a piece of furniture (0.36.8 turned it only in the app). Thin parts on top (hob, sink, cushions) are no longer covered by the block below.
 
 ### Removed
 - **MQTT.** The MQTT fallback is gone: the Bifrost Bridge carries Bifrost's entities. Before the bridge answers the first time, Bifrost writes them via /api/states.

@@ -495,8 +495,11 @@ class BleHub:
                 if len(seen_in) < 3:
                     seen_in.add(room)
             ha = self.ha_names.get(d.address)
+            # 0.37 (maintainer): the strongest gateway is close but not on the map – locating cannot use it
+            near_up = lbl.get(best[0], {}).get("name", best[0]) if best[0] and best[0] not in scanners and (best[1] or -200) > -68 else None
             rows.append(
                 {
+                    "near_unplaced": near_up,
                     "address": d.address,
                     "key": key,
                     "short": d.address[-5:],

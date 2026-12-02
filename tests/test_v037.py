@@ -121,3 +121,34 @@ def test_signal_map_beamer_and_light():
     assert 'filter="url(#${id}bl2)"' in CARD and 'stop-color="#ffffff" stop-opacity' in CARD
     assert "cn.forEach(q => { h += line(o, q," in CARD  # the beam has edges
     assert math.isfinite(gl.LOSS_MAX)
+
+
+def test_kitchen_with_or_without_hob_and_sink():
+    from bifrost_app import housemap
+
+    body = {"floor": "Ground", "w": 20, "h": 12, "rooms": [{"area": "Living", "rects": [[0, 0, 10, 8]]}]}
+    _, m = housemap.validate_map({**body, "furniture": [{"kind": "island", "r": [1, 1, 2, 0.9], "hob": True, "sink": False}]}, {"Ground": ["Living"]})
+    assert m["furniture"][0]["hob"] is True and m["furniture"][0]["sink"] is False
+    item = {"kind": "kitchen"}
+    card._furn_extra({"hob": False, "sink": "yes"}, item)
+    assert item == {"kind": "kitchen", "hob": False}
+    rule = 'var hob = ex && typeof ex.hob === "boolean" ? ex.hob : kind === "kitchen"'
+    assert rule in HTML and rule in CARD and 'data-pekit="hob"' in HTML and 'pe_sink:"Spülbecken (Lavabo)"' in HTML
+    # the card keeps the turn, hob and sink (before, the turn of 0.36.8 was dropped) and draws the hob on top
+    assert "back: [0, 1, 2, 3].includes(u.back) ? u.back : null" in CARD and "hob: typeof u.hob" in CARD
+    assert "const thin = p0 =>" in CARD
+
+
+def test_low_led_strips_go_behind_furniture():
+    assert '<mask id="${id}fm"' in CARD and 'if (low) h = h.slice(0, h00) + `<g mask="url(#${id}fm)">`' in CARD
+
+
+def test_locating_prefers_inside_and_names_the_garden_only_when_sure():
+    g = gl.Grid(MAPS, LEVELS, GW, garden=10)
+    garden = [k for k in range(len(g.cf)) if str(g.room[k]).startswith("garden_")]
+    assert garden and all(g.out_ll[k] == gl.OUT_LL["garden"] for k in garden)
+    # one weak gateway only (the near one is not on the map): the old map said "garden", now the house wins
+    res = g.oneshot({"gw_b": -88.0}, live={"gw_b"})
+    assert not res["outside"]
+    assert gl.MISS_FLOOR > 0.02 and gl.GARDEN_SURE >= 0.6
+    assert "near_unplaced" in (ROOT / "bifrost" / "app" / "bifrost_app" / "blehub.py").read_text() and "ll_near_unplaced:" in HTML
