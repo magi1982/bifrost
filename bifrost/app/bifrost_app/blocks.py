@@ -333,6 +333,18 @@ GAPS_PER_DAY = 5  # 0.28.1: a sensor's own drops count from 5 per day …
 GAP_MIN_PER_DAY = 30  # … or 30 minutes per day
 
 
+STUCK_MIN = 30  # 0.33: a motion sensor is "stuck?" only when it is on longer than this …
+STUCK_FACTOR = 3  # … and longer than 3 × its own 90th percentile
+
+
+def motion_hold(minutes: list[float]) -> dict:
+    """0.33: typical on time of a motion sensor (median and 90th percentile, minutes) – slow radio sensors stay on 7–18 min."""
+    v = sorted(x for x in minutes if 0 <= x <= 24 * 60)
+    if not v:
+        return {"n": 0, "p50": 0.0, "p90": 0.0}
+    return {"n": len(v), "p50": round(v[len(v) // 2], 1), "p90": round(v[min(len(v) - 1, int(0.9 * len(v)))], 1)}
+
+
 def sensor_doctor(events: list[dict], meta: dict[str, dict], days: float, current: dict[str, str | None] | None = None, outages: list[dict] | None = None) -> list[dict]:
     """Dead, chatty and almost-never-home signals; sensors that drop out on their own (0.28.1: not with their source)."""
     from .outages import in_outage  # noqa: PLC0415 – small module, no cycle at import time
@@ -345,9 +357,18 @@ def sensor_doctor(events: list[dict], meta: dict[str, dict], days: float, curren
     gap_min: dict[str, float] = defaultdict(float)
     homes: dict[str, int] = defaultdict(int)
     open_gap: dict[str, datetime] = {}
+    on_since: dict[str, datetime] = {}  # 0.33: how long a motion sensor stays on
+    durs: dict[str, list[float]] = defaultdict(list)
+    end = None
     for e in sorted(events, key=lambda x: str(x["ts"])):
         eid, k = e["entity_id"], e.get("kind")
         t = _ts(e["ts"])
+        end = t
+        if (meta.get(eid) or {}).get("category") == "motion":
+            if k == "on":
+                on_since.setdefault(eid, t)
+            elif k in ("off", "gap") and eid in on_since:
+                durs[eid].append((t - on_since.pop(eid)).total_seconds() / 60)
         if eid in open_gap and k != "gap":
             gap_min[eid] += min(1440.0, (t - open_gap.pop(eid)).total_seconds() / 60)
         if k == "on":
@@ -376,6 +397,11 @@ def sensor_doctor(events: list[dict], meta: dict[str, dict], days: float, curren
         if eid.startswith("device_tracker.") and m.get("category") == "devices":
             if homes.get(eid, 0) == 0 and (current.get(eid) or "") != "home":
                 out.append({"entity_id": eid, "problem": "never_home", "detail": f"not home once in {days:.0f} days"})
+        if cat == "motion" and eid in on_since and end is not None and (current.get(eid) in (None, "on")):
+            usual = motion_hold(durs.get(eid, []))
+            on_for = (end - on_since[eid]).total_seconds() / 60
+            if on_for > max(STUCK_MIN, STUCK_FACTOR * usual["p90"]):  # 0.33: far beyond its own (slow) hold time
+                out.append({"entity_id": eid, "problem": "stuck", "detail": f"on for {on_for:.0f} min (usually up to {usual['p90']:.0f} min)", "minutes": round(on_for)})
         n, mins = gaps.get(eid, 0), gap_min.get(eid, 0.0)
         if n >= GAPS_PER_DAY * days or mins >= GAP_MIN_PER_DAY * days:
             out.append({"entity_id": eid, "problem": "gaps", "detail": f"{n}× unavailable in {days:.0f} days, {mins:.0f} min in total", "count": n, "minutes": round(mins)})

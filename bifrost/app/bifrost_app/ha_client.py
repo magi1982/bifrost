@@ -27,6 +27,7 @@ MAX_FRAME = 64 * 1024 * 1024  # registries of large installations are a few MB
 
 
 REGISTRY_EVENTS = ("device_registry_updated", "entity_registry_updated", "area_registry_updated")
+ACTION_EVENTS = ("mobile_app_notification_action", "bifrost_rate_incident")
 
 
 class HAError(RuntimeError):
@@ -114,11 +115,15 @@ class HAClient:
                 return sorted(str(k) for k in (d.get("services") or {}))
         return []
 
-    def notify(self, service: str, title: str, message: str) -> None:
-        """Send a notification through notify.<service>. The service name is checked by the caller."""
+    def notify(self, service: str, title: str, message: str, actions: list[dict] | None = None) -> None:
+        """Send a notification through notify.<service>. The service name is checked by the caller.
+        0.33: optional action buttons (mobile app), at most 3."""
         if not service.replace("_", "a").isalnum():
             raise HAError("invalid notify service")
-        self._request("POST", f"services/notify/{urllib.parse.quote(service)}", {"title": title[:100], "message": message[:500]})
+        body: dict = {"title": title[:100], "message": message[:500]}
+        if actions:
+            body["data"] = {"actions": [{"action": str(a["action"])[:80], "title": str(a["title"])[:40]} for a in actions[:3]]}
+        self._request("POST", f"services/notify/{urllib.parse.quote(service)}", body)
 
     def get_history(self, entity_id: str, start: str, end: str) -> list[dict]:
         """State history of one entity between start and end (ISO), minimal – for the entity detail in Setup."""
@@ -159,7 +164,7 @@ class HAClient:
         finally:
             ws.close()
 
-    def stream_state_changes(self, on_change, stop, on_connected=None, idle_seconds: float = 30, on_registry=None) -> None:  # noqa: ANN001, C901
+    def stream_state_changes(self, on_change, stop, on_connected=None, idle_seconds: float = 30, on_registry=None, on_action=None) -> None:  # noqa: ANN001, C901
         """Subscribe to state_changed and call on_change(entity_id, state, ts) until stop is set.
 
         Returns when stop is set; raises HAError/OSError on connection problems (the caller reconnects).
@@ -183,6 +188,10 @@ class HAClient:
                 for ev in REGISTRY_EVENTS:
                     ws.send_json({"id": next_id, "type": "subscribe_events", "event_type": ev})
                     next_id += 1
+            if on_action:  # 0.33: "was that one of you?" – a push action, or an HA action (event bifrost_rate_incident)
+                for ev in ACTION_EVENTS:
+                    ws.send_json({"id": next_id, "type": "subscribe_events", "event_type": ev})
+                    next_id += 1
             ws.sock.settimeout(idle_seconds)
             while not stop.is_set():
                 try:
@@ -192,6 +201,9 @@ class HAClient:
                     next_id += 1
                     continue
                 ev = msg.get("event") if msg.get("type") == "event" else None
+                if on_action and isinstance(ev, dict) and ev.get("event_type") in ACTION_EVENTS:
+                    on_action(ev["event_type"], ev.get("data") if isinstance(ev.get("data"), dict) else {})
+                    continue
                 if on_registry and isinstance(ev, dict) and ev.get("event_type") in REGISTRY_EVENTS:
                     on_registry(ev["event_type"])
                     continue

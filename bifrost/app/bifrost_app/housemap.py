@@ -106,6 +106,8 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
         room = {"area": r["area"], "rects": [_rect(x, w, h) for x in rects]}
         if outside:
             room["outside"] = True
+        elif r.get("transition") is True:  # 0.33: garage, porch, conservatory – the way into the house, not living space
+            room["transition"] = True
         rooms.append(room)
     if n + len(stairs_in) > MAX_RECTS:
         raise ValueError(f"at most {MAX_RECTS} rectangles")

@@ -172,7 +172,7 @@ def test_calendar_learning_can_be_switched_off(tmp_path):
     svc.scan()
     client.calendar_entries = [{"summary": "x", "start": {"dateTime": "2026-01-01T08:00:00+00:00"}, "end": {"dateTime": "2026-01-01T09:00:00+00:00"}}]
     svc.learn_job(datetime.now(UTC))
-    assert svc.store.get_calendar_stats() == {}
+    assert not svc.store.get_obj("model", "calwords")  # nothing learned while switched off
 
 
 def test_right_after_start_bifrost_never_says_empty(tmp_path):

@@ -110,6 +110,17 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### New in 0.33
+- **Awake at night:** a light switched on by hand, motion in the last 30 min, an open door or somebody briefly outside keeps the house "home" – never "asleep".
+- **Short way out:** went out from inside and came back through the same door or window within 30 min → an info, no alarm (options `short_exit`, `short_exit_minutes`).
+- **Rate incidents** (Safety → Incidents): "It was me / us", "Visitor", "Pet / disturbance", "Don't know", "Really suspicious", and a name. Also as push buttons and as the HA event `bifrost_rate_incident`. After 3 confirmations Bifrost proposes a narrow exception – it never applies without a way out from inside.
+- **Inside, outside, transition** come from the house map first (Setup → Signals shows the source; choose the side per area there). Mark a garage or porch as "transition" in the editor.
+- **Slow motion sensors:** a sensor that is still on counts as approach; "stuck?" only far beyond its own time.
+
+### New in 0.32.1
+- `sensor.bifrost_home_status` says "unclear" (German "Unklar") instead of "unknown" when Bifrost is not sure. Change automations that test "unknown".
+- The option `use_learning` is gone. Bifrost always learns.
+
 ### New in 0.32
 - **One 3D house:** each floor has a height above the reference and a room height (Plan editor → More → Floor position; empty = level × 2.8 m and 2.5 m). "Suggest the position" puts the stairs on the stairs of the floor below and shows the deviation. You confirm, and nothing changes by itself. The layer button lets the floor below shine through.
 - **3D view:** House → Live map → 3D. The floors are stacked and slightly pulled apart. Turn in 90° steps. Tap a floor for its 2D map.
@@ -332,6 +343,17 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.33
+- **Wach in der Nacht:** Ein Licht, das von Hand eingeschaltet wurde, Bewegung in den letzten 30 Min., eine offene Tür oder jemand, der kurz draussen ist, hält das Haus auf „daheim“ – nie „schläft“.
+- **Kurzer Ausgang:** Von innen hinaus und innerhalb von 30 Min. durch dieselbe Tür oder dasselbe Fenster zurück → eine Info, kein Alarm (Optionen `short_exit`, `short_exit_minutes`).
+- **Vorfälle bewerten** (Sicherheit → Vorfälle): „Das war ich / wir“, „Besuch“, „Tier / Störung“, „Weiss nicht“, „Echt verdächtig“ und ein Name. Auch als Push-Knöpfe und als HA-Ereignis `bifrost_rate_incident`. Nach 3 Bestätigungen schlägt Bifrost eine enge Ausnahme vor – sie gilt nie ohne Ausgang von innen.
+- **Innen, aussen, Übergang** kommen zuerst aus der Hauskarte (Einstellungen → Signale zeigt die Quelle; dort wählst du die Seite pro Bereich). Markiere Garage oder Windfang im Editor als „Übergang“.
+- **Träge Bewegungsmelder:** Ein Melder, der noch an ist, zählt als Annäherung; „hängt?“ erst weit über seiner eigenen Zeit.
+
+### Neu in 0.32.1
+- `sensor.bifrost_home_status` zeigt „unclear“ (Deutsch „Unklar“) statt „unknown“, wenn Bifrost unsicher ist. Passe Automationen an, die auf „unknown“ prüfen.
+- Die Option `use_learning` ist weg. Bifrost lernt immer.
 
 ### Neu in 0.32
 - **Ein 3D-Haus:** Jedes Stockwerk hat eine Höhe über der Referenz und eine Raumhöhe (Plan-Editor → Mehr → Lage der Stockwerke; leer = Stockwerk × 2,8 m und 2,5 m). „Lage vorschlagen“ legt die Treppe auf die Treppe darunter und zeigt die Abweichung. Du bestätigst, nichts ändert sich von selbst. Der Ebenen-Knopf lässt das Stockwerk darunter durchscheinen.

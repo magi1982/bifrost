@@ -166,16 +166,6 @@ def learn(
     return {"words": dict(sorted(out.items(), key=lambda x: -x[1]["count"])), "spans": {w: spans[w] for w in out}}
 
 
-def active_words(entries_now: list[dict], learned: dict) -> list[str]:
-    known = learned.get("words", {})
-    found = []
-    for e in entries_now:
-        for w in words(e.get("summary") or ""):
-            if w in known and w not in found:
-                found.append(w)
-    return found
-
-
 def window(now: datetime, days: int = 56) -> tuple[datetime, datetime]:
     return now - timedelta(days=days), now
 

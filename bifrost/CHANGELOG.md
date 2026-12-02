@@ -2,6 +2,27 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.33.0] – 2026-12-02
+
+### Fixed
+- **"Asleep" while somebody is awake.** A real night: motion 4 min ago, a light switched on by hand and still on, a person out on the terrace – and Bifrost said "asleep". Now "awake" hints block a derived "asleep": motion inside in the last 30 min, a light or device switched on by a person (for at most 2 h), an open door or window, somebody who went out from inside. The last inside motion is restored from the stored events after a restart (never "empty = quiet"). The reason names the last motion: "Night time, last motion inside at 00:12".
+
+### Added
+- **Short way out:** motion inside → a door or window opens → motion outside (a new "on", or a slow outside sensor that is still on). While the person is outside the house stays "home – somebody briefly outside". Coming back through the same opening within 30 min (option `short_exit_minutes`) is an info, no alarm – unless somebody came through another entrance in between. Option `short_exit` switches it off.
+- **Rate incidents:** Safety → Incidents has buttons on every card – "It was me / us" (person optional), "Visitor", "Pet / disturbance", "Don't know", "Really suspicious" – and an optional name ("Smoking break"). The same as push buttons on the window alarm and as the HA event `bifrost_rate_incident` (`incident`, `verdict`, optional `person`, `name`). Rated incidents are explained, filterable and can be changed. "Me" and "visitor" are learning labels (somebody was home). The false-alarm rate is shown; from 60 % (at least 5 ratings) the guard gets quieter and says so.
+- **Named patterns and known exceptions:** the same pattern again shows "looks like 'Smoking break' (confirmed 3×)" and scores lower. After 3 confirmations Bifrost proposes a narrow exception (this opening, this time of day, only after a way out from inside) – visible and deletable under "Known exceptions". An exception never explains an entry without a way out from inside.
+- **Slow motion sensors:** the typical on time is learned per sensor. An outside sensor that is still on when a door or window opens counts as approach. "Stuck?" only when a sensor stays on more than 3 × its own 90th percentile and more than 30 min.
+- **Inside, outside, transition from the house map:** a placed sensor takes its side from its own floor's map (inside room or hull → inside; outside room → outside; a room marked "transition" → transition). Without a place: the owner's choice per area, an HA area label `inside` / `outside` / `transition`, an outside floor (name or `mdi:tree`), a room of the area on a map, the area name, or the area's placed sensors. Learned behaviour only fills gaps; a contradiction becomes a question. Transition counts as approach, never as "somebody inside". Setup → Signals shows every sensor's side with its source and lets you choose the side per area; rooms can be marked "transition" in the editor.
+
+## [0.32.1] – 2026-12-02
+
+### Changed
+- **`sensor.bifrost_home_status` says "unclear" instead of "unknown"** when Bifrost is not sure. Home Assistant reads "unknown" as "no value". The bridge shows the states in the language of Home Assistant (German or English). Automations that test "unknown" must test "unclear" now.
+- **The option `use_learning` is gone from the app options.** It was never read; Bifrost always learns.
+
+### Removed
+- Unused code: old trust, pattern and calendar-statistics store functions, three unused helpers, the API routes `/api/correct/candidates`, `/api/layout/reset` and `/api/map/reset`, and five unused UI functions. Nothing changes in the app.
+
 ## [0.32.0] – 2026-12-02
 
 ### Added

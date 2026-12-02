@@ -167,9 +167,19 @@ def _stages(t0: datetime, door: str | None, ev: list, meta: dict, sides: dict, g
         return (sides.get(eid) or {}).get("side")
 
     near = [(t, e) for t, e in ev if t0 - timedelta(minutes=3) <= t <= t0 + timedelta(minutes=3)]
-    approach = next(((t, e) for t, e in near if t <= t0 and e.get("kind") == "on" and cat(e["entity_id"]) == "motion" and side(e["entity_id"]) == "outside"), None)
+    approach = next(((t, e) for t, e in near if t <= t0 and e.get("kind") == "on" and cat(e["entity_id"]) == "motion" and side(e["entity_id"]) in ("outside", "transition")), None)
+    still_on = False
+    if approach is None:  # 0.33: a slow outside sensor that is still on (switched on up to 30 min before) is an approach too
+        last: dict[str, tuple] = {}
+        for t, e in sorted(ev, key=lambda x: x[0]):
+            if t0 - timedelta(minutes=30) <= t <= t0 and cat(e["entity_id"]) == "motion" and side(e["entity_id"]) in ("outside", "transition") and e.get("kind") in ("on", "off"):
+                last[e["entity_id"]] = (t, e)
+        on_now = [x for x in last.values() if x[1].get("kind") == "on"]
+        if on_now:
+            approach, still_on = max(on_now, key=lambda x: x[0]), True
     access = next(((t, e) for t, e in near if (door and e["entity_id"] == door and e.get("kind") == "on") or e.get("kind") == "access"), None)
-    inside = next(((t, e) for t, e in near if t >= t0 and e.get("kind") == "on" and cat(e["entity_id"]) == "motion" and side(e["entity_id"]) != "outside"), None)
+
+    inside = next(((t, e) for t, e in near if t >= t0 and e.get("kind") == "on" and cat(e["entity_id"]) == "motion" and side(e["entity_id"]) not in ("outside", "transition")), None)
     if inside is None:
         sensor = next(((d.get("facts") or {}).get("sensor") for d in group if (d.get("facts") or {}).get("sensor")), None)
         if sensor:
@@ -181,7 +191,7 @@ def _stages(t0: datetime, door: str | None, ev: list, meta: dict, sides: dict, g
         return {"stage": stage, "entity": hit[1]["entity_id"] if hit else None, "ts": hit[0].isoformat() if hit else None, "ok": bool(hit) if ok is None else ok}
 
     return [
-        st(APPROACH, approach),
+        {**st(APPROACH, approach), "still_on": still_on},
         st(ACCESS, access or ((t0, {"entity_id": door}) if door else None)),
         st(INSIDE, inside),
         {"stage": IDENTITY, "entity": who["entity_id"] if who else None, "ts": None, "ok": bool(who) or explained, "who": (who or {}).get("state")},

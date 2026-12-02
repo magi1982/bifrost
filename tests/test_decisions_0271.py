@@ -93,7 +93,7 @@ def test_arriving_soon_from_typical_times_also_after_a_restart():
 # --- 8 option removed ------------------------------------------------------------------------------------
 def test_use_learning_is_no_option_any_more():
     cfg = (ROOT / "bifrost" / "config.yaml").read_text(encoding="utf-8")
-    assert "use_learning: true" not in cfg and "use_learning: bool?" in cfg  # an old value is still accepted
+    assert "use_learning" not in cfg  # 0.32.1: removed from the schema too (it was never read)
 
 
 # --- 6 + 9 entities through the bridge --------------------------------------------------------------------

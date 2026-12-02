@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import logging
 import re
@@ -16,6 +17,7 @@ from . import alarm as _alarm
 from . import blefresh as _blefresh
 from . import blemoves as _blemoves
 from . import everyday as _everyday
+from . import exits as _exits
 from . import hotwater as _hotwater
 from . import house as _house
 from . import housemap as _housemap
@@ -23,6 +25,8 @@ from . import mapversions as _mv
 from . import normal as _normal
 from . import outages as _outages
 from . import people as _people
+from . import ratings as _ratings
+from . import sides as _sides
 from . import special as _special
 from . import transitions as _transitions
 from . import visit as _visit
@@ -33,7 +37,7 @@ from .categories import CATEGORIES, STATUS_IGNORED, STATUS_INCLUDED, derive_role
 from .classifier import KW_DOORBELL, Classification, EntityInfo, classify, is_window
 from .engine import ACTIVITY_CATEGORIES, AWAY, HOME, UNKNOWN, Decision, Settings, Signal, decide, parse_time
 from .ha_client import HAClient, HAError
-from .live import AUTOMATION, SCHEDULED, LiveBoard, NumericEvents, OriginLearner, classify_origin
+from .live import AUTOMATION, PERSON, SCHEDULED, LiveBoard, NumericEvents, OriginLearner, classify_origin
 from .mqtt import MQTTClient
 from .optimize import blockers as opt_blockers
 from .optimize import suggestions as opt_suggestions
@@ -192,6 +196,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         )
         self._load_pets()
         self.windows = _ww.WindowWatch()
+        self.exits = _exits.ExitWatch(int(options.get("short_exit_minutes", _exits.WINDOW_MIN)))  # 0.33: short way out
         self.moves = _blemoves.MoveWatch()
         self.ble_move_log: list[dict] = []
         self._bridge_kick = threading.Event()
@@ -270,7 +275,13 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         for a in reg["areas"]:
             f = floors.get(a.get("floor_id") or "")
             if a.get("name"):
-                area_floor[a["name"]] = {"floor": f.get("name") if f else None, "level": f.get("level") if f else None, "icon": a.get("icon")}
+                area_floor[a["name"]] = {
+                    "floor": f.get("name") if f else None,
+                    "level": f.get("level") if f else None,
+                    "icon": a.get("icon"),
+                    "floor_icon": f.get("icon") if f else None,  # 0.33: a floor for outside (mdi:tree)
+                    "labels": [str(x)[:40] for x in (a.get("labels") or [])][:20],  # 0.33: labels inside/outside/transition
+                }
         devices = {d["id"]: d for d in reg["devices"] if d.get("id")}
         plats: dict[str, set[str]] = {}
         for e in reg["entities"]:
@@ -357,6 +368,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         )
         # 0.27.1: windows are safety only – never activity for home / away
         self.settings.windows = frozenset(eid for eid, m in self.brain.meta.items() if m.get("window"))
+        try:
+            self.apply_sides()  # 0.33: inside / outside / transition from the house map
+        except Exception:  # noqa: BLE001 – learned sides stay
+            LOG.exception("Sides from the map failed")
         LOG.info("Scan finished: %d entities, %d used", len(result), sum(1 for e in result.values() if e.status == STATUS_INCLUDED))
 
     NOTIFY_RE = re.compile(r"^[a-z0-9_]{1,80}$")
@@ -433,6 +448,8 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         local = now.astimezone()
         if d["kind"] in ("rare", "expected_missing") and (local.hour >= 22 or local.hour < 7):
             return  # not important enough to wake anybody
+        if d["kind"] in ("rare", "expected_missing", "contradiction") and _ratings.false_alarms(self._ratings(), now)["quieter"]:
+            return  # 0.33: most rated incidents were false alarms – the guard is quieter (only the app shows these)
         day = local.date().isoformat()
         cnt = self.store.get_obj("dev_push", day) or {"n": 0}
         if cnt["n"] >= DEV_PUSH_MAX:
@@ -465,12 +482,15 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         self.store.set_value("notify_target", target)
         return {"current": target}
 
-    def send_notification(self, message: str, test: bool = False) -> bool:
+    def send_notification(self, message: str, test: bool = False, actions: list[dict] | None = None) -> bool:
         target = self.store.get_value("notify_target") or ""
         if not target:
             return False
         try:
-            self.client.notify(target, "Bifrost", message)
+            if actions:
+                self.client.notify(target, "Bifrost", message, actions=actions)
+            else:
+                self.client.notify(target, "Bifrost", message)
             return True
         except Exception as err:  # noqa: BLE001 – a failed push must never stop scanning
             LOG.warning("Notification failed: %s", type(err).__name__)
@@ -572,6 +592,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             self._add_context(d, states, now)
         except Exception:  # noqa: BLE001 – context is optional
             LOG.exception("Pattern/calendar context failed")
+        try:
+            self._awake_inputs(states, now)  # 0.33: lights switched by hand, somebody briefly outside
+        except Exception:  # noqa: BLE001 – a help only
+            LOG.exception("Awake hints failed")
         try:
             d, self.extra = self.brain.tick(d, states, now, self.settings.guest_mode)
         except Exception:  # noqa: BLE001 – the guard failed: never fall back to an unchecked "empty"
@@ -988,7 +1012,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
     def _window_edge(self, entity_id: str, cat: str | None, ent, ts: datetime) -> None:  # noqa: ANN001
         model = self.brain.detector.model or {}
         if cat == "motion":
-            if (model.get("sides", {}).get(entity_id) or {}).get("side") != "outside":
+            if (model.get("sides", {}).get(entity_id) or {}).get("side") not in ("outside", "transition"):
                 self._window_events(self.windows.motion_inside(entity_id, ts))
             return
         if cat != "openings":
@@ -1009,14 +1033,53 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 pets = {e for e, m in self.brain.meta.items() if m.get("category") == "motion" and e not in self.settings.pet_free}
             self._window_events(self.windows.window_open(entity_id, ts, asleep, pets))
 
+    # --- 0.33: short way out and awake hints --------------------------------------------------------
+    def _side(self, eid: str) -> str | None:
+        return ((self.brain.detector.model or {}).get("sides", {}).get(eid) or {}).get("side")
+
+    def _exit_edge(self, entity_id: str, cat: str | None, kind: str, ts: datetime) -> None:
+        if not self.options.get("short_exit", True):
+            return
+        if cat == "motion" and kind in ("on", "off"):
+            self.exits.motion(entity_id, self._side(entity_id), ts, kind == "on")
+        elif cat == "openings" and kind == "on":
+            self.exits.opening(entity_id, ts)
+
+    def short_exit_for(self, opening: str, ts: datetime) -> dict | None:
+        return self.exits.explained(opening, ts) if self.options.get("short_exit", True) else None
+
+    def _awake_inputs(self, states: dict, now: datetime) -> None:
+        manual = {}
+        for eid, sig in list(self.live.last.items()):
+            if sig.origin != PERSON or ((states.get(eid) or {}).get("state") or "").lower() != "on":
+                continue
+            if eid.startswith("light.") or (self.brain.meta.get(eid) or {}).get("category") == "manual":
+                manual[eid] = sig.ts
+        self.brain.manual_on = manual
+        self.exits.tick(now)
+        self.brain.outside = self.exits.outside_now(now) if self.options.get("short_exit", True) else None
+        self.brain.exit_explain = self.short_exit_for
+
     def _window_events(self, events: list[dict]) -> None:
         names = self._names()
         for ev in events:
             w = names.get(ev["window"], ev["window"])
             at = ev["ts"].astimezone().strftime("%H:%M")
+            if ev["kind"] == "entry" and (ex := self.short_exit_for(ev["window"], ev["ts"])):
+                # 0.33: the same opening was used to go out a few minutes ago – info only, no alarm
+                self.windows.alarm = None
+                out_at = ex["at"].astimezone().strftime("%H:%M")
+                LOG.info("Window entry explained by a short way out at %s through %s", out_at, ev["window"])
+                self.store.add_event(ev["ts"], "bifrost.short_exit", f"Short way out at {out_at} through {w} – the same person came back", "info", "", "back", kind="info")
+                continue
+            if ev["kind"] == "entry" and (exc := self._known_exception(ev["window"], ev["ts"])):
+                self.windows.alarm = None
+                LOG.info("Window entry explained by the known exception %s", exc.get("name"))
+                self.store.add_event(ev["ts"], "bifrost.known_exception", f"Known exception: {exc.get('name')}", "info", "", "back", kind="info")
+                continue
             if ev["kind"] == "entry":
                 LOG.warning("Window entry while asleep: %s at %s, then motion at %s", ev["window"], at, ev["sensor"])
-                self.brain.inbox.deviation(
+                dev = self.brain.inbox.deviation(
                     "unexplained",
                     f"window|{ev['window']}|{ev['ts'].isoformat()[:16]}",
                     {"door": ev["window"], "sensor": ev["sensor"], "ts": ev["ts"].isoformat(), "detail": "window opened in a quiet house, then motion inside"},
@@ -1027,7 +1090,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                     if self.language == "de"
                     else f"Alarm: {w} opened at {at} while everyone sleeps – then motion inside ({names.get(ev['sensor'], ev['sensor'])})."
                 )
-                self.send_notification(txt)
+                self.send_notification(txt, actions=self._rate_actions(dev["id"]))
             elif ev["kind"] == "empty_open":
                 LOG.warning("Window opened while the house is empty: %s at %s", ev["window"], at)
                 self.brain.inbox.deviation(
@@ -1456,7 +1519,189 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         return {"deleted": self.brain.people.delete(pid)}
 
     def incidents_view(self) -> dict:
-        return {"items": self.brain.incidents_view(datetime.now(UTC)), "names": self._names(), "questions": self.questions_view()}
+        now = datetime.now(UTC)
+        items = self.brain.incidents_view(now)
+        ratings = self._ratings()
+        by_id = {r["incident"]: r for r in ratings}
+        fa = _ratings.false_alarms(ratings, now)
+        for it in items:
+            r = by_id.get(it["id"])
+            if r:  # 0.33: rated by the owner – explained, with its label
+                it.update(status="explained" if r["verdict"] != "suspicious" else it["status"], rating={k: r.get(k) for k in ("verdict", "person", "name", "at")})
+                if r.get("name"):
+                    it["label"] = r["name"]
+                continue
+            sig = _ratings.signature(it, self._had_way_out(it))
+            ll = _ratings.looks_like(sig, ratings)
+            if ll:  # the same harmless pattern again – lower score
+                it["looks_like"] = ll
+                it["score"] = max(0, it["score"] - min(30, 10 * ll["n"]))
+            if fa["quieter"]:
+                it["score"] = max(0, it["score"] - 15)
+        return {
+            "items": items,
+            "names": self._names(),
+            "questions": self.questions_view(),
+            "people": [{"id": p.id, "name": p.name} for p in self.brain.people.all()],
+            "false_alarms": fa,
+            "proposals": _ratings.proposals(ratings, self._incident_exceptions()),
+            "exceptions": self._incident_exceptions(),
+        }
+
+    # --- 0.33: rate incidents and learn from them -----------------------------------------------------
+    VERDICT_LABEL = {"me": "one of us", "visitor": "visitor", "pet": "pet / disturbance", "unknown": "don't know", "suspicious": "really suspicious"}
+
+    def _ratings(self) -> list[dict]:
+        return self.store.list_objs("incident_rating")
+
+    def _incident_exceptions(self) -> list[dict]:
+        return self.store.list_objs("incident_exc")
+
+    def _had_way_out(self, incident: dict) -> bool:
+        """Somebody went out from inside through the incident's opening within 60 min before (from the stored events)."""
+        door = next((s["entity"] for s in incident.get("stages", []) if s.get("stage") == "access" and s.get("entity")), None)
+        try:
+            t0 = datetime.fromisoformat(incident["ts"])
+        except (KeyError, TypeError, ValueError):
+            return False
+        if not door:
+            return False
+        evs = sorted(self.store.events_since(t0 - timedelta(minutes=65), limit=5000), key=lambda e: e["ts"])
+        sides = (self.brain.detector.model or {}).get("sides", {})
+        inside = [
+            parse_time(e["ts"], t0)
+            for e in evs
+            if e.get("kind") == "on" and (self.brain.meta.get(e["entity_id"]) or {}).get("category") == "motion" and (sides.get(e["entity_id"]) or {}).get("side") not in ("outside", "transition")
+        ]
+        for e in evs:
+            t = parse_time(e["ts"], t0)
+            if e["entity_id"] == door and e.get("kind") == "on" and timedelta(minutes=1) < t0 - t <= timedelta(minutes=60):
+                if any(timedelta(0) <= t - x <= timedelta(minutes=2) for x in inside):
+                    return True
+        return False
+
+    def rate_incident(self, body: object) -> dict:
+        iid, verdict, person, name = _ratings.validate(body)
+        now = datetime.now(UTC)
+        inc = next((x for x in self.brain.incidents_view(now) if x["id"] == iid or any(d["id"] == iid for d in x.get("items", []))), None)
+        if inc is None:
+            raise ValueError("unknown incident")
+        if person and self.brain.people.get(person) is None:
+            raise ValueError("unknown person")
+        sig = _ratings.signature(inc, self._had_way_out(inc))
+        rec = {"incident": inc["id"], "verdict": verdict, "person": person, "name": name, "at": now.isoformat(), "ts": inc["ts"], "sig": sig}
+        self.store.put_obj("incident_rating", inc["id"], rec)
+        label = name or self.VERDICT_LABEL[verdict]
+        for d in inc.get("items", []):  # the deviations of this incident are explained (or stay open when really suspicious)
+            dev = self.store.get_obj("deviation", d["id"]) or d
+            dev.update(status="open" if verdict == "suspicious" else "explained", label=label)
+            self.store.put_obj("deviation", d["id"], dev)
+        if verdict in ("me", "visitor"):  # a learning label like an inbox answer: somebody was home at that time
+            self.store.put_obj(
+                "label", f"{inc['ts']}_{iid[-6:]}", {"ts": inc["ts"], "said": "home", "actual": "home", "source": "incident", "learned": ["incident"], **({"person": person} if person else {})}
+            )
+            self.brain._corr_cache = (None, None)
+        ratings = self._ratings()
+        return {"incident": inc["id"], "verdict": verdict, "label": label, "false_alarms": _ratings.false_alarms(ratings, now), "proposals": _ratings.proposals(ratings, self._incident_exceptions())}
+
+    def incident_exception(self, body: object) -> dict:
+        """Accept a proposed narrow exception (name, door, night) or delete one."""
+        if not isinstance(body, dict) or not isinstance(body.get("on"), bool):
+            raise ValueError("expected {name, door, night, on}")
+        name, door, night = body.get("name"), body.get("door"), body.get("night")
+        if not isinstance(name, str) or not _ratings.NAME_RE.match(name) or not isinstance(door, str) or not re.match(r"^[a-z_]+\.[a-z0-9_]+$", door) or not isinstance(night, bool):
+            raise ValueError("invalid exception")
+        key = f"{name}|{door}|{int(night)}"
+        if body["on"]:
+            if not any(p["name"] == name and p["door"] == door and p["night"] == night for p in _ratings.proposals(self._ratings(), self._incident_exceptions())):
+                raise ValueError("only a proposed exception can be added")
+            self.store.put_obj("incident_exc", key, {"name": name, "door": door, "night": night, "since": datetime.now(UTC).isoformat()})
+        else:
+            self.store.del_obj("incident_exc", key)
+        return {"exceptions": self._incident_exceptions()}
+
+    def _known_exception(self, door: str, ts: datetime) -> dict | None:
+        """A known exception explains an entry only after a way out from inside (never without one)."""
+        for exc in self._incident_exceptions():
+            way_out = self.exits.explained(door, ts, loose=True) is not None
+            if _ratings.exception_applies(exc, door, ts, way_out):
+                return exc
+        return None
+
+    # --- 0.33: inside, outside, transition – the house map is the truth ---------------------------------
+    def _area_side_override(self) -> dict[str, str]:
+        return self.store.get_obj("model", "area_side") or {}
+
+    def apply_sides(self) -> dict[str, dict]:
+        with self._lock:
+            sensors = {eid: e.info.area for eid, e in self.snap.entities.items() if e.status == STATUS_INCLUDED and e.category == "motion"}
+            areas = dict(self.floors)
+        geo = _sides.geo_sides(sensors, self._maps(), areas, self._area_side_override())
+        self.brain.set_geo_sides(geo, datetime.now(UTC))
+        return geo
+
+    def set_area_side(self, body: object) -> dict:
+        """The owner's side per area: inside / outside / transition, or auto (the map and the area decide)."""
+        if not isinstance(body, dict) or not isinstance(body.get("area"), str) or body.get("side") not in (*_sides.SIDES, "auto"):
+            raise ValueError("expected {area, side: inside|outside|transition|auto}")
+        with self._lock:
+            known = set(self.floors)
+        if body["area"] not in known:
+            raise ValueError("unknown area")
+        cur = self._area_side_override()
+        if body["side"] == "auto":
+            cur.pop(body["area"], None)
+        else:
+            cur[body["area"]] = body["side"]
+        self.store.put_obj("model", "area_side", dict(list(cur.items())[-300:]))
+        self.apply_sides()
+        return {"area_side": cur}
+
+    def sides_view(self) -> dict:
+        names = self._names()
+        sides = (self.brain.detector.model or {}).get("sides", {})
+        with self._lock:
+            areas = sorted(a for a in self.floors if a)
+            area_of = {eid: e.info.area for eid, e in self.snap.entities.items() if e.status == STATUS_INCLUDED and e.category == "motion"}
+        rows = [
+            {"entity_id": eid, "name": names.get(eid, eid), "area": area_of.get(eid), "side": v.get("side"), "source": v.get("source") or "learned", "learned": v.get("learned")}
+            for eid, v in sides.items()
+            if eid in area_of
+        ]
+        return {"sensors": sorted(rows, key=lambda r: (r["area"] or "~", r["name"])), "areas": areas, "override": self._area_side_override()}
+
+    def _rate_actions(self, dev_id: str) -> list[dict]:
+        de = self.language == "de"
+        return [
+            {"action": f"BIFROST_RATE|{dev_id}|me", "title": "Das war ich / wir" if de else "It was us"},
+            {"action": f"BIFROST_RATE|{dev_id}|visitor", "title": "Besuch" if de else "Visitor"},
+            {"action": f"BIFROST_RATE|{dev_id}|suspicious", "title": "Verdächtig" if de else "Suspicious"},
+        ]
+
+    def _action_kw(self) -> dict:
+        """0.33: rating actions from HA – only for a client that knows them (older clients and test doubles do not)."""
+        try:
+            ok = "on_action" in inspect.signature(self.client.stream_state_changes).parameters
+        except (TypeError, ValueError):
+            ok = False
+        return {"on_action": self.on_action} if ok else {}
+
+    def on_action(self, event_type: str, data: dict) -> None:
+        """A push action ("BIFROST_RATE|<incident>|<verdict>") or the HA event bifrost_rate_incident."""
+        try:
+            if event_type == "mobile_app_notification_action":
+                act = str(data.get("action") or "")
+                if not act.startswith("BIFROST_RATE|"):
+                    return
+                parts = act.split("|")
+                if len(parts) != 3:
+                    return
+                body = {"incident": parts[1], "verdict": parts[2]}
+            else:
+                body = {k: data.get(k) for k in ("incident", "verdict", "person", "name") if data.get(k) is not None}
+            self.rate_incident(body)
+        except ValueError as err:
+            LOG.warning("Incident rating from Home Assistant ignored: %s", err)
 
     def _pattern_items(self) -> dict[str, dict]:
         items = {x["id"]: x for x in self.brain.recognition_view(self._names())["items"]}
@@ -1578,6 +1823,13 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         if q.get("type") == "ble_moved" and answer == "yes":
             # 0.25.4: the placed device was moved – no longer a reference until it is placed again
             self.ble.set_reference({"address": (q.get("facts") or {}).get("address", ""), "on": False})
+        if q.get("type") == "side_conflict" and answer == "no":
+            # 0.33: "is the map right?" – no: the learned side wins for this sensor's area (the owner can change it in Setup)
+            f = q.get("facts") or {}
+            with self._lock:
+                e = self.snap.entities.get(f.get("sensor") or "")
+            if e is not None and e.info.area and f.get("learned") in _sides.SIDES:
+                self.set_area_side({"area": e.info.area, "side": f["learned"]})
         if q.get("type") == "ble_fixed" and answer == "yes":
             # a fixed device (TV, sensor): hidden on the live map, never a move – can be shown again in the list
             self.ble.set_settings({"address": (q.get("facts") or {}).get("address", ""), "hidden": True})
@@ -1995,6 +2247,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 self.brain.on_edge({"ts": e.ts, "entity_id": entity_id, "kind": kind, "state": e.state})
             except Exception:  # noqa: BLE001 – recognition must never break the stream
                 LOG.exception("Brain could not process an edge")
+            try:
+                self._exit_edge(entity_id, cat, kind, e.ts)  # 0.33: short way out
+            except Exception:  # noqa: BLE001 – a help only
+                LOG.exception("Short way out could not process an edge")
             if kind == "on":
                 try:
                     self._window_edge(entity_id, cat, ent, e.ts)
@@ -2091,7 +2347,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
 
         while not self._stop.is_set():
             try:
-                self.client.stream_state_changes(on_change, self._stop, on_connected=connected, on_registry=self.registry_changed)
+                self.client.stream_state_changes(on_change, self._stop, on_connected=connected, on_registry=self.registry_changed, **self._action_kw())
                 backoff = 5
             except Exception as err:  # noqa: BLE001 – reconnect on any connection problem
                 with self._stream_lock:

@@ -41,6 +41,12 @@ configuration:
   visit_quiet_minutes:
     name: Besuch endet nach (Minuten)
     description: Im Ferienmodus endet der Besuch nach so vielen Minuten ohne Aktivität nach der Ausgangstür. Standard ist 10.
+  short_exit:
+    name: Kurzer Ausgang
+    description: Ein Eintritt gilt als erklärt (Info, kein Alarm), wenn kurz vorher jemand von innen durch dieselbe Tür oder dasselbe Fenster hinausging. Standard ist ein.
+  short_exit_minutes:
+    name: Kurzer Ausgang innerhalb von (Minuten)
+    description: So lange nach dem Hinausgehen zählt das Zurückkommen. Standard ist 30.
   alarm_signal:
     name: Signal „Haus leer bestätigt“
     description: >-

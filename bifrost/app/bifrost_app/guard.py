@@ -185,7 +185,3 @@ def failed(d: Decision) -> tuple[Decision, list[dict]]:
     if d.state == AWAY:
         d = replace(d, state=UNKNOWN, confidence=min(d.confidence, 40), reasons=["Safety check failed – Bifrost does not say empty", *d.reasons])
     return d, checks
-
-
-def suspicion_active(gs: GuardState) -> bool:
-    return gs.suspicion is not None

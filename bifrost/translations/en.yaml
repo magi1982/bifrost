@@ -41,6 +41,12 @@ configuration:
   visit_quiet_minutes:
     name: Visit end after (minutes)
     description: In holiday mode, the visit ends after this many minutes without activity after the exit door. Default is 10.
+  short_exit:
+    name: Short way out
+    description: An entry is explained (info, no alarm) when somebody went out from inside through the same door or window shortly before. Default is on.
+  short_exit_minutes:
+    name: Short way out within (minutes)
+    description: How long after the way out the way back counts. Default is 30.
   alarm_signal:
     name: "“House empty confirmed” signal"
     description: >-
