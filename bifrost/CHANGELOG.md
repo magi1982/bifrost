@@ -8,6 +8,9 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 - **Spots look like the other lamps.** On the dashboard card (flat and 3D) and on the app map each spot is a small round lamp disc with the lamp symbol – in the light's colour when it is on – instead of a dot with a dark ring.
 - **Clone any lamp.** "Another lamp (same light)" turns a lamp into two lamps of the same light (e.g. two ceiling lamps on one switch); drag each to its place and add more. For a spot the button stays "Several spots".
 - **The menu opens right after placing.** Drag a device onto the map and its properties open at once (lamp type, glow …). "← Back to the list" returns to "Not placed yet" at the same place.
+- **Floor position: width, length, measuring and the floors around.** Width and length of a floor are set on their own (0.5 % per step, Shift 0.1 %). "Measure": draw a line along an outer wall and type its real length – Bifrost corrects the width (horizontal line) or the length (vertical line). Two clear buttons show the floor below or above in violet; the same buttons show for a selected room.
+- **Zoom in steps of 10 %** on the dashboard card and in the plan editor (before 150 % and 125 % steps).
+- **Map colours arrive at once.** The app sent a new map to the card only when a floor changed; new colours waited up to 5 minutes. Every colour row now has the neon presets, "Pick freely" and a hex field.
 
 ## [0.36.0] – 2026-12-02
 

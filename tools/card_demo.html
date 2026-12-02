@@ -112,6 +112,7 @@ function buildHouse() {
  const floors = HOUSES[house];
  MAP = { v: 1, ts: iso(Date.now()), protection: "alarm_control_panel.demo", floors: floors.map(f => ({ name: f.name, level: f.level, w: 20, h: 20, align: f.align || { turn: 0, dx: 0, dy: 0 },
   rooms: f.rooms.map(r => Object.assign({ area: r[0], rects: r[1] }, r[3] ? { outside: true } : {})), stairs: f.stairs, marks: f.marks, devices: f.devices, open: f.open, strips: f.strips || [], furniture: f.furniture || [], hide: f.hide || [], stair_info: f.stair_info || [], height_m: f.height_m })) };
+ if (/colors/.test(location.search)) MAP.colors = { light: { walls: "#ffd400", stairs: "#ff2bd6" }, dark: { walls: "#ffd400", stairs: "#ff2bd6" } }; /* 0.36.1: the owner's map colours */
  areas = {}; entities = {}; devices = {}; states = {};
  /* 0.29: the world around the house – ?night shows the night, rain outside, one room needs fresh air */
  const night = /night/.test(location.search), lc0 = iso(Date.now() - 600000);

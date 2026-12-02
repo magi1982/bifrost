@@ -313,7 +313,7 @@ function cleanFloor(f) {
  });
  const open = (Array.isArray(f.open) ? f.open : []).slice(0, 200).filter(g => Array.isArray(g) && g.length >= 4).map(g => [CO(g[0]), CO(g[1]), CO(g[2]), CO(g[3])]);
  if (!rooms.length) return null;
- return { name: str(f.name, 60) || "?", level: Number.isInteger(f.level) ? clamp(f.level, -20, 50) : null, rooms, stairs, marks, devices, open, strips, furniture, hide, align: { turn, dx: num(al.dx, -100, 200, 0), dy: num(al.dy, -100, 200, 0), s: num(al.scale, 0.8, 1.25, 1) }, outside_only: f.outside_only === true, sinfo, height: num(f.height_m, 1.8, 8, 2.5) };
+ return { name: str(f.name, 60) || "?", level: Number.isInteger(f.level) ? clamp(f.level, -20, 50) : null, rooms, stairs, marks, devices, open, strips, furniture, hide, align: { turn, dx: num(al.dx, -100, 200, 0), dy: num(al.dy, -100, 200, 0), sx: num(al.scale_x, 0.5, 2, num(al.scale, 0.5, 2, 1)), sy: num(al.scale_y, 0.5, 2, num(al.scale, 0.5, 2, 1)) }, outside_only: f.outside_only === true, sinfo, height: num(f.height_m, 1.8, 8, 2.5) };
 }
 const COLOR_KEYS = ["walls", "floors", "doors", "windows", "outside", "furniture", "stairs", "glow", "motion", "people"];
 function cleanMap(m) {
@@ -419,8 +419,8 @@ function roomAtF(F, x, y) {
  return null;
 }
 /* floor alignment: every floor sits in one house frame */
-const trn = (f, x, y) => { const al = f.align, cx = (f.bb[0] + f.bb[2]) / 2, cy = (f.bb[1] + f.bb[3]) / 2, sc = al.s || 1; let X0 = (x - cx) * sc, Y0 = (y - cy) * sc; /* 0.35.1: the floor's size in the house frame */ for (let i = 0; i < ((al.turn / 90) % 4 + 4) % 4; i++) { const o = X0; X0 = -Y0; Y0 = o; } return [X0 + cx + al.dx, Y0 + cy + al.dy]; };
-const untrn = (f, X0, Y0) => { const al = f.align, cx = (f.bb[0] + f.bb[2]) / 2, cy = (f.bb[1] + f.bb[3]) / 2, sc = al.s || 1; let x = X0 - cx - al.dx, y = Y0 - cy - al.dy; for (let i = 0; i < ((al.turn / 90) % 4 + 4) % 4; i++) { const o = x; x = y; y = -o; } return [x / sc + cx, y / sc + cy]; };
+const trn = (f, x, y) => { const al = f.align, cx = (f.bb[0] + f.bb[2]) / 2, cy = (f.bb[1] + f.bb[3]) / 2, sx = al.sx || 1, sy = al.sy || 1; let X0 = (x - cx) * sx, Y0 = (y - cy) * sy; /* 0.35.1: the floor's size in the house frame */ for (let i = 0; i < ((al.turn / 90) % 4 + 4) % 4; i++) { const o = X0; X0 = -Y0; Y0 = o; } return [X0 + cx + al.dx, Y0 + cy + al.dy]; };
+const untrn = (f, X0, Y0) => { const al = f.align, cx = (f.bb[0] + f.bb[2]) / 2, cy = (f.bb[1] + f.bb[3]) / 2, sx = al.sx || 1, sy = al.sy || 1; let x = X0 - cx - al.dx, y = Y0 - cy - al.dy; for (let i = 0; i < ((al.turn / 90) % 4 + 4) % 4; i++) { const o = x; x = y; y = -o; } return [x / sx + cx, y / sy + cy]; };
 const xfer = (fa, fb, x, y) => untrn(fb, ...trn(fa, x, y));
 const belowOf = f => f.outOnly ? null : X.floors.filter(g => !g.outOnly && g !== f && g.level < f.level).sort((a, b) => b.level - a.level)[0] || null;
 
@@ -2222,8 +2222,10 @@ class BifrostFloorCard extends HTMLElement {
   const rel = e => { const r = mb.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const mid = () => { const a = [...ptr.values()]; return [(a[0][0] + a[1][0]) / 2, (a[0][1] + a[1][1]) / 2, Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1])]; };
   const centre = () => this._vw ? this._vw.A : [mb.clientWidth / 2, mb.clientHeight / 2];
-  this.$("#zin").onclick = () => { const c = centre(); this._zoomAt(1.5, c[0], c[1]); };
-  this.$("#zout").onclick = () => { const c = centre(); this._zoomAt(1 / 1.5, c[0], c[1]); };
+  /* 0.36.1: the buttons zoom in steps of 10 % */
+  const step = d => { const Z = this._zs; if (!Z) return 1; const z = Z.z, n = clamp(Math.round((z + d) * 10) / 10, 1, 6); return n / z; };
+  this.$("#zin").onclick = () => { const c = centre(); this._zoomAt(step(0.1), c[0], c[1]); };
+  this.$("#zout").onclick = () => { const c = centre(); this._zoomAt(step(-0.1), c[0], c[1]); };
   this.$("#zfit").onclick = () => this._zoomFit();
   svg.addEventListener("wheel", e => { if (!e.ctrlKey || !this._ok()) return; e.preventDefault(); const p = rel(e); this._zoomAt(Math.exp(-clamp(e.deltaY, -120, 120) * 0.004), p[0], p[1]); }, { passive: false });
   svg.addEventListener("pointerdown", e => {

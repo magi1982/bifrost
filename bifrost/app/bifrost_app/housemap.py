@@ -474,9 +474,16 @@ def validate_align(a: object) -> dict:
         raise ValueError("align: turn 0, 90, 180 or 270")
     out = {"turn": int(a.get("turn", 0)), "dx": _num(a.get("dx", 0), -ALIGN_MAX, ALIGN_MAX, "align dx"), "dy": _num(a.get("dy", 0), -ALIGN_MAX, ALIGN_MAX, "align dy")}
     if a.get("scale") is not None:  # 0.35.1: the size of this floor in the house frame (a plan drawn a little too big or small)
-        sc = round(_num(a.get("scale"), 0.8, 1.25, "align scale"), 3)
+        _num(a.get("scale"), 0.5, 2.0, "align scale")
+        sc = round(float(a["scale"]), 4)
         if sc != 1:
             out["scale"] = sc
+    for key in ("scale_x", "scale_y"):  # 0.36.1: width and length on their own (measured)
+        if a.get(key) is not None:
+            _num(a.get(key), 0.5, 2.0, f"align {key}")  # checks type and range; the value keeps 4 decimals
+            v = round(float(a[key]), 4)
+            if v != 1:
+                out[key] = v
     return out
 
 

@@ -189,7 +189,11 @@ def _floor(f: object) -> dict:
             "turn": al.get("turn") if al.get("turn") in (0, 90, 180, 270) else 0,
             "dx": _f(al.get("dx", 0), -80, 80),
             "dy": _f(al.get("dy", 0), -80, 80),
-            **({"scale": _f(al["scale"], 0.8, 1.25)} if al.get("scale") is not None else {}),
+            **{
+                k: round(min(2.0, max(0.5, float(al[k]))), 4)
+                for k in ("scale", "scale_x", "scale_y")
+                if isinstance(al.get(k), (int, float)) and not isinstance(al.get(k), bool) and math.isfinite(al[k])
+            },  # 0.36.1
         },
     }
     if f.get("outside_only") is True:

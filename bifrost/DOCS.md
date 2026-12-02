@@ -113,6 +113,8 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 ### New in 0.36.1
 - Spots show as small lamp discs, like the other lamps.
 - "Another lamp (same light)" clones a lamp. After placing a device its menu opens at once.
+- "Floor position": width and length, "Measure" along an outer wall, and the floor below or above in violet.
+- Zoom in steps of 10 %.
 
 ### New in 0.36
 - Furniture "Corner sofa": choose its corner and seat depth.
@@ -384,6 +386,8 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 ### Neu in 0.36.1
 - Spots erscheinen als kleine Lampen-Scheiben, wie die anderen Leuchten.
 - „Weitere Leuchte (gleiches Licht)“ klont eine Leuchte. Nach dem Platzieren öffnet sich das Menü des Geräts sofort.
+- „Lage der Stockwerke“: Breite und Länge, „Messen“ entlang einer Aussenwand und das Stockwerk darunter oder darüber in Violett.
+- Zoom in 10-%-Schritten.
 
 ### Neu in 0.36
 - Möbel „Ecksofa“: Wähle seine Ecke und die Sitztiefe.

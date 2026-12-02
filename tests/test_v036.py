@@ -77,3 +77,27 @@ def test_any_lamp_can_be_cloned_and_the_menu_opens_after_a_drop():
     assert out["map"]["floors"][0]["strips"][0]["lamp"] == "ceiling"
     assert "pe_lamp_clone:" in HTML and 'if(kind!=="spot")st.lamp=kind;' in HTML
     assert 'id="peBackTray"' in HTML and "E.backTray={sheet:E.sheet" in HTML
+
+
+def test_floor_width_and_length_measure_and_the_floor_above():
+    from bifrost_app import house3d as h3
+
+    al = housemap.validate_align({"turn": 0, "dx": 0, "dy": 0, "scale_x": 1.0549, "scale_y": 0.995})
+    assert al["scale_x"] == 1.0549 and al["scale_y"] == 0.995  # four decimals – a measured factor is kept
+    with pytest.raises(ValueError):
+        housemap.validate_align({"turn": 0, "scale_x": 3})
+    m = {**body([]), "align": {"turn": 90, "dx": 0.5, "dy": 1.0, "scale_x": 1.05, "scale_y": 0.97}}
+    hx, hy, _ = h3.to_house(m, 4.0, 3.0)
+    x, y = h3.from_house(m, hx, hy)
+    assert abs(x - 4.0) < 1e-9 and abs(y - 3.0) < 1e-9
+    out = card.accept({"map": {"floors": [{"name": "G", "w": 5, "h": 5, "rooms": [], "align": {"turn": 0, "scale_x": 1.0549}}]}})
+    assert out["map"]["floors"][0]["align"]["scale_x"] == 1.0549
+    assert "function peAlignMeasure()" in HTML and "function hmFloorAbove(d,F,fl)" in HTML and "data-pesee" in HTML
+    assert "sx = al.sx || 1, sy = al.sy || 1" in CARD
+
+
+def test_zoom_in_ten_percent_steps_and_colours_are_sent_at_once():
+    assert "setZoom(Math.round(((E.zoom||1)+0.1)*10)/10)" in HTML and "this._zoomAt(step(0.1)" in CARD
+    svc = (ROOT / "bifrost" / "app" / "bifrost_app" / "svc_card.py").read_text(encoding="utf-8")
+    assert 'json.dumps([m["floors"], m.get("colors")]' in svc
+    assert "data-mchex" in HTML and 'mc_free:"' in HTML
