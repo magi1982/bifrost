@@ -1315,7 +1315,7 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
-### Version 0.36 (proposal, 2.12., maintainer wishes) · Corner sofa, pergola, pool values
+### Version 0.36 (2.12., maintainer wishes) · Corner sofa, pergola, pool values – "mach es" 2.12., built in 0.36.0 (roof = one cover, tilt when reported; closed side blinds darken a little)
 1. **Corner sofa (L shape), like the stairs round a corner:** furniture kind `sofa_corner`. It fills its rectangle as an L: the long side along one wall, the short side along the next. Buttons "turn" (corner in one of 4 corners) and "mirror". Seat depth 0.9 m by default; field "depth" (0.6–1.2 m). Drawn as an L in the app map; in 3D as an L block (seat 0.45 m, back 0.8 m) in the dashboard card.
 2. **Pergola** (new furniture kind `pergola`, for outside areas): a frame with 4 posts and a roof of louvres.
    - **Roof:** link a cover entity (louvred roof, e.g. a Somfy or Loxone "Lamellendach"). The card shows the louvres open or closed by its position (and tilt, when the cover has `current_tilt_position`); rain on a closed roof stays outside.

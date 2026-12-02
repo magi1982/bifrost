@@ -325,7 +325,7 @@ def test_ui_parts_and_texts():
 
 
 def test_card_jacuzzi_is_a_box():
-    assert 'u.kind === "jacuzzi" && pr.iso' in CARD_JS and 'const CARD_VERSION = "0.35.1"' in CARD_JS
+    assert 'u.kind === "jacuzzi" && pr.iso' in CARD_JS and 'const CARD_VERSION = "0.36.0"' in CARD_JS
 
 
 # --- old outages from before 0.28.1, rebuilt from the stored events --------------------------------

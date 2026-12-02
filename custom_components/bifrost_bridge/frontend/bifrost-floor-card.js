@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.35.1";
+const CARD_VERSION = "0.36.0";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -297,8 +297,12 @@ function cleanFloor(f) {
   id: validEid(t.id), level: ["ceiling", "wall", "floor"].includes(t.level) ? t.level : "ceiling", spots: t.style === "spots", gr: num(t.glow_r, 0.5, 8, 0) || null, gp: num(t.glow_p, 10, 200, 100) / 100,
   pts: t.pts.slice(0, 20).filter(q => Array.isArray(q) && q.length >= 2).map(q => [CO(q[0]), CO(q[1])])
  })).filter(t => t.pts.length >= 2);
- const FK = ["kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car", "sideboard", "shelf", "cupboard"];
- const furniture = (Array.isArray(f.furniture) ? f.furniture : []).slice(0, 120).filter(u => u && typeof u === "object" && FK.includes(u.kind) && Array.isArray(u.r) && u.r.length >= 4).map(u => ({ kind: u.kind, r: [CO(u.r[0]), CO(u.r[1]), SZ(u.r[2]), SZ(u.r[3])], link: validEid(u.link) }));
+ const FK = ["kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car", "sideboard", "shelf", "cupboard", "sofa_corner", "pergola"];
+ const furniture = (Array.isArray(f.furniture) ? f.furniture : []).slice(0, 120).filter(u => u && typeof u === "object" && FK.includes(u.kind) && Array.isArray(u.r) && u.r.length >= 4).map(u => ({ kind: u.kind, r: [CO(u.r[0]), CO(u.r[1]), SZ(u.r[2]), SZ(u.r[3])], link: validEid(u.link),
+  /* 0.36: corner sofa, pergola (roof and a blind per side), values of a pool or jacuzzi */
+  turn: [1, 2, 3].includes(u.turn) ? u.turn : 0, depth: num(u.depth, 0.5, 1.5, 0.9), roof: (c => c && c.startsWith("cover.") ? c : null)(validEid(u.roof)), height: num(u.height, 2, 4, 2.5),
+  sides: ["top", "right", "bottom", "left"].reduce((o, k0) => { const c = u.sides && typeof u.sides === "object" ? validEid(u.sides[k0]) : null; if (c && c.startsWith("cover.")) o[k0] = c; return o; }, {}),
+  vals: (Array.isArray(u.values) ? u.values : []).slice(0, 6).map(validEid).filter(Boolean) }));
  const hide = (Array.isArray(f.hide) ? f.hide : []).slice(0, 200).map(validEid).filter(Boolean);
  const stairs = (Array.isArray(f.stairs) ? f.stairs : []).slice(0, 40).filter(q => Array.isArray(q) && q.length >= 4).map(q => [CO(q[0]), CO(q[1]), SZ(q[2]), SZ(q[3])]);
  /* 0.35: per stair – up or down, connects to the floor below, walking line (2–6 points) and width */
@@ -526,6 +530,13 @@ function deriveAll(k, getS, now) {
  const fa = getS("sensor.bifrost_fresh_air"), rooms = fa && fa.attributes && Array.isArray(fa.attributes.rooms) ? fa.attributes.rooms : [];
  D.air = new Set(rooms.map(r => lc(r && r.area)).filter(Boolean));
  D.ring = (k.extraEnts || []).filter(e => /klingel|doorbell/.test(e)).some(e => { const x = getS(e); if (!x) return false; const t0 = Date.parse(x.last_changed) || 0; return now - t0 < 120000 && lc(x.state) !== "unavailable"; });
+ /* 0.36: pergola roof and sides (position, tilt), values at pool and jacuzzi */
+ D.cv = {}; D.fv = {};
+ k.floors.forEach(f => f.furn.forEach(u => {
+  [u.roof].concat(Object.values(u.sides || {})).filter(Boolean).forEach(e => { const x = getS(e); if (!x) return; const at = x.attributes || {}; D.cv[e] = { pos: covPos(x), tilt: typeof at.current_tilt_position === "number" ? clamp(at.current_tilt_position, 0, 100) : null }; });
+  (u.vals || []).forEach(e => { const x = getS(e); if (!x) return; const st = lc(x.state), at = x.attributes || {}, dom = e.slice(0, e.indexOf(".")), v = parseFloat(x.state);
+   D.fv[e] = dom === "cover" ? { cover: true, closed: st === "closed" || covPos(x) === 0, pos: covPos(x) } : dom === "binary_sensor" ? { cover: /cover|abdeck|plane/.test(e), closed: st === "off" || st === "closed", on: st === "on" } : Number.isFinite(v) ? { v, u: String(at.unit_of_measurement || "").slice(0, 8), dc: at.device_class || "" } : null; });
+ }));
  D.links = {}; k.floors.forEach(f => f.furn.forEach(u => { if (!u.link) return; const x = getS(u.link), xs = x ? lc(x.state) : ""; D.links[u.link] = u.link.startsWith("light.") ? lampSt(x) : { playing: xs === "playing", on: xs === "on" || xs === "home", known: !!x && xs !== "unavailable" && xs !== "unknown" }; }));
  /* 0.31: water temperature of pool and jacuzzi, a visitor, the shell at night */
  D.water = {}; (k.waterEnts || []).forEach(e => { const x = getS(e), v = x ? parseFloat(x.state) : NaN; if (Number.isFinite(v)) D.water[/jacuzzi|whirl|spa\b|hot.?tub/.test(e) ? "jacuzzi" : "pool"] = clamp(v, -20, 60); });
@@ -779,11 +790,14 @@ function renderStatic(style, c, L, id) {
  /* 0.28: furniture – real heights in metres, the walls are 2.5 m (1.05 units) */
  if (F.furn.length) {
   const FH = { sideboard: 0.8, shelf: 1.9, cupboard: F.wh / 0.42, kitchen: 0.9, island: 0.9, table: 0.75, sofa: 0.8, bed: 0.5, wardrobe: 2, desk: 0.75, bath: 0.55, shower: 0.25, wc: 0.4, sink: 0.85, pool: 0.02, jacuzzi: 0.35, car: 0.02 };
-  const WET = { pool: 1, jacuzzi: 1, car: 1 };
+  const WET = { pool: 1, jacuzzi: 1, car: 1, pergola: 1 };
   const ok = (q, kind) => vis.some(r => (!r.out || WET[kind]) && r.rects.some(rq => q[0] + q[2] / 2 >= rq[0] && q[0] + q[2] / 2 <= rq[0] + rq[2] && q[1] + q[3] / 2 >= rq[1] && q[1] + q[3] / 2 <= rq[1] + rq[3]));
   F.furn.filter(u => ok(u.r, u.kind)).forEach(u => {
    const q = u.r;
-   if (WET[u.kind]) return; /* 0.31: pool, jacuzzi and car are drawn live (water moves, the car comes and goes) */
+   if (WET[u.kind]) return; /* 0.31: pool, jacuzzi and car are drawn live (water moves, the car comes and goes); 0.36: the pergola too */
+   if (u.kind === "sofa_corner") { /* 0.36: an L – two blocks (or the L outline flat) */
+    if (!pr.iso) { h += `<polygon points="${pts(sofaLc(q, u.turn, u.depth).map(p => P(p[0], p[1], 0)))}" fill="${c.furn}" fill-opacity="${c.mode === "dark" ? .16 : .13}" stroke="${c.furn}" stroke-opacity=".55" stroke-width="1.3" stroke-linejoin="round"/>`; return; }
+    sofaArms(q, u.turn, u.depth).forEach(a => { h += boxSVG(P, a, 0.8 * 0.42, c); }); return; }
    if (!pr.iso) { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c.furn}" fill-opacity="${c.mode === "dark" ? .16 : .13}" stroke="${c.furn}" stroke-opacity=".55" stroke-width="1.3" stroke-linejoin="round"/>`; return; }
    const z = (FH[u.kind] || 0.8) * 0.42, base = corners(q), faces = [0, 1, 2, 3].map(i => { const a = base[i], b = base[(i + 1) % 4]; return [P(a[0], a[1], 0), P(b[0], b[1], 0), P(b[0], b[1], z), P(a[0], a[1], z)]; }).sort((A, B) => (A[0][1] + A[1][1]) - (B[0][1] + B[1][1]));
    faces.forEach(fc => { h += `<polygon points="${pts(fc)}" fill="${c.furn}" fill-opacity="${c.mode === "dark" ? .3 : .26}" stroke="${c.furn}" stroke-opacity=".5" stroke-width="1"/>`; });
@@ -828,6 +842,46 @@ function stairSVG(q, si, pr, c, F) {
  /* the arrow shows the way up (or down) */
  const e = Pt[Pt.length - 1], f = Pt[Pt.length - 2], L0 = Math.hypot(e[0] - f[0], e[1] - f[1]) || 1, dv = [(e[0] - f[0]) / L0, (e[1] - f[1]) / L0], tip = P(e[0] - dv[0] * 0.15, e[1] - dv[1] * 0.15, Z), back = P(e[0] - dv[0] * 0.55, e[1] - dv[1] * 0.55, Z * 0.96);
  h += line(back, tip, `stroke="${col}" stroke-width="2.5" stroke-linecap="round"`) + `<circle cx="${tip[0].toFixed(1)}" cy="${tip[1].toFixed(1)}" r="3" fill="${col}"/>`;
+ return h;
+}
+
+/* 0.36: corner sofa – the L in its rectangle (turn = the corner of the L: 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left) */
+function sofaLc(q, turn, depth) {
+ const [x, y, w, h] = q, d = Math.min(depth || 0.9, w / 2, h / 2);
+ return [[0, 0], [w, 0], [w, d], [d, d], [d, h], [0, h]].map(([u, v]) => { if (turn === 1) u = w - u; else if (turn === 2) { u = w - u; v = h - v; } else if (turn === 3) v = h - v; return [x + u, y + v]; });
+}
+function sofaArms(q, turn, depth) {
+ const [x, y, w, h] = q, d = Math.min(depth || 0.9, w / 2, h / 2), a = [[0, 0, w, d], [0, d, d, h - d]];
+ return a.map(([u, v, aw, ah]) => { if (turn === 1 || turn === 2) u = w - u - aw; if (turn === 2 || turn === 3) v = h - v - ah; return [x + u, y + v, aw, ah]; });
+}
+function boxSVG(P, q, z, c, col, op) {
+ const cl = col || c.furn, base = corners(q); let h = "";
+ [0, 1, 2, 3].map(i => { const a = base[i], b = base[(i + 1) % 4]; return [P(a[0], a[1], 0), P(b[0], b[1], 0), P(b[0], b[1], z), P(a[0], a[1], z)]; }).sort((A, B) => (A[0][1] + A[1][1]) - (B[0][1] + B[1][1])).forEach(fc => { h += `<polygon points="${pts(fc)}" fill="${cl}" fill-opacity="${op || (c.mode === "dark" ? .3 : .26)}" stroke="${cl}" stroke-opacity=".5" stroke-width="1"/>`; });
+ return h + `<polygon points="${pts(quad(P, q, z))}" fill="${cl}" fill-opacity="${c.mode === "dark" ? .2 : .16}" stroke="${cl}" stroke-opacity=".7" stroke-width="1.2"/>`;
+}
+/* 0.36: a pergola – posts, a louvred roof (open, tilted or closed by its cover) and a blind per side down to its position */
+function pergolaSVG(u, pr, c, D, hit, rid) {
+ const P = pr.P, q = u.r, H = pr.iso ? u.height * 0.42 : 0, cv = e => (D && D.cv && e ? D.cv[e] : null), col = c.violet; let h = "";
+ const roof = cv(u.roof), open = roof ? (roof.tilt != null ? roof.tilt : roof.pos != null ? roof.pos : 100) / 100 : 1;
+ const cs = corners(q);
+ /* a closed side darkens the area a little */
+ const shut = ["top", "right", "bottom", "left"].map(k0 => { const s0 = cv((u.sides || {})[k0]); return s0 && s0.pos != null ? (100 - s0.pos) / 100 : 0; });
+ const dim = shut.reduce((a, v) => a + v, 0) / 4 + (1 - open) * 0.3;
+ if (dim > 0.05) h += `<polygon points="${pts(quad(P, q, 0))}" fill="#0b1020" fill-opacity="${(0.28 * dim).toFixed(2)}"/>`;
+ if (pr.iso) cs.forEach(p0 => { h += line(P(p0[0], p0[1], 0), P(p0[0], p0[1], H), `stroke="${col}" stroke-width="3" stroke-linecap="round"`); });
+ /* sides: from the top down to the position of their blind */
+ const edges = [["top", cs[0], cs[1]], ["right", cs[1], cs[2]], ["bottom", cs[2], cs[3]], ["left", cs[3], cs[0]]];
+ edges.forEach(([k0, a, b], i) => {
+  const e = (u.sides || {})[k0]; if (!e) return; const f = shut[i];
+  if (pr.iso) { if (f > 0.01) h += `<polygon points="${pts([P(a[0], a[1], H), P(b[0], b[1], H), P(b[0], b[1], H * (1 - f)), P(a[0], a[1], H * (1 - f))])}" fill="${col}" fill-opacity=".45" stroke="${col}" stroke-width="1"/>`; }
+  else h += line(P(a[0], a[1]), P(a[0] + (b[0] - a[0]) * Math.max(0.08, f), a[1] + (b[1] - a[1]) * Math.max(0.08, f)), `stroke="${col}" stroke-width="5" stroke-linecap="round"`);
+  const m0 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; hit(P(m0[0], m0[1], H * 0.6), 14, "ent", { eid: e, rid });
+ });
+ /* roof: frame and louvres – open louvres are thin, closed ones a surface */
+ h += `<polygon points="${pts(quad(P, q, H))}" fill="${col}" fill-opacity="${(0.06 + 0.3 * (1 - open)).toFixed(2)}" stroke="${col}" stroke-width="2" stroke-dasharray="${pr.iso ? "0" : "6 4"}"/>`;
+ const n = Math.max(4, Math.min(24, Math.round(q[3] / 0.25))), wl = Math.max(1, 6 * (1 - open) + 1);
+ for (let i = 1; i < n; i++) { const yy = q[1] + q[3] * i / n; h += line(P(q[0], yy, H), P(q[0] + q[2], yy, H), `stroke="${col}" stroke-opacity="${(0.35 + 0.5 * (1 - open)).toFixed(2)}" stroke-width="${wl.toFixed(1)}"`); }
+ if (u.roof) hit(P(q[0] + q[2] / 2, q[1] + q[3] / 2, H), 16, "ent", { eid: u.roof, rid });
  return h;
 }
 
@@ -1153,6 +1207,7 @@ function renderDyn(style, c, L, id, V) {
  if (VD.shell && !VD.prot && F.marks.some(m => m.front)) { const gz = pr.iso ? F.wh : 0, ga = 0.35 + 0.15 * Math.sin(t * 0.8); F.ext.forEach(g => { const a = at(g[0], g[1], gz), b = at(g[2], g[3], gz); h += line(a, b, `stroke="${c.violet}" stroke-width="12" stroke-opacity="${ga.toFixed(2)}" filter="url(#${id}bl)" stroke-linecap="round"`) + line(a, b, `stroke="${c.violet}" stroke-width="2.5" stroke-opacity=".9" stroke-linecap="round"`); }); }
  /* 0.31: water temperature, the car, a visitor, room warnings */
  F.furn.forEach(u => {
+  if (u.kind === "pergola") { const rid0 = roomAtF(F, u.r[0] + u.r[2] / 2, u.r[1] + u.r[3] / 2); if (rid0 && !shown(rid0)) return; h += pergolaSVG(u, pr, c, VD, hit, rid0); return; }
   if (u.kind !== "pool" && u.kind !== "jacuzzi" && u.kind !== "car") return; const rid = roomAtF(F, u.r[0] + u.r[2] / 2, u.r[1] + u.r[3] / 2); if (rid && !shown(rid)) return;
   const q = u.r;
   if (u.kind === "pool" || u.kind === "jacuzzi") { /* 0.31: water – it moves while the pump runs */
@@ -1169,8 +1224,15 @@ function renderDyn(style, c, L, id, V) {
   }
   const L0 = u.link && VD.links ? VD.links[u.link] : null, p = at(u.r[0] + u.r[2] / 2, u.r[1] + u.r[3] / 2, up(0.4));
   if (u.kind === "car") { if (u.link && !(L0 && L0.on)) return; h += disc(p[0], p[1], 12, c.blue, "car"); if (u.link) hit(p, 14, "ent", { eid: u.link, rid }); return; }
-  const w = VD.water ? VD.water[u.kind] : null; h += disc(p[0], p[1], 11, c.cyan, "drop");
-  lab(p, 11, w != null ? f1(w) + "°" : tx(u.kind), c.cyan, { left: right(p) }); if (u.link) hit(p, 14, "ent", { eid: u.link, rid });
+  /* 0.36: the owner's values at the water – a closed cover lies over the water; temperature, pH, redox … as one line */
+  const fv = (u.vals || []).map(e => [e, VD.fv ? VD.fv[e] : null]).filter(x => x[1]);
+  const cov = fv.find(x => x[1].cover);
+  if (cov && cov[1].closed) h += `<polygon points="${pts(quad(P, [q[0] + 0.05, q[1] + 0.05, q[2] - 0.1, q[3] - 0.1], pr.iso ? (u.kind === "jacuzzi" ? 0.41 : 0.02) : 0))}" fill="${c.grey}" fill-opacity=".75" stroke="${c.sec}" stroke-width="1.5"/>`;
+  const nums = fv.filter(x => !x[1].cover && x[1].v != null).map(([e, x]) => { const u0 = x.u, txt = (Math.abs(x.v) >= 100 ? String(Math.round(x.v)) : f1(x.v)) + (u0 === "°C" || x.dc === "temperature" ? "°" : u0 ? " " + u0 : ""); const warn = (u0 === "mV" && x.v < 650) || (/ph/i.test(u0 + e) && (x.v < 6.8 || x.v > 7.8)); return { txt, warn, eid: e }; });
+  const w = VD.water ? VD.water[u.kind] : null; h += disc(p[0], p[1], 11, c.cyan, cov && cov[1].closed ? "lock" : "drop");
+  const line0 = nums.length ? nums.map(x => x.txt).join(" · ") : w != null ? f1(w) + "°" : tx(u.kind);
+  lab(p, 11, line0, nums.some(x => x.warn) ? c.orange : c.cyan, { left: right(p) }); if (u.link) hit(p, 14, "ent", { eid: u.link, rid }); else if (nums[0]) hit(p, 14, "ent", { eid: nums[0].eid, rid });
+  if (cov) hit(at(q[0] + q[2] * 0.8, q[1] + q[3] * 0.5, up(0.2)), 14, "ent", { eid: cov[0], rid });
  });
  vis.forEach(r => {
   if (r.out) return; const R = RD(V, r.id), b = r.big;
@@ -1655,7 +1717,7 @@ class BifrostFloorCard extends HTMLElement {
   const k = this._k, s = new Set();
   for (const rid in k.roomEnts) k.roomEnts[rid].forEach(e => s.add(e));
   k.floors.forEach(f => f.marks.forEach(m => { if (m.eid) s.add(m.eid); if (m.cov) s.add(m.cov); }));
-  k.floors.forEach(f => { f.lamps.forEach(l => s.add(l.eid)); f.strips.forEach(t => s.add(t.id)); f.furn.forEach(u => { if (u.link) s.add(u.link); }); });
+  k.floors.forEach(f => { f.lamps.forEach(l => s.add(l.eid)); f.strips.forEach(t => s.add(t.id)); f.furn.forEach(u => { if (u.link) s.add(u.link); if (u.roof) s.add(u.roof); Object.values(u.sides || {}).forEach(e => s.add(e)); (u.vals || []).forEach(e => s.add(e)); }); });
   /* 0.29: the world around the house – sun, weather, doorbells and Bifrost's own status */
   const st0 = (this._hass && this._hass.states) || {};
   k.extraEnts = Object.keys(st0).filter(e => e.startsWith("weather.")).slice(0, 1).concat(Object.keys(st0).filter(e => /^(event|binary_sensor)\..*(klingel|doorbell)/.test(e)).slice(0, 6));
