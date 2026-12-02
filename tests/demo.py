@@ -43,6 +43,8 @@ EXTRA = [
     ("vacuum.robot", "Robot vacuum", "docked", {}),
     ("sensor.front_door_last_user", "Front door last user", "", {}),
     ("binary_sensor.living_window_garden", "Living window garden", "off", {"device_class": "window"}),
+    ("sensor.hot_water_out", "Hot water outlet", "42", {"device_class": "temperature", "unit_of_measurement": "°C"}),  # 0.32
+    ("sensor.hot_water_return", "Hot water return", "35", {"device_class": "temperature", "unit_of_measurement": "°C"}),
 ]
 EXTRA_AREA = {
     "binary_sensor.living_window_garden": "Living",
@@ -54,6 +56,8 @@ EXTRA_AREA = {
     "light.living_all": "Living",
     "sensor.bath_humidity": "Bathroom",
     "vacuum.robot": "Living",
+    "sensor.hot_water_out": "Kitchen",
+    "sensor.hot_water_return": "Kitchen",
 }
 
 
@@ -280,6 +284,10 @@ def demo_bluetooth(svc):
         {"id": scs["BT proxy office"], "kind": "scanner", "x": 15.0, "y": 9.0},
     ]
     m["zones"] = [{"name": "Sofa", "rects": [[1.0, 1.0, 4.0, 3.0]]}]
+    hall = next((r for r in m["rooms"] if "hall" in r["area"].lower()), None)  # 0.32: a motion sensor with its coverage
+    if hall:
+        q = hall["rects"][0]
+        m["devices"].append({"id": "binary_sensor.motion_hallway", "kind": "sensor", "x": round(q[0] + q[2] / 2, 2), "y": round(q[1] + q[3] / 2, 2), "mount": "ceiling", "range": 4.0})
     svc.set_map({"floor": floor["name"], **m})
     svc.client.mqtt_service = lambda: None
     svc.ble.tracker.ingest(demo_adverts())

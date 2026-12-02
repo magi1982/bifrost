@@ -110,6 +110,16 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### New in 0.32
+- **One 3D house:** each floor has a height above the reference and a room height (Plan editor → More → Floor position; empty = level × 2.8 m and 2.5 m). "Suggest the position" puts the stairs on the stairs of the floor below and shows the deviation. You confirm, and nothing changes by itself. The layer button lets the floor below shine through.
+- **3D view:** House → Live map → 3D. The floors are stacked and slightly pulled apart. Turn in 90° steps. Tap a floor for its 2D map.
+- **Motion sensors with coverage:** select a placed motion sensor and pick the mount. A ceiling sensor covers a circle (default 4 m). A wall sensor covers a cone with a direction and an angle (default 10 m, 100°). Walls cut the area, doors and open walls do not.
+- **Locating as a probability map** (House → Bluetooth → Locating): Bifrost scores every cell of the house and of the garden (default 15 m around the house). It uses the gateways that hear a device, the gateways that do not, the floors between, the outer wall and motion sensors. A motion sensor helps every device whose own signal fits, never a device in another room. The live map shows a cloud, a circle for the uncertainty, a hint for another floor and "Why here?". "Automatic" uses the map unless your calibration points show that it is worse.
+- **Construction, cell, garden:** wood or solid (ceiling and outer-wall loss), cell size 0.5–2 m, garden 0–40 m. Bifrost learns the transmit strength of each device and warns when one gateway is the strongest almost everywhere.
+- **Minimap:** "Where does a new gateway help?" shows the uncertainty per floor and the 3 best places with the gain.
+- **Old outages:** Bifrost rebuilds Loxone and HA restarts from before 0.28.1 out of the stored events. Setup → Outages shows them as "reconstructed". Their gaps no longer count against single sensors.
+- **Hot water and showers** (Setup → Signals): pick the hot water outlet and the return sensor. Hot water for at least 4 min and a humidity jump in a bathroom within ±10 min is a shower. It counts as "someone is home" for 20 min. Circulation pulses and thermal disinfection are no draw.
+
 ### New in 0.31
 - **Plan editor:** the tools sit in four groups (Draw, Openings, Place, Tools). A selected rectangle has eight handles. Dashed guide lines show when an edge lines up with another room. Right click or long press opens a menu: copy, rotate, hide, delete. Lamps, LED strips and devices are entities, so you cannot copy them.
 - **Draft:** unsaved work stays in this browser for 7 days. After a reload, the editor offers "Load draft". The browser warns before you close the page with changes.
@@ -322,6 +332,16 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.32
+- **Ein 3D-Haus:** Jedes Stockwerk hat eine Höhe über der Referenz und eine Raumhöhe (Plan-Editor → Mehr → Lage der Stockwerke; leer = Stockwerk × 2,8 m und 2,5 m). „Lage vorschlagen“ legt die Treppe auf die Treppe darunter und zeigt die Abweichung. Du bestätigst, nichts ändert sich von selbst. Der Ebenen-Knopf lässt das Stockwerk darunter durchscheinen.
+- **3D-Ansicht:** Haus → Live-Karte → 3D. Die Stockwerke liegen gestapelt und leicht auseinandergezogen. Drehe in 90°-Schritten. Tippe auf ein Stockwerk für seine 2D-Karte.
+- **Bewegungsmelder mit Erfassungsbereich:** Wähle einen platzierten Bewegungsmelder und die Montage. Ein Decken-Melder deckt einen Kreis ab (Standard 4 m). Ein Wand-Melder deckt einen Kegel mit Richtung und Winkel ab (Standard 10 m, 100°). Wände schneiden den Bereich ab, Türen und offene Wände nicht.
+- **Ortung als Wahrscheinlichkeitskarte** (Haus → Bluetooth → Ortung): Bifrost bewertet jede Zelle im Haus und im Garten (Standard 15 m um das Haus). Es nutzt die Gateways, die ein Gerät hören, die Gateways, die es nicht hören, die Decken dazwischen, die Aussenwand und Bewegungsmelder. Ein Bewegungsmelder hilft jedem Gerät, dessen eigenes Signal passt, nie einem Gerät in einem anderen Raum. Die Live-Karte zeigt eine Wolke, einen Kreis für die Unsicherheit, einen Hinweis auf ein anderes Stockwerk und „Warum hier?“. „Automatisch“ nutzt die Karte, ausser deine Messpunkte zeigen, dass sie schlechter ist.
+- **Bauweise, Zelle, Garten:** Holz oder massiv (Abzug für Decke und Aussenwand), Zellgrösse 0,5–2 m, Garten 0–40 m. Bifrost lernt die Sendestärke jedes Geräts und warnt, wenn ein Gateway fast überall am stärksten ist.
+- **Minimap:** „Wo hilft ein neues Gateway?“ zeigt die Unsicherheit pro Stockwerk und die 3 besten Orte mit dem Gewinn.
+- **Alte Ausfälle:** Bifrost erkennt Loxone- und HA-Neustarts von vor 0.28.1 nachträglich aus den gespeicherten Ereignissen. Einstellungen → Ausfälle zeigt sie als „rekonstruiert“. Ihre Lücken zählen nicht mehr gegen einzelne Sensoren.
+- **Warmwasser und Duschen** (Einstellungen → Signale): Wähle den Fühler am Warmwasser-Austritt und am Rücklauf. Warmwasser ab 4 Min. und ein Feuchte-Sprung in einem Bad innerhalb von ±10 Min. ist eine Dusche. Sie zählt 20 Min. als „jemand ist daheim“. Zirkulations-Takte und thermische Desinfektion sind kein Bezug.
 
 ### Neu in 0.31
 - **Plan-Editor:** Die Werkzeuge stehen in vier Gruppen (Zeichnen, Öffnungen, Platzieren, Werkzeuge). Ein gewähltes Rechteck hat acht Griffe. Gestrichelte Hilfslinien zeigen, wenn eine Kante mit einem anderen Raum fluchtet. Rechtsklick oder langes Drücken öffnet ein Menü: Kopieren, Drehen, Ausblenden, Löschen. Lampen, LED-Streifen und Geräte sind Entitäten, darum kannst du sie nicht kopieren.

@@ -10,6 +10,7 @@ import time
 from datetime import UTC, datetime
 
 from . import bluetooth as bt
+from . import gridloc as gl
 from . import reference as ref
 from .housemap import open_pairs, room_at
 
@@ -89,6 +90,11 @@ class BleHub:
         self.samples: list[dict] = self._load("calib_samples", [])
         self.cal_device: str | None = self.store.get_value("calib_device")
         self.moves: dict[str, list[dict]] = self._load("ble_moves", {})
+        self.loc = gl.Locator()  # 0.32: locating as a probability map
+        self.loc.tx.off = {k: float(v) for k, v in (self._load("ble_txoff", {}) or {}).items() if isinstance(v, (int, float))}
+        self._eval: dict = {"key": None, "res": None}
+        self._mini: dict = {"key": None, "res": None}
+        self._tx_learned = 0.0
         self._where: dict[str, str] = {}
         self._restore_fixed()
         self._saved = 0.0
@@ -156,6 +162,20 @@ class BleHub:
             if body["calm"] not in bt.CALM:
                 raise ValueError("calm: calm, normal or fast")
             self.settings["calm"] = body["calm"]
+        if "method" in body:  # 0.32
+            if body["method"] not in gl.METHODS:
+                raise ValueError("method: auto, classic or grid")
+            self.settings["method"] = body["method"]
+        if "build" in body:
+            if body["build"] not in gl.BUILD:
+                raise ValueError("build: wood or solid")
+            self.settings["build"] = body["build"]
+        for key, lo, hi in (("cell", 0.5, 2.0), ("garden", 0.0, 40.0)):
+            if key in body:
+                v = body[key]
+                if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi:
+                    raise ValueError(f"{key}: {lo} … {hi}")
+                self.settings[key] = round(float(v), 2)
         if "moves" in body:
             if body["moves"] not in ("off", "info", "normal"):
                 raise ValueError("moves: off, info or normal")
@@ -290,7 +310,84 @@ class BleHub:
         return out
 
     # --- positions --------------------------------------------------------------------------
-    def positions(self, maps: dict[str, dict], candidates: list[dict], states: dict[str, dict], person_of: dict[str, str], now: float | None = None) -> list[dict]:
+    # --- 0.32: probability map ----------------------------------------------------------------
+    @staticmethod
+    def anchors(maps: dict[str, dict], states: dict[str, dict], now: float, skip: set[str] | None = None, weak: set[str] | None = None) -> list[dict]:
+        """Motion sensors that fire right now (on, or changed in the last 20 s) – placed ones with their coverage."""
+        out = []
+        for floor, m in maps.items():
+            for dev in m.get("devices", []):
+                eid = dev.get("id", "")
+                if not eid.startswith("binary_sensor.") or eid in (skip or set()):
+                    continue
+                st = states.get(eid) or {}
+                if (st.get("attributes") or {}).get("device_class") not in ("motion", "occupancy", "presence"):
+                    continue
+                try:
+                    age = now - datetime.fromisoformat(str(st.get("last_changed"))).timestamp()
+                except ValueError:
+                    age = 1e9
+                if st.get("state") == "on" or age <= 20:
+                    a = {
+                        "id": f"{floor}|{eid}",
+                        "floor": floor,
+                        "name": (st.get("attributes") or {}).get("friendly_name") or eid,
+                        **{k: dev[k] for k in ("x", "y", "mount", "range", "dir", "angle") if k in dev},
+                    }
+                    if eid in (weak or set()):
+                        a.pop("mount", None)  # pets reach it: counts like an unplaced sensor (weaker)
+                    out.append(a)
+        return out
+
+    def method(self, grid: gl.Grid | None, samples: list[dict], scanners: dict[str, dict], offsets: dict[str, float]) -> str:
+        m = self.settings.get("method", "auto")
+        if grid is None or m == "classic":
+            return "classic"
+        if m == "grid":
+            return "grid"
+        key = (self.loc.sig, len(samples))
+        if self._eval["key"] != key:
+            self._eval = {"key": key, "res": gl.evaluate(grid, samples, scanners, lambda v, sc, o: bt.locate(v, sc, o, offsets))}
+        return "grid" if gl.better(self._eval["res"]) else "classic"
+
+    def locating_view(self) -> dict:
+        """0.32: method in use, the comparison over the calibration points, a dominant gateway, learned transmit offsets."""
+        g = self.loc.grid
+        lbl = self.labels(self.cands or [])
+        return {
+            "method": self.settings.get("method", "auto"),
+            "used": getattr(self, "_used", "classic"),
+            "build": self.settings.get("build", "wood"),
+            "cell": self.settings.get("cell", gl.CELL_M),
+            "garden": self.settings.get("garden", gl.GARDEN_M),
+            "cells": len(g.cf) if g else 0,
+            "eval": self._eval.get("res"),
+            "dominant": [{**x, "name": lbl.get(x["id"], {}).get("name", x["id"])} for x in self.loc.dominant()],
+            "tx": [{"key": k[-12:], "db": v, "n": self.loc.tx.n.get(k, 0)} for k, v in sorted(self.loc.tx.off.items(), key=lambda kv: -abs(kv[1]))[:12]],
+            "anchor_points": len(self.loc.anchor_samples),
+        }
+
+    def minimap(self, maps: dict[str, dict], levels: dict[str, int | None], candidates: list[dict]) -> dict:
+        """0.32: uncertainty per cell and the top 3 places for one more gateway (cached until the map changes)."""
+        scanners = self.scanner_positions(maps, candidates)
+        grid = self.loc.ensure(maps, levels, scanners, self.settings, self.offsets(scanners))
+        if grid is None:
+            return {"cells": {}, "top": [], "now": None}
+        if self._mini["key"] != self.loc.sig:
+            self._mini = {"key": self.loc.sig, "res": gl.uncertainty(grid)}
+        return self._mini["res"]
+
+    def positions(
+        self,
+        maps: dict[str, dict],
+        candidates: list[dict],
+        states: dict[str, dict],
+        person_of: dict[str, str],
+        now: float | None = None,
+        levels: dict[str, int | None] | None = None,
+        skip: set[str] | None = None,
+        weak: set[str] | None = None,
+    ) -> list[dict]:
         """Every present device with label, kind and – when gateways are placed – position, floor and room."""
         now = time.time() if now is None else now
         scanners = self.scanner_positions(maps, candidates)
@@ -301,6 +398,7 @@ class BleHub:
         lbl = self.labels(candidates)
         rows = []
         done: set[str] = set()
+        todo = []
         # newest first: when an address changed (IRK phone, iBeacon) only the current one is shown and located
         for d in sorted(self.tracker.present(now), key=lambda x: -x.last):
             info = irk.get(d.address)
@@ -308,8 +406,32 @@ class BleHub:
             if key in done:
                 continue
             done.add(key)
-            vec = self.tracker.vector(d, now)
-            fresh = self.tracker.fresh(d, now)
+            todo.append((d, info, key, self.tracker.vector(d, now), self.tracker.fresh(d, now)))
+        # 0.32: the probability map for the devices that matter (phones, watches, tags, people) – all in one step
+        grid = self.loc.ensure(maps, levels or {}, scanners, self.settings, offsets) if self.settings.get("method", "auto") != "classic" else None
+        use = self.method(grid, samples_all + list(self.loc.anchor_samples), scanners, offsets) if grid is not None else "classic"
+        gres: dict[str, dict] = {}
+        self._used = use
+        if use == "grid":
+            live_gw = {s for s, v in self.tracker.sources.items() if now - (v.get("last") or 0) <= bt.STALE_S}
+            items = []
+            for d, info, key, vec, fresh in todo:
+                if vec and (info or d.beacon or person_of.get(key) or (not d.rotating and d.kind in ("phone", "watch", "tag", "wearable"))):
+                    live = {s: r for s, r in vec.items() if s in fresh}
+                    self.loc.tx.feed(key, live, now)
+                    items.append({"key": key, "vec": live or vec, "live": live_gw, "txoff": self.loc.tx.get(key), "rssi": max(vec.values())})
+            items = sorted(items, key=lambda i: -i["rssi"])[:16]
+            gres = self.loc.step(items, self.anchors(maps, states, now, skip, weak), now)
+            for res in gres.values():  # names instead of addresses for "why here?"
+                w = res.get("why") or {}
+                for h in w.get("heard", []):
+                    h["name"] = lbl.get(h["id"], {}).get("name", h["id"])
+                w["missed"] = [lbl.get(s, {}).get("name", s) for s in w.get("missed", [])]
+            if now - self._tx_learned > 600:
+                self._tx_learned = now
+                self.loc.tx.learn()
+                self._save("ble_txoff", self.loc.tx.off)
+        for d, info, key, vec, fresh in todo:
             if not d.rotating:
                 self.refs.feed(d.address, {s: r for s, r in vec.items() if s in fresh}, now)
             live = {s: r for s, r in vec.items() if s in fresh}
@@ -317,7 +439,8 @@ class BleHub:
             cur = self.smooth.state.get(key, {}).get("floor")
             heard = cur is None or any(scanners.get(s, {}).get("floor") == cur for s, r in vec.items() if r > bt.MIN_RSSI + 5)
             own = [p for p in samples_all if p.get("addr") != d.address]  # a placed device never locates itself by its own point
-            pos = self.smooth.update(key, bt.locate(vec, scanners, own, offsets, fresh) if vec else None, now, self.settings.get("calm", "normal"), heard)
+            raw0 = gres.get(key) or (bt.locate(vec, scanners, own, offsets, fresh) if vec else None)
+            pos = self.smooth.update(key, raw0, now, self.settings.get("calm", "normal"), heard)
             person = person_of.get(info["entity_id"]) if info else None
             room, why = None, None
             if pos and pos["floor"] in maps:
@@ -361,6 +484,7 @@ class BleHub:
                     "pos": pos,
                     "room": room,
                     "room_why": why,
+                    "zone": (raw0 or {}).get("zone") if (raw0 or {}).get("method") == "grid" else None,  # 0.32: garden side
                     "ago": round(now - d.last),
                     **extra,
                 }
@@ -589,6 +713,7 @@ class BleHub:
             "status": self.status,
             "stream": {**self.tracker.stream, "ago": round(now - self.tracker.stream["last"]) if self.tracker.stream.get("last") else None},
             "settings": self.settings,
+            "locating": self.locating_view(),
             "scanners": srcs,
             "silent": [{"name": x["name"], "minutes": round(x["ago"] / 60)} for x in silent],
             "moves": list(getattr(self, "move_log", []))[:10],

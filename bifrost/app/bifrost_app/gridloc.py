@@ -1,0 +1,558 @@
+"""0.32: locating as a probability map – every cell of the 3D house (rooms, outside areas, the garden) is scored.
+
+* Expected RSSI per cell and gateway: A − 10·n·log10(d3D) − ceiling loss × floors between − outer-wall loss.
+  The gateway offsets (learned from calibration points) and the transmit offset per device are added.
+* A robust Student-t likelihood; a fresh gateway that does NOT hear the device lowers the cells where it should.
+* A forward filter on the grid: walking speed, a floor change only on stair cells, inside ↔ outside near doors.
+* Motion sensors are soft anchors for every device whose own signal fits (never exclusive, never guessed).
+Stdlib only. Bifrost only reads – nothing is switched.
+"""
+
+from __future__ import annotations
+
+import itertools
+import math
+import statistics
+from collections import deque
+
+from . import house3d as h3
+
+MIN_RSSI = -100.0
+CELL_M = 1.0
+GARDEN_M = 15.0
+MAX_CELLS = 2500  # a small host: above this the cells grow by themselves
+A0, N0 = -59.0, 2.5  # rssi at 1 m, path-loss exponent (start values)
+BUILD = {"wood": {"ceiling": 4.0, "wall": 6.0}, "solid": {"ceiling": 12.0, "wall": 12.0}}
+SIGMA, NU = 6.0, 4.0  # Student-t noise
+DETECT = -92.0  # below this a gateway usually does not hear a device
+SPEED = 2.0  # m/s – walking
+DEVICE_Z, GATEWAY_Z = 1.0, 1.5  # m above the floor
+FIT_MIN = 0.25  # an anchor helps a device only when this much of its own probability lies in the coverage
+AMBIG = 1.5  # two anchors that fit about equally: the hint is dropped
+METHODS = ("auto", "classic", "grid")
+
+
+def _t_log(r: float) -> float:
+    return -0.5 * (NU + 1) * math.log1p(r * r / (NU * SIGMA * SIGMA))
+
+
+def _miss_log(e: float) -> float:
+    """log P(not heard | expected rssi e) – a soft detection limit."""
+    p = 1.0 / (1.0 + math.exp((e - DETECT) / 3.0))
+    return math.log(max(0.02, min(0.999, p)))
+
+
+class Grid:
+    """Cells of all floors in one house frame, the expected signal per cell and gateway, and the neighbours."""
+
+    def __init__(
+        self,
+        maps: dict[str, dict],
+        levels: dict[str, int | None],
+        scanners: dict[str, dict],
+        cell: float = CELL_M,
+        garden: float = GARDEN_M,
+        build: str = "wood",
+        offsets: dict[str, float] | None = None,
+    ) -> None:
+        self.maps, self.levels = maps, levels
+        self.loss = BUILD.get(build, BUILD["wood"])
+        self.order = [f for _, f in sorted(((h3.elevation(m, levels.get(f)), f) for f, m in maps.items()), key=lambda t: t[0])]
+        self.fidx = {f: i for i, f in enumerate(self.order)}
+        cell = max(0.5, min(2.0, float(cell)))
+        while True:
+            self._build_cells(cell, max(0.0, min(40.0, float(garden))))
+            if len(self.cf) <= MAX_CELLS or cell >= 4.0:
+                break
+            cell *= 1.4
+        self.cell = cell
+        self.offsets = offsets or {}
+        self.gw: dict[str, tuple] = {}
+        for src, g in scanners.items():
+            m = maps.get(g.get("floor"))
+            if m is None:
+                continue
+            hx, hy, hz = h3.to_house(m, g["x"], g["y"], levels.get(g["floor"]), GATEWAY_Z)
+            inside = h3.room_of(m, g["x"], g["y"]) not in (None, *self._outside_names(m))
+            self.gw[src] = (hx, hy, hz, self.fidx[g["floor"]], inside)
+        self.exp: dict[str, list[float]] = {s: self._expected(g) for s, g in self.gw.items()}
+        self._neighbours()
+
+    # --- cells --------------------------------------------------------------------------------
+    @staticmethod
+    def _outside_names(m: dict) -> set[str]:
+        return {r["area"] for r in m.get("rooms", []) if r.get("outside")}
+
+    def _build_cells(self, cell: float, garden: float) -> None:
+        self.cf, self.cx, self.cy, self.hx, self.hy, self.hz, self.room, self.out, self.stair = [], [], [], [], [], [], [], [], []
+        entry = min(self.order, key=lambda f: abs(h3.elevation(self.maps[f], self.levels.get(f)))) if self.order else None
+        for f in self.order:
+            m = self.maps[f]
+            seen: set[tuple[int, int]] = set()
+            inside = [(r["area"], q) for r in m.get("rooms", []) if not r.get("outside") for q in r.get("rects", [])]
+            outside = [(r["area"], q) for r in m.get("rooms", []) if r.get("outside") for q in r.get("rects", [])]
+            for area, q in inside + outside:
+                for i in range(int(q[0] / cell), int(math.ceil((q[0] + q[2]) / cell))):
+                    for j in range(int(q[1] / cell), int(math.ceil((q[1] + q[3]) / cell))):
+                        x, y = (i + 0.5) * cell, (j + 0.5) * cell
+                        if (i, j) in seen or not (q[0] <= x <= q[0] + q[2] and q[1] <= y <= q[1] + q[3]):
+                            continue
+                        seen.add((i, j))
+                        rn = h3.room_of(m, x, y) or area
+                        self._add(f, x, y, rn, rn in self._outside_names(m))
+            ib = h3._inside_box(m)
+            if f == entry and garden > 0 and ib:
+                gc = max(2.0, cell * 2)  # the garden around the house: coarser cells
+                for i in range(int((ib[0] - garden) // gc), int((ib[2] + garden) // gc) + 1):
+                    for j in range(int((ib[1] - garden) // gc), int((ib[3] + garden) // gc) + 1):
+                        x, y = (i + 0.5) * gc, (j + 0.5) * gc
+                        if h3.room_of(m, x, y) is not None or (int(x / cell), int(y / cell)) in seen:
+                            continue
+                        cx, cy = (ib[0] + ib[2]) / 2, (ib[1] + ib[3]) / 2
+                        side = (
+                            ("garden_left" if x < cx else "garden_right")
+                            if abs(x - cx) / max(1.0, ib[2] - ib[0]) >= abs(y - cy) / max(1.0, ib[3] - ib[1])
+                            else ("garden_top" if y < cy else "garden_bottom")
+                        )
+                        self._add(f, x, y, side, True)
+        for k in range(len(self.cf)):
+            m = self.maps[self.cf[k]]
+            self.stair.append(any(q[0] <= self.cx[k] <= q[0] + q[2] and q[1] <= self.cy[k] <= q[1] + q[3] for q in m.get("stairs", [])))
+
+    def _add(self, f: str, x: float, y: float, room: str, out: bool) -> None:
+        m = self.maps[f]
+        hx, hy, hz = h3.to_house(m, x, y, self.levels.get(f), DEVICE_Z)
+        self.cf.append(f)
+        self.cx.append(round(x, 2))
+        self.cy.append(round(y, 2))
+        self.hx.append(hx)
+        self.hy.append(hy)
+        self.hz.append(hz)
+        self.room.append(room)
+        self.out.append(out)
+
+    def _expected(self, g: tuple, a: float = A0, n: float = N0) -> list[float]:
+        gx, gy, gz, gf, gin = g
+        out = []
+        for k in range(len(self.cf)):
+            d = math.sqrt((self.hx[k] - gx) ** 2 + (self.hy[k] - gy) ** 2 + (self.hz[k] - gz) ** 2)
+            e = a - 10 * n * math.log10(max(d, 0.5)) - self.loss["ceiling"] * abs(self.fidx[self.cf[k]] - gf)
+            if self.out[k] == gin:  # the line crosses the outer wall (one side inside, the other outside)
+                e -= self.loss["wall"]
+            out.append(e)
+        return out
+
+    def _neighbours(self) -> None:
+        """Cells one walking step apart; inside ↔ outside only near a door; floors only on stairs."""
+        r = max(2.0, 1.6 * self.cell)
+        doors = {f: [h3.to_house(self.maps[f], mk["x"], mk["y"])[:2] for mk in self.maps[f].get("marks", []) if mk.get("kind") == "door"] for f in self.order}
+        near_door = [not doors[self.cf[k]] or any(math.hypot(self.hx[k] - x, self.hy[k] - y) <= 2.0 for x, y in doors[self.cf[k]]) for k in range(len(self.cf))]
+        buckets: dict[tuple, list[int]] = {}
+        for k in range(len(self.cf)):
+            buckets.setdefault((self.fidx[self.cf[k]], int(self.hx[k] // r), int(self.hy[k] // r)), []).append(k)
+        self.nb: list[list[int]] = []
+        linked = set()
+        for k in range(len(self.cf)):
+            fi, bx, by = self.fidx[self.cf[k]], int(self.hx[k] // r), int(self.hy[k] // r)
+            lst = []
+            for dfi in (-1, 0, 1):
+                if dfi and not self.stair[k]:
+                    continue
+                for ddx in (-1, 0, 1):
+                    for ddy in (-1, 0, 1):
+                        for j in buckets.get((fi + dfi, bx + ddx, by + ddy), ()):
+                            if math.hypot(self.hx[k] - self.hx[j], self.hy[k] - self.hy[j]) > (2.5 if dfi else r):
+                                continue
+                            if dfi and not self.stair[j]:
+                                continue
+                            if not dfi and self.out[k] != self.out[j] and not (near_door[k] or near_door[j]):
+                                continue
+                            if dfi:
+                                linked.add(tuple(sorted((fi, fi + dfi))))
+                            lst.append(j)
+            self.nb.append(lst)
+        # floors without stairs on the map: a small jump keeps them reachable
+        self.jump = 0.03 if any((i, i + 1) not in linked for i in range(len(self.order) - 1)) else 0.004
+
+    # --- one look -------------------------------------------------------------------------------
+    def loglik(self, vec: dict[str, float], live: set[str], txoff: float = 0.0) -> tuple[list[float], list[str], list[str]]:
+        """Log-likelihood per cell. Returns (values, heard gateways, not-heard gateways)."""
+        ll = [0.0] * len(self.cf)
+        heard, missed = [], []
+        for src, ex in self.exp.items():
+            off = self.offsets.get(src, 0.0)
+            r = vec.get(src)
+            if r is not None and r > MIN_RSSI + 5:
+                heard.append(src)
+                obs = r - txoff - off
+                for k in range(len(ll)):
+                    ll[k] += _t_log(obs - ex[k])
+            elif src in live:
+                missed.append(src)
+                for k in range(len(ll)):
+                    ll[k] += _miss_log(ex[k] + off + txoff)
+        return ll, heard, missed
+
+    def predict(self, p: list[float], dt: float) -> list[float]:
+        steps = max(1, min(3, math.ceil(SPEED * max(dt, 0.5) / max(2.0, 1.6 * self.cell))))
+        n = len(p)
+        for _ in range(steps):
+            q = [0.0] * n
+            for i, pi in enumerate(p):
+                if pi < 1e-7:
+                    continue
+                nb = self.nb[i]
+                share = pi / len(nb)
+                for j in nb:
+                    q[j] += share
+            p = q
+        u = self.jump / n
+        return [(1 - self.jump) * v + u for v in p]
+
+    def coverage(self, anchor: dict) -> list[float]:
+        """Weight per cell that a motion sensor sees it (placed: its reach and cone; unplaced: its room, weaker)."""
+        f = anchor.get("floor")
+        m = self.maps.get(f)
+        out = [0.0] * len(self.cf)
+        if m is None:
+            return out
+        nb = h3.neighbours(m)
+        for k in range(len(self.cf)):
+            if self.cf[k] != f:
+                continue
+            if anchor.get("x") is not None:
+                out[k] = h3.covers(m, anchor, self.cx[k], self.cy[k], nb)
+            elif self.room[k] == anchor.get("room"):
+                out[k] = 0.6
+        return out
+
+    # --- results ---------------------------------------------------------------------------------
+    def summary(self, p: list[float]) -> dict:
+        best = max(range(len(p)), key=p.__getitem__)
+        floors: dict[str, float] = {}
+        rooms: dict[str, float] = {}
+        for k, v in enumerate(p):
+            floors[self.cf[k]] = floors.get(self.cf[k], 0.0) + v
+            rooms[self.room[k]] = rooms.get(self.room[k], 0.0) + v
+        fb = self.cf[best]
+        mass = sum(v for k, v in enumerate(p) if self.cf[k] == fb) or 1.0
+        rad = math.sqrt(sum(v * ((self.cx[k] - self.cx[best]) ** 2 + (self.cy[k] - self.cy[best]) ** 2) for k, v in enumerate(p) if self.cf[k] == fb) / mass)
+        outm: dict[str, float] = {}
+        for k, v in enumerate(p):
+            if self.out[k]:
+                outm[self.room[k]] = outm.get(self.room[k], 0.0) + v
+        side = max(outm, key=outm.get) if outm and sum(outm.values()) > 0.5 else None  # garden: the side by its whole probability
+        top = max(p)
+        cloud: dict[str, list] = {}
+        for k in sorted(range(len(p)), key=lambda i: -p[i])[:90]:
+            if p[k] < top * 0.04:
+                break
+            cloud.setdefault(self.cf[k], []).append([self.cx[k], self.cy[k], round(p[k] / top, 2)])
+        return {
+            "floor": fb,
+            "x": self.cx[best],
+            "y": self.cy[best],
+            "err": round(max(self.cell / 2, rad), 1),
+            "method": "grid",
+            "floor_p": {f: round(v, 2) for f, v in sorted(floors.items(), key=lambda kv: -kv[1]) if v >= 0.02},
+            "rooms_p": {r: round(v, 2) for r, v in sorted(rooms.items(), key=lambda kv: -kv[1])[:4] if v >= 0.03},
+            "zone": side or self.room[best],
+            "outside": self.out[best],
+            "stairs": self.stair[best] and floors[fb] < 0.75,
+            "floor_sure": floors[fb] >= 0.75,
+            "cloud": cloud,
+            "cell": round(self.cell, 2),
+        }
+
+    def oneshot(self, vec: dict[str, float], live: set[str] | None = None, txoff: float = 0.0) -> dict | None:
+        if not self.cf or not self.exp:
+            return None
+        ll, _, _ = self.loglik(vec, set(self.gw) if live is None else live, txoff)
+        mx = max(ll)
+        p = [math.exp(v - mx) for v in ll]
+        s = sum(p)
+        return self.summary([v / s for v in p])
+
+
+def _assign(fit: list[list[float]]) -> dict[int, int]:
+    """Most likely one-to-one pairs device → anchor (maximum sum of log fits; small sizes exactly, else greedy)."""
+    nd, na = len(fit), len(fit[0]) if fit else 0
+    if not nd or not na:
+        return {}
+    if min(nd, na) <= 6 and max(nd, na) <= 8:
+        best, pick = -1e18, {}
+        if nd <= na:
+            for perm in itertools.permutations(range(na), nd):
+                s = sum(math.log(max(fit[d][a], 1e-6)) for d, a in enumerate(perm))
+                if s > best:
+                    best, pick = s, {d: a for d, a in enumerate(perm)}
+        else:
+            for perm in itertools.permutations(range(nd), na):
+                s = sum(math.log(max(fit[d][a], 1e-6)) for a, d in enumerate(perm))
+                if s > best:
+                    best, pick = s, {d: a for a, d in enumerate(perm)}
+        return {d: a for d, a in pick.items() if fit[d][a] >= FIT_MIN}
+    out, used = {}, set()
+    for d, a in sorted(((d, a) for d in range(nd) for a in range(na)), key=lambda t: -fit[t[0]][t[1]]):
+        if d not in out and a not in used and fit[d][a] >= FIT_MIN:
+            out[d] = a
+            used.add(a)
+    return out
+
+
+class Locator:
+    """Filter state per device, anchors, transmit offsets – rebuilt when the maps or gateways change."""
+
+    def __init__(self) -> None:
+        self.grid: Grid | None = None
+        self.sig = None
+        self.state: dict[str, tuple[list[float], float]] = {}
+        self.cov: dict[str, list[float]] = {}
+        self.tx = TxLearner()
+        self.anchor_samples: deque = deque(maxlen=200)
+        self.wins: dict[str, list[int]] = {}  # gateway → [strongest count, located count]
+
+    def ensure(self, maps: dict[str, dict], levels: dict[str, int | None], scanners: dict[str, dict], settings: dict, offsets: dict[str, float]) -> Grid | None:
+        sig = (
+            repr(sorted((f, m.get("rooms"), m.get("stairs"), m.get("align"), m.get("elevation_m"), m.get("marks")) for f, m in maps.items())),
+            repr(sorted(scanners.items())),
+            settings.get("cell"),
+            settings.get("garden"),
+            settings.get("build"),
+        )
+        if sig != self.sig:
+            self.sig, self.state, self.cov = sig, {}, {}
+            self.grid = Grid(maps, levels, scanners, settings.get("cell", CELL_M), settings.get("garden", GARDEN_M), settings.get("build", "wood"), offsets) if maps and scanners else None
+        if self.grid is not None:
+            self.grid.offsets = offsets or {}
+        return self.grid
+
+    def step(self, items: list[dict], anchors: list[dict], now: float) -> dict[str, dict]:
+        """items: {key, vec, live, txoff}. One filter step for each device, anchors assigned over all devices."""
+        g = self.grid
+        if g is None or not g.cf:
+            return {}
+        post, looks = {}, {}
+        for it in items:
+            prev = self.state.get(it["key"])
+            prior = g.predict(prev[0], now - prev[1]) if prev else [1.0 / len(g.cf)] * len(g.cf)
+            ll, heard, missed = g.loglik(it["vec"], it["live"], it.get("txoff", 0.0))
+            mx = max(ll)
+            p = [a * math.exp(b - mx) for a, b in zip(prior, ll, strict=True)]
+            s = sum(p) or 1.0
+            post[it["key"]] = [v / s for v in p]
+            looks[it["key"]] = (heard, missed)
+        keys = list(post)
+        for a in anchors:
+            if a["id"] not in self.cov:
+                self.cov[a["id"]] = g.coverage(a)
+        fit = [[sum(v * c for v, c in zip(post[k], self.cov[a["id"]], strict=True)) for a in anchors] for k in keys]
+        pairs = _assign(fit)
+        used: dict[str, dict] = {}
+        for di, k in enumerate(keys):
+            a_i = pairs.get(di)
+            if a_i is None and anchors:
+                ranked = sorted(range(len(anchors)), key=lambda j: -fit[di][j])
+                top = ranked[0]
+                second = fit[di][ranked[1]] if len(ranked) > 1 else 0.0
+                if fit[di][top] >= FIT_MIN and fit[di][top] >= AMBIG * second:
+                    a_i = top  # shared: a motion sensor sees any number of people – no device is pushed away
+            if a_i is None:
+                continue
+            cov = self.cov[anchors[a_i]["id"]]
+            p = [v * (1.0 + 3.0 * c) for v, c in zip(post[k], cov, strict=True)]
+            s = sum(p) or 1.0
+            post[k] = [v / s for v in p]
+            used[k] = anchors[a_i]
+        out = {}
+        for it in items:
+            k = it["key"]
+            self.state[k] = (post[k], now)
+            res = g.summary(post[k])
+            heard, missed = looks[k]
+            best = g.cf.index(res["floor"]) if res["floor"] in g.cf else 0
+            bi = next((i for i in range(len(g.cf)) if g.cf[i] == res["floor"] and g.cx[i] == res["x"] and g.cy[i] == res["y"]), best)
+            res["why"] = {
+                "heard": [{"id": s, "rssi": round(it["vec"][s]), "exp": round(g.exp[s][bi] + g.offsets.get(s, 0.0) + it.get("txoff", 0.0))} for s in sorted(heard, key=lambda s: -it["vec"][s])[:5]],
+                "missed": missed[:5],
+                "anchor": used[k].get("name") if k in used else None,
+                "txoff": round(it.get("txoff", 0.0), 1),
+            }
+            out[k] = res
+            if heard:
+                top_gw = max(heard, key=lambda s: it["vec"][s])
+                w = self.wins.setdefault(top_gw, [0, 0, set()])
+                w[0] += 1
+                w[2].add(res["zone"])
+                for s in heard:
+                    self.wins.setdefault(s, [0, 0, set()])[1] += 1
+        # a clear moment (one device, one anchor) is a weak calibration point
+        if len(used) == 1 and len(anchors) == 1:
+            k, a = next(iter(used.items()))
+            di = keys.index(k)
+            if fit[di][0] >= 0.6 and a.get("x") is not None:
+                it = next(i for i in items if i["key"] == k)
+                self.anchor_samples.append({"vec": dict(it["vec"]), "floor": a["floor"], "x": a["x"], "y": a["y"], "w": 0.3, "src": "anchor", "t": now})
+        for k in [k for k, (_, t) in self.state.items() if now - t > 600]:
+            del self.state[k]
+        return out
+
+    def dominant(self) -> list[dict]:
+        """A gateway that is the strongest almost everywhere (e.g. a USB stick at the server) – with a damping proposal."""
+        total = sum(w[0] for w in self.wins.values())
+        out = []
+        for s, w in self.wins.items():
+            if total >= 50 and w[0] / total > 0.6 and len(w[2]) >= 3:
+                out.append({"id": s, "share": round(w[0] / total, 2), "rooms": len(w[2]), "damp_db": -12})
+        return out
+
+
+class TxLearner:
+    """Transmit strength per device (1 m reference) learned by itself: the strongest values per gateway over days
+    (90th percentile) compared with the other devices at the same gateway. Slow and clamped to ±15 dB."""
+
+    KEEP = 300
+
+    def __init__(self) -> None:
+        self.vals: dict[str, dict[str, deque]] = {}
+        self.last: dict[str, float] = {}
+        self.off: dict[str, float] = {}
+        self.n: dict[str, int] = {}
+
+    def feed(self, key: str, vec: dict[str, float], now: float) -> None:
+        if now - self.last.get(key, 0.0) < 30:
+            return
+        self.last[key] = now
+        per = self.vals.setdefault(key, {})
+        for s, r in vec.items():
+            if r > MIN_RSSI + 5:
+                per.setdefault(s, deque(maxlen=self.KEEP)).append(r)
+        self.n[key] = self.n.get(key, 0) + 1
+
+    @staticmethod
+    def _p90(v: deque) -> float:
+        s = sorted(v)
+        return s[min(len(s) - 1, int(0.9 * len(s)))]
+
+    def learn(self, min_vals: int = 20) -> None:
+        p90 = {k: {s: self._p90(v) for s, v in per.items() if len(v) >= min_vals} for k, per in self.vals.items()}
+        for k, mine in p90.items():
+            diffs = []
+            for s, v in mine.items():
+                others = [o[s] for kk, o in p90.items() if kk != k and s in o]
+                if len(others) >= 2:
+                    diffs.append(v - statistics.median(others))
+            if diffs:
+                new = max(-15.0, min(15.0, statistics.median(diffs)))
+                old = self.off.get(k)
+                self.off[k] = round(new if old is None else old + 0.3 * (new - old), 1)
+
+    def get(self, key: str) -> float:
+        return self.off.get(key, 0.0)
+
+
+def evaluate(grid: Grid, samples: list[dict], scanners: dict[str, dict], classic) -> dict:  # noqa: ANN001
+    """Leave-one-out over the calibration points: error in metres and floor hits, classic vs probability map."""
+    res = {"classic": [], "grid": []}
+    pts = [s for s in samples if s.get("floor") in grid.maps and s.get("vec")]
+    for i, s in enumerate(pts):
+        others = pts[:i] + pts[i + 1 :]
+        for name, r in (("classic", classic(s["vec"], scanners, others)), ("grid", grid.oneshot(s["vec"]))):
+            if r is None:
+                continue
+            hit = r["floor"] == s["floor"]
+            res[name].append((hit, math.hypot(r["x"] - s["x"], r["y"] - s["y"]) if hit else None))
+    out = {}
+    for name, v in res.items():
+        errs = [e for _, e in v if e is not None]
+        out[name] = {"n": len(v), "floor_hit": round(sum(h for h, _ in v) / len(v), 2) if v else None, "error_m": round(statistics.median(errs), 2) if errs else None}
+    return out
+
+
+def better(ev: dict) -> bool:
+    """Automatic: the probability map is used unless the calibration points show it is worse."""
+    c, g = ev.get("classic") or {}, ev.get("grid") or {}
+    if (g.get("n") or 0) < 5 or c.get("floor_hit") is None:
+        return True
+    if g["floor_hit"] < c["floor_hit"] - 0.02:
+        return False
+    return g.get("error_m") is None or c.get("error_m") is None or g["error_m"] <= c["error_m"] * 1.1 + 0.2
+
+
+# --- minimap: where does a new gateway help most? ---------------------------------------------
+def _sub(grid: Grid, n: int) -> list[int]:
+    idx = list(range(len(grid.cf)))
+    step = max(1, len(idx) // n)
+    return idx[::step][:n]
+
+
+def uncertainty(grid: Grid, cand_max: int = 24, eval_n: int = 110) -> dict:
+    """Expected error per cell today and the top 3 places for one more gateway (simulated)."""
+    if not grid.cf or not grid.exp:
+        return {"cells": {}, "top": [], "now": None}
+    ev = _sub(grid, eval_n)
+
+    def lterm(ex: list[float], c: int, c2: int) -> float:
+        e = ex[c]
+        return _t_log(e - ex[c2]) if e > DETECT + 3 else _miss_log(ex[c2])
+
+    base = [[sum(lterm(ex, c, c2) for ex in grid.exp.values()) for c2 in ev] for c in ev]
+
+    wts = [1.0 if not grid.out[c] else 0.4 for c in ev]  # the house counts more than the garden
+
+    def score(extra: list[float] | None) -> tuple[float, float, list[float]]:
+        errs, hits = [], []
+        for i, c in enumerate(ev):
+            row = base[i] if extra is None else [base[i][j] + lterm(extra, c, c2) for j, c2 in enumerate(ev)]
+            mx = max(row)
+            p = [math.exp(v - mx) for v in row]
+            s = sum(p)
+            err = hit = 0.0
+            for j, c2 in enumerate(ev):
+                w = p[j] / s
+                same = grid.cf[c2] == grid.cf[c]
+                err += w * (math.hypot(grid.hx[c] - grid.hx[c2], grid.hy[c] - grid.hy[c2]) + (0 if same else 4.0))
+                hit += w if same else 0.0
+            errs.append(err)
+            hits.append(hit)
+        tw = sum(wts)
+        return sum(e * w for e, w in zip(errs, wts, strict=True)) / tw, sum(h * w for h, w in zip(hits, wts, strict=True)) / tw, errs
+
+    e0, h0, errs0 = score(None)
+    placed = list(grid.gw.values())
+    cands = []
+    for k in _sub(grid, cand_max * 3):
+        if any(math.hypot(grid.hx[k] - g[0], grid.hy[k] - g[1]) < (1.5 if grid.fidx[grid.cf[k]] == g[3] else 1.0) for g in placed):
+            continue  # not on top of, above or below an existing gateway
+        if grid.out[k] and not any(not grid.out[j] for j in grid.nb[k]):
+            continue  # outside only at the house wall
+        cands.append(k)
+    cands = cands[:cand_max]
+    ranked = []
+    for k in cands:
+        g = (grid.hx[k], grid.hy[k], grid.hz[k] - DEVICE_Z + GATEWAY_Z, grid.fidx[grid.cf[k]], not grid.out[k])
+        e1, h1, _ = score(grid._expected(g))
+        ranked.append(
+            {
+                "floor": grid.cf[k],
+                "x": grid.cx[k],
+                "y": grid.cy[k],
+                "room": grid.room[k],
+                "outside": grid.out[k],
+                "gain_hit": round((h1 - h0) * 100),
+                "gain_m": round(e0 - e1, 1),
+                "score": (h1 - h0) * 10 + (e0 - e1),
+            }
+        )
+    ranked.sort(key=lambda r: -r["score"])
+    top = []
+    for r in ranked:
+        if all(math.hypot(r["x"] - t["x"], r["y"] - t["y"]) > 3 or r["floor"] != t["floor"] for t in top):
+            top.append({k: v for k, v in r.items() if k != "score"})
+        if len(top) == 3:
+            break
+    cells: dict[str, list] = {}
+    for i, c in enumerate(ev):
+        cells.setdefault(grid.cf[c], []).append([grid.cx[c], grid.cy[c], round(errs0[i], 1)])
+    spacing = math.sqrt(len(grid.cf) / max(1, len(ev))) * grid.cell
+    return {"cells": cells, "top": top, "now": {"error_m": round(e0, 1), "floor_hit": round(h0 * 100)}, "cell": round(grid.cell, 2), "spacing": round(spacing, 2)}

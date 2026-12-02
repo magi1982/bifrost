@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.31.0";
+const CARD_VERSION = "0.32.0";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -1045,7 +1045,9 @@ function renderDyn(style, c, L, id, V) {
   if (u.kind !== "pool" && u.kind !== "jacuzzi" && u.kind !== "car") return; const rid = roomAtF(F, u.r[0] + u.r[2] / 2, u.r[1] + u.r[3] / 2); if (rid && !shown(rid)) return;
   const q = u.r;
   if (u.kind === "pool" || u.kind === "jacuzzi") { /* 0.31: water – it moves while the pump runs */
-   const L0 = u.link && VD.links ? VD.links[u.link] : null, run = !!(L0 && L0.on), z = pr.iso ? (u.kind === "jacuzzi" ? 0.15 : 0.01) : 0, ph = run ? t * 1.6 : 0;
+   const L0 = u.link && VD.links ? VD.links[u.link] : null, run = !!(L0 && L0.on), z = pr.iso ? (u.kind === "jacuzzi" ? 0.4 : 0.01) : 0, ph = run ? t * 1.6 : 0;
+   /* 0.32: a jacuzzi is a big box that stands on the ground (about 0.95 m high), the pool lies in the ground */
+   if (u.kind === "jacuzzi" && pr.iso) { const base = corners(q); [0, 1, 2, 3].map(i => { const a = base[i], b = base[(i + 1) % 4]; return [P(a[0], a[1], 0), P(b[0], b[1], 0), P(b[0], b[1], z), P(a[0], a[1], z)]; }).sort((A, B) => (A[0][1] + A[1][1]) - (B[0][1] + B[1][1])).forEach(fc => { h += `<polygon points="${pts(fc)}" fill="${c.teal}" fill-opacity="${c.mode === "dark" ? .45 : .5}" stroke="${c.teal}" stroke-width="1.2" stroke-linejoin="round"/>`; }); }
    h += `<polygon points="${pts(quad(P, q, z))}" fill="${c.cyan}" fill-opacity="${c.mode === "dark" ? .34 : .42}" stroke="${c.cyan}" stroke-width="2" stroke-linejoin="round"/>`;
    for (let i = 1; i <= 3; i++) { const yy = q[1] + q[3] * i / 4, a = []; for (let j = 0; j <= 12; j++) { const xx = q[0] + q[2] * j / 12; a.push(P(xx, clamp(yy + Math.sin(j * 1.3 + ph + i) * Math.min(0.12, q[3] / 14), q[1], q[1] + q[3]), z)); } h += `<polyline points="${pts(a)}" fill="none" stroke="#fff" stroke-opacity="${run ? .75 : .35}" stroke-width="1.4" stroke-linecap="round"/>`; }
   }

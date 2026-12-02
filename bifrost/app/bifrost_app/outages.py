@@ -135,6 +135,73 @@ def in_outage(ts: datetime, source: str | None, outages: list[dict], slack_s: fl
     return False
 
 
+def _ts(v: object) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(v))
+    except ValueError:
+        return None
+
+
+def reconstruct(events: list[dict], meta: dict[str, dict], stored: list[dict], min_entities: int = MIN_ENTITIES, window_s: float = WINDOW_S) -> list[dict]:
+    """0.32: outages from before 0.28.1 (or from a time Bifrost was not running) – rebuilt from the stored gap events
+    with the same rule as live: at least `min_entities` entities of one integration (or half of them, at least 2)
+    go unavailable within `window_s` seconds. Each outage ends when its last entity is back (at most 60 min).
+    Outages that are already stored are not added twice. Returns only the new ones, marked "reconstructed"."""
+    totals: dict[str, int] = {}
+    for m in meta.values():
+        src = (m or {}).get("integration")
+        if src:
+            totals[src] = totals.get(src, 0) + 1
+    rows = []
+    for e in events:
+        t = _ts(e.get("ts"))
+        if t is not None:
+            rows.append((t, e.get("entity_id") or "", e.get("kind") or ""))
+    rows.sort(key=lambda r: r[0])
+    back: dict[str, list[datetime]] = {}
+    for t, eid, k in rows:
+        if k != "gap":
+            back.setdefault(eid, []).append(t)
+    win = timedelta(seconds=window_s)
+    found: list[dict] = []
+    queues: dict[str, deque] = {}
+    busy_until: dict[str, datetime] = {}
+    for t, eid, k in rows:
+        if k != "gap":
+            continue
+        src = (meta.get(eid) or {}).get("integration")
+        if not src or (busy_until.get(src) and t <= busy_until[src]):
+            continue
+        q = queues.setdefault(src, deque())
+        q.append((t, eid))
+        while q and t - q[0][0] > win:
+            q.popleft()
+        ids = {e for _, e in q}
+        if len(ids) < need(totals.get(src, 0), min_entities):
+            continue
+        start = q[0][0]
+        ends = []
+        for e in ids:
+            nxt = next((b for b in back.get(e, []) if b > start), None)
+            ends.append(nxt if nxt is not None and nxt - start <= timedelta(minutes=60) else start + win)
+        end = max(ends)
+        busy_until[src] = end
+        q.clear()
+        if in_outage(start, src, stored) or in_outage(start, src, found):
+            continue
+        found.append(
+            {
+                "source": src,
+                "start": start.isoformat(timespec="seconds"),
+                "end": end.isoformat(timespec="seconds"),
+                "seconds": round((end - start).total_seconds()),
+                "entities": len(ids),
+                "reconstructed": True,
+            }
+        )
+    return found
+
+
 def summary(outages: list[dict], now: datetime) -> list[dict]:
     """Per source: count, total and longest time, last start – for 24 h and 7 days (data health)."""
     out: dict[str, dict] = {}
@@ -146,9 +213,10 @@ def summary(outages: list[dict], now: datetime) -> list[dict]:
         age = now - st
         if age > timedelta(days=7):
             continue
-        r = out.setdefault(o.get("source") or "?", {"source": o.get("source") or "?", "n24": 0, "s24": 0, "n7": 0, "s7": 0, "longest": 0, "last": None})
+        r = out.setdefault(o.get("source") or "?", {"source": o.get("source") or "?", "n24": 0, "s24": 0, "n7": 0, "s7": 0, "longest": 0, "last": None, "rec": 0})
         sec = int(o.get("seconds") or 0)
         r["n7"] += 1
+        r["rec"] += 1 if o.get("reconstructed") else 0
         r["s7"] += sec
         if age <= timedelta(hours=24):
             r["n24"] += 1

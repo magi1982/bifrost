@@ -29,6 +29,20 @@ class BleMixin:
                 out[floor] = _clean_map(stored, areas)
         return out
 
+    def _levels(self) -> dict[str, int | None]:
+        """0.32: floor → HA level (for the height of each floor in the 3D house)."""
+        with self._lock:
+            return {f.get("floor") or "": f.get("level") for f in self.floors.values()}
+
+    def _anchor_rules(self, states: dict) -> tuple[set[str], set[str]]:
+        """0.32: motion sensors a running robot triggers are no anchor; sensors pets reach are weak anchors."""
+        running = any(e.startswith("vacuum.") and (s or {}).get("state") == "cleaning" for e, s in states.items())
+        skip = {x for v in (self.brain.noise_mask or {}).values() for x in v} if running else set()
+        weak = set()
+        if getattr(self.settings, "pets", "none") not in ("none", "", None):
+            weak = {e for e in states if e.startswith("binary_sensor.") and e not in self.settings.pet_free}
+        return skip, weak
+
     def _person_of(self) -> dict[str, str]:
         return {eid: p.name for p in self.brain.people.all() for eid in p.sources}
 
@@ -48,7 +62,8 @@ class BleMixin:
         maps = self._maps()
         with self._lock:
             cands = list(self.scanners)
-        rows = self.ble.positions(maps, cands, states, self._person_of())
+        skip, weak = self._anchor_rules(states)
+        rows = self.ble.positions(maps, cands, states, self._person_of(), levels=self._levels(), skip=skip, weak=weak)
         self._ble_rows = rows
         irk_trackers = {i["entity_id"] for i in self.ble.irk_addresses(states).values()}
         people = [p for p in self.brain.people.all() if irk_trackers & set(p.sources)]  # only people with an IRK phone get a location
@@ -99,7 +114,8 @@ class BleMixin:
             try:
                 with self._lock:
                     cands = list(self.scanners)
-                self._ble_rows = self.ble.positions(self._maps(), cands, self._states, self._person_of())
+                skip, weak = self._anchor_rules(self._states)
+                self._ble_rows = self.ble.positions(self._maps(), cands, self._states, self._person_of(), levels=self._levels(), skip=skip, weak=weak)
                 self._ble_moves(self._ble_rows, datetime.now(UTC))
                 self.ble.status["pos_error"] = None
             except Exception as err:  # noqa: BLE001 – Bluetooth is a bonus, never stop the loop
@@ -183,6 +199,12 @@ class BleMixin:
             raise ValueError("too many entries")
         self.store.put_obj("model", "everyday_user", user)
         return {"id": body["id"], **cur}
+
+    def bluetooth_minimap(self) -> dict:
+        """0.32: Setup → Bluetooth – where a new gateway helps most."""
+        with self._lock:
+            cands = list(self.scanners)
+        return self.ble.minimap(self._maps(), self._levels(), cands)
 
     def bluetooth_view(self) -> dict:
         with self._lock:
