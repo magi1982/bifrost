@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.36.0";
+const CARD_VERSION = "0.36.1";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -294,7 +294,7 @@ function cleanFloor(f) {
  const devices = (Array.isArray(f.devices) ? f.devices : []).slice(0, 240).filter(d => d && typeof d === "object" && ["scanner", "sensor", "ble", "thing"].includes(d.kind)).map(d => ({ id: str(d.id, 255), kind: d.kind, x: CO(d.x), y: CO(d.y), lamp: ["ceiling", "pendant", "floor", "spot", "bedside"].includes(d.lamp) ? d.lamp : null, gr: num(d.glow_r, 0.5, 8, 0) || null, gp: num(d.glow_p, 10, 200, 100) / 100 }));
  /* 0.28: LED strips (a light as a line at the ceiling, on the wall or on the floor), furniture, lights not on the map */
  const strips = (Array.isArray(f.strips) ? f.strips : []).slice(0, 60).filter(t => t && typeof t === "object" && validEid(t.id) && String(t.id).startsWith("light.") && Array.isArray(t.pts)).map(t => ({
-  id: validEid(t.id), level: ["ceiling", "wall", "floor"].includes(t.level) ? t.level : "ceiling", spots: t.style === "spots", gr: num(t.glow_r, 0.5, 8, 0) || null, gp: num(t.glow_p, 10, 200, 100) / 100,
+  id: validEid(t.id), level: ["ceiling", "wall", "floor"].includes(t.level) ? t.level : "ceiling", spots: t.style === "spots", lamp: ["ceiling", "pendant", "floor", "spot", "bedside"].includes(t.lamp) ? t.lamp : "spot", gr: num(t.glow_r, 0.5, 8, 0) || null, gp: num(t.glow_p, 10, 200, 100) / 100,
   pts: t.pts.slice(0, 20).filter(q => Array.isArray(q) && q.length >= 2).map(q => [CO(q[0]), CO(q[1])])
  })).filter(t => t.pts.length >= 2);
  const FK = ["kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car", "sideboard", "shelf", "cupboard", "sofa_corner", "pergola"];
@@ -1249,7 +1249,7 @@ function renderDyn(style, c, L, id, V) {
   const S = V.D && V.D.lamps ? V.D.lamps[tq.id] : null, rid = F.lampRoom.get(tq.id); if (rid && !shown(rid)) return; if (X.lightsOn && !(S && S.on)) return;
   const zz = tq.level === "floor" ? 0.03 : tq.level === "wall" ? 0.5 : 1.0, ps = tq.pts.map(q => at(q[0], q[1], up(zz))), d = ps.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join("");
   const on = !!(S && S.on), col = S && HEX_RE.test(S.col) ? S.col : "#ffbf66", b = S ? S.bri : 0;
-  if (tq.spots) { ps.forEach(q => { if (on) h += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${(0.55 * s).toFixed(1)}" fill="${col}" fill-opacity="${(0.3 + 0.35 * b).toFixed(2)}" filter="url(#${id}bl)"/>`; h += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${(4.5 * ICS).toFixed(1)}" fill="${on ? col : off}" stroke="${bg}" stroke-width="1.5"/>`; }); hit(ps[0], 12, "ent", { eid: tq.id, rid }); return; }
+  if (tq.spots) { ps.forEach(q => { if (on) h += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${((tq.lamp === "spot" ? 0.55 : 1.2) * s * (tq.gr ? tq.gr / (tq.lamp === "spot" ? 1.2 : 2.5) : 1)).toFixed(1)}" fill="${col}" fill-opacity="${((0.3 + 0.35 * b) * clamp(tq.gp || 1, 0.1, 2)).toFixed(2)}" filter="url(#${id}bl)"/>`; h += disc(q[0], q[1], tq.lamp === "spot" ? 7 : 9, on ? (S && S.rgb ? col : "#f0a63a") : off, "bulb", on ? "" : ` opacity=".8"`); }); /* 0.36.1: a spot is a small lamp disc like the other lamps, no dark ring */ hit(ps[0], 12, "ent", { eid: tq.id, rid }); return; }
   if (on) h += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${(10 * ICS).toFixed(1)}" stroke-opacity="${(0.35 + 0.4 * b).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" filter="url(#${id}bl)"/>`;
   h += `<path d="${d}" fill="none" stroke="${on ? col : off}" stroke-width="${((on ? 3.2 : 2.2) * ICS).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"${on ? "" : ` stroke-dasharray="${(5 * ICS).toFixed(1)} ${(4 * ICS).toFixed(1)}"`}/>`;
   const mid = ps[Math.floor((ps.length - 1) / 2)]; hit(mid, 12, "ent", { eid: tq.id, rid });

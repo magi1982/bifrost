@@ -2,6 +2,13 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.36.1] – 2026-12-02
+
+### Changed
+- **Spots look like the other lamps.** On the dashboard card (flat and 3D) and on the app map each spot is a small round lamp disc with the lamp symbol – in the light's colour when it is on – instead of a dot with a dark ring.
+- **Clone any lamp.** "Another lamp (same light)" turns a lamp into two lamps of the same light (e.g. two ceiling lamps on one switch); drag each to its place and add more. For a spot the button stays "Several spots".
+- **The menu opens right after placing.** Drag a device onto the map and its properties open at once (lamp type, glow …). "← Back to the list" returns to "Not placed yet" at the same place.
+
 ## [0.36.0] – 2026-12-02
 
 ### Added

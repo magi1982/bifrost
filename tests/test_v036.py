@@ -58,3 +58,22 @@ def test_pool_values():
     out = card.accept({"map": {"floors": [{"name": "G", "w": 20, "h": 12, "rooms": [], "furniture": [pool]}]}})
     assert out["map"]["floors"][0]["furniture"][0]["values"][0] == "cover.pool_cover"
     assert 'id="peFValAdd"' in HTML and "D.fv[e]" in CARD and 'u0 === "mV" && x.v < 650' in CARD
+
+
+def test_spots_are_small_lamp_discs():
+    assert 'h += disc(q[0], q[1], tq.lamp === "spot" ? 7 : 9, on ? (S && S.rgb ? col : "#f0a63a") : off, "bulb"' in CARD
+    assert 'scale(calc(var(--u) * .6))"><circle r="12"' in HTML
+
+
+def test_any_lamp_can_be_cloned_and_the_menu_opens_after_a_drop():
+    from bifrost_app import housemap as hm
+
+    st = {"id": "light.ceiling", "pts": [[1, 1], [3, 1]], "style": "spots", "lamp": "ceiling"}
+    _, m = hm.validate_map(body([]) | {"strips": [st]}, FLOORS)
+    assert m["strips"][0]["lamp"] == "ceiling"
+    with pytest.raises(ValueError):
+        hm.validate_map(body([]) | {"strips": [{**st, "lamp": "lantern"}]}, FLOORS)
+    out = card.accept({"map": {"floors": [{"name": "G", "w": 20, "h": 12, "rooms": [], "strips": [st]}]}})
+    assert out["map"]["floors"][0]["strips"][0]["lamp"] == "ceiling"
+    assert "pe_lamp_clone:" in HTML and 'if(kind!=="spot")st.lamp=kind;' in HTML
+    assert 'id="peBackTray"' in HTML and "E.backTray={sheet:E.sheet" in HTML

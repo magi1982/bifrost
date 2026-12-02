@@ -242,7 +242,7 @@ def test_handles_scale_with_the_screen():
 
 # --- 0.35.2 · the list stays after a drop, full names; windows open into the house and keep their frame -------------
 def test_tray_keeps_its_place_and_shows_full_names():
-    assert "if(fromTray){E.lastPlaced=id;E.sel=null;" in HTML and "E.sideScroll" in HTML
+    assert "if(fromTray){E.lastPlaced=id;E.backTray=" in HTML and "E.sideScroll" in HTML  # 0.36.1: the menu opens, the list waits
     assert 'class="pe-eid"' in HTML and "#peTray .pe-chips{display:grid" in HTML and "pe_placed_ok:" in HTML
 
 

@@ -144,6 +144,9 @@ def _floor(f: object) -> dict:
         st = {"id": s["id"], "pts": [[_f(p[0]), _f(p[1])] for p in pts], "level": _word(s.get("level"), LEVELS) or "ceiling"}
         if s.get("style") == "spots":
             st["style"] = "spots"
+            lamp = _word(s.get("lamp"), LAMPS) if isinstance(s.get("lamp"), str) and s.get("lamp") in LAMPS else None
+            if lamp:
+                st["lamp"] = lamp
         _glow(s, st)
         strips.append(st)
     furniture = []

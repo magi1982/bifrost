@@ -351,6 +351,10 @@ def _strips(items: list, w: float, h: float, device_ids: set[str]) -> tuple[list
             raise ValueError("LED strip style: line or spots")
         ids.add(sid)
         row = {"id": sid, "pts": clean_pts, "level": level, **({"style": "spots"} if style == "spots" else {})}
+        if style == "spots" and s.get("lamp") is not None:  # 0.36.1: several lamps of one light (two ceiling lamps …)
+            if s["lamp"] not in LAMP_KINDS:
+                raise ValueError(f"lamp: {', '.join(LAMP_KINDS)}")
+            row["lamp"] = s["lamp"]
         _glow(s, row)
         out.append(row)
     return out, ids
