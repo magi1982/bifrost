@@ -2,6 +2,20 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.36.6] – 2026-12-02
+
+### Fixed
+- **Placing keeps your place.** In the map editor the page no longer jumps to the top after placing a device; "Back to the list" returns to the same place in the list – also on a phone, where tapping a device first scrolls to the map.
+- **"Back to the list" on a phone.** The button now sits at the top of the menu sheet; before, the sheet covered it.
+- **Furniture and walls in 3D.** Each piece is drawn just before the first wall in front of it: a wall no longer lies over a bathtub that stands in front of it, and a wall in front still covers what stands behind it.
+- **Search in every long list.** Tap a list with more than 8 entries: it opens with a search field at the top that filters at once (arrow keys and Enter work; on a phone it opens as a sheet). The search field above the list is gone.
+- **Room values: "none".** Temperature and humidity of a room offer "automatic" or "none (show nothing)" at the top.
+- **Pergola colour.** The pergola has its own colour under map colours.
+- **Real metres after resizing a floor.** Width or length in "Floor position" stretches the floor only in the house – sizes on its plan were then no real metres (a "4 m" pergola). The new button "Convert to real metres" converts the whole plan and sets width and length back to 100 %; nothing moves in the house.
+- **One card view for every floor.** The card stored its view (style, light/dark, turn, layers) per floor, so one floor could stay flat while the others showed 3D. The view is now stored once for all floors; an old per-floor view is taken over once.
+- **Smaller values at pool and jacuzzi.** Temperature, pH and redox on the water use the small value size (9 px) – a value, not a title.
+- **Design rules written down.** `DESIGN.md` holds the principles, colours, font and icon sizes and interaction rules; every UI or card change follows it.
+
 ## [0.36.5] – 2026-12-02
 
 ### Added

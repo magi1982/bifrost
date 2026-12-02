@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.36.5";
+const CARD_VERSION = "0.36.6";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -254,7 +254,7 @@ const INT2CFG = { aurora: "aurora", glas: "glas", iso: "modell", stack: "stockwe
 const tok = (style, mode) => {
  const c = Object.assign({}, NEON[mode], STYLES[style][mode], { mode });
  /* 0.35: the owner's colours; tokens of their own so the neon palette stays for everything else */
- c.door = c.shut; c.win = c.shut; c.furn = c.teal; c.stair = c.violet; c.glowc = "#ffbf66"; c.motionc = c.lime; c.peoplec = c.teal;
+ c.door = c.shut; c.win = c.shut; c.furn = c.teal; c.stair = c.violet; c.perg = c.violet; c.glowc = "#ffbf66"; c.motionc = c.lime; c.peoplec = c.teal;
  const o = (X && X.colors && X.colors[mode]) || {}, iso = STYLES[style].proj !== "flat";
  if (o.walls) { c.wallHi = o.walls; c.wall = iso ? o.walls + "33" : o.walls; }
  if (o.floors) c.floor = o.floors;
@@ -266,6 +266,7 @@ const tok = (style, mode) => {
  if (o.glow) c.glowc = o.glow;
  if (o.motion) c.motionc = o.motion;
  if (o.people) c.peoplec = o.people;
+ if (o.pergola) c.perg = o.pergola; /* 0.36.6 */
  return c;
 };
 const ROOM_COLS = ["violet", "orange", "cyan", "blue", "lime", "teal", "mag", "yellow"];
@@ -301,7 +302,7 @@ function cleanFloor(f) {
   const rects = (Array.isArray(r.rects) ? r.rects : []).filter(q => Array.isArray(q) && q.length >= 4).slice(0, budget).map(q => [CO(q[0]), CO(q[1]), SZ(q[2]), SZ(q[3])]);
   if (!rects.length) continue;
   budget -= rects.length;
-  rooms.push({ area: str(r.area, 80), rects, out: r.outside === true, temp: validEid(r.temp), hum: validEid(r.hum), vals: (Array.isArray(r.values) ? r.values : []).slice(0, 6).map(validEid).filter(Boolean) });
+  rooms.push({ area: str(r.area, 80), rects, out: r.outside === true, temp: r.temp === "none" ? "none" : validEid(r.temp), hum: r.hum === "none" ? "none" : validEid(r.hum), /* 0.36.6: "none" = show nothing */ vals: (Array.isArray(r.values) ? r.values : []).slice(0, 6).map(validEid).filter(Boolean) });
  }
  const al = f.align && typeof f.align === "object" ? f.align : {};
  const turn = ((Math.round(num(al.turn, -3600, 3600, 0) / 90) * 90) % 360 + 360) % 360;
@@ -344,7 +345,7 @@ function cleanFloor(f) {
  if (!rooms.length) return null;
  return { name: str(f.name, 60) || "?", level: Number.isInteger(f.level) ? clamp(f.level, -20, 50) : null, rooms, stairs, marks, devices, open, strips, furniture, hide, align: { turn, dx: num(al.dx, -100, 200, 0), dy: num(al.dy, -100, 200, 0), sx: num(al.scale_x, 0.5, 2, num(al.scale, 0.5, 2, 1)), sy: num(al.scale_y, 0.5, 2, num(al.scale, 0.5, 2, 1)) }, outside_only: f.outside_only === true, iwalls, sinfo, height: num(f.height_m, 1.8, 8, 2.5) };
 }
-const COLOR_KEYS = ["walls", "floors", "doors", "windows", "outside", "furniture", "stairs", "glow", "motion", "people"];
+const COLOR_KEYS = ["walls", "floors", "doors", "windows", "outside", "furniture", "stairs", "glow", "motion", "people", "pergola"];
 function cleanMap(m) {
  if (!m || typeof m !== "object" || !Array.isArray(m.floors)) return null;
  const floors = m.floors.slice(0, 12).map(cleanFloor).filter(Boolean);
@@ -845,14 +846,21 @@ function renderStatic(style, c, L, id) {
   const FH = { sideboard: 0.8, shelf: 1.9, cupboard: F.wh / 0.42, kitchen: 0.9, island: 0.9, table: 0.75, sofa: 0.8, bed: 0.5, wardrobe: 2, desk: 0.75, bath: 0.55, shower: 0.25, wc: 0.4, sink: 0.85, pool: 0.02, jacuzzi: 0.35, car: 0.02 };
   const WET = { pool: 1, jacuzzi: 1, car: 1, pergola: 1 };
   const ok = (q, kind) => vis.some(r => (!r.out || WET[kind]) && r.rects.some(rq => q[0] + q[2] / 2 >= rq[0] && q[0] + q[2] / 2 <= rq[0] + rq[2] && q[1] + q[3] / 2 >= rq[1] && q[1] + q[3] / 2 <= rq[1] + rq[3]));
+  /* 0.36.6: in 3D every piece is sorted in with the walls by depth (walls in front cover it, walls behind do not) */
+  X.furnIso = X.furnIso || {}; const fiso = X.furnIso[F.fi] = []; const h0 = h;
   F.furn.filter(u => ok(u.r, u.kind)).forEach(u => {
    const q = u.r;
-   if (WET[u.kind]) return; /* 0.31: pool, jacuzzi and car are drawn live (water moves, the car comes and goes); 0.36: the pergola too */
+   if (WET[u.kind]) return;
+   if (pr.iso) { const st = h.length; drawFurn(u, q); const svg = h.slice(st); h = h.slice(0, st); const cp = P(q[0] + q[2] / 2, q[1] + q[3] / 2, 0); fiso.push({ k: cp[1], svg, r: q }); return; }
+   drawFurn(u, q);
+  });
+  function drawFurn(u, q) { /* 0.31: pool, jacuzzi and car are drawn live (water moves, the car comes and goes); 0.36: the pergola too */
    if (u.kind === "sofa_corner") { /* 0.36: an L – two blocks (or the L outline flat) */
     if (!pr.iso) { h += `<polygon points="${pts(sofaLc(q, u.turn, u.depth).map(p => P(p[0], p[1], 0)))}" fill="${c.furn}" fill-opacity="${c.mode === "dark" ? .16 : .13}" stroke="${c.furn}" stroke-opacity=".55" stroke-width="1.3" stroke-linejoin="round"/>`; return; }
     sofaArms(q, u.turn, u.depth).forEach(a => { h += boxSVG(P, a, 0.8 * 0.42, c); }); return; }
    h += furnSVG(F, u, pr, c); /* 0.36.1: furniture looks like furniture (flat and 3D) */
-  });
+  }
+  void h0;
  }
  if (L.areaLines) F.open.forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${c.sec}" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="2 6" stroke-linecap="round"`); });
  return h;
@@ -1082,7 +1090,7 @@ function boxSVG(P, q, z, c, col, op) {
 }
 /* 0.36: a pergola – posts, a louvred roof (open, tilted or closed by its cover) and a blind per side down to its position */
 function pergolaSVG(u, pr, c, D, hit, rid) {
- const P = pr.P, q = u.r, H = pr.iso ? u.height * 0.42 : 0, cv = e => (D && D.cv && e ? D.cv[e] : null), col = c.violet; let h = "";
+ const P = pr.P, q = u.r, H = pr.iso ? u.height * 0.42 : 0, cv = e => (D && D.cv && e ? D.cv[e] : null), col = c.perg || c.violet; let h = "";
  const roof = cv(u.roof), open = roof ? (roof.tilt != null ? roof.tilt : roof.pos != null ? roof.pos : 100) / 100 : 1;
  const cs = corners(q);
  /* a closed side darkens the area a little */
@@ -1412,8 +1420,18 @@ function renderDyn(style, c, L, id, V) {
   /* 0.36.1: finer walls – a soft gradient (lighter at the top), the top line and, where a wall ends or is cut, its side edges */
   h += `<defs><linearGradient id="${id}wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.wallHi}" stop-opacity="${c.mode === "dark" ? .22 : .16}"/><stop offset="1" stop-color="${c.wallHi}" stop-opacity="0"/></linearGradient></defs>`;
   const ends = new Map(); segs.forEach(({ g }) => { [[g[0], g[1]], [g[2], g[3]]].forEach(p0 => { const kk = p0[0].toFixed(2) + "," + p0[1].toFixed(2); ends.set(kk, (ends.get(kk) || 0) + 1); }); });
-  segs.forEach(({ g }) => { const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0), bt = P(g[2], g[3], F.wh), atp = P(g[0], g[1], F.wh); h += `<polygon points="${pts([a, b, bt, atp])}" fill="${c.wall}"/><polygon points="${pts([a, b, bt, atp])}" fill="url(#${id}wg)"/>` + line(atp, bt, `stroke="${c.wallHi}" stroke-width="1.6" stroke-linecap="round"`);
+  /* 0.36.6: each piece of furniture is drawn just before the first wall that stands in front of it and covers it */
+  const o0 = P(0, 0, 0), toY = P(0, 1, 0)[1] > o0[1], toX = P(1, 0, 0)[1] > o0[1], before = new Map(), last = [];
+  ((X.furnIso || {})[F.fi] || []).forEach(f => { const r = f.r, e = 0.02; let at0 = -1;
+   segs.forEach(({ g }, i) => { if (at0 >= 0) return; const hor = Math.abs(g[1] - g[3]) < 1e-6;
+    const front = hor ? (toY ? r[1] + r[3] <= g[1] + e : r[1] >= g[1] - e) && Math.min(g[0], g[2]) < r[0] + r[2] && Math.max(g[0], g[2]) > r[0]
+                      : (toX ? r[0] + r[2] <= g[0] + e : r[0] >= g[0] - e) && Math.min(g[1], g[3]) < r[1] + r[3] && Math.max(g[1], g[3]) > r[1];
+    if (front) at0 = i; });
+   if (at0 < 0) last.push(f); else { if (!before.has(at0)) before.set(at0, []); before.get(at0).push(f); } });
+  segs.forEach(({ g }, si) => { (before.get(si) || []).sort((p, q) => p.k - q.k).forEach(f => { h += f.svg; });
+   const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0), bt = P(g[2], g[3], F.wh), atp = P(g[0], g[1], F.wh); h += `<polygon points="${pts([a, b, bt, atp])}" fill="${c.wall}"/><polygon points="${pts([a, b, bt, atp])}" fill="url(#${id}wg)"/>` + line(atp, bt, `stroke="${c.wallHi}" stroke-width="1.6" stroke-linecap="round"`);
    [[g[0], g[1], a, atp], [g[2], g[3], b, bt]].forEach(([x0, y0, p0, p1]) => { if ((ends.get(x0.toFixed(2) + "," + y0.toFixed(2)) || 0) < 2) h += line(p0, p1, `stroke="${c.wallHi}" stroke-width="1.2" stroke-opacity=".85" stroke-linecap="round"`); }); });
+  last.sort((p, q) => p.k - q.k).forEach(f => { h += f.svg; }); /* 0.36.6: furniture no wall covers */
   /* 0.35: a lit lamp also lights the nearby far walls of its room (their inside faces the viewer) */
   X.wallGlow.slice(0, 40).forEach(gl => {
    const r = F.byId[gl.rid]; if (!r) return; if (!r.ws) r.ws = outline(r.rects, F.open);
@@ -1478,7 +1496,7 @@ function renderDyn(style, c, L, id, V) {
   const nums = fv.filter(x => !x[1].cover && x[1].v != null).map(([e, x]) => { const u0 = x.u, txt = (Math.abs(x.v) >= 100 ? String(Math.round(x.v)) : f1(x.v)) + (u0 === "°C" || x.dc === "temperature" ? "°" : u0 ? " " + u0 : ""); const warn = (u0 === "mV" && x.v < 650) || (/ph/i.test(u0 + e) && (x.v < 6.8 || x.v > 7.8)); return { txt, warn, eid: e }; });
   const w = VD.water ? VD.water[u.kind] : null; h += disc(p[0], p[1], 11, c.cyan, cov && cov[1].closed ? "lock" : "drop");
   const line0 = nums.length ? nums.map(x => x.txt).join(" · ") : w != null ? f1(w) + "°" : tx(u.kind);
-  if (L.waterValues) lab(p, 11, line0, nums.some(x => x.warn) ? c.orange : c.cyan, { left: right(p) }); if (u.link) hit(p, 14, "ent", { eid: u.link, rid }); else if (nums[0]) hit(p, 14, "ent", { eid: nums[0].eid, rid });
+  if (L.waterValues) lab(p, 11, line0, nums.some(x => x.warn) ? c.orange : c.cyan, { left: right(p), s: 9 }); /* 0.36.6: smaller – a value, not a title */ if (u.link) hit(p, 14, "ent", { eid: u.link, rid }); else if (nums[0]) hit(p, 14, "ent", { eid: nums[0].eid, rid });
   if (cov) hit(at(q[0] + q[2] * 0.8, q[1] + q[3] * 0.5, up(0.2)), 14, "ent", { eid: cov[0], rid });
  });
  vis.forEach(r => {
@@ -1804,11 +1822,16 @@ class BifrostFloorCard extends HTMLElement {
   this._zs = null;
   if (this._built) this._render();
  }
- _storeKey() { const f = this._yaml.floor || this._defFloorName || ""; return f ? "bifrost.card." + f : null; }
+ /* 0.36.6: one view for every floor (style, colours, turn, layers) – before, each floor kept its own and one could stay flat */
+ _storeKey() { return "bifrost.card.view"; }
+ _oldKey() { const f = this._yaml.floor || this._defFloorName || ""; return f ? "bifrost.card." + f : null; }
  _loadOv() {
   this._ov = null; const key = this._storeKey(); if (!key) return;
   try {
-   const o = JSON.parse(localStorage.getItem(key) || "null"); if (!o || typeof o !== "object") return;
+   let raw = localStorage.getItem(key); const old = this._oldKey();
+   if (!raw && old) { raw = localStorage.getItem(old); if (raw) localStorage.setItem(key, raw); } /* take over the old per-floor view once */
+   if (old) localStorage.removeItem(old);
+   const o = JSON.parse(raw || "null"); if (!o || typeof o !== "object") return;
    const ov = {};
    if (own(CFG2INT, o.style)) ov.style = o.style;
    if (["auto", "light", "dark", "daytime"].includes(o.color)) ov.color = o.color;

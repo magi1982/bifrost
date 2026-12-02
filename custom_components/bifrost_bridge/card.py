@@ -33,7 +33,7 @@ FURN = (
 )  # fmt: skip
 OPENINGS = ("swing", "slide", "double", "gate", "tilt", "tilt_turn")  # 0.35: windows open like doors, or tilt
 DEV_KINDS = ("scanner", "sensor", "ble", "thing")  # 0.35: thing = media player, thermostat, blind, switch
-COLOR_KEYS = ("walls", "floors", "doors", "windows", "outside", "furniture", "stairs", "glow", "motion", "people")
+COLOR_KEYS = ("walls", "floors", "doors", "windows", "outside", "furniture", "stairs", "glow", "motion", "people", "pergola")  # 0.36.6: pergola
 _HEX = re.compile(r"^#[0-9a-f]{6}$")
 COORD = (-100.0, 200.0)
 _ENTITY = re.compile(r"^[a-z_]+\.[a-z0-9_]{1,120}$")
@@ -119,7 +119,7 @@ def _floor(f: object) -> dict:
             room["outside"] = True
         for key in ("temp", "hum"):  # 0.35.1: the owner's sensors for this room
             v = r.get(key)
-            if isinstance(v, str) and _ENTITY.match(v):
+            if isinstance(v, str) and (v == "none" or _ENTITY.match(v)):  # 0.36.6: "none" = show nothing
                 room[key] = v
         vals = [v for v in _list(r.get("values"), 6) if isinstance(v, str) and _ENTITY.match(v)]
         if vals:

@@ -286,7 +286,8 @@ def test_arrow_keys_move_everything_and_the_pane_follows_the_kind():
 
 
 def test_long_choice_lists_get_a_search_field():
-    assert 'q.className="inp pe-selq"' in HTML and "sel.options.length<=8" in HTML
+    # 0.36.6: the search sits at the top of the opened list (no field above it any more)
+    assert 'class="inp combo-q"' in HTML and "sel.options.length<=8" in HTML
 
 
 def test_room_values_are_chosen_by_the_owner(tmp_path):

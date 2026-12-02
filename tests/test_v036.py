@@ -313,3 +313,39 @@ def test_weather_and_outdoor_light_settings():
     assert m["weather"] == cfg and card.clean_map(m)["weather"] == cfg
     assert "k.wcfg = {}; if (m.weather" in CARD and "function daylight(hass, wc)" in CARD and "a real rain or hail sensor wins" in CARD
     assert "function weatherCard(d)" in HTML and 'wx_title:"Wetter und Licht draussen"' in HTML and 'api("api/weather"' in HTML
+
+
+def test_editor_keeps_scroll_and_furniture_sorted_with_walls():
+    # 0.36.6: the page keeps its place in the map editor; "Back to the list" returns there; the button sits in the menu
+    assert "var _render5=render;" in HTML and "window.scrollTo(0,y)" in HTML
+    assert "pageY:V4.armY!=null?V4.armY:window.scrollY" in HTML and "window.scrollTo({top:b0.pageY" in HTML
+    assert "'<div class=\"pe-detail has-sel\">'+(E.backTray?" in HTML
+    # 3D: a piece of furniture is drawn just before the first wall in front of it
+    assert "X.furnIso[F.fi] = []" in CARD and "before.get(si)" in CARD and "furniture no wall covers" in CARD
+
+
+def test_searchable_lists_room_value_none_pergola_colour_and_real_metres():
+    # long lists: a search at the top of the opened list, everywhere; the hidden <select> keeps every handler working
+    assert "function comboAll()" in HTML and 'sel.dispatchEvent(new Event("change",{bubbles:true}))' in HTML and "pe-selq" not in HTML
+    # room values: "automatic" or "none" at the top
+    _, m = housemap.validate_map(body([]) | {"rooms": [{"area": "Living", "rects": [[0, 0, 4, 4]], "temp": "none", "hum": "sensor.living_humidity"}]}, FLOORS)
+    assert m["rooms"][0]["temp"] == "none"
+    assert 'pe_room_none:"– keine (nichts anzeigen) –"' in HTML and 'r.temp === "none" ? "none"' in CARD
+    # the pergola has its own map colour
+    assert "pergola" in housemap.COLOR_KEYS and "pergola" in card.COLOR_KEYS and "col = c.perg || c.violet" in CARD
+    assert housemap.validate_colors({"light": {"pergola": "#123456"}, "dark": {}})["light"]["pergola"] == "#123456"
+    # a stretched floor converts to real metres without moving in the house
+    assert 'id="peAlignBake"' in HTML and "al.dx=hmR2((al.dx||0)+c0[0]-c1[0])" in HTML
+
+
+def test_design_rules_are_written_down():
+    design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+    for word in ("Principles", "Colours", "Sizes – dashboard card", "Sizes – app", "Interaction rules", "radius 17", "14 px"):
+        assert word in design
+    assert "DESIGN.md" in (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    assert "left: right(p), s: 9 }" in CARD  # water values in the small value size
+
+
+def test_card_view_is_one_for_every_floor():
+    # 0.36.6: style, colours, turn and layers are stored once – an old per-floor view is taken over and removed
+    assert '_storeKey() { return "bifrost.card.view"; }' in CARD and "localStorage.removeItem(old)" in CARD

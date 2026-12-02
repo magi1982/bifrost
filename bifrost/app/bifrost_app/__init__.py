@@ -1,3 +1,3 @@
 """Bifrost – local presence detection for Home Assistant."""
 
-__version__ = "0.36.5"
+__version__ = "0.36.6"

@@ -269,8 +269,8 @@ def _room_values(r: dict, room: dict) -> None:
     for key in ("temp", "hum"):
         v = r.get(key)
         if v is not None:
-            if not isinstance(v, str) or not _SENSOR.match(v):
-                raise ValueError(f"{key}: a sensor entity id")
+            if not isinstance(v, str) or not (v == "none" or _SENSOR.match(v)):  # 0.36.6: "none" = show nothing
+                raise ValueError(f"{key}: a sensor entity id or none")
             room[key] = v
     vals = r.get("values")
     if vals is not None:
@@ -467,7 +467,7 @@ def _hide(items: list, placed_ids: set[str]) -> list[str]:
     return out
 
 
-COLOR_KEYS = ("walls", "floors", "doors", "windows", "outside", "furniture", "stairs", "glow", "motion", "people")
+COLOR_KEYS = ("walls", "floors", "doors", "windows", "outside", "furniture", "stairs", "glow", "motion", "people", "pergola")  # 0.36.6: pergola
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
