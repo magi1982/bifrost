@@ -2,6 +2,12 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.36.3] – 2026-12-02
+
+### Changed
+- **Walls on top of each other match.** With the floor below or above shown (violet), its walls, stairs and hull are magnets: a room edge snaps onto them when moving or resizing – on every side, not only right and bottom.
+- **Finer grid.** Grid steps 1 cm and 5 cm next to 10, 25 and 50 cm. The grid choice also shows when a room is selected, next to "Show floor below / above".
+
 ## [0.36.2] – 2026-12-02
 
 ### Fixed
