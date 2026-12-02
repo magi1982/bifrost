@@ -144,3 +144,25 @@ def test_furniture_shapes_light_idle_day_night_and_colours():
     # map colours for light and dark together
     assert 'id="mcBoth"' in HTML and "V4.mapColBoth!==false" in HTML
     assert 'mc_both:"Hell und dunkel gleich ändern"' in HTML and 'mc_both:"Change light and dark together"' in HTML
+
+
+def test_plan_picture_only_in_the_editor():
+    # 0.36.2: outside the editor a floor with a plan picture looks like every other floor
+    assert "var plans=(E?(lay.plans||[]):[])" in HTML
+    assert '(E&&(lay.plans||[]).length?" hasplan":"")' in HTML
+
+
+def test_turned_sofa_keeps_its_back_on_a_long_side():
+    for src in (CARD, HTML):
+        assert "if (Array.isArray(back))" in src and 'kind === "bed" || kind === "wc" ? shortS' in src
+    assert "return dist; /* 0.36.2" in CARD and "return d;}" in HTML
+
+
+def test_drag_ghost_is_a_small_card():
+    assert ".pe-ghost.row{width:auto!important;max-width:min(260px,70vw)" in HTML
+
+
+def test_floor_position_drag_only_moves_the_floor_in_fine_steps():
+    assert 'if(E.sheet==="align"&&!(E.measure&&E.measure.floor&&E.measure.on)){if(!E.see||!E.belowM){toast(t("pe_align_see_first"));return;}' in HTML
+    assert "X=-dx*0.5*(al.scale_x||al.scale||1)" in HTML and "return Math.abs(v)<0.1;})" in HTML
+    assert 'pe_align_see_first:"Blende zuerst' in HTML and 'pe_align_see_first:"Show the floor' in HTML

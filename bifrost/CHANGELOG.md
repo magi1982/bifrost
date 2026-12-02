@@ -2,6 +2,14 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.36.2] – 2026-12-02
+
+### Fixed
+- **Every floor looks the same on the app map.** A floor with a floor plan picture showed its floors see-through (grey in dark mode). The picture is a drawing aid: it now shows only in the editor, and the floors outside the editor are solid on every floor.
+- **Turned furniture.** A sofa turned by 90° had its back and cushions across the short side. Now a sofa, kitchen or cupboard stands with a long side at the wall; a bed or WC with a short side.
+- **Dragging a device onto the map.** The picture under the finger was the whole list row – a bar as wide as the screen. Now it is a small card with name, area and entity.
+- **Floor position: drag only the floor.** With "Floor position" open, the pointer only moves the see-through floor – it no longer selects devices or rooms. Without a floor shown, a hint says to show the floor below or above first. Dragging moves at half speed (about 1 cm per pixel); outer walls snap only within 10 cm instead of 30 cm, so the floor no longer jumps.
+
 ## [0.36.1] – 2026-12-02
 
 ### Changed
