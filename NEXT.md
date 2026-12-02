@@ -71,7 +71,27 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 - Signal "house empty confirmed" and "suspicion" as entities ✅ (off by default); ⏳ wiring to the alarm system in Loxone. **Never disarm.**
 
 
-### 0.39 · Map editor in the order of the work (maintainer 02.12.) – to discuss before building
+### 0.39 · Design "HA clear" for the whole app (chosen 02.12.) – built in 0.39.0
+**Scope**
+- Design tokens in one place (CSS variables): card radius 12 px, flat cards with a thin line and a light shadow, HA blue (#03a9f4) for main buttons and selected items; neon colours only for data (states, people, lamps, charts, map).
+- Exactly 5 font sizes (28 · 20 · 16 · 14 · 12), Roboto/system font; numbers with tabular digits.
+- One component set: buttons (main / normal / text / danger / small), switch, slider, segmented choice, chips, status pill (dot + word), input, card header with round icon, KPI tile.
+- Pages rebuilt with the components, content unchanged: Home (hero with ring, 3 small cards), Today, Locating (summary pills, bar chart per receiver), Safety (one question per card), Settings (rows like HA settings), Sensors (inbox "Bifrost suggests", grouped by room, strength bar + switch, details in a sheet), Experts (KPIs, line chart hit rate per day, calibration dots, then tables).
+- Routines (patterns): same content, only the new cards and colours.
+- Charts with hover tooltips, validated colours (light #2f8f00 · #7429d1 · #0094b3 · #d86400, dark #2fb00a · #b44dff · #00a0bb · #f07510).
+- Light, dark and automatic (follows HA) as today.
+**Not in 0.39**: the map itself (stays), the map editor steps (0.40).
+**DESIGN.md** gets the tokens, sizes and component rules first.
+**Tests**: tokens present; no font size outside the 5; every page renders in light/dark/390 px without overflow (gui_check); charts have aria labels and tooltips.
+**Open question**: keep the neon glow on the map in dark mode (yes, proposed) while the rest of the app is flat.
+
+### Idea · One harmonised design (requested 02.12.) – maintainer chose **B HA clear** (02.12.)
+Three variants delivered as HTML (each light, dark and automatic = follows Home Assistant): **A Neon glass** (glass cards, soft neon glow, round buttons – closest to the house map), **B HA clear** (flat, calm, like Home Assistant; neon only for data), **C Cockpit** (dense, thin lines, monospace numbers, coloured card edge – for wall tablets).
+Common rules for all: 5 font sizes only (28 · 20 · 16 · 14 · 12), one button set (one filled main button per card, danger in red), switches, sliders, segmented choices and chips in one style, status = dot + word.
+Page proposals: Home → hero card with ring + 3 small cards; Today → timeline + 4 numbers; Map → view menu, room sheet; Map edit → the 5 steps of 0.39; People → tiles + sheet; Receivers → summary + bar chart per receiver; Measuring points → progress rings; Devices nearby → groups, 5-bar signal; Safety → one question per card; Sensors → "Bifrost suggests" inbox, grouped by room, strength bar + switch, details in a sheet; Settings → iOS-like rows; Experts → numbers, then charts (hit rate per day, "are the percentages right?" dots on the diagonal), then tables. Routines (patterns) keep their content, only the new look.
+Chart colours checked with the colour validator: light #2f8f00 · #7429d1 · #0094b3 · #d86400, dark #2fb00a · #b44dff · #00a0bb · #f07510 (the bright neon stays for glow, not for chart fills).
+
+### 0.40 · Map editor in the order of the work (maintainer 02.12.) – to discuss before building
 The maintainer: first sizes and rooms, then one thing after the other; put all floors on top of each other right at the start.
 Steps (the same order as tabs, free to jump back):
 1. **Floors & sizes** – all floors at once: outer size per floor (measure one wall), floor height, plan picture per floor; **stack the floors** (stairs over stairs, see-through) before any room is drawn.

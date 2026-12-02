@@ -110,6 +110,13 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. Locating → Receivers shows the state and a *Check again* button.
 
+### New in 0.39
+- One calm design like Home Assistant: flat cards, one set of buttons and switches, 5 font sizes. Neon colours show data only.
+- Home: a ring shows how sure Bifrost is. Three small cards show people home, last activity and the alarm recommendation.
+- Locating → Receivers: a bar per receiver shows how many messages it sends. Point at a bar for details.
+- Experts → Accuracy: a line shows the hit rate per day. Dots show whether the percentages are right.
+- Settings → Sensors: "Bifrost suggests" lists suggested sensors by room. Switch on what Bifrost should use.
+
 ### New in 0.38
 - New menu: Home · Map · People · Locating · Routines · Safety · Settings · Experts. Every area answers one question; technical pages are under Experts.
 - Plain words: receiver (was gateway/proxy), measuring points (was calibration), sensors (was signals), events (was incidents), questions for you, tips. See GLOSSARY.md.
@@ -441,6 +448,13 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Ortung → Empfänger zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.39
+- Ein ruhiges Design wie Home Assistant: flache Karten, ein Satz Knöpfe und Schalter, 5 Schriftgrössen. Neonfarben zeigen nur Daten.
+- Zuhause: Ein Ring zeigt, wie sicher Bifrost ist. Drei kleine Karten zeigen Personen daheim, letzte Aktivität und die Alarm-Empfehlung.
+- Ortung → Empfänger: Ein Balken pro Empfänger zeigt, wie viele Meldungen er sendet. Zeige auf einen Balken für Details.
+- Experten → Genauigkeit: Eine Linie zeigt die Trefferquote pro Tag. Punkte zeigen, ob die Prozente stimmen.
+- Einstellungen → Sensoren: „Bifrost schlägt vor“ listet vorgeschlagene Sensoren nach Raum. Schalte ein, was Bifrost nutzen soll.
 
 ### Neu in 0.38
 - Neues Menü: Zuhause · Karte · Personen · Ortung · Gewohnheiten · Sicherheit · Einstellungen · Experten. Jeder Bereich beantwortet eine Frage; technische Seiten stehen unter Experten.
