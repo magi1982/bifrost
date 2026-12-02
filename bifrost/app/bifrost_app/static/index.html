@@ -1154,7 +1154,8 @@ function hmSvg(d,F,fl,m,mode,E,px){HM_SHOWNAMES=!!(E&&E.names);var k=HM_PX,W=m.w
   fl.areas.forEach(function(a){st[a.name]=areaState(a);});
   var grey=mode==="signal",defs='<defs><filter id="hmblur" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="'+(k*.4)+'"/></filter>',body="";
   /* floor plan pictures */
-  var plans=(lay.plans||[]).map(function(p){var l=m.layers.filter(function(x){return x.n===p.n;})[0]||{n:p.n,x:0,y:0,w:m.w,rot:0,op:.5};
+  /* 0.36.2: the picture is a drawing aid – only in the editor; outside, every floor looks the same */
+  var plans=(E?(lay.plans||[]):[]).map(function(p){var l=m.layers.filter(function(x){return x.n===p.n;})[0]||{n:p.n,x:0,y:0,w:m.w,rot:0,op:.5};
     var url='api/floorplan?floor='+encodeURIComponent(p.key)+'&v='+encodeURIComponent(p.v||"1"),asp=hmAspect(url),iw=l.w*k,ih=l.w*asp*k,cx=l.x*k+iw/2,cy=l.y*k+ih/2,sel=E&&E.tool==="plan"&&E.lay===p.n;
     return '<g transform="rotate('+l.rot+' '+cx+' '+cy+')"><image href="'+url+'" x="'+l.x*k+'" y="'+l.y*k+'" width="'+iw+'" height="'+ih+'" preserveAspectRatio="none" opacity="'+(grey?Math.min(.25,l.op):l.op)+'"/>'+(sel?'<rect class="hmlayframe" x="'+l.x*k+'" y="'+l.y*k+'" width="'+iw+'" height="'+ih+'"/><circle class="hmlaycen" cx="'+cx+'" cy="'+cy+'" r="5"/>':"")+'</g>';}).join("");
   var grid=hmGridSvg(m,k,mode,E);if(false){for(var gx=0.5;gx<m.w;gx+=0.5)grid+='<line'+(gx%1?' class="mn"':'')+' x1="'+gx*k+'" y1="0" x2="'+gx*k+'" y2="'+H+'"/>';for(var gy=0.5;gy<m.h;gy+=0.5)grid+='<line'+(gy%1?' class="mn"':'')+' x1="0" y1="'+gy*k+'" x2="'+W+'" y2="'+gy*k+'"/>';grid='<g class="hmgrid">'+grid+'</g>';}
@@ -1194,7 +1195,7 @@ function hmSvg(d,F,fl,m,mode,E,px){HM_SHOWNAMES=!!(E&&E.names);var k=HM_PX,W=m.w
   if(mode==="live"&&!E){var byRoom={};av.forEach(function(v){if(v.place==="room"&&!placedIrk[v.name]&&!(d.ble||[]).some(function(r){return r.irk&&r.person===v.name&&r.pos;}))(byRoom[v.area]=byRoom[v.area]||[]).push(v);});
     m.rooms.forEach(function(r){var here=byRoom[r.area];if(!here||r.outside)return;var c=hmCenter(r.rects);here.forEach(function(v,i){people+=hmMov("p:"+v.name,c[0]+(i-(here.length-1)/2)*46,c[1]+30,hmIcon("phone",0,0,{name:v.name}));});});}
   var heat=grey?hmHeat(m,k):"";
-  return '<svg class="hmsvg'+(E?" edit tool-"+E.tool:"")+((lay.plans||[]).length?" hasplan":"")+'" id="'+(E?"hmSvg":"hmv_"+hmFid(fl))+'" style="--u:'+u+'" viewBox="-8 -8 '+(W+16)+' '+(H+16)+'" role="img" aria-label="'+esc(t("hg_title")+" "+(fl.name||""))+'">'+defs+'</defs>'+
+  return '<svg class="hmsvg'+(E?" edit tool-"+E.tool:"")+(E&&(lay.plans||[]).length?" hasplan":"")+'" id="'+(E?"hmSvg":"hmv_"+hmFid(fl))+'" style="--u:'+u+'" viewBox="-8 -8 '+(W+16)+' '+(H+16)+'" role="img" aria-label="'+esc(t("hg_title")+" "+(fl.name||""))+'">'+defs+'</defs>'+
    '<rect class="hmground'+(grey?" grey":"")+'" x="-8" y="-8" width="'+(W+16)+'" height="'+(H+16)+'" rx="14"/>'+plans+hullSvg+rooms+stairs+heat+grid+hmOpenSvg(m,k,E)+hmIwallSvg(m,k,E)+peBelowSvg(m,k,E)+(E?peCoverSvg(d,m,k,E):"")+peGuideSvg(m,k,E)+peFurnSvg(m,k,E)+zones+hullHit+marks+peStripSvg(d,m,k,E)+labels+(mode==="live"&&!E?peLampsLive(d,m,k):"")+devs+bles+people+(mode==="signal"&&!E?hmCalSvg(d,fl,k):"")+(E&&E.measure&&E.measure.line?(function(){var L0=E.measure.line,len=Math.hypot(L0[2]-L0[0],L0[3]-L0[1]);return '<g class="pe-mline"><line x1="'+L0[0]*k+'" y1="'+L0[1]*k+'" x2="'+L0[2]*k+'" y2="'+L0[3]*k+'"/><circle cx="'+L0[0]*k+'" cy="'+L0[1]*k+'" r="5"/><circle cx="'+L0[2]*k+'" cy="'+L0[3]*k+'" r="5"/><text x="'+((L0[0]+L0[2])/2*k)+'" y="'+((L0[1]+L0[3])/2*k-8)+'" text-anchor="middle">'+len.toFixed(2)+' m</text></g>';})():"")+'<rect id="hmPrev" class="hmprev" x="0" y="0" width="0" height="0"/></svg>';}
 function hmPanel(d,F,E){var P=d.placeable||{},tab=E.tab||"scanners",here={},other={},flo=hmFloorAreas(d,F,E),all0=P[tab]||[],
     list=all0.filter(function(x){return E.devAll||!x.area||flo.indexOf(x.area)>=0||(x.alias||[]).concat([x.id]).some(function(i){return E.m.devices.some(function(v){return v.id===i;});});});
@@ -1970,6 +1971,13 @@ function peSelSheet(d,E,m){var s=E.sel;if(!s)return "";
    r = [x, y, w, h]; back = the side against the wall (0 top, 1 right, 2 bottom, 3 left); tone: base | soft | light | water | dark | metal */
 function furnShapes(kind, r, back, wallH) {
  var x = r[0], y = r[1], w = r[2], h = r[3], out = [], b = back == null ? (w >= h ? 0 : 3) : back;
+ if (Array.isArray(back)) {
+  /* 0.36.2: back = distances of the four sides to the nearest wall. A sofa, kitchen or cupboard stands with a long side at the wall,
+     a bed, WC or bath with a short side – also after a turn by 90°. */
+  var longS = w >= h ? [0, 2] : [1, 3], shortS = w >= h ? [1, 3] : [0, 2], sq = Math.abs(w - h) < 0.05;
+  var ok = sq ? [0, 1, 2, 3] : (kind === "bed" || kind === "wc" ? shortS : (kind === "table" || kind === "bath" || kind === "shower" || kind === "sink" || kind === "mirror" || kind === "nightstand" ? [0, 1, 2, 3] : longS));
+  b = ok.reduce(function (a, s) { return back[s] < back[a] ? s : a; }, ok[0]);
+ }
  var strip = function (side, d, a0, a1) { /* a strip along one side, d deep, from a0 to a1 (0..1) along that side */
   a0 = a0 || 0; a1 = a1 == null ? 1 : a1;
   if (side === 0) return [x + w * a0, y, w * (a1 - a0), d];
@@ -2057,7 +2065,7 @@ function furnShapes(kind, r, back, wallH) {
 
 function furnBackApp(m,q){var segs=[];(m.rooms||[]).forEach(function(r){r.rects.forEach(function(rq){segs.push([rq[0],rq[1],rq[0]+rq[2],rq[1]],[rq[0]+rq[2],rq[1],rq[0]+rq[2],rq[1]+rq[3]],[rq[0],rq[1]+rq[3],rq[0]+rq[2],rq[1]+rq[3]],[rq[0],rq[1],rq[0],rq[1]+rq[3]]);});});(m.walls||[]).forEach(function(g){segs.push(g);});
   var sd=function(px,py,g){var dx=g[2]-g[0],dy=g[3]-g[1],L=dx*dx+dy*dy||1,t0=Math.max(0,Math.min(1,((px-g[0])*dx+(py-g[1])*dy)/L));return Math.hypot(px-g[0]-t0*dx,py-g[1]-t0*dy);};
-  var mids=[[q[0]+q[2]/2,q[1]],[q[0]+q[2],q[1]+q[3]/2],[q[0]+q[2]/2,q[1]+q[3]],[q[0],q[1]+q[3]/2]],d=mids.map(function(p){return segs.reduce(function(a,g){return Math.min(a,sd(p[0],p[1],g));},1e9);});return d.indexOf(Math.min.apply(null,d));}
+  var mids=[[q[0]+q[2]/2,q[1]],[q[0]+q[2],q[1]+q[3]/2],[q[0]+q[2]/2,q[1]+q[3]],[q[0],q[1]+q[3]/2]],d=mids.map(function(p){return segs.reduce(function(a,g){return Math.min(a,sd(p[0],p[1],g));},1e9);});return d;}
 function furnDetailSvg(m,f,k){var pr=furnShapes(f.kind,f.r,furnBackApp(m,f.r),2.5);if(!pr)return "";return pr.slice().sort(function(a,b){return a.z1-b.z1;}).map(function(p){var x=p.x*k,y=p.y*k,w=p.w*k,h=p.h*k;
   if(p.t==="line")return "";if(p.t==="oval")return '<ellipse class="fd t-'+p.tone+'" cx="'+(x+w/2).toFixed(1)+'" cy="'+(y+h/2).toFixed(1)+'" rx="'+(w/2).toFixed(1)+'" ry="'+(h/2).toFixed(1)+'"/>';
   return '<rect class="fd t-'+p.tone+'" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="'+Math.min(4,w/4,h/4).toFixed(1)+'"/>';}).join("");}

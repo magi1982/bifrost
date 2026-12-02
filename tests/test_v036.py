@@ -144,3 +144,15 @@ def test_furniture_shapes_light_idle_day_night_and_colours():
     # map colours for light and dark together
     assert 'id="mcBoth"' in HTML and "V4.mapColBoth!==false" in HTML
     assert 'mc_both:"Hell und dunkel gleich ändern"' in HTML and 'mc_both:"Change light and dark together"' in HTML
+
+
+def test_plan_picture_only_in_the_editor():
+    # 0.36.2: outside the editor a floor with a plan picture looks like every other floor
+    assert "var plans=(E?(lay.plans||[]):[])" in HTML
+    assert '(E&&(lay.plans||[]).length?" hasplan":"")' in HTML
+
+
+def test_turned_sofa_keeps_its_back_on_a_long_side():
+    for src in (CARD, HTML):
+        assert "if (Array.isArray(back))" in src and 'kind === "bed" || kind === "wc" ? shortS' in src
+    assert "return dist; /* 0.36.2" in CARD and "return d;}" in HTML

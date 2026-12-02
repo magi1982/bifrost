@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.36.1";
+const CARD_VERSION = "0.36.2";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -857,6 +857,13 @@ function stairSVG(q, si, pr, c, F) {
    r = [x, y, w, h]; back = the side against the wall (0 top, 1 right, 2 bottom, 3 left); tone: base | soft | light | water | dark | metal */
 function furnShapes(kind, r, back, wallH) {
  var x = r[0], y = r[1], w = r[2], h = r[3], out = [], b = back == null ? (w >= h ? 0 : 3) : back;
+ if (Array.isArray(back)) {
+  /* 0.36.2: back = distances of the four sides to the nearest wall. A sofa, kitchen or cupboard stands with a long side at the wall,
+     a bed, WC or bath with a short side – also after a turn by 90°. */
+  var longS = w >= h ? [0, 2] : [1, 3], shortS = w >= h ? [1, 3] : [0, 2], sq = Math.abs(w - h) < 0.05;
+  var ok = sq ? [0, 1, 2, 3] : (kind === "bed" || kind === "wc" ? shortS : (kind === "table" || kind === "bath" || kind === "shower" || kind === "sink" || kind === "mirror" || kind === "nightstand" ? [0, 1, 2, 3] : longS));
+  b = ok.reduce(function (a, s) { return back[s] < back[a] ? s : a; }, ok[0]);
+ }
  var strip = function (side, d, a0, a1) { /* a strip along one side, d deep, from a0 to a1 (0..1) along that side */
   a0 = a0 || 0; a1 = a1 == null ? 1 : a1;
   if (side === 0) return [x + w * a0, y, w * (a1 - a0), d];
@@ -946,7 +953,7 @@ function furnShapes(kind, r, back, wallH) {
 function furnBack(F, q) {
  const segs = F.ext.concat(F.roomSegs, F.iw || []), mids = [[q[0] + q[2] / 2, q[1]], [q[0] + q[2], q[1] + q[3] / 2], [q[0] + q[2] / 2, q[1] + q[3]], [q[0], q[1] + q[3] / 2]];
  const dist = mids.map(m => segs.reduce((a, g) => Math.min(a, segDist(m[0], m[1], g)), 1e9));
- return dist.indexOf(Math.min(...dist));
+ return dist; /* 0.36.2: furnShapes picks the side */
 }
 function furnTone(c, tone) {
  const dk = c.mode === "dark";
