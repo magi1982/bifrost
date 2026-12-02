@@ -104,7 +104,8 @@ def test_heights_are_validated_and_kept():
 
 
 def test_align_suggestion_puts_the_stairs_on_the_stairs():
-    turned = {**UPPER, "stairs": [[5, 2, 2, 2]], "align": {"turn": 0, "dx": 0, "dy": 0}}
+    # 0.35: stairs decide only when the owner marked them "connects to the floor below"
+    turned = {**UPPER, "stairs": [[5, 2, 2, 2]], "stair_info": [{"link": True}], "align": {"turn": 0, "dx": 0, "dy": 0}}
     maps = {"Ground": GROUND, "Upper": turned}
     assert h3.stairs_offset(maps, LEVELS, "Upper") > 1
     sug = h3.suggest_align(maps, LEVELS, "Upper")
@@ -324,7 +325,7 @@ def test_ui_parts_and_texts():
 
 
 def test_card_jacuzzi_is_a_box():
-    assert 'u.kind === "jacuzzi" && pr.iso' in CARD_JS and 'const CARD_VERSION = "0.32.0"' in CARD_JS
+    assert 'u.kind === "jacuzzi" && pr.iso' in CARD_JS and 'const CARD_VERSION = "0.35.0"' in CARD_JS
 
 
 # --- old outages from before 0.28.1, rebuilt from the stored events --------------------------------

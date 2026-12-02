@@ -55,6 +55,9 @@ Bifrost listens live to every used sensor (exact time and order, short door open
 
 New entities: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (only with `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
 
+### New in 0.35
+- Every light and device can be placed (also without an area); windows open like doors; stairs round a corner; a glow per lamp; your own map colours; only placed or moving Bluetooth devices on the map; the dashboard card shows values under the room name and one scale on all floors.
+
 ### New in 0.34
 - Map symbols stay the same size on every screen; the editor's right pane shows the selected object; windows change only their width.
 
@@ -212,6 +215,9 @@ Bifrost hört live auf jeden genutzten Sensor (genaue Uhrzeit und Reihenfolge, a
 **Bilanz.** Bifrost führt Buch: falsches „leer“, erkannte leere Zeit, Verdachte und Fehlalarme. Die Option `alarm_signal` wirkt erst, wenn die Freigabe grün ist (30 Tage Schattenmodus, 20 erkannte Abfahrten, 0 falsches „leer“, Datengesundheit ≥ 90 %, mindestens eine Person im Haushalt).
 
 Neue Entitäten: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (nur mit `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
+
+### Neu in 0.35
+- Jedes Licht und Gerät lässt sich platzieren (auch ohne Bereich); Fenster öffnen wie Türen; Treppen um die Ecke; ein Lichtschein pro Leuchte; eigene Kartenfarben; nur platzierte oder wandernde Bluetooth-Geräte auf der Karte; die Dashboard-Karte zeigt Werte unter dem Raumnamen und einen Massstab für alle Stockwerke.
 
 ### Neu in 0.34
 - Die Kartensymbole bleiben auf jedem Bildschirm gleich gross; das rechte Fenster im Editor zeigt das ausgewählte Objekt; Fenster ändern nur ihre Breite.

@@ -25,7 +25,14 @@ MAX_FURN = 120
 MAX_HIDE = 200
 LAMPS = ("ceiling", "pendant", "floor", "spot", "bedside")
 LEVELS = ("ceiling", "wall", "floor")
-FURN = ("kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car")
+FURN = (
+    "kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car",
+    "sideboard", "shelf", "cupboard",  # 0.35
+)  # fmt: skip
+OPENINGS = ("swing", "slide", "double", "gate", "tilt", "tilt_turn")  # 0.35: windows open like doors, or tilt
+DEV_KINDS = ("scanner", "sensor", "ble", "thing")  # 0.35: thing = media player, thermostat, blind, switch
+COLOR_KEYS = ("walls", "floors", "doors", "windows", "outside", "furniture", "stairs", "glow", "motion", "people")
+_HEX = re.compile(r"^#[0-9a-f]{6}$")
 COORD = (-100.0, 200.0)
 _ENTITY = re.compile(r"^[a-z_]+\.[a-z0-9_]{1,120}$")
 _DEV_ID = re.compile(r"^(?:[a-z_]+\.[a-z0-9_]+|dev:[A-Za-z0-9_-]{1,64}|ble:[0-9A-F:]{2,40})$")
@@ -77,7 +84,7 @@ def _mark(m: object) -> dict:
     out: dict = {"kind": m["kind"], "x": _f(m.get("x")), "y": _f(m.get("y"))}
     if m.get("r") in (45, 90, 135):
         out["r"] = m["r"]
-    for key, allowed in (("opening", ("swing", "slide", "double", "gate")), ("hinge", ("left", "right")), ("swing", ("in", "out")), ("contact", ("door", "garage_door", "window", "opening"))):
+    for key, allowed in (("opening", OPENINGS), ("hinge", ("left", "right")), ("swing", ("in", "out")), ("contact", ("door", "garage_door", "window", "opening")), ("side", ("a", "b"))):
         w = _word(m.get(key), allowed)
         if w:
             out[key] = w
@@ -109,12 +116,13 @@ def _floor(f: object) -> dict:
         rooms.append(room)
     devices = []
     for d in _list(f.get("devices"), MAX_DEVICES):
-        if not isinstance(d, dict) or d.get("kind") not in ("scanner", "sensor", "ble") or not isinstance(d.get("id"), str) or not _DEV_ID.match(d["id"]):
+        if not isinstance(d, dict) or d.get("kind") not in DEV_KINDS or not isinstance(d.get("id"), str) or not _DEV_ID.match(d["id"]):
             raise CardDataError("device: id and kind expected")
         dev = {"id": d["id"], "kind": d["kind"], "x": _f(d.get("x")), "y": _f(d.get("y"))}
         lamp = _word(d.get("lamp"), LAMPS) if d["id"].startswith("light.") else None
         if lamp:
             dev["lamp"] = lamp
+        _glow(d, dev)
         devices.append(dev)
     strips = []
     for s in _list(f.get("strips"), MAX_STRIPS):
@@ -126,6 +134,7 @@ def _floor(f: object) -> dict:
         st = {"id": s["id"], "pts": [[_f(p[0]), _f(p[1])] for p in pts], "level": _word(s.get("level"), LEVELS) or "ceiling"}
         if s.get("style") == "spots":
             st["style"] = "spots"
+        _glow(s, st)
         strips.append(st)
     furniture = []
     for fu in _list(f.get("furniture"), MAX_FURN):
@@ -166,7 +175,45 @@ def _floor(f: object) -> dict:
     }
     if f.get("outside_only") is True:
         out["outside_only"] = True
+    for key, lo, hi in (("height_m", 1.8, 8.0), ("elevation_m", -20.0, 60.0)):  # 0.35: real wall height
+        if f.get(key) is not None:
+            out[key] = _f(f[key], lo, hi)
+    info = []
+    for it in _list(f.get("stair_info"), len(out["stairs"])):
+        row: dict = {}
+        if isinstance(it, dict):
+            if it.get("dir") in ("up", "down"):
+                row["dir"] = it["dir"]
+            if it.get("link") is True:
+                row["link"] = True
+            pts = _list(it.get("path"), 6)
+            if len(pts) >= 2 and all(isinstance(p, list) and len(p) == 2 for p in pts):
+                row["path"] = [[_f(p[0]), _f(p[1])] for p in pts]
+            if it.get("w") is not None:
+                row["w"] = _f(it["w"], 0.5, 4)
+        info.append(row)
+    if any(info):
+        out["stair_info"] = info
     return out
+
+
+def _glow(d: dict, out: dict) -> None:
+    """0.35: glow radius (m) and strength (%) of a lamp, as the app checks it."""
+    if d.get("glow_r") is not None:
+        out["glow_r"] = _f(d["glow_r"], 0.5, 8)
+    if d.get("glow_p") is not None:
+        out["glow_p"] = round(_f(d["glow_p"], 10, 200))
+
+
+def _colors(c: object) -> dict | None:
+    if not isinstance(c, dict):
+        return None
+    out = {}
+    for scheme in ("light", "dark"):
+        part = c.get(scheme)
+        if isinstance(part, dict):
+            out[scheme] = {k: v for k, v in part.items() if k in COLOR_KEYS and isinstance(v, str) and _HEX.match(v)}
+    return out or None
 
 
 def clean_map(m: object) -> dict:
@@ -175,7 +222,11 @@ def clean_map(m: object) -> dict:
     prot = m.get("protection")
     if prot is not None and (not isinstance(prot, str) or not _ENTITY.match(prot)):
         raise CardDataError("protection: entity id expected")
-    return {"v": 1, "ts": _s(m.get("ts") or "", 40), "protection": prot, "floors": [_floor(f) for f in _list(m.get("floors"), MAX_FLOORS)]}
+    out = {"v": 1, "ts": _s(m.get("ts") or "", 40), "protection": prot, "floors": [_floor(f) for f in _list(m.get("floors"), MAX_FLOORS)]}
+    cols = _colors(m.get("colors"))
+    if cols:
+        out["colors"] = cols
+    return out
 
 
 def clean_live(v: object) -> dict:

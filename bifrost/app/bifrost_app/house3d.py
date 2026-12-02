@@ -84,6 +84,18 @@ def below(maps: dict[str, dict], levels: dict[str, int | None], floor: str) -> s
     return max(lower)[1] if lower else None
 
 
+def linked_stairs(m: dict) -> list:
+    """0.35: the stairs that connect this floor with the floor below – the ones the owner marked; without any mark
+    every stair (as before 0.35)."""
+    st, info = m.get("stairs", []), m.get("stair_info") or []
+    marked = [q for i, q in enumerate(st) if i < len(info) and isinstance(info[i], dict) and info[i].get("link")]
+    return marked or list(st)
+
+
+def has_linked(m: dict) -> bool:
+    return any(isinstance(i, dict) and i.get("link") for i in m.get("stair_info") or [])
+
+
 def _centres(rects: list) -> list[tuple[float, float]]:
     return [(q[0] + q[2] / 2, q[1] + q[3] / 2) for q in rects]
 
@@ -96,11 +108,12 @@ def _inside_box(m: dict) -> tuple[float, float, float, float] | None:
 
 
 def stairs_offset(maps: dict[str, dict], levels: dict[str, int | None], floor: str) -> float | None:
-    """How far (m) the stairs of a floor lie from the stairs of the floor below in the house frame (None: no stairs)."""
+    """How far (m) the stairs of a floor lie from the stairs of the floor below in the house frame (None: no stairs).
+    0.35: only for stairs the owner marked "connects to the floor below" – two separate stairs are fine."""
     lo = below(maps, levels, floor)
-    if not lo:
+    if not lo or not has_linked(maps[floor]):
         return None
-    a = [to_house(maps[floor], x, y)[:2] for x, y in _centres(maps[floor].get("stairs", []))]
+    a = [to_house(maps[floor], x, y)[:2] for x, y in _centres(linked_stairs(maps[floor]))]
     b = [to_house(maps[lo], x, y)[:2] for x, y in _centres(maps[lo].get("stairs", []))]
     if not a or not b:
         return None
@@ -108,14 +121,15 @@ def stairs_offset(maps: dict[str, dict], levels: dict[str, int | None], floor: s
 
 
 def suggest_align(maps: dict[str, dict], levels: dict[str, int | None], floor: str) -> dict | None:
-    """Proposal for `align` of a floor: the turn (0/90/180/270) and shift that put its stairs on the stairs of the
-    floor below (or, without stairs, its house outline on the outline below). Returns the deviation in metres.
-    Nothing is stored – the owner confirms."""
+    """Proposal for `align` of a floor: the turn (0/90/180/270) and shift that put its house outline on the outline
+    below – or (0.35: only when the owner marked a stair "connects to the floor below") its stairs on the stairs
+    below. Returns the deviation in metres. Nothing is stored – the owner confirms."""
     lo = below(maps, levels, floor)
     if not lo or floor not in maps:
         return None
     m, ref = maps[floor], maps[lo]
-    st_a, st_b = _centres(m.get("stairs", [])), [to_house(ref, x, y)[:2] for x, y in _centres(ref.get("stairs", []))]
+    st_a = _centres(linked_stairs(m)) if has_linked(m) else []
+    st_b = [to_house(ref, x, y)[:2] for x, y in _centres(ref.get("stairs", []))]
     ib_a, ib_b = _inside_box(m), _inside_box(ref)
     if (not st_a or not st_b) and (not ib_a or not ib_b):
         return None
@@ -128,12 +142,19 @@ def suggest_align(maps: dict[str, dict], levels: dict[str, int | None], floor: s
             cands = [(q[0] - p[0], q[1] - p[1]) for p in pa for q in st_b]
             by = "stairs"
         else:
-            pa = [to_house(trial, (ib_a[0] + ib_a[2]) / 2, (ib_a[1] + ib_a[3]) / 2)[:2]]
-            hb = to_house(ref, (ib_b[0] + ib_b[2]) / 2, (ib_b[1] + ib_b[3]) / 2)[:2]
-            cands = [(hb[0] - pa[0][0], hb[1] - pa[0][1])]
+            # 0.35: outer walls on outer walls – the centres, or one corner on the same corner below
+            ca = [to_house(trial, x, y)[:2] for x, y in ((ib_a[0], ib_a[1]), (ib_a[2], ib_a[3]))]
+            cb = [to_house(ref, x, y)[:2] for x, y in ((ib_b[0], ib_b[1]), (ib_b[2], ib_b[3]))]
+            ax, ay = sorted(p[0] for p in ca), sorted(p[1] for p in ca)
+            bx, by_ = sorted(p[0] for p in cb), sorted(p[1] for p in cb)
+            cands = [((bx[0] + bx[1] - ax[0] - ax[1]) / 2, (by_[0] + by_[1] - ay[0] - ay[1]) / 2)]
+            cands += [(bx[i] - ax[i], by_[j] - ay[j]) for i in (0, 1) for j in (0, 1)]
             by = "outline"
         for dx, dy in cands:
-            dev = sum(min(math.dist((p[0] + dx, p[1] + dy), q) for q in (st_b if by == "stairs" else [hb])) for p in pa) / len(pa)
+            if by == "stairs":
+                dev = sum(min(math.dist((p[0] + dx, p[1] + dy), q) for q in st_b) for p in pa) / len(pa)
+            else:  # the two outer walls that fit best (one per direction)
+                dev = min(abs(ax[0] + dx - bx[0]), abs(ax[1] + dx - bx[1])) / 2 + min(abs(ay[0] + dy - by_[0]), abs(ay[1] + dy - by_[1])) / 2
             score = dev + _outline_miss(trial, ref, dx, dy, ib_a, ib_b)
             if best is None or score < best[0] - 1e-9:
                 best = (score, {"turn": turn, "dx": round(dx, 2), "dy": round(dy, 2), "dev_m": round(dev, 2), "by": by, "below": lo})

@@ -117,7 +117,7 @@ class Grid:
                         self._add(f, x, y, side, True)
         for k in range(len(self.cf)):
             m = self.maps[self.cf[k]]
-            self.stair.append(any(q[0] <= self.cx[k] <= q[0] + q[2] and q[1] <= self.cy[k] <= q[1] + q[3] for q in m.get("stairs", [])))
+            self.stair.append(any(q[0] <= self.cx[k] <= q[0] + q[2] and q[1] <= self.cy[k] <= q[1] + q[3] for q in h3.linked_stairs(m)))
 
     def _add(self, f: str, x: float, y: float, room: str, out: bool) -> None:
         m = self.maps[f]
@@ -314,7 +314,7 @@ class Locator:
 
     def ensure(self, maps: dict[str, dict], levels: dict[str, int | None], scanners: dict[str, dict], settings: dict, offsets: dict[str, float]) -> Grid | None:
         sig = (
-            repr(sorted((f, m.get("rooms"), m.get("stairs"), m.get("align"), m.get("elevation_m"), m.get("marks")) for f, m in maps.items())),
+            repr(sorted((f, m.get("rooms"), m.get("stairs"), m.get("stair_info"), m.get("align"), m.get("elevation_m"), m.get("marks")) for f, m in maps.items())),
             repr(sorted(scanners.items())),
             settings.get("cell"),
             settings.get("garden"),
