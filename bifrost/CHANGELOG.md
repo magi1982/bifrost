@@ -2,6 +2,11 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.36.7] – 2026-12-02
+
+### Fixed
+- **Measuring changes the plan.** "Measure" in "Floor position" now converts the whole plan of the floor to the real length you type: measure the width (horizontal line), then the length (vertical line). Before, only the floor in the house was stretched – the plan kept its old size (e.g. 8.26 m instead of 9 m) – and an earlier stretch counted twice. The floor stays at its place in the house.
+
 ## [0.36.6] – 2026-12-02
 
 ### Fixed
