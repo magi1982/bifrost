@@ -11,6 +11,8 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 - **Colours of the map in the editor.** "More" → "Colours of the map" opens the colours right in the plan editor (before only at the bottom of House → Configuration).
 - **Door or window, and its sensor.** Select a door or window on the map: "This is" switches between door, window and garage door (Home Assistant's device class can be wrong – a front door sensor that reports "window" was drawn as a window). "Sensor" links any door or window sensor of Home Assistant, also one Bifrost does not use yet. The properties show right after you draw a door, in every tool.
 - **Floor-length windows.** A window can be marked "floor-length": the dashboard card draws it down to the floor in 3D, its blind too.
+- **The pane follows the kind.** "This is" (door / window / garage door) stands at the top; right below it only the choices of that kind: how a door opens, how a window opens (and floor-length), a garage door only width and sensor.
+- **Arrow keys move everything.** Furniture, stairs, the hull, zones and LED strips move with the arrow keys like doors and devices (1 cm, with Shift 10 cm), and their pane has the arrow buttons too.
 
 ## [0.35.0] – 2026-12-02
 

@@ -59,7 +59,7 @@ def test_window_opening_types_and_sides():
 def test_editor_offers_window_types_and_the_nosensor_hint():
     for key in ("pe_win_tilt_turn", "pe_win_tilt", "pe_win_slide", "pe_win_nosensor", "pe_role_learned", "pe_side_out"):
         assert key + ':"' in HTML
-    assert "function hmWinShape(p,open)" in HTML and "hmDoorPicker(m.marks[E.sel.i])+peRoleRow(" in HTML
+    assert "function hmWinShape(p,open)" in HTML and 'hmDoorPicker(mk)+\'<label class="hmsize pe-wide">' in HTML
 
 
 # --- 3 · cupboards ----------------------------------------------------------------------------------------
@@ -277,3 +277,9 @@ def test_floor_length_windows():
     out = card.accept({"map": {"floors": [{"name": "G", "w": 5, "h": 5, "rooms": [], "marks": [{"kind": "window", "x": 1, "y": 0, "tall": True}]}]}})
     assert out["map"]["floors"][0]["marks"][0]["tall"] is True
     assert 'id="peWinTall"' in HTML and "z0 = m.tall ? 0.02 : 0.35" in CARD
+
+
+def test_arrow_keys_move_everything_and_the_pane_follows_the_kind():
+    assert "E._nudge=function(dir)" in HTML and 'if(s2.t==="l")' in HTML and '["s","h","z"].indexOf(s2.t)>=0' in HTML
+    assert HTML.count("peNudgeRow()") >= 3  # the pane, furniture and LED strips
+    assert "pe_garage_hint:" in HTML and 'class="pe-seg pe-kindsw"' in HTML
