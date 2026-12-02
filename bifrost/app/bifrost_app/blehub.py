@@ -17,6 +17,7 @@ from .housemap import open_pairs, room_at
 LOG = logging.getLogger(__name__)
 MAX_MOVES = 10
 HOUSE_KINDS = ("tv", "sensor", "pc", "audio", "device")
+MOVING_KINDS = ("phone", "watch", "tag", "wearable", "band", "tablet")  # 0.35: devices people carry
 
 SILENT_S = 600  # a gateway quiet for 10 minutes is reported as silent
 
@@ -81,6 +82,7 @@ class BleHub:
         self.refs = ref.References(self._load("ble_refs", {}))  # 0.25.4: fixed devices as a reference
         self._ref_cache: dict = {"t": 0.0, "placed": {}, "living": [], "prints": {}, "outliers": {}, "weak": [], "drift": []}
         self.moved: set[str] = set()  # 0.25.4: placed devices that look moved – the service asks once
+        self.rooms_seen: dict[str, set[str]] = {}  # 0.35: device key → rooms it was seen in (at most 3)
         self._off_key: tuple | None = None
         self._offsets: dict[str, float] = {}
         self.status = {"connected": False, "error": None, "since": None, "bridge": {"state": "unknown"}}
@@ -454,6 +456,10 @@ class BleHub:
             if extra.get("shown"):
                 pos, room = extra.pop("shown")
             house = not d.rotating and d.kind in HOUSE_KINDS and now - d.first > 12 * 3600
+            if room:  # 0.35: rooms this device was seen in (a device in two or more rooms moves through the house)
+                seen_in = self.rooms_seen.setdefault(key, set())
+                if len(seen_in) < 3:
+                    seen_in.add(room)
             ha = self.ha_names.get(d.address)
             rows.append(
                 {
@@ -475,6 +481,8 @@ class BleHub:
                     "irk": bool(info),
                     "person": person,
                     "house": house,
+                    # 0.35: only devices that move through the house are drawn on the maps without being placed
+                    "moving": bool(info or person or d.beacon or d.kind in MOVING_KINDS or len(self.rooms_seen.get(key, ())) > 1),
                     "hidden": d.address in self.hidden or (house and self.settings.get("hide_house")),
                     "best": lbl.get(best[0], {}).get("name", best[0]) if best[0] else None,
                     "rssi": round(best[1]) if best[1] is not None else None,

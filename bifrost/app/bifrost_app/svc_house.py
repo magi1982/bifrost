@@ -7,6 +7,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 
 from . import __version__
+from . import blocks as _blocks
 from . import house as _house
 from . import house3d as _h3
 from . import housemap as _housemap
@@ -52,7 +53,8 @@ class HouseMixin:
         house_mod = _house
         unreliable = self.brain.unreliable()
         with self._lock:
-            ents = {k: e for k, e in self.snap.entities.items() if e.status == STATUS_INCLUDED}
+            all_ents = dict(self.snap.entities)
+            ents = {k: e for k, e in all_ents.items() if e.status == STATUS_INCLUDED}
             floors_of = dict(self.floors)
         with self._stream_lock:
             last = dict(self.live.last)
@@ -163,8 +165,10 @@ class HouseMixin:
             "links": [{**x, "a_area": area_of.get(x["a"]), "b_area": area_of.get(x["b"])} for x in walk],
             "names": names,
             "people_inside_min": (self.extra or {}).get("people_inside_min", 0),
-            "placeable": self._placeable(ents),
+            # 0.35: every entity of HA can go on the map – not only the ones Bifrost uses ("suggested" lights too)
+            "placeable": self._placeable(all_ents),
             "covers": self._covers(),  # 0.27.2: blinds to link to a window
+            "map_colors": self.map_colors(),  # 0.35
             "ble": [r for r in self._ble_rows if r["pos"] and not r["hidden"]],
             "ble_check": self.ble.check([r for r in self._ble_rows if not r["hidden"]]),  # 0.25.4
             "ble_moves": self.ble.moves,
@@ -237,7 +241,29 @@ class HouseMixin:
             if r["fixed"]
         ]
         ble.sort(key=lambda x: (not x["ha"], x["area"] or "~", x["name"]))
-        return {"scanners": scanners + extra, "sensors": sensors[:200], "ble": ble[:200], "lights": lights[:300]}
+        return {"scanners": scanners + extra, "sensors": sensors[:200], "ble": ble[:200], "lights": lights[:300], "things": self._things(ents)[:300]}
+
+    THING_GROUPS = {"media_player": "media", "climate": "climate", "water_heater": "climate", "humidifier": "climate", "fan": "climate", "cover": "cover", "switch": "switch"}
+
+    def _things(self, ents: dict) -> list[dict]:
+        """0.35: media players (Alexa / Echo, TV, speakers), thermostats, blinds without a window and switches / plugs –
+        placeable whether or not Bifrost uses them. `kind` picks the symbol on the map."""
+        out = []
+        for eid, e in sorted(ents.items()):
+            dom = eid.split(".", 1)[0]
+            grp = self.THING_GROUPS.get(dom)
+            if not grp or e.info.disabled or (dom == "cover" and (e.info.device_class or "") in ("garage", "gate")):
+                continue
+            dc = (e.info.device_class or "").lower()
+            name = e.info.name or eid
+            kind = grp
+            if dom == "media_player":
+                low = f"{eid} {name}".lower()
+                kind = "tv" if dc == "tv" or any(w in low for w in ("tv", "fernseh", "apple_tv", "television")) else "alexa" if any(w in low for w in ("echo", "alexa")) else "speaker"
+            elif dom == "switch" and dc == "outlet":
+                kind = "plug"
+            out.append({"id": eid, "name": name, "area": e.info.area, "group": grp, "kind": kind})
+        return out
 
     def set_map(self, body: object) -> dict:
         floor, m = _housemap.validate_map(body, self._floor_areas())
@@ -249,11 +275,37 @@ class HouseMixin:
             if dx or dy:
                 self.ble.shift_samples(floor, float(dx), float(dy))
         v = self._save_map(floor, m, "save")
+        self._map_roles(m)
         try:
             self.apply_sides()  # 0.33: a new map can change inside / outside at once
         except Exception:  # noqa: BLE001
             LOG.exception("Sides from the map failed")
         return {"floor": floor, "rooms": len(m["rooms"]), "devices": len(m["devices"]), "version": v}
+
+    def map_colors(self) -> dict:
+        """0.35: the owner's map colours (light and dark); empty = the neon defaults."""
+        return self.store.get_obj("map_colors", "all") or {"light": {}, "dark": {}}
+
+    def set_map_colors(self, body: object) -> dict:
+        cols = _housemap.validate_colors(body)
+        self.store.put_obj("map_colors", "all", cols)
+        return cols
+
+    def _map_roles(self, m: dict) -> None:
+        """0.35: a door role chosen in the map editor is the owner's answer (like the door question)."""
+        try:
+            owner = {o.get("door"): o.get("role") for o in self.store.list_objs("door_role")}
+            changed = False
+            for mk in m.get("marks", []):
+                eid, role = mk.get("entity_id"), mk.get("role")
+                if eid and role and owner.get(eid) != role:
+                    self.brain._owner_door_role({"door": eid}, role, datetime.now(UTC))  # noqa: SLF001
+                    changed = True
+            if changed and self.brain.detector.model:
+                model = self.brain.detector.model
+                model["roles"] = _blocks.with_owner_roles(model.get("roles", {}), self.store.list_objs("door_role"))
+        except Exception:  # noqa: BLE001
+            LOG.exception("Door roles from the map failed")
 
     # --- house configuration with versions (0.18) ----------------------------------------------------
     def _floor(self, floor: object) -> str:
@@ -505,6 +557,7 @@ class HouseMixin:
         on_maps = [i for m in self._maps().values() for i in [d["id"] for d in m.get("devices", [])] + [k[f] for k in m.get("marks", []) for f in ("entity_id", "cover") if k.get(f)]]
         placeable += [c["id"] for c in self._covers()]  # 0.27.2: every blind can belong to a window
         placeable += [eid for eid in ents if eid.startswith("light.")]  # 0.28: lamps and LED strips
+        placeable += [eid for eid in ents if eid.split(".", 1)[0] in self.THING_GROUPS]  # 0.35: media, thermostats, switches
         on_maps += [s["id"] for m in self._maps().values() for s in m.get("strips", [])]
         for eid in on_maps + list(scanners) + placeable:  # also what is not placed yet – the editor names it right away
             if eid in out:

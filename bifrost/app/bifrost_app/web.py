@@ -130,6 +130,7 @@ ACTIONS = {
     "/api/own_entities": lambda svc, b: svc.set_own_entity(b),
     "/api/bluetooth": lambda svc, b: svc.set_bluetooth(b),
     "/api/map/align_suggest": lambda svc, b: svc.align_suggest(b),
+    "/api/map/colors": lambda svc, b: svc.set_map_colors(b),
     "/api/hotwater": lambda svc, b: svc.set_hotwater(b),
     "/api/incidents/rate": lambda svc, b: svc.rate_incident(b),
     "/api/area_side": lambda svc, b: svc.set_area_side(b),

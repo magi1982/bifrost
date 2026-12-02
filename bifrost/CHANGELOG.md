@@ -2,6 +2,26 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.35.0] – 2026-12-02
+
+### Fixed
+- **Lights missing in "Not placed yet".** The list showed only entities that Bifrost uses, and only when their HA area belongs to the floor. Lights with the status "Suggested", lights without an HA area and lights of other floors were never offered. Now every light of Home Assistant is offered. A group "Without an area" is on every floor. A switch shows the lights and devices of every floor. The search finds every device of the house and gives the reason when one is not offered: placed on a floor, hidden, or area on another floor.
+- **Fixed Bluetooth devices drawn at a gateway.** A located device is drawn on the app map and the dashboard card only when the owner placed it, or when it moves through the house (phones and watches of people, tags and beacons, devices seen in two or more rooms). Everything else stays in House → Bluetooth.
+
+### Added
+- **Windows open like doors:** turn, tilt and turn, tilt only, sliding, double – with side and direction. A window without a sensor only shows its blind and never counts as open.
+- **Media and more on the map:** every media player (Alexa / Echo, TV, speaker), thermostats, blinds without a window, switches and plugs can be placed. A playing TV or speaker glows on the live map; the dashboard card uses the placed spot.
+- **Stairs round a corner:** a stair can be straight, round a corner or with a turn. It goes up or down, names its floor and can be marked "connects to the floor below". The dashboard card draws real steps in 3D.
+- **Lay floors on top of each other by hand:** the suggestion puts the outer walls on top of each other. Stairs decide only when one is marked as connecting, and only then a warning shows. In the see-through view the floor below follows the mouse or a finger and snaps to the outer walls. A 3D check shows both floors.
+- **Every lamp has its own glow:** size (0.5–8 m) and strength (10–200 %) per lamp and LED strip. In 3D a floor lamp stands with pole and shade, a pendant hangs, a spot throws a cone; the glow stays in its room and lights the nearby walls.
+- **Colours of the map** (House → Configuration): walls, floors, doors, windows, outside, furniture, stairs, glow, motion and people – light and dark separately, with neon presets and a reset. The app map and the dashboard card use them.
+- **Cupboards:** sideboard, shelf and built-in cupboard with their real heights.
+- **Editor:** the mouse wheel zooms toward the pointer (a switch keeps the old way), up to 8×; the fit button also works in full screen. A gateway that is not placed gets a hint with "place it". A door shows its role (learned, entrance or inside only) – a choice here is the owner's answer. Doors and windows say which side is outside.
+
+### Changed
+- **Dashboard card:** temperature and kW stand under the room name (flat and 3D), the number of Bluetooth devices too ("Bluetooth 6", tap for the list). The light level stands under its lamp while it is on. No value plate in the middle of a room. No group discs for Bluetooth devices: people and named devices get a small symbol, unknown devices only with the switch "Unknown devices". No blind symbol at each window – the blind stays visible in the window and the popup. The popup of a lamp names its type. The walls use the real height of each floor. "Same scale" (on by default) shows every floor at the same metres per pixel.
+- **"More" in the editor** lists only what the tool bar does not have: size of the map, floor position, a new suggestion, versions.
+
 ## [0.34.0] – 2026-12-02
 
 ### Fixed

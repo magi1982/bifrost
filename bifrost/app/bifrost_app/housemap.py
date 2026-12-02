@@ -26,8 +26,13 @@ MAX_HULL = 40
 MAX_ZONES = 30
 MAX_LAYERS = 4  # floor plan pictures per floor
 OUTSIDE_NAME = re.compile(r"^[\w äöüÄÖÜéèàçÉÈÀß.,'()&/+-]{1,40}$")
-DEVICE_KINDS = ("scanner", "sensor", "ble")
-OPENINGS = ("swing", "slide", "double", "gate")  # 0.27: how a door opens
+DEVICE_KINDS = ("scanner", "sensor", "ble", "thing")  # 0.35: thing = media player, thermostat, blind, switch
+OPENINGS = ("swing", "slide", "double", "gate", "tilt", "tilt_turn")  # 0.27: how a door opens; 0.35: windows too
+DOOR_ONLY, WINDOW_ONLY = ("gate",), ("tilt", "tilt_turn")
+GLOW_R, GLOW_P = (0.5, 8.0), (10, 200)  # 0.35: glow radius (m) and strength (%) of a lamp
+STAIR_DIRS = ("up", "down")
+MAX_STAIR_PTS = 6
+STAIR_W = (0.5, 4.0)
 HINGES, SWINGS = ("left", "right"), ("in", "out")
 TURNS = (0, 90, 180, 270)
 MAX_OPEN = 200  # open wall pieces per floor
@@ -40,7 +45,10 @@ RANGE = (1.0, 20.0)
 # 0.28: lamps, LED strips, furniture and lights that are not shown on the map
 LAMP_KINDS = ("ceiling", "pendant", "floor", "spot", "bedside")  # 0.29: bedside lamp
 STRIP_LEVELS = ("ceiling", "wall", "floor")
-FURN_KINDS = ("kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car")
+FURN_KINDS = (
+    "kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car",
+    "sideboard", "shelf", "cupboard",  # 0.35: low and tall cupboards
+)  # fmt: skip
 # 0.29: furniture with a device; 0.31: pool and jacuzzi with their pump, a parking space with the car
 FURN_LINK = {"mirror": ("light",), "tv": ("media_player",), "nightstand": ("light",), "pool": ("switch",), "jacuzzi": ("switch",), "car": ("device_tracker", "binary_sensor")}
 MAX_STRIPS = 60
@@ -163,6 +171,16 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
                 if m[key] not in allowed:
                     raise ValueError(f"{key}: {', '.join(allowed)}")
                 item[key] = m[key]
+        if item.get("opening") in (WINDOW_ONLY if m["kind"] == "door" else DOOR_ONLY):
+            raise ValueError("opening: tilt is for windows, gate for doors")
+        if m.get("side") is not None:  # 0.35: which side of the wall is outside (a = left of the line, b = right)
+            if m["side"] not in ("a", "b"):
+                raise ValueError("side: a or b")
+            item["side"] = m["side"]
+        if m.get("role") is not None:  # 0.35: the owner's role of this door (overrides the learned one)
+            if m["role"] not in ("entrance", "inside_only"):
+                raise ValueError("role: entrance or inside_only")
+            item["role"] = m["role"]
         if m.get("len") is not None:
             item["len"] = _num(m.get("len"), *MARK_LEN, "width")
         if m.get("cover") is not None:  # 0.27.2: the blind/cover that belongs to this window or door
@@ -190,6 +208,10 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
             if not _LIGHT.match(did) or d["lamp"] not in LAMP_KINDS:
                 raise ValueError(f"lamp: a light with {', '.join(LAMP_KINDS)}")
             dev["lamp"] = d["lamp"]
+        if _LIGHT.match(did):
+            _glow(d, dev)
+        if d["kind"] == "thing" and not _THING.match(did):
+            raise ValueError("thing: a media player, climate, cover, switch or fan")
         if d.get("mount") is not None:  # 0.32: coverage of a motion sensor – ceiling circle or wall cone
             if d["kind"] != "sensor" or d["mount"] not in MOUNTS:
                 raise ValueError("mount: ceiling or wall, only for a sensor")
@@ -201,8 +223,11 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
                 dev["angle"] = int(_num(d.get("angle", 100), 30, 180, "angle"))
         devices.append(dev)
     strips, sids = _strips(strips_in, w, h, ids)
+    stair_info = _stair_info(body.get("stair_info"), len(stairs), w, h, set(floor_areas))
     out = {"w": w, "h": h, "rooms": rooms, "stairs": stairs, "marks": marks, "devices": devices, "hull": hull, "layers": layers, "zones": zones}
     out["strips"] = strips
+    if any(stair_info):
+        out["stair_info"] = stair_info
     out["furniture"] = _furniture(furn_in, w, h)
     out["hide"] = _hide(hide_in, ids | sids)
     out["align"] = validate_align(body.get("align"))
@@ -214,6 +239,56 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
 
 
 _COVER = re.compile(r"^cover\.[a-z0-9_]{1,120}$")
+_THING = re.compile(r"^(?:media_player|climate|cover|switch|fan|water_heater|humidifier)\.[a-z0-9_]{1,120}$")
+
+
+def _glow(d: dict, out: dict) -> None:
+    """0.35: size (radius in metres) and strength (percent) of a lamp's glow; missing = default by lamp kind."""
+    if d.get("glow_r") is not None:
+        out["glow_r"] = _num(d["glow_r"], *GLOW_R, "glow size")
+    if d.get("glow_p") is not None:
+        out["glow_p"] = int(_num(d["glow_p"], *GLOW_P, "glow strength"))
+
+
+def _stair_info(items: object, n: int, w: float, h: float, floors: set[str]) -> list[dict]:
+    """0.35: per stair (same order as `stairs`): up or down, to which floor, connects to the floor below,
+    and its walking line (2–6 points: straight runs joined by landings)."""
+    if items is None:
+        return [{} for _ in range(n)]
+    if not isinstance(items, list) or len(items) > n:
+        raise ValueError("stair_info: one entry per stair")
+    out = []
+    for it in items:
+        if it is None or it == {}:
+            out.append({})
+            continue
+        if not isinstance(it, dict):
+            raise ValueError("stair_info: object expected")
+        row: dict = {}
+        if it.get("dir") is not None:
+            if it["dir"] not in STAIR_DIRS:
+                raise ValueError("stairs: up or down")
+            row["dir"] = it["dir"]
+        if it.get("to") is not None:
+            if not isinstance(it["to"], str) or it["to"] not in floors:
+                raise ValueError("stairs: unknown floor")
+            row["to"] = it["to"]
+        if it.get("link") is not None:
+            if not isinstance(it["link"], bool):
+                raise ValueError("stairs: link true or false")
+            if it["link"]:
+                row["link"] = True
+        if it.get("path") is not None:
+            pts = it["path"]
+            if not isinstance(pts, list) or not 2 <= len(pts) <= MAX_STAIR_PTS or not all(isinstance(p, list) and len(p) == 2 for p in pts):
+                raise ValueError(f"stairs: 2–{MAX_STAIR_PTS} points [x, y]")
+            row["path"] = [[_num(p[0], 0, w, "x"), _num(p[1], 0, h, "y")] for p in pts]
+        if it.get("w") is not None:
+            row["w"] = _num(it["w"], *STAIR_W, "stair width")
+        out.append(row)
+    return out + [{} for _ in range(n - len(out))]
+
+
 # kind words are cut out anywhere (German compounds: "Fensterkontakt", "Rollladenaktor")
 _KIND_WORDS = re.compile(
     r"fensterkontakt|kontakt|contact|fenster|window|rollladen|rolladen|rollo|storen|jalousien|jalousie|raffstore|lamellen|"
@@ -246,7 +321,9 @@ def _strips(items: list, w: float, h: float, device_ids: set[str]) -> tuple[list
         if style not in ("line", "spots"):
             raise ValueError("LED strip style: line or spots")
         ids.add(sid)
-        out.append({"id": sid, "pts": clean_pts, "level": level, **({"style": "spots"} if style == "spots" else {})})
+        row = {"id": sid, "pts": clean_pts, "level": level, **({"style": "spots"} if style == "spots" else {})}
+        _glow(s, row)
+        out.append(row)
     return out, ids
 
 
@@ -279,6 +356,29 @@ def _hide(items: list, placed_ids: set[str]) -> list[str]:
             raise ValueError("hide: entity ids")  # 0.29: anything can be hidden, not only lights
         if eid not in out and eid not in placed_ids:
             out.append(eid)
+    return out
+
+
+COLOR_KEYS = ("walls", "floors", "doors", "windows", "outside", "furniture", "stairs", "glow", "motion", "people")
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def validate_colors(body: object) -> dict:
+    """0.35: the owner's map colours – {"light": {key: "#rrggbb"}, "dark": {…}}; a missing key keeps the default."""
+    if not isinstance(body, dict):
+        raise ValueError("colours: object expected")
+    out: dict[str, dict[str, str]] = {}
+    for scheme in ("light", "dark"):
+        part = body.get(scheme)
+        part = {} if part is None else part
+        if not isinstance(part, dict):
+            raise ValueError("colours: light and dark are objects")
+        row = {}
+        for k, v in part.items():
+            if k not in COLOR_KEYS or not isinstance(v, str) or not _HEX.match(v):
+                raise ValueError(f"colours: {', '.join(COLOR_KEYS)} as #rrggbb")
+            row[k] = v.lower()
+        out[scheme] = row
     return out
 
 
@@ -463,6 +563,8 @@ def clean(m: dict, areas: list[str]) -> dict:
     for key in ("elevation_m", "height_m"):
         if isinstance(m.get(key), (int, float)):
             out[key] = m[key]
+    if isinstance(m.get("stair_info"), list):  # 0.35
+        out["stair_info"] = m["stair_info"][: len(out["stairs"])]
     out["open"] = clean_open(out) if out["open"] else []
     return out
 

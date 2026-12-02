@@ -30,7 +30,7 @@ def _r(v: object) -> float | None:
     return round(float(v), 2) if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v else None  # noqa: PLR0124
 
 
-def map_payload(floors: list[dict], protection: str | None, now: datetime) -> dict:
+def map_payload(floors: list[dict], protection: str | None, now: datetime, colors: dict | None = None) -> dict:
     """floors: [{name, level, map}] (maps already cleaned). Only the fields the card draws."""
     out = []
     for f in floors[:MAX_FLOORS]:
@@ -45,16 +45,21 @@ def map_payload(floors: list[dict], protection: str | None, now: datetime) -> di
                 "rooms": [{"area": r["area"], "rects": r["rects"], **({"outside": True} if r.get("outside") else {})} for r in rooms],
                 "stairs": m.get("stairs") or [],
                 "marks": [{**mk, "len": mark_len(mk)} for mk in m.get("marks") or []],  # every mark with its width
-                "devices": [d for d in m.get("devices") or [] if d.get("kind") in ("scanner", "sensor", "ble")],
+                "devices": [d for d in m.get("devices") or [] if d.get("kind") in ("scanner", "sensor", "ble", "thing")],
+                "stair_info": m.get("stair_info") or [],  # 0.35: up / down, walking line of the stairs
                 "strips": m.get("strips") or [],  # 0.28: LED strips, furniture, lights not on the map
                 "furniture": m.get("furniture") or [],
                 "hide": m.get("hide") or [],
                 "open": m.get("open") or [],
                 "align": m.get("align") or {"turn": 0, "dx": 0.0, "dy": 0.0},
                 **({"outside_only": True} if rooms and all(r.get("outside") for r in rooms) else {}),
+                **{k: m[k] for k in ("height_m", "elevation_m") if isinstance(m.get(k), (int, float))},  # 0.35: real wall height
             }
         )
-    return {"v": MAP_VERSION, "ts": now.isoformat(timespec="seconds"), "protection": protection, "floors": out}
+    out_map = {"v": MAP_VERSION, "ts": now.isoformat(timespec="seconds"), "protection": protection, "floors": out}
+    if colors and (colors.get("light") or colors.get("dark")):
+        out_map["colors"] = colors  # 0.35: the owner's map colours
+    return out_map
 
 
 def live_payload(avatars: list[dict], ble_rows: list[dict], floor_of_area: dict[str, str], now: datetime) -> dict:
@@ -83,6 +88,8 @@ def live_payload(avatars: list[dict], ble_rows: list[dict], floor_of_area: dict[
     ble = []
     for r in ble_rows:
         if r.get("hidden") or r.get("person") or not r.get("pos") or len(ble) >= MAX_BLE:
+            continue
+        if not (r.get("moving") or r.get("room_src") == "placed"):  # 0.35: fixed devices only where the owner placed them
             continue
         pos = r["pos"]
         x, y = _r(pos.get("x")), _r(pos.get("y"))

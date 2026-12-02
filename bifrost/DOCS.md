@@ -110,6 +110,16 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### New in 0.35
+- "Not placed yet" offers every light and device of the house: also lights without an area or with the status "Suggested". The group "Without an area" is on every floor. Use the switch to see every floor. The search gives the reason when a device is placed elsewhere or hidden.
+- Media players (Alexa, TV, speakers), thermostats, blinds without a window and switches can be placed.
+- Windows open like doors: turn, tilt and turn, tilt only, sliding, double. A window without a sensor only shows its blind.
+- Stairs can go round a corner. Mark a stair "connects to the floor below" only when it really connects. The floor position follows the outer walls; in the see-through view you drag the floor below.
+- Every lamp has its own glow. Set its size and strength in the right pane.
+- House → Configuration → "Colours of the map": pick the colours for light and dark. The dashboard card uses them too.
+- The map shows only Bluetooth devices you placed and devices that move through the house.
+- Dashboard card: values under the room name, light % under the lamp, no Bluetooth groups, no blind symbols, real wall height, the same scale on every floor (switch "Same scale").
+
 ### New in 0.34
 - Map symbols are the same size on every screen, also when zoomed or in full screen.
 - Windows: the size changes only the width, the depth stays.
@@ -349,6 +359,16 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.35
+- „Noch nicht platziert“ zeigt alle Lichter und Geräte des Hauses: auch Lichter ohne Bereich oder mit Status „Vorgeschlagen“. Die Gruppe „Ohne Bereich“ steht auf jedem Stockwerk. Mit dem Schalter siehst du alle Stockwerke. Die Suche nennt den Grund, wenn ein Gerät woanders platziert oder ausgeblendet ist.
+- Mediaplayer (Alexa, TV, Lautsprecher), Thermostate, Storen ohne Fenster und Schalter lassen sich platzieren.
+- Fenster öffnen wie Türen: drehen, drehen und kippen, nur kippen, schieben, zweiflüglig. Ein Fenster ohne Sensor zeigt nur seine Storen.
+- Treppen können um die Ecke gehen. Markiere eine Treppe nur dann als „Verbindet mit dem Stockwerk darunter“, wenn sie wirklich verbindet. Die Lage der Stockwerke folgt den Aussenwänden; in der Durchsicht ziehst du das Stockwerk darunter.
+- Jede Leuchte hat ihren eigenen Lichtschein. Grösse und Stärke stellst du im rechten Fenster ein.
+- Haus → Konfiguration → „Farben der Karte“: Wähle die Farben für hell und dunkel. Die Dashboard-Karte nutzt sie auch.
+- Die Karte zeigt nur Bluetooth-Geräte, die du platziert hast, und Geräte, die im Haus wandern.
+- Dashboard-Karte: Werte unter dem Raumnamen, Licht-% unter der Leuchte, keine Bluetooth-Gruppen, keine Storen-Symbole, echte Wandhöhe, gleicher Massstab auf allen Stockwerken (Schalter „Gleicher Massstab“).
 
 ### Neu in 0.34
 - Die Symbole auf der Karte sind auf jedem Bildschirm gleich gross, auch gezoomt und im Vollbild.

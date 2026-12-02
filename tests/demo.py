@@ -45,6 +45,12 @@ EXTRA = [
     ("binary_sensor.living_window_garden", "Living window garden", "off", {"device_class": "window"}),
     ("sensor.hot_water_out", "Hot water outlet", "42", {"device_class": "temperature", "unit_of_measurement": "°C"}),  # 0.32
     ("sensor.hot_water_return", "Hot water return", "35", {"device_class": "temperature", "unit_of_measurement": "°C"}),
+    # 0.35: media, a thermostat, a plug and a lamp without an HA area – placeable on the map
+    ("media_player.living_tv", "Living TV", "playing", {"device_class": "tv"}),
+    ("media_player.kitchen_echo", "Kitchen Echo", "idle", {}),
+    ("climate.living_thermostat", "Living thermostat", "heat", {}),
+    ("switch.garden_plug", "Garden plug", "off", {"device_class": "outlet"}),
+    ("light.reading_lamp", "Reading lamp", "off", {}),
 ]
 EXTRA_AREA = {
     "binary_sensor.living_window_garden": "Living",
@@ -58,6 +64,10 @@ EXTRA_AREA = {
     "vacuum.robot": "Living",
     "sensor.hot_water_out": "Kitchen",
     "sensor.hot_water_return": "Kitchen",
+    "media_player.living_tv": "Living",
+    "media_player.kitchen_echo": "Kitchen",
+    "climate.living_thermostat": "Living",
+    "switch.garden_plug": "Driveway",
 }
 
 
@@ -115,7 +125,7 @@ class DemoClient:
     def registries(self):
         areas = sorted({m["area"] for m in META.values() if m.get("area")} | set(EXTRA_AREA.values()) | {"Bathroom"})
         ents = [{"entity_id": eid, "platform": PLATFORM.get(eid, "zha"), "area_id": (m.get("area") or "").lower() or None} for eid, m in META.items()]
-        ents += [{"entity_id": eid, "platform": "zha", "area_id": EXTRA_AREA[eid].lower()} for eid, *_ in EXTRA]
+        ents += [{"entity_id": eid, "platform": "zha", "area_id": (EXTRA_AREA.get(eid) or "").lower() or None} for eid, *_ in EXTRA]
         for eid in ("example_car", "other_car"):
             ents += [
                 {"entity_id": f"device_tracker.{eid}", "platform": "ibeacon", "device_id": f"beacon_{eid}"},

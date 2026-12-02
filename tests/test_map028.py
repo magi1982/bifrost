@@ -146,4 +146,4 @@ def test_card_draws_lamps_strips_furniture_and_names_on_far_walls():
     assert "dry = true; order.forEach(run)" in CARD_JS  # one size: the median of what fits
     assert "hidden.has(eid) || (Array.isArray(at.entity_id)" in CARD_JS  # hidden lights and groups are no lamps
     assert "F.furn.length" in CARD_JS and "F.strips.forEach" in CARD_JS and "placedIn(r.id)" in CARD_JS
-    assert 'icoSVG("drop")' in CARD_JS and 'icoSVG("bolt")' in CARD_JS  # one value plate per room
+    assert 'icoSVG("drop")' in CARD_JS and "const vline = (r, o, u, d, off, fs)" in CARD_JS  # 0.35: values under the room name

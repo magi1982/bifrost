@@ -126,7 +126,7 @@ def test_live_payload_people_and_bluetooth():
     avatars = [{"name": "Alex", "place": "room", "area": "Küche"}, {"name": "Sam", "place": "house", "area": None}]
     rows = [
         {"person": "Sam", "pos": {"floor": "Erdgeschoss", "x": 2.345, "y": 1}, "icon": "watch", "room": "Wohnen"},
-        {"person": None, "pos": {"floor": "Erdgeschoss", "x": 5, "y": 5}, "icon": "tv", "full": "Fernseher"},
+        {"person": None, "pos": {"floor": "Erdgeschoss", "x": 5, "y": 5}, "icon": "tv", "full": "Fernseher", "moving": True},
         {"person": None, "pos": None, "icon": "bt"},
         {"person": None, "pos": {"floor": "Erdgeschoss", "x": 1, "y": 1}, "icon": "bt", "hidden": True},
     ]
