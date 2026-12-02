@@ -99,7 +99,7 @@ Chart colours checked with the colour validator: light #2f8f00 · #7429d1 · #00
 Exception to the neon rule in CLAUDE.md, wished by the maintainer: preset 3 is grey on purpose; the controls stay neon.
 **Menu**: areas in a side rail with icons (computer/tablet) or a bottom bar with Home · Map · People · Safety · More (phone); pages as tabs with a blue line (HA style); a page title plus the question the area answers; Settings and Experts below a line; counters on the area and on the tab.
 **Limits**: no new map functions; links (#area/page) stay the same.
-**Decided**: new users start with Light; a house with own colours from before 0.40 stays Neon. Each preset keeps its own colours and has a "Default" button. All presets work in the app map, the app 3D view and every card style (also "Model"). Map editor steps moved to 0.41.
+**Decided**: new users start with Light; a house with own colours from before 0.40 stays Neon. Each preset keeps its own colours and has a "Default" button. All presets work in the app map, the app 3D view and every card style (also "Model"). After the first review (maintainer 02.12.): Light and Grey are much simpler – room tone for everything in a room, white pins, no technical layers, low walls in 3D. Map editor steps moved to 0.41.
 **Tests**: presets set all keys light and dark; card and app use the same preset; menu in light/dark/390 px (gui_check); old links still work.
 Mockup: presets.html (02.12.).
 

@@ -481,26 +481,29 @@ COLOR_KEYS = ("walls", "floors", "doors", "windows", "outside", "furniture", "st
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
-# 0.40: map presets – one choice sets every map colour (light and dark) and three looks:
-# tint = each room floor in its own colour, glow = neon glow in dark mode, solid = thick, opaque walls (also in 3D).
-# "neon" is today's look: no colours of its own, so the app and the card keep their built-in neon palette.
-_PRESET_COMMON_L = {"doors": "#f57200", "windows": "#009fd1", "stairs": "#8a2be2", "glow": "#ffbf66", "motion": "#1fae2c", "people": "#00a38c", "pergola": "#8a2be2"}
-_PRESET_COMMON_D = {"doors": "#ff8a1f", "windows": "#00e5ff", "stairs": "#b44dff", "glow": "#ffbf66", "motion": "#39ff14", "people": "#00f5d4", "pergola": "#b44dff"}
+# 0.40: map presets – one choice sets every map colour (light and dark) and the look:
+# tint = each room floor in its own colour and everything in the room in a deeper tone of it (Light),
+# glow = neon glow in dark mode, solid = opaque walls, simple = a calm map (no technical layers, no values,
+# no weather, white pins, low thick walls in 3D). "neon" is today's look with no colours of its own.
+_PRESET_COMMON_L = {"windows": "#4fb6e3", "glow": "#ffbf66", "motion": "#1fae2c", "people": "#00a38c"}
+_PRESET_COMMON_D = {"windows": "#5cc8f0", "glow": "#ffbf66", "motion": "#39ff14", "people": "#00f5d4"}
 PRESETS = {
-    "neon": {"tint": False, "glow": True, "solid": False, "light": {}, "dark": {}},
+    "neon": {"tint": False, "glow": True, "solid": False, "simple": False, "light": {}, "dark": {}},
     "white": {
         "tint": True,
         "glow": False,
         "solid": True,
-        "light": {"walls": "#ffffff", "floors": "#ffffff", "outside": "#e3e9e4", "furniture": "#d9dee5", **_PRESET_COMMON_L},
-        "dark": {"walls": "#e8ecf2", "floors": "#1b1f26", "outside": "#141a17", "furniture": "#3a4049", **_PRESET_COMMON_D},
+        "simple": True,
+        "light": {"walls": "#ffffff", "floors": "#ffffff", "outside": "#e6ebe7", "furniture": "#d9dee5", "doors": "#aeb5c0", "stairs": "#aeb5c0", "pergola": "#aeb5c0", **_PRESET_COMMON_L},
+        "dark": {"walls": "#e8ecf2", "floors": "#1b1f26", "outside": "#161b18", "furniture": "#3a4049", "doors": "#7d8594", "stairs": "#7d8594", "pergola": "#7d8594", **_PRESET_COMMON_D},
     },
     "grey": {
         "tint": False,
         "glow": False,
         "solid": True,
-        "light": {"walls": "#ffffff", "floors": "#f4f5f7", "outside": "#eceef1", "furniture": "#dde0e5", **_PRESET_COMMON_L},
-        "dark": {"walls": "#4a4f57", "floors": "#24272c", "outside": "#1b1d20", "furniture": "#32363c", **_PRESET_COMMON_D},
+        "simple": True,
+        "light": {"walls": "#fbfbfc", "floors": "#eef0f2", "outside": "#e4e6e9", "furniture": "#d9dce1", "doors": "#b4b9c1", "stairs": "#c9cdd3", "pergola": "#b4b9c1", **_PRESET_COMMON_L},
+        "dark": {"walls": "#5a5f68", "floors": "#26292e", "outside": "#1c1e21", "furniture": "#3b3f46", "doors": "#6c727c", "stairs": "#4a4f57", "pergola": "#6c727c", **_PRESET_COMMON_D},
     },
 }
 DEFAULT_PRESET = "white"  # a new house starts calm; a house with colours from before 0.40 stays "neon"
@@ -541,7 +544,7 @@ def effective_colors(settings: dict) -> dict:
     """Preset colours plus the owner's own colours – what the app map, the 3D view and the card draw."""
     p = settings["preset"]
     own = settings["own"].get(p) or {}
-    out = {"preset": p, **{k: PRESETS[p][k] for k in ("tint", "glow", "solid")}}
+    out = {"preset": p, **{k: PRESETS[p][k] for k in ("tint", "glow", "solid", "simple")}}
     for s in ("light", "dark"):
         out[s] = {**PRESETS[p][s], **(own.get(s) or {})}
     return out

@@ -5,7 +5,10 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 ## [0.40.0] – 2026-12-02
 
 ### Added
-- **Three map presets: Neon, Light and Grey.** One choice sets every map colour, light and dark. Neon is the look from before. Light has white walls and a calm colour per room. Grey is light grey; only devices, lamps, people and states keep their colours.
+- **Three map presets: Neon, Light and Grey.** One choice sets every map colour, light and dark. Neon is the look from before, with all layers.
+- **Light:** white walls with a soft shadow. Every room has one pastel colour; furniture and stairs in the room use a deeper tone of it. Devices are white pins with a coloured symbol.
+- **Grey:** house, walls and furniture in light grey (dark grey in dark mode). Only devices, lamps, people and states keep their colours.
+- **Light and Grey show only the important things:** no Bluetooth devices, receivers, grid, location cloud, values under names, blinds, weather or room chips; small room names; in 3D low, thick walls so you see into every room.
 - **The presets work everywhere:** the app map, the app 3D view and every dashboard card style, also the 3D "Model" style. Light and Grey draw thick, solid walls and no neon glow.
 - **Own colours per preset.** Each preset keeps its own changes. The button "Default for …" sets the colours of this preset back.
 

@@ -83,7 +83,7 @@ def test_card_flags_match_python():
     m = re.search(r"const PRESET_FLAGS = (\{.*?\});\n", CARD)
     js = json.loads(re.sub(r"(\w+):", r'"\1":', m.group(1)))
     for p, v in housemap.PRESETS.items():
-        assert js[p] == {k: v[k] for k in ("tint", "glow", "solid")}, p
+        assert js[p] == {k: v[k] for k in ("tint", "glow", "solid", "simple")}, p
     assert "pf().solid" in CARD and "pf().tint" in CARD and "pf().glow" in CARD
 
 
@@ -104,3 +104,19 @@ def test_clearer_menu():
     for k in ("nav_more", "navq_home", "navq_map", "navq_setup"):
         assert HTML.count(k + ":") == 2, k
     assert "#tabs.tabs button[data-more]{display:none}" in HTML
+
+
+def test_simple_looks_are_calm():
+    """Light and Grey: no technical layers, room tone for everything in a room, white pins, low walls in 3D."""
+    assert not housemap.PRESETS["neon"]["simple"] and housemap.PRESETS["white"]["simple"] and housemap.PRESETS["grey"]["simple"]
+    off = re.search(r"const SIMPLE_OFF = \{(.*?)\};", CARD).group(1)
+    for k in ("chips", "covers", "devices", "gateways", "grid", "climate", "roomValues", "lampPct", "dayNight"):
+        assert k + ": false" in off, k
+    for fn in ("function renderStatic(style, c, L, id) {\n L = lay(L);", "function renderDyn(style, c, L, id, V) {\n L = lay(L);"):
+        assert fn in CARD, fn
+    assert "function roomTone(c, F, x, y)" in CARD and "RC = pf().simple ? roomTone(" in CARD  # furniture in the room tone
+    assert "function lowWall(g, P, F, c)" in CARD and "weather: null" in CARD
+    assert "if (pf().simple) { /* 0.40: a white pin" in CARD
+    # the app hides the same clutter and colours the 3D view the same way
+    assert ':is(.hmgrid,.hmcloud,.hmerr,.hmmov[data-anim^="b:"]){display:none}' in HTML
+    assert '.h3svg :is(.cl,.gw,.dv:not([r="7"])){display:none}' in HTML and "var(--h3mix,26%)" in HTML
