@@ -59,8 +59,8 @@ def map_payload(floors: list[dict], protection: str | None, now: datetime, color
             }
         )
     out_map = {"v": MAP_VERSION, "ts": now.isoformat(timespec="seconds"), "protection": protection, "floors": out}
-    if colors and (colors.get("light") or colors.get("dark")):
-        out_map["colors"] = colors  # 0.35: the owner's map colours
+    if colors and (colors.get("light") or colors.get("dark") or colors.get("preset") not in (None, "neon")):
+        out_map["colors"] = {k: colors[k] for k in ("preset", "light", "dark") if k in colors}  # 0.35 own colours, 0.40 preset
     if weather:
         out_map["weather"] = weather  # 0.36.4: weather and outdoor light entities for "time of day" and rain
     return out_map

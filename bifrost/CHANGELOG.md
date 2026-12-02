@@ -2,6 +2,20 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.40.0] – 2026-12-02
+
+### Added
+- **Three map presets: Neon, Light and Grey.** One choice sets every map colour, light and dark. Neon is the look from before. Light has white walls and a calm colour per room. Grey is light grey; only devices, lamps, people and states keep their colours.
+- **The presets work everywhere:** the app map, the app 3D view and every dashboard card style, also the 3D "Model" style. Light and Grey draw thick, solid walls and no neon glow.
+- **Own colours per preset.** Each preset keeps its own changes. The button "Default for …" sets the colours of this preset back.
+
+### Changed
+- **Clearer menu.** Computer and tablet: a side rail with icons; Settings and Experts below a line. Phone: a bottom bar with Home · Map · People · Safety · More. Pages are tabs with a blue line. Every page shows its title and the question it answers.
+- New users start with the Light preset. Own colours from before 0.40 stay on Neon.
+
+### Fixed
+- Map → Edit now shows the saved preset at once, also after a reload.
+
 ## [0.39.0] – 2026-12-02
 
 ### Changed

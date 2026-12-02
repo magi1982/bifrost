@@ -91,7 +91,7 @@ Common rules for all: 5 font sizes only (28 · 20 · 16 · 14 · 12), one button
 Page proposals: Home → hero card with ring + 3 small cards; Today → timeline + 4 numbers; Map → view menu, room sheet; Map edit → the 5 steps of 0.41; People → tiles + sheet; Receivers → summary + bar chart per receiver; Measuring points → progress rings; Devices nearby → groups, 5-bar signal; Safety → one question per card; Sensors → "Bifrost suggests" inbox, grouped by room, strength bar + switch, details in a sheet; Settings → iOS-like rows; Experts → numbers, then charts (hit rate per day, "are the percentages right?" dots on the diagonal), then tables. Routines (patterns) keep their content, only the new look.
 Chart colours checked with the colour validator: light #2f8f00 · #7429d1 · #0094b3 · #d86400, dark #2fb00a · #b44dff · #00a0bb · #f07510 (the bright neon stays for glow, not for chart fills).
 
-### 0.40 · Map presets and a clearer menu (maintainer 02.12.) – to discuss before building
+### 0.40 · Map presets and a clearer menu (maintainer 02.12.) – built in 0.40.0
 **Map presets** (app map and dashboard card, light and dark; one choice sets all map colour keys, each colour can still be changed):
 1. **Neon (today)** – the current look and the owner's own colours stay unchanged.
 2. **Light** – thick white walls with a soft shadow, a strong floor colour per room, devices as white pins with a coloured symbol. Fewer distractions than today.
@@ -99,7 +99,7 @@ Chart colours checked with the colour validator: light #2f8f00 · #7429d1 · #00
 Exception to the neon rule in CLAUDE.md, wished by the maintainer: preset 3 is grey on purpose; the controls stay neon.
 **Menu**: areas in a side rail with icons (computer/tablet) or a bottom bar with Home · Map · People · Safety · More (phone); pages as tabs with a blue line (HA style); a page title plus the question the area answers; Settings and Experts below a line; counters on the area and on the tab.
 **Limits**: no new map functions; links (#area/page) stay the same.
-**Open questions**: which preset is the default for new users (proposed: Light)? Map editor steps (old 0.40) move to 0.41?
+**Decided**: new users start with Light; a house with own colours from before 0.40 stays Neon. Each preset keeps its own colours and has a "Default" button. All presets work in the app map, the app 3D view and every card style (also "Model"). Map editor steps moved to 0.41.
 **Tests**: presets set all keys light and dark; card and app use the same preset; menu in light/dark/390 px (gui_check); old links still work.
 Mockup: presets.html (02.12.).
 

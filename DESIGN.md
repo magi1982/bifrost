@@ -20,6 +20,7 @@ If a rule must change, change it here first (and say so in the changelog).
 
 - Neon palette `--n-*` (cyan, magenta, lime, violet, orange, blue, teal, yellow, red); glow only in dark mode; saturated, not pastel, in light mode.
 - Map colour keys (owner can change each, light and dark): walls, floors, doors, windows, outside, furniture, stairs, glow, motion, people, pergola.
+- **Map presets (0.40):** Neon (built-in neon palette, glow in dark mode), Light (white solid walls, each room floor tinted in its colour, no glow), Grey (light grey surfaces, no glow). Grey is an exception to the neon rule, wished by the maintainer: surfaces grey, controls, lamps, people and states keep their colours. Every preset works in the app map, the app 3D view and every card style (also "Model"). Each preset keeps its own colours and has a "Default" button. One source: `housemap.PRESETS`; the card reads the flags tint / glow / solid.
 - Fixed meanings: people teal · motion lime · lamps yellow/warm · water cyan · blinds and stairs violet · doors orange ·
   open red · tilted orange · gateways (Bluetooth proxies) blue with a dashed radio ring · Bluetooth devices: group colour
   (personal violet, entertainment magenta, tags cyan, sensors lime, household orange, health red, mobility yellow), unknown white.
@@ -77,7 +78,7 @@ The map keeps its neon glow in dark mode.
 
 ## 5. Interaction rules
 
-- **Menu (0.38):** 7 areas that each answer one question, plus "Experts" at the end (no global expert switch). At most 2 levels: area → page. Technical numbers (dB, weights, raw entities) live under Experts; a simple page links there with "Details". Words come from GLOSSARY.md only.
+- **Menu (0.38)** (layout 0.40): 7 areas that each answer one question, plus "Experts" at the end (no global expert switch). At most 2 levels: area → page. ≥ 700 px: side rail with icons, Settings and Experts below a line. < 700 px: bottom bar Home · Map · People · Safety · More (sheet). Pages are tabs with a blue line; every page shows its title and question. Technical numbers (dB, weights, raw entities) live under Experts; a simple page links there with "Details". Words come from GLOSSARY.md only.
 
 - Long choice lists (> 8 entries) open with a search field at the top that filters at once (`comboAll`).
 - Choices for a value start with "automatic" and "none" where both make sense.

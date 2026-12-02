@@ -481,6 +481,72 @@ COLOR_KEYS = ("walls", "floors", "doors", "windows", "outside", "furniture", "st
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
+# 0.40: map presets – one choice sets every map colour (light and dark) and three looks:
+# tint = each room floor in its own colour, glow = neon glow in dark mode, solid = thick, opaque walls (also in 3D).
+# "neon" is today's look: no colours of its own, so the app and the card keep their built-in neon palette.
+_PRESET_COMMON_L = {"doors": "#f57200", "windows": "#009fd1", "stairs": "#8a2be2", "glow": "#ffbf66", "motion": "#1fae2c", "people": "#00a38c", "pergola": "#8a2be2"}
+_PRESET_COMMON_D = {"doors": "#ff8a1f", "windows": "#00e5ff", "stairs": "#b44dff", "glow": "#ffbf66", "motion": "#39ff14", "people": "#00f5d4", "pergola": "#b44dff"}
+PRESETS = {
+    "neon": {"tint": False, "glow": True, "solid": False, "light": {}, "dark": {}},
+    "white": {
+        "tint": True,
+        "glow": False,
+        "solid": True,
+        "light": {"walls": "#ffffff", "floors": "#ffffff", "outside": "#e3e9e4", "furniture": "#d9dee5", **_PRESET_COMMON_L},
+        "dark": {"walls": "#e8ecf2", "floors": "#1b1f26", "outside": "#141a17", "furniture": "#3a4049", **_PRESET_COMMON_D},
+    },
+    "grey": {
+        "tint": False,
+        "glow": False,
+        "solid": True,
+        "light": {"walls": "#ffffff", "floors": "#f4f5f7", "outside": "#eceef1", "furniture": "#dde0e5", **_PRESET_COMMON_L},
+        "dark": {"walls": "#4a4f57", "floors": "#24272c", "outside": "#1b1d20", "furniture": "#32363c", **_PRESET_COMMON_D},
+    },
+}
+DEFAULT_PRESET = "white"  # a new house starts calm; a house with colours from before 0.40 stays "neon"
+
+
+def validate_color_settings(body: object, current: dict | None = None) -> dict:
+    """0.40: {"preset": "neon"|"white"|"grey", "own": {preset: {"light": {...}, "dark": {...}}}}.
+    The old form {"light": …, "dark": …} sets the own colours of the current preset."""
+    if not isinstance(body, dict):
+        raise ValueError("colours: object expected")
+    cur = color_settings(current)
+    preset = body.get("preset", cur["preset"])
+    if preset not in PRESETS:
+        raise ValueError(f"colours: preset {', '.join(PRESETS)}")
+    own = {k: dict(v) for k, v in cur["own"].items()}
+    if "own" in body:
+        if not isinstance(body["own"], dict) or any(k not in PRESETS for k in body["own"]):
+            raise ValueError(f"colours: own colours per preset {', '.join(PRESETS)}")
+        own = {k: validate_colors(v) for k, v in body["own"].items()}
+    elif "light" in body or "dark" in body:
+        own[preset] = validate_colors({"light": body.get("light"), "dark": body.get("dark")})
+    own = {k: v for k, v in own.items() if v.get("light") or v.get("dark")}
+    return {"preset": preset, "own": own}
+
+
+def color_settings(stored: object) -> dict:
+    """The stored settings in the 0.40 form; colours saved before 0.40 belong to "neon"."""
+    if not isinstance(stored, dict) or not stored:
+        return {"preset": DEFAULT_PRESET, "own": {}}
+    if "preset" in stored:
+        own = stored.get("own") if isinstance(stored.get("own"), dict) else {}
+        return {"preset": stored["preset"] if stored["preset"] in PRESETS else DEFAULT_PRESET, "own": {k: v for k, v in own.items() if k in PRESETS}}
+    old = {s: dict(stored.get(s) or {}) for s in ("light", "dark")}
+    return {"preset": "neon", "own": {"neon": old} if old["light"] or old["dark"] else {}}
+
+
+def effective_colors(settings: dict) -> dict:
+    """Preset colours plus the owner's own colours – what the app map, the 3D view and the card draw."""
+    p = settings["preset"]
+    own = settings["own"].get(p) or {}
+    out = {"preset": p, **{k: PRESETS[p][k] for k in ("tint", "glow", "solid")}}
+    for s in ("light", "dark"):
+        out[s] = {**PRESETS[p][s], **(own.get(s) or {})}
+    return out
+
+
 WEATHER_KEYS = {  # 0.36.4: the owner's weather and outdoor light entities – key: allowed domains
     "weather": ("weather",),
     "lux": ("sensor",),

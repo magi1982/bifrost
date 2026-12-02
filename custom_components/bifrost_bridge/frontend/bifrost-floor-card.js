@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.39.0";
+const CARD_VERSION = "0.40.0";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -256,7 +256,7 @@ const tok = (style, mode) => {
  /* 0.35: the owner's colours; tokens of their own so the neon palette stays for everything else */
  c.door = c.shut; c.win = c.shut; c.furn = c.teal; c.stair = c.violet; c.perg = c.violet; c.glowc = "#ffbf66"; c.motionc = c.lime; c.peoplec = c.teal;
  const o = (X && X.colors && X.colors[mode]) || {}, iso = STYLES[style].proj !== "flat";
- if (o.walls) { c.wallHi = o.walls; c.wall = iso ? o.walls + "33" : o.walls; }
+ if (o.walls) { c.wallHi = o.walls; c.wall = iso && !pf().solid ? o.walls + "33" : o.walls; } /* 0.40: solid walls stay opaque in 3D */
  if (o.floors) c.floor = o.floors;
  if (o.outside) c.out = o.outside;
  if (o.doors) c.door = o.doors;
@@ -269,6 +269,9 @@ const tok = (style, mode) => {
  if (o.pergola) c.perg = o.pergola; /* 0.36.6 */
  return c;
 };
+/* 0.40: map presets (Bifrost app → Map → Colours) – the same three looks as the app, in every style incl. 3D "Model" */
+const PRESET_FLAGS = { neon: { tint: false, glow: true, solid: false }, white: { tint: true, glow: false, solid: true }, grey: { tint: false, glow: false, solid: true } };
+const pf = () => PRESET_FLAGS[(X && X.colors && X.colors.preset) || "neon"] || PRESET_FLAGS.neon;
 const ROOM_COLS = ["violet", "orange", "cyan", "blue", "lime", "teal", "mag", "yellow"];
 const BLE_COL = { personal: "violet", entertainment: "mag", tags: "cyan", sensors: "lime", household: "orange", health: "red", mobility: "yellow" };
 const ALARM_DC = { smoke: "fire", moisture: "water", gas: "gas", carbon_monoxide: "gas", tamper: "burglar" };
@@ -354,6 +357,7 @@ function cleanMap(m) {
  /* 0.35: the owner's map colours (Bifrost app → House map → Colours), light and dark */
  const cols = { light: {}, dark: {} }, cm = m.colors && typeof m.colors === "object" ? m.colors : {};
  ["light", "dark"].forEach(sc => { const o = cm[sc] && typeof cm[sc] === "object" ? cm[sc] : {}; COLOR_KEYS.forEach(k0 => { if (typeof o[k0] === "string" && HEX_RE.test(o[k0])) cols[sc][k0] = o[k0]; }); });
+ cols.preset = PRESET_FLAGS[cm.preset] ? cm.preset : "neon"; /* 0.40 */
  return { protection: validEid(m.protection), floors, ts: Date.parse(str(m.ts, 40)) || 0, colors: cols };
 }
 function cleanLive(l) {
@@ -739,7 +743,7 @@ function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
     h += line(a, b, `stroke="${gap}" stroke-width="9" stroke-linecap="round"`) + line(a, b, `stroke="${col}" stroke-width="8" stroke-linecap="round"`);
     if (wa > 0.02) {
      const sp = tilt ? 9 : 26;
-     if (STYLES[X.style].glow && c.mode === "dark") h += line(a, b, `stroke="${col}" stroke-width="18" opacity="${(wa * (0.25 + 0.15 * Math.sin(t * 3))).toFixed(2)}" filter="url(#${id}bl)"`);
+     if (STYLES[X.style].glow && pf().glow && c.mode === "dark") h += line(a, b, `stroke="${col}" stroke-width="18" opacity="${(wa * (0.25 + 0.15 * Math.sin(t * 3))).toFixed(2)}" filter="url(#${id}bl)"`);
      h += line(a, b, `stroke="${gap}" stroke-width="8.5" stroke-dasharray="12 14" stroke-dashoffset="${(-(t * sp) % 26).toFixed(1)}" opacity="${wa.toFixed(2)}"`);
      /* 0.36.4: the frame stays in the wall – two jambs and the glass line */
      const nx = -(b[1] - a[1]), ny = b[0] - a[0], nl = Math.hypot(nx, ny) || 1, j = 6 / nl;
@@ -831,7 +835,7 @@ function renderStatic(style, c, L, id) {
   r.rects.forEach(q => { if (st.glassy) h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c.ground}" fill-opacity=".55"/>`; h += `<polygon points="${pts(quad(P, q, 0))}" fill="${pr.iso ? c.out : `url(#${id}grass)`}"/>`; });
   r.outl.forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${c[r.col]}" stroke-opacity=".6" stroke-width="2" stroke-dasharray="8 6"`); });
  });
- F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c.floor}"${pr.iso ? ` filter="url(#${id}sh)"` : ""}/>`; }));
+ F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${pf().tint ? mixHex(c.floor, c[r.col], c.mode === "dark" ? .3 : .34) : c.floor}"${pr.iso ? ` filter="url(#${id}sh)"` : ""}/>`; }));
  if (!pr.iso && st.mat) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="url(#${id}wood)"/>`; }));
  F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c[r.col]}" fill-opacity="${c.tint}"/>`; }));
  if (!pr.iso && L.grid) { const bb = F.bb, q = quad(P, [bb[0], bb[1], bb[2] - bb[0], bb[3] - bb[1]], 0), x0 = Math.min(...q.map(p => p[0])), y0 = Math.min(...q.map(p => p[1])), x1 = Math.max(...q.map(p => p[0])), y1 = Math.max(...q.map(p => p[1])); h += `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="url(#${id}g1)"/><rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="url(#${id}g2)"/>`; }
@@ -839,7 +843,7 @@ function renderStatic(style, c, L, id) {
  if (!pr.iso) {
   if (st.glassy) { F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.glassline}" stroke-width="2.5" stroke-linecap="round"`); }); F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wallHi}" stroke-opacity=".95" stroke-width="5" stroke-linecap="square"`); }); }
   else {
-   if (st.glow && c.mode === "dark") F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="none" stroke="${c[r.col]}" stroke-opacity=".2"/>`; }));
+   if (st.glow && pf().glow && c.mode === "dark") F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="none" stroke="${c[r.col]}" stroke-opacity=".2"/>`; }));
    F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="4" stroke-linecap="square"`); });
    F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="7.5" stroke-linecap="square"`); });
   }
@@ -1579,7 +1583,7 @@ function renderDyn(style, c, L, id, V) {
    const b = at(w.x, w.y), hd = pr.iso ? at(w.x, w.y, 1.05) : b;
    if (pr.iso) g0 += `<ellipse cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" rx="14" ry="6.5" fill="${c.shade}"/>` + line(b, [hd[0], hd[1] + 16], `stroke="${c.peoplec}" stroke-width="3"`);
    const tr = w.trail || []; for (let i = 1; i < tr.length; i++) g0 += line(at(tr[i - 1][0], tr[i - 1][1]), at(tr[i][0], tr[i][1]), `stroke="${c.peoplec}" stroke-width="${(1 + i / 6).toFixed(1)}" stroke-linecap="round" opacity="${(i / tr.length * 0.4).toFixed(2)}"`);
-   if (st.glow) g0 += `<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="${(38 * ICS).toFixed(1)}" fill="url(#${id}halo)"/>`;
+   if (st.glow && pf().glow) g0 += `<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="${(38 * ICS).toFixed(1)}" fill="url(#${id}halo)"/>`;
    const dg = w.dev === "watch" ? "watch" : w.dev === "tablet" ? "tablet" : "phone", lw = clamp(w.name.length * 6.8 + 16, 36, 140);
    g0 += disc(hd[0], hd[1], 17, c.peoplec, "person") + `<g transform="translate(${(hd[0] + 14 * ICS).toFixed(1)},${(hd[1] - 13 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><circle r="9" fill="${bg}" stroke="${c.peoplec}" stroke-width="1.5"/>${glyph(dg, 12, c.peoplec)}</g>`;
    g0 += `<g transform="translate(${hd[0].toFixed(1)},${(hd[1] + 31 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><rect x="${(-lw / 2).toFixed(1)}" y="-10" width="${lw.toFixed(1)}" height="19" rx="9.5" fill="${c.glass}" stroke="${c.glassline}"/><text x="0" y="3.5" font-family="${FONT}" font-size="11.5" font-weight="700" fill="${c.text}" text-anchor="middle">${esc(w.name)}</text></g>`;

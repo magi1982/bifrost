@@ -1,0 +1,106 @@
+"""0.40: map presets (neon / white / grey) with own colours per preset, and the clearer menu."""
+
+import importlib
+import json
+import re
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+from bifrost_app import housemap
+
+ROOT = Path(__file__).resolve().parent.parent
+CC = ROOT / "custom_components" / "bifrost_bridge"
+HTML = (ROOT / "bifrost" / "app" / "bifrost_app" / "static" / "index.html").read_text(encoding="utf-8")
+CARD = (CC / "frontend" / "bifrost-floor-card.js").read_text(encoding="utf-8")
+_pkg = types.ModuleType("bbridge")
+_pkg.__path__ = [str(CC)]
+sys.modules.setdefault("bbridge", _pkg)
+card = importlib.import_module("bbridge.card")
+
+
+def test_presets_have_every_colour_light_and_dark():
+    assert set(housemap.PRESETS) == {"neon", "white", "grey"}
+    assert housemap.PRESETS["neon"]["light"] == {} and housemap.PRESETS["neon"]["dark"] == {}  # neon = the built-in look
+    for p in ("white", "grey"):
+        for s in ("light", "dark"):
+            cols = housemap.PRESETS[p][s]
+            assert set(cols) == set(housemap.COLOR_KEYS), (p, s)
+            assert all(re.match(r"^#[0-9a-f]{6}$", v) for v in cols.values())
+    assert housemap.PRESETS["white"]["light"]["walls"] == "#ffffff"
+    assert housemap.DEFAULT_PRESET == "white"
+
+
+def test_settings_new_old_and_bad():
+    assert housemap.color_settings(None) == {"preset": "white", "own": {}}
+    old = {"light": {"walls": "#ffd400"}, "dark": {}}
+    assert housemap.color_settings(old) == {"preset": "neon", "own": {"neon": {"light": {"walls": "#ffd400"}, "dark": {}}}}
+    # the old form sets the own colours of the current preset
+    st = housemap.validate_color_settings({"light": {"doors": "#FF2BD6"}}, {"preset": "grey", "own": {}})
+    assert st == {"preset": "grey", "own": {"grey": {"light": {"doors": "#ff2bd6"}, "dark": {}}}}
+    # choosing a preset keeps the own colours of every preset
+    st2 = housemap.validate_color_settings({"preset": "white"}, st)
+    assert st2["preset"] == "white" and st2["own"]["grey"]["light"]["doors"] == "#ff2bd6"
+    # "Default" for a preset = empty own colours, which are dropped
+    st3 = housemap.validate_color_settings({"preset": "grey", "own": {"grey": {"light": {}, "dark": {}}}}, st2)
+    assert st3 == {"preset": "grey", "own": {}}
+    for bad in ([], {"preset": "pink"}, {"own": {"pink": {}}}, {"own": []}, {"own": {"grey": {"light": {"walls": "red"}}}}, {"light": {"sky": "#000000"}}):
+        with pytest.raises(ValueError):
+            housemap.validate_color_settings(bad, None)
+
+
+def test_effective_colours_are_preset_plus_own():
+    st = {"preset": "white", "own": {"white": {"light": {"doors": "#ff2bd6"}, "dark": {}}}}
+    eff = housemap.effective_colors(st)
+    assert eff["preset"] == "white" and eff["tint"] and eff["solid"] and not eff["glow"]
+    assert eff["light"]["doors"] == "#ff2bd6" and eff["light"]["walls"] == "#ffffff"
+    assert eff["dark"]["doors"] == housemap.PRESETS["white"]["dark"]["doors"]
+    neon = housemap.effective_colors({"preset": "neon", "own": {}})
+    assert neon["glow"] and neon["light"] == {} and neon["dark"] == {}
+
+
+def test_service_reset_and_card(tmp_path):
+    from demo import build
+
+    svc = build(str(tmp_path / "c.db"))
+    svc.set_map_colors({"preset": "grey", "own": {"grey": {"light": {"walls": "#ffd400"}, "dark": {}}}})
+    mc = svc.map_colors()
+    assert mc["preset"] == "grey" and mc["light"]["walls"] == "#ffd400" and set(mc["presets"]) == {"neon", "white", "grey"}
+    assert svc.card_map()["colors"]["preset"] == "grey"
+    svc.set_map_colors({"preset": "grey", "own": {}})  # the "Default" button
+    assert svc.map_colors()["light"]["walls"] == housemap.PRESETS["grey"]["light"]["walls"]
+
+
+def test_bridge_keeps_the_preset():
+    assert card.PRESET_IDS == tuple(housemap.PRESETS)
+    assert card._colors({"preset": "white", "light": {"walls": "#ffffff"}}) == {"light": {"walls": "#ffffff"}, "preset": "white"}
+    assert card._colors({"preset": "<script>"}) is None
+
+
+def test_card_flags_match_python():
+    m = re.search(r"const PRESET_FLAGS = (\{.*?\});\n", CARD)
+    js = json.loads(re.sub(r"(\w+):", r'"\1":', m.group(1)))
+    for p, v in housemap.PRESETS.items():
+        assert js[p] == {k: v[k] for k in ("tint", "glow", "solid")}, p
+    assert "pf().solid" in CARD and "pf().tint" in CARD and "pf().glow" in CARD
+
+
+def test_app_css_and_editor():
+    assert "[data-mp=white]" in HTML and "[data-mp=grey]" in HTML and "--h3edge" in HTML
+    assert 'MAPCOL_PRESETS=["neon","white","grey"]' in HTML
+    assert 'id="mcReset"' in HTML and "data-mpp=" in HTML and 'role="radiogroup"' in HTML
+    for k in ("mp_neon", "mp_white", "mp_grey", "mp_own", "mp_default", "mp_reset_done"):
+        assert HTML.count(k + ":") == 2, k  # German and English
+    # the stored colours are applied on every page that shows a map, also while the editor is open
+    assert "mapColorsApply(V4.mapCol?mcView(V4.mapCol):V4.house.map_colors)" in HTML
+
+
+def test_clearer_menu():
+    assert 'NAV_MOB=["home","map","people","safety"]' in HTML
+    assert 'data-more="1"' in HTML and "moresheet" in HTML
+    assert "ptitle" in HTML
+    for k in ("nav_more", "navq_home", "navq_map", "navq_setup"):
+        assert HTML.count(k + ":") == 2, k
+    assert "#tabs.tabs button[data-more]{display:none}" in HTML
