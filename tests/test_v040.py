@@ -110,7 +110,7 @@ def test_simple_looks_are_calm():
     """Light and Grey: no technical layers, room tone for everything in a room, white pins, low walls in 3D."""
     assert not housemap.PRESETS["neon"]["simple"] and housemap.PRESETS["white"]["simple"] and housemap.PRESETS["grey"]["simple"]
     off = re.search(r"const SIMPLE_OFF = \{(.*?)\};", CARD).group(1)
-    for k in ("chips", "covers", "devices", "gateways", "grid", "climate", "roomValues", "lampPct", "dayNight"):
+    for k in ("chips", "covers", "devices", "gateways", "grid", "climate", "roomValues", "lampPct"):
         assert k + ": false" in off, k
     for fn in ("function renderStatic(style, c, L, id) {\n L = lay(L);", "function renderDyn(style, c, L, id, V) {\n L = lay(L);"):
         assert fn in CARD, fn
@@ -120,3 +120,14 @@ def test_simple_looks_are_calm():
     # the app hides the same clutter and colours the 3D view the same way
     assert ':is(.hmgrid,.hmcloud,.hmerr,.hmmov[data-anim^="b:"]){display:none}' in HTML
     assert '.h3svg :is(.cl,.gw,.dv:not([r="7"])){display:none}' in HTML and "var(--h3mix,26%)" in HTML
+
+
+def test_night_doors_windows_and_light():
+    """Day and night stays in the simple looks: unlit rooms get dark, lit rooms stay warm; real doors and windows."""
+    off = re.search(r"const SIMPLE_OFF = \{(.*?)\};", CARD).group(1)
+    assert "dayNight" not in off
+    assert "function roomLit(V, F, rid)" in CARD and "X.nite = { k: nk, lit: new Set() }" in CARD
+    assert "${id}nd" in CARD and "${id}nw" in CARD  # walls and furniture darker at night, warm in lit rooms (3D)
+    assert "mix-blend-mode:screen" in CARD  # the lamp light adds up at night
+    assert "function doorReal(m, wa, col, pr, c, t)" in CARD and "function windowReal(m, wa, col, tilt, pr, c)" in CARD
+    assert 'pf().simple && m.k !== "gate" ? doorReal(' in CARD

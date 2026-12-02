@@ -274,7 +274,7 @@ const PRESET_FLAGS = { neon: { tint: false, glow: true, solid: false, simple: fa
 const pf = () => PRESET_FLAGS[(X && X.colors && X.colors.preset) || "neon"] || PRESET_FLAGS.neon;
 /* 0.40: "simple" looks (Light, Grey) – calm like a picture book: no technical layers, no weather, no values;
    everything in a room takes the room colour (Light) or one grey (Grey); devices are white pins */
-const SIMPLE_OFF = { chips: false, covers: false, devices: false, unknownBle: false, gateways: false, grid: false, areaLines: false, climate: false, roomValues: false, waterValues: false, lampPct: false, dayNight: false, energy: false };
+const SIMPLE_OFF = { chips: false, covers: false, devices: false, unknownBle: false, gateways: false, grid: false, areaLines: false, climate: false, roomValues: false, waterValues: false, lampPct: false, energy: false };
 const lay = L => pf().simple ? Object.assign({}, L, SIMPLE_OFF) : L;
 const floorTint = (c, col) => mixHex(c.mode === "dark" ? "#1e222a" : "#ffffff", col, c.mode === "dark" ? .34 : .26);
 /* the colour of things in a room: Light = a deeper tone of the room colour, Grey = one grey */
@@ -711,6 +711,58 @@ function doorSVG(m, wa, col, pr, c) {
  if (m.k === "double") return h + leaf(a, d, L0 / 2) + leaf(b, [-d[0], -d[1]], L0 / 2);
  return h + (m.hinge === "r" ? leaf(b, [-d[0], -d[1]], L0) : leaf(a, d, L0));
 }
+/* 0.40: real doors and windows for the simple looks – the opening is cut into the wall, a frame sits in it;
+   a door leaf (wood tone) turns on its hinge with a thin swing line, a window has a white frame and light-blue glass.
+   In 3D the walls are low, so the door leaf and the window sash stand on the wall height. Open = the state colour. */
+const WOOD = { light: "#c9a27a", dark: "#8a6a4c" };
+function doorReal(m, wa, col, pr, c, t) {
+ const P = pr.P, iso = pr.iso, a = m.a, b = m.b, d = m.d, L0 = m.len, F = X.F, z = iso ? F.wh * 0.42 : 0, dk = c.mode === "dark";
+ const nn = m.swing === "out" ? [-m.n[0], -m.n[1]] : m.n, wood = mixHex(WOOD[dk ? "dark" : "light"], col, Math.min(1, wa) * 0.55), edge = mixHex(wood, "#000000", .3);
+ const fr = mixHex(c.wallHi || "#ffffff", "#000000", dk ? .25 : .1), floorC = dk ? "#2a2f38" : "#e9ecef";
+ let h = "";
+ /* the opening: the wall is cut, a threshold lies in it */
+ if (!iso) { h += line(P(a[0], a[1]), P(b[0], b[1]), `stroke="${floorC}" stroke-width="10" stroke-linecap="butt"`) + line(P(a[0], a[1]), P(b[0], b[1]), `stroke="${fr}" stroke-width="2"`); }
+ const leaf = (hg, dir, len) => {
+  const th = wa * 1.45, tip = [hg[0] + (Math.cos(th) * dir[0] + Math.sin(th) * nn[0]) * len, hg[1] + (Math.cos(th) * dir[1] + Math.sin(th) * nn[1]) * len];
+  if (iso) {
+   const hz = Math.max(z, 0.35), thk = 0.05, nrm = [-(tip[1] - hg[1]) / len * thk, (tip[0] - hg[0]) / len * thk];
+   const A = hg, B = tip, A2 = [A[0] + nrm[0], A[1] + nrm[1]], B2 = [B[0] + nrm[0], B[1] + nrm[1]];
+   return `<polygon points="${pts([P(A[0], A[1], 0), P(B[0], B[1], 0), P(B[0], B[1], hz), P(A[0], A[1], hz)])}" fill="${wood}" stroke="${edge}" stroke-width=".8"/>` +
+    `<polygon points="${pts([P(A[0], A[1], hz), P(B[0], B[1], hz), P(B2[0], B2[1], hz), P(A2[0], A2[1], hz)])}" fill="${mixHex(wood, "#ffffff", .3)}" stroke="${edge}" stroke-width=".6"/>`;
+  }
+  let s0 = "";
+  if (wa > 0.05) { const arc = []; for (let k = 0; k <= 10; k++) arc.push(P(...tipAt(hg, dir, len, k / 10 * th, nn))); s0 += `<polyline points="${pts(arc)}" fill="none" stroke="${mixHex(col, c.sec, .4)}" stroke-opacity=".55" stroke-width="1.2" stroke-dasharray="3 3"/>`; }
+  return s0 + line(P(hg[0], hg[1]), P(tip[0], tip[1]), `stroke="${edge}" stroke-width="5" stroke-linecap="butt"`) + line(P(hg[0], hg[1]), P(tip[0], tip[1]), `stroke="${wood}" stroke-width="3.4" stroke-linecap="butt"`);
+ };
+ if (m.k === "slide") {
+  const sh = wa * L0 * 0.85, o = [m.n[0] * 0.08, m.n[1] * 0.08], p1 = [a[0] + d[0] * sh + o[0], a[1] + d[1] * sh + o[1]], p2 = [b[0] + d[0] * sh + o[0], b[1] + d[1] * sh + o[1]];
+  if (iso) return h + `<polygon points="${pts([P(p1[0], p1[1], 0), P(p2[0], p2[1], 0), P(p2[0], p2[1], Math.max(z, .35)), P(p1[0], p1[1], Math.max(z, .35))])}" fill="${c.cyan}" fill-opacity=".35" stroke="${fr}" stroke-width="2.5"/>`;
+  return h + line(P(...p1), P(...p2), `stroke="${fr}" stroke-width="4.5"`) + line(P(...p1), P(...p2), `stroke="${mixHex(c.cyan, col, wa * .6)}" stroke-width="1.6"`);
+ }
+ if (m.k === "double") return h + leaf(a, d, L0 / 2) + leaf(b, [-d[0], -d[1]], L0 / 2);
+ return h + (m.hinge === "r" ? leaf(b, [-d[0], -d[1]], L0) : leaf(a, d, L0));
+}
+function tipAt(hg, dir, len, th, nn) { return [hg[0] + (Math.cos(th) * dir[0] + Math.sin(th) * nn[0]) * len, hg[1] + (Math.cos(th) * dir[1] + Math.sin(th) * nn[1]) * len]; }
+function windowReal(m, wa, col, tilt, pr, c) {
+ const P = pr.P, iso = pr.iso, a = m.a, b = m.b, F = X.F, dk = c.mode === "dark", fr = dk ? "#d9dee6" : "#ffffff", edge = dk ? "#5b6472" : "#9aa3b0", glass = mixHex(c.win || c.cyan, col, Math.min(1, wa) * .7);
+ const lit = X.nite && m.room && X.nite.lit.has(m.room), g2 = lit ? "#ffd38a" : glass;
+ if (!iso) {
+  /* top view: frame across the wall thickness, two glass lines in it */
+  const A = P(a[0], a[1]), B = P(b[0], b[1]);
+  let h = line(A, B, `stroke="${edge}" stroke-width="10.5" stroke-linecap="butt"`) + line(A, B, `stroke="${fr}" stroke-width="8.5" stroke-linecap="butt"`) + line(A, B, `stroke="${g2}" stroke-width="2.6"`);
+  if (wa > 0.02) {
+   const nn = m.swing === "out" ? [-m.n[0], -m.n[1]] : m.n, th = (tilt ? 0.25 : 1.1) * wa, len = m.op === "double" ? m.len / 2 : m.len;
+   const sash = (hg, dir) => { const tip = tipAt(hg, dir, len, th, nn); return line(P(hg[0], hg[1]), P(tip[0], tip[1]), `stroke="${edge}" stroke-width="3.6"`) + line(P(hg[0], hg[1]), P(tip[0], tip[1]), `stroke="${col}" stroke-width="2"`); };
+   h += m.op === "double" ? sash(a, m.d) + sash(b, [-m.d[0], -m.d[1]]) : m.hinge === "r" ? sash(b, [-m.d[0], -m.d[1]]) : sash(a, m.d);
+  }
+  return h;
+ }
+ /* 3D: a window frame on top of the low wall (glass between two white frame bars); open = the sash turns in */
+ const z0 = F.wh * 0.42, z1 = z0 + (m.tall ? 0.42 : 0.3), q = (p0, p1, za, zb) => pts([P(p0[0], p0[1], za), P(p1[0], p1[1], za), P(p1[0], p1[1], zb), P(p0[0], p0[1], zb)]);
+ let h = `<polygon points="${q(a, b, z0, z1)}" fill="${g2}" fill-opacity="${lit ? .85 : .45}" stroke="${fr}" stroke-width="2.4" stroke-linejoin="round"/>` + line(P(a[0], a[1], z1), P(b[0], b[1], z1), `stroke="${edge}" stroke-width=".8"`);
+ if (wa > 0.02) { const nn = m.swing === "out" ? [-m.n[0], -m.n[1]] : m.n, th = (tilt ? 0.3 : 1.1) * wa, tip = tipAt(a, m.d, m.len, th, nn); h += `<polygon points="${q(a, tip, z0, z1)}" fill="${col}" fill-opacity=".35" stroke="${col}" stroke-width="1.6"/>`; }
+ return h;
+}
 function paneSVG(m, wa, col, tilt, pr, fc) {
  const P = pr.P, z0 = m.tall ? 0.02 : 0.35, z1 = 0.92; let a = m.a, b = m.b, h = "";
  /* 0.36.4: the frame in the wall stays, open or closed – the sash moves, the frame never */
@@ -750,11 +802,12 @@ function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
     if (pr.iso) { const zt = 0.84; [A, B].forEach(p0 => { h += line(P(p0[0], p0[1], 0), P(p0[0], p0[1], zt), `stroke="${fe}" stroke-width="3" stroke-linecap="round"`); }); h += line(P(A[0], A[1], zt), P(B[0], B[1], zt), `stroke="${fe}" stroke-width="3" stroke-linecap="round"`); }
     else { const nx = -(b[1] - a[1]), ny = b[0] - a[0], nl = Math.hypot(nx, ny) || 1, j = 5 / nl; [a, b].forEach(p0 => { h += line([p0[0] - nx * j, p0[1] - ny * j], [p0[0] + nx * j, p0[1] + ny * j], `stroke="${fe}" stroke-width="3" stroke-linecap="round"`); }); }
    } else if (isDoor) {
-    h += doorSVG(m, wa, col, pr, c);
+    h += pf().simple && m.k !== "gate" ? doorReal(m, wa, col, pr, c, t) : doorSVG(m, wa, col, pr, c);
     const lk = m.room ? RD(V, m.room).lock : null;
     if (m.front && lk) { const o = ic(-0.75); h += disc(o[0] - 12 * ICS, o[1], 11, col, "door") + disc(o[0] + 12 * ICS, o[1], 10, lk.locked ? c.shut : c.orange, lk.locked ? "lock" : "unlock"); hit(o, 22, "mark", m); }
     else if (wa > 0.5 || m.k === "gate") { const o = ic(0.65); h += disc(o[0], o[1], 10, col, m.k === "gate" ? "car" : "door"); hit(o, 14, "mark", m); }
-   } else if (pr.iso) { h += paneSVG(m, wa, col, tilt, pr, { glass: c.cyan, edge: mixHex(c.shut, "#000000", 0.35) }); if (wa > 0.5) { const o = ic(0, 1.4); h += disc(o[0], o[1], 11, col, "window"); hit(o, 14, "mark", m); } }
+   } else if (pf().simple) { h += windowReal(m, wa, col, tilt, pr, c); if (wa > 0.5) { const o = ic(0.5, pr.iso ? 0.6 : 0); h += disc(o[0], o[1], 10, col, "window"); hit(o, 14, "mark", m); } }
+   else if (pr.iso) { h += paneSVG(m, wa, col, tilt, pr, { glass: c.cyan, edge: mixHex(c.shut, "#000000", 0.35) }); if (wa > 0.5) { const o = ic(0, 1.4); h += disc(o[0], o[1], 11, col, "window"); hit(o, 14, "mark", m); } }
    else {
     const a = at(A[0], A[1]), b = at(B[0], B[1]);
     h += line(a, b, `stroke="${gap}" stroke-width="9" stroke-linecap="round"`) + line(a, b, `stroke="${col}" stroke-width="8" stroke-linecap="round"`);
@@ -794,15 +847,15 @@ function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
 /* ================= protection and alarms ================= */
 function protectSVG(c, pr, t, id, V) {
  const F = X.F, PROT = V.D ? V.D.prot : 0; if (!PROT || !F.inside.length) return "";
- const P = pr.P, z = pr.iso ? F.wh : 0, col = PROT === 2 ? c.red : c.violet; let h = "";
+ const sm = pf().simple, P = pr.P, z = pr.iso ? F.wh * (sm ? 0.42 : 1) : 0, col = PROT === 2 ? c.red : c.violet; let h = ""; /* 0.40: calm shell on the low walls in the simple looks */
  if (PROT === 2) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c.ground}" fill-opacity=".3"/>`; }));
  const glow = PROT === 2 ? (0.42 + 0.2 * Math.sin(t * 1.1)) : 0.3;
  const hb = F.inside.flatMap(r => r.rects.flatMap(q => quad(P, q, 0))), xs = hb.map(p => p[0]), ys = hb.map(p => p[1]);
  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, rx = (Math.max(...xs) - Math.min(...xs)) * 0.95, ry = (Math.max(...ys) - Math.min(...ys)) * 0.95, ga = PROT === 2 ? (0.3 + 0.12 * Math.sin(t * 1.1)) : 0.24;
- h = `<defs><radialGradient id="${id}pg"><stop offset="0" stop-color="${col}" stop-opacity="${(ga * 0.35).toFixed(2)}"/><stop offset=".55" stop-color="${col}" stop-opacity="${ga.toFixed(2)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient></defs><ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx.toFixed(0)}" ry="${ry.toFixed(0)}" fill="url(#${id}pg)"/>` + h;
- F.ext.forEach(g => { h += line(P(g[0], g[1], z), P(g[2], g[3], z), `stroke="${col}" stroke-width="${PROT === 2 ? 24 : 14}" stroke-opacity="${glow.toFixed(2)}" filter="url(#${id}bl)" stroke-linecap="round"`); });
+ h = `<defs><radialGradient id="${id}pg"><stop offset="0" stop-color="${col}" stop-opacity="${(ga * 0.35).toFixed(2)}"/><stop offset=".55" stop-color="${col}" stop-opacity="${(sm && PROT !== 2 ? ga * 0.35 : ga).toFixed(2)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient></defs><ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx.toFixed(0)}" ry="${ry.toFixed(0)}" fill="url(#${id}pg)"/>` + h;
+ if (!sm || PROT === 2) F.ext.forEach(g => { h += line(P(g[0], g[1], z), P(g[2], g[3], z), `stroke="${col}" stroke-width="${PROT === 2 ? 24 : 14}" stroke-opacity="${glow.toFixed(2)}" filter="url(#${id}bl)" stroke-linecap="round"`); });
  F.ext.forEach(g => { const a = P(g[0], g[1], z), b = P(g[2], g[3], z); h += PROT === 2 ? line(a, b, `stroke="${col}" stroke-width="4.5" stroke-linecap="round"`) : line(a, b, `stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 10" stroke-dashoffset="${(-(t * 4) % 11).toFixed(1)}"`); });
- if (PROT === 1) F.marks.forEach(m => { const p = P(m.x, m.y, pr.iso ? 1.2 : 0); h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(5 * ICS).toFixed(1)}" fill="${col}" stroke="${c.ground}" stroke-width="1.5"/>`; });
+ if (PROT === 1) F.marks.forEach(m => { const p = P(m.x, m.y, pr.iso ? (sm ? z : 1.2) : 0); h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(5 * ICS).toFixed(1)}" fill="${col}" stroke="${c.ground}" stroke-width="1.5"/>`; });
  if (PROT === 2) F.rooms.forEach(r => { const M = RD(V, r.id).motion; if (!M) return; const q = posOf(F, M.eids, autoPos.pir(r.big)), p = P(q[0], q[1], pr.iso ? 1.1 : 0); h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(16 * ICS).toFixed(1)}" fill="none" stroke="${col}" stroke-width="2.5"/>`; });
  const bb = F.inside.flatMap(r => r.rects.flatMap(q => quad(P, q, z))), x = Math.min(...bb.map(p => p[0])), y = Math.min(...bb.map(p => p[1]));
  h += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(17 * ICS + 6 + 3 * Math.sin(t * 0.9)).toFixed(1)}" fill="none" stroke="${col}" stroke-opacity=".5" stroke-width="2"/>` + disc(x, y, 17, col, PROT === 2 ? "shieldLock" : "moon");
@@ -1311,6 +1364,12 @@ function lowWall(g, P, F, c) {
  const fs = [[A, B, side], [D, C, side], [A, D, side2], [B, C, side2]].map(f => ({ f, k: P((f[0][0] + f[1][0]) / 2, (f[0][1] + f[1][1]) / 2, 0)[1] })).sort((p, q) => p.k - q.k);
  return fs.map(o => face(o.f[0], o.f[1], o.f[2])).join("") + `<polygon points="${pts([A, B, C, D].map(p => P(p[0], p[1], z)))}" fill="${top}" stroke="${side}" stroke-width=".6"/>`;
 }
+/* 0.40: is a light on in this room (a placed lamp or any light of the room)? */
+function roomLit(V, F, rid) {
+ const R = RD(V, rid); if (R.lightOn) return true;
+ const lamps = V.D && V.D.lamps; if (!lamps) return false;
+ return F.lamps.some(l => F.lampRoom.get(l.eid) === rid && lamps[l.eid] && lamps[l.eid].on) || F.strips.some(t => F.lampRoom.get(t.id) === rid && lamps[t.id] && lamps[t.id].on);
+}
 function robotPos(r, t) {
  const b = r.big, ln = []; let dr = true;
  for (let ly = b[1] + 0.35; ly <= b[1] + b[3] - 0.3 && ln.length < 80; ly += 0.45) { ln.push(dr ? [b[0] + 0.3, ly] : [b[0] + b[2] - 0.3, ly]); ln.push(dr ? [b[0] + b[2] - 0.3, ly] : [b[0] + 0.3, ly]); dr = !dr; }
@@ -1326,7 +1385,7 @@ function renderDyn(style, c, L, id, V) {
  const F = X.F, st = STYLES[style], pr = proj(style, L), P = pr.P, s = pr.s, t = V.t, vb = pr.vb, now = V.now; let h = "";
  const vis = F.rooms.filter(r => !r.out || L.outdoor), visSet = new Set(vis.map(r => r.id)), shown = rid => visSet.has(rid), at = (x, y, z) => P(x, y, z || 0), sq = pr.iso ? 0.58 : 1, up = z => pr.iso ? z : 0;
  const off = c.mode === "dark" ? "#2a2f45" : "#c9cedb", bg = c.mode === "dark" ? "#0b0d17" : "#ffffff", vv = (id === "m" && X.vis) || vb, right = p => p[0] > vv[0] + vv[2] / 2;
- X.occ = id === "m" && X.seed ? X.seed.slice() : []; X.labs = []; X.wallGlow = []; X.noName = []; X.mgDef = 0; let topL = "";
+ X.occ = id === "m" && X.seed ? X.seed.slice() : []; X.nite = null; X.labs = []; X.wallGlow = []; X.noName = []; X.mgDef = 0; let topL = "";
  const nSeed = X.occ.length;
  const hit = (p, r, kind, ref) => { if (id === "m" && X.hits.length < 600) X.hits.push({ x: p[0], y: p[1], r: Math.max(r, 12) * ICS, kind, ref }); };
  const inView = (x, y) => { const r = roomAtF(F, x, y); return r && shown(r); };
@@ -1338,7 +1397,13 @@ function renderDyn(style, c, L, id, V) {
  if ((VD.night || VD.dusk) && L.dayNight) { /* 0.36.1: day and night can be switched off */
   const dark = VD.night ? 0.42 : 0.18, big = [vb[0] - vb[2], vb[1] - vb[3], vb[2] * 3, vb[3] * 3];
   h += `<defs><mask id="${id}nm"><rect x="${big[0]}" y="${big[1]}" width="${big[2]}" height="${big[3]}" fill="#fff"/>${F.inside.map(r => r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}" fill="#000"/>`).join("")).join("")}</mask></defs><rect x="${big[0]}" y="${big[1]}" width="${big[2]}" height="${big[3]}" fill="#020412" fill-opacity="${dark}" mask="url(#${id}nm)"/>`;
-  F.marks.forEach(m => { if (m.k !== "window" || !m.room || !shown(m.room)) return; const R0 = RD(V, m.room); if (!R0.lightOn) return; const o = at(m.x - m.n[0] * 0.9, m.y - m.n[1] * 0.9), col = HEX_RE.test(R0.col) ? R0.col : "#ffbf66", rad = Math.max(1.2, m.len) * s * 0.75; h += `<ellipse cx="${o[0].toFixed(1)}" cy="${o[1].toFixed(1)}" rx="${rad.toFixed(0)}" ry="${(rad * sq * 0.8).toFixed(0)}" fill="${col}" fill-opacity="${(0.28 * R0.bri + 0.12).toFixed(2)}" filter="url(#${id}bl)"/>`; });
+  /* 0.40 (maintainer): at night a room without light is dark; a room with light stays bright and warm */
+  const nk = VD.night ? 1 : 0.45; X.nite = { k: nk, lit: new Set() };
+  vis.forEach(r => { if (!r.out && roomLit(V, F, r.id)) X.nite.lit.add(r.id); });
+  h += `<defs><filter id="${id}nd" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${(1 - 0.68 * nk).toFixed(2)} 0 0 0 0 0 ${(1 - 0.66 * nk).toFixed(2)} 0 0 0 0 0 ${(1 - 0.55 * nk).toFixed(2)} 0 0 0 0 0 1 0"/></filter><filter id="${id}nw" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0 0 ${(1 - 0.06 * nk).toFixed(2)} 0 0 0 0 0 ${(1 - 0.18 * nk).toFixed(2)} 0 0 0 0 0 1 0"/></filter></defs>`;
+  F.inside.forEach(r => { if (!shown(r.id)) return; const lit = X.nite.lit.has(r.id);
+   h += r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}" fill="${lit ? "#ffb85c" : "#060a1c"}" fill-opacity="${(lit ? 0.07 * nk : 0.7 * nk).toFixed(2)}" pointer-events="none"/>`).join(""); });
+  F.marks.forEach(m => { if (m.k !== "window" || !m.room || !shown(m.room)) return; const R0 = RD(V, m.room); if (!R0.lightOn && !X.nite.lit.has(m.room)) return; const o = at(m.x - m.n[0] * 0.9, m.y - m.n[1] * 0.9), col = HEX_RE.test(R0.col) ? R0.col : "#ffbf66", rad = Math.max(1.2, m.len) * s * (pf().simple ? 0.5 : 0.75), so = pf().simple ? 0.55 : 1; h += `<ellipse cx="${o[0].toFixed(1)}" cy="${o[1].toFixed(1)}" rx="${rad.toFixed(0)}" ry="${(rad * sq * 0.8).toFixed(0)}" fill="${col}" fill-opacity="${((0.28 * (R0.bri || 0.8) + 0.12) * so).toFixed(2)}" filter="url(#${id}bl)"/>`; });
  }
  /* 0.29: rain or snow outside */
  if (VD.weather === "fog") { /* 0.36.4: a soft haze over the outside, gently moving */
@@ -1365,9 +1430,9 @@ function renderDyn(style, c, L, id, V) {
     /* 0.37 (maintainer): light fills the room – a soft tint of the whole room, a wide pool with a bright core under the lamp */
     const rad = gr * (0.8 + 0.45 * b) * s, op = clamp((c.mode === "dark" ? .5 : .38) * (0.45 + 0.55 * b) * gpw, 0, 0.95), gid = id + "lg" + l.eid.replace(/[^a-z0-9_]/g, "");
     h += `<defs><radialGradient id="${gid}"><stop offset="0" stop-color="#ffffff" stop-opacity="${(op * 0.55).toFixed(2)}"/><stop offset=".12" stop-color="${lcol}" stop-opacity="${op.toFixed(2)}"/><stop offset=".45" stop-color="${lcol}" stop-opacity="${(op * 0.5).toFixed(2)}"/><stop offset=".75" stop-color="${lcol}" stop-opacity="${(op * 0.18).toFixed(2)}"/><stop offset="1" stop-color="${lcol}" stop-opacity="0"/></radialGradient></defs>`;
-    const amb = clamp((c.mode === "dark" ? .16 : .1) * b * gpw, 0, 0.3);
+    const amb = clamp((c.mode === "dark" ? .16 : .1) * b * gpw * (X.nite ? 1 + X.nite.k : 1), 0, 0.4); /* 0.40: light fills the room more at night */
     h += `<g clip-path="url(#${id}c${r.id})">${r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}" fill="${lcol}" fill-opacity="${amb.toFixed(3)}"/>`).join("")}</g>`;
-    h += `<g clip-path="url(#${id}c${r.id})"><ellipse cx="${gp[0].toFixed(1)}" cy="${gp[1].toFixed(1)}" rx="${rad.toFixed(0)}" ry="${(rad * sq).toFixed(0)}" fill="url(#${gid})"/></g>`;
+    h += `<g clip-path="url(#${id}c${r.id})"${X.nite ? ` style="mix-blend-mode:screen" opacity="${Math.min(1, 0.75 + 0.5 * X.nite.k).toFixed(2)}"` : ""}><ellipse cx="${gp[0].toFixed(1)}" cy="${gp[1].toFixed(1)}" rx="${rad.toFixed(0)}" ry="${(rad * sq).toFixed(0)}" fill="url(#${gid})"/></g>`;
     /* a spot throws a cone, a pendant lights the table under it */
     if (pr.iso && l.lamp === "spot") h += `<polygon points="${pts([fx, at(l.x - gr * 0.5, l.y + gr * 0.5), at(l.x + gr * 0.5, l.y - gr * 0.5)])}" fill="${lcol}" fill-opacity="${(op * 0.35).toFixed(2)}" filter="url(#${id}bl)"/>`;
     if (pr.iso) X.wallGlow.push({ x: l.x, y: l.y, rid: r.id, rad: gr, col: lcol, a: op * 0.8 });
@@ -1479,11 +1544,14 @@ function renderDyn(style, c, L, id, V) {
                       : (toX ? r[0] + r[2] <= g[0] + e : r[0] >= g[0] - e) && Math.min(g[1], g[3]) < r[1] + r[3] && Math.max(g[1], g[3]) > r[1];
     if (front) at0 = i; });
    if (at0 < 0) last.push(f); else { if (!before.has(at0)) before.set(at0, []); before.get(at0).push(f); } });
-  segs.forEach(({ g }, si) => { (before.get(si) || []).sort((p, q) => p.k - q.k).forEach(f => { h += f.svg; });
+  const nf = f => { if (!X.nite) return f.svg; const rid = roomAtF(F, f.r[0] + f.r[2] / 2, f.r[1] + f.r[3] / 2); return `<g filter="url(#${id}${X.nite.lit.has(rid) ? "nw" : "nd"})">${f.svg}</g>`; };
+  if (X.nite) h += `<g filter="url(#${id}nd)">`; let wOpen = !!X.nite;
+  segs.forEach(({ g }, si) => { if (wOpen) { h += "</g>"; wOpen = false; } (before.get(si) || []).sort((p, q) => p.k - q.k).forEach(f => { h += nf(f); }); if (X.nite) { h += `<g filter="url(#${id}nd)">`; wOpen = true; }
    if (pf().simple) { h += lowWall(g, P, F, c); return; }
    const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0), bt = P(g[2], g[3], F.wh), atp = P(g[0], g[1], F.wh); h += `<polygon points="${pts([a, b, bt, atp])}" fill="${c.wall}"/><polygon points="${pts([a, b, bt, atp])}" fill="url(#${id}wg)"/>` + line(atp, bt, `stroke="${c.wallHi}" stroke-width="1.6" stroke-linecap="round"`);
    [[g[0], g[1], a, atp], [g[2], g[3], b, bt]].forEach(([x0, y0, p0, p1]) => { if ((ends.get(x0.toFixed(2) + "," + y0.toFixed(2)) || 0) < 2) h += line(p0, p1, `stroke="${c.wallHi}" stroke-width="1.2" stroke-opacity=".85" stroke-linecap="round"`); }); });
-  last.sort((p, q) => p.k - q.k).forEach(f => { h += f.svg; }); /* 0.36.6: furniture no wall covers */
+  if (wOpen) { h += "</g>"; wOpen = false; }
+  last.sort((p, q) => p.k - q.k).forEach(f => { h += nf(f); }); /* 0.36.6: furniture no wall covers */
   /* 0.35: a lit lamp also lights the nearby far walls of its room (their inside faces the viewer) */
   X.wallGlow.slice(0, 40).forEach(gl => {
    const r = F.byId[gl.rid]; if (!r) return; if (!r.ws) r.ws = outline(r.rects, F.open);
