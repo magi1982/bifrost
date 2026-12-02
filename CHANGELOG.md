@@ -13,6 +13,7 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 - **Floor-length windows.** A window can be marked "floor-length": the dashboard card draws it down to the floor in 3D, its blind too.
 - **The pane follows the kind.** "This is" (door / window / garage door) stands at the top; right below it only the choices of that kind: how a door opens, how a window opens (and floor-length), a garage door only width and sensor.
 - **Arrow keys move everything.** Furniture, stairs, the hull, zones and LED strips move with the arrow keys like doors and devices (1 cm, with Shift 10 cm), and their pane has the arrow buttons too.
+- **Search in long lists.** Every choice list in the right pane with more than 8 entries (sensor, blind, linked device …) has a search field above it.
 
 ## [0.35.0] – 2026-12-02
 

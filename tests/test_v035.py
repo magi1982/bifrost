@@ -283,3 +283,7 @@ def test_arrow_keys_move_everything_and_the_pane_follows_the_kind():
     assert "E._nudge=function(dir)" in HTML and 'if(s2.t==="l")' in HTML and '["s","h","z"].indexOf(s2.t)>=0' in HTML
     assert HTML.count("peNudgeRow()") >= 3  # the pane, furniture and LED strips
     assert "pe_garage_hint:" in HTML and 'class="pe-seg pe-kindsw"' in HTML
+
+
+def test_long_choice_lists_get_a_search_field():
+    assert 'q.className="inp pe-selq"' in HTML and "sel.options.length<=8" in HTML
