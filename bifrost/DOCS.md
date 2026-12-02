@@ -113,7 +113,10 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 ### New in 0.36.4
 - Bluetooth proxy: blue Bluetooth logo with a dashed ring. Bluetooth device: its own symbol in its group colour.
 - "Not placed yet": proxies and Bluetooth devices are two groups. Only proxies are grouped on the map.
-- Last 24 hours: the time of every change stands in the band.
+- Last 24 hours: the time of every change with its line below the band.
+- Pool and jacuzzi: filter (jets, bubbles), heating (red heater), cover. Screen + projector as one element.
+- Card: mode "Time of day" (sun and weather). Open windows keep their frame. Motion as a soft glow.
+- Map colours: a small preview map.
 - People: "Has no smartphone" – no warning for a person without a phone.
 - Calibration shows only placed Bluetooth proxies.
 
@@ -409,7 +412,10 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 ### Neu in 0.36.4
 - Bluetooth-Proxy: blaues Bluetooth-Logo mit gestricheltem Ring. Bluetooth-Gerät: eigenes Symbol in seiner Gruppenfarbe.
 - „Noch nicht platziert“: Proxys und Bluetooth-Geräte sind zwei Gruppen. Auf der Karte werden nur Proxys gruppiert.
-- Letzte 24 Stunden: Die Zeit jedes Wechsels steht im Balken.
+- Letzte 24 Stunden: Die Zeit jedes Wechsels steht mit Linie unter dem Balken.
+- Pool und Jacuzzi: Filter (Düsen, Luftblasen), Heizung (roter Heizstab), Abdeckung. Leinwand + Beamer als ein Element.
+- Karte: Modus „Tageszeit“ (Sonne und Wetter). Offene Fenster behalten ihren Rahmen. Bewegung als weicher Schein.
+- Kartenfarben: eine kleine Vorschau-Karte.
 - Personen: „Hat kein Smartphone“ – keine Warnung für eine Person ohne Handy.
 - Einmessen zeigt nur platzierte Bluetooth-Proxys.
 

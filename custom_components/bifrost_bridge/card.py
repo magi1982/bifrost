@@ -29,6 +29,7 @@ FURN = (
     "kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car",
     "sideboard", "shelf", "cupboard",  # 0.35
     "sofa_corner", "pergola",  # 0.36
+    "screen",  # 0.36.4: projection screen and projector
 )  # fmt: skip
 OPENINGS = ("swing", "slide", "double", "gate", "tilt", "tilt_turn")  # 0.35: windows open like doors, or tilt
 DEV_KINDS = ("scanner", "sensor", "ble", "thing")  # 0.35: thing = media player, thermostat, blind, switch
@@ -157,7 +158,7 @@ def _floor(f: object) -> dict:
         if kind:
             item = {"kind": kind, "r": _rect(fu.get("r"))}
             link = fu.get("link")
-            if isinstance(link, str) and _ENTITY.match(link) and link.split(".")[0] in ("light", "media_player", "switch", "device_tracker", "binary_sensor"):
+            if isinstance(link, str) and _ENTITY.match(link) and link.split(".")[0] in ("light", "media_player", "switch", "device_tracker", "binary_sensor", "input_boolean", "fan"):
                 item["link"] = link
             _furn_extra(fu, item)
             furniture.append(item)
@@ -240,7 +241,14 @@ def _furn_extra(fu: dict, item: dict) -> None:
             item["sides"] = ok
         if fu.get("height") is not None:
             item["height"] = _f(fu["height"], 2, 4)
+    if item["kind"] == "screen" and fu.get("throw") is not None:  # 0.36.4: projector distance
+        item["throw"] = _f(fu["throw"], 1, 10)
     if item["kind"] in ("pool", "jacuzzi"):
+        # 0.36.4: heating and cover, as the app checks them
+        for key, doms in (("heat", ("switch", "binary_sensor", "climate", "water_heater", "input_boolean")), ("cover", ("cover", "binary_sensor", "switch", "input_boolean"))):
+            v = fu.get(key)
+            if isinstance(v, str) and _ENTITY.match(v) and v.split(".")[0] in doms:
+                item[key] = v
         vals = [v for v in _list(fu.get("values"), 6) if isinstance(v, str) and _ENTITY.match(v)]
         if vals:
             item["values"] = vals

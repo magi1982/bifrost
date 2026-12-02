@@ -50,11 +50,14 @@ FURN_KINDS = (
     "kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car",
     "sideboard", "shelf", "cupboard",  # 0.35: low and tall cupboards
     "sofa_corner", "pergola",  # 0.36: corner sofa (L), pergola with louvred roof and side blinds
+    "screen",  # 0.36.4: a projection screen with its projector at the ceiling
 )  # fmt: skip
 PERGOLA_SIDES = ("top", "right", "bottom", "left")
 _FURN_VAL = re.compile(r"^(?:sensor|binary_sensor|cover|number|input_number|switch|climate|water_heater)\.[a-z0-9_]{1,120}$")
 # 0.29: furniture with a device; 0.31: pool and jacuzzi with their pump, a parking space with the car
-FURN_LINK = {"mirror": ("light",), "tv": ("media_player",), "nightstand": ("light",), "pool": ("switch",), "jacuzzi": ("switch",), "car": ("device_tracker", "binary_sensor")}
+_PUMP = ("switch", "binary_sensor", "input_boolean", "fan")  # 0.36.4: filter / pump of pool or jacuzzi
+_SCREEN = ("media_player", "switch", "binary_sensor", "input_boolean")  # 0.36.4: what switches the projector on
+FURN_LINK = {"mirror": ("light",), "tv": ("media_player",), "nightstand": ("light",), "pool": _PUMP, "jacuzzi": _PUMP, "car": ("device_tracker", "binary_sensor"), "screen": _SCREEN}
 MAX_STRIPS = 60
 MAX_STRIP_PTS = 20
 MAX_FURN = 120
@@ -251,6 +254,8 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
 
 
 _COVER = re.compile(r"^cover\.[a-z0-9_]{1,120}$")
+_WATER_HEAT = re.compile(r"^(?:switch|binary_sensor|climate|water_heater|input_boolean)\.[a-z0-9_]{1,120}$")  # 0.36.4: heating of pool or jacuzzi
+_WATER_COVER = re.compile(r"^(?:cover|binary_sensor|switch|input_boolean)\.[a-z0-9_]{1,120}$")  # 0.36.4: the cover over the water
 _THING = re.compile(r"^(?:media_player|climate|cover|switch|fan|water_heater|humidifier)\.[a-z0-9_]{1,120}$")
 
 
@@ -431,6 +436,16 @@ def _furn_extra(f: dict, item: dict) -> None:
                 item["sides"] = {k: sides[k] for k in PERGOLA_SIDES if k in sides}
         if f.get("height") is not None:
             item["height"] = _num(f["height"], 2.0, 4.0, "pergola height")
+    if kind == "screen" and f.get("throw") is not None:  # 0.36.4: distance from the screen to the projector at the ceiling
+        item["throw"] = _num(f["throw"], 1.0, 10.0, "projector distance")
+    if kind in ("pool", "jacuzzi"):  # 0.36.4: heating (a glowing heater) and the cover (open or closed)
+        for key, rx in (("heat", _WATER_HEAT), ("cover", _WATER_COVER)):
+            v = f.get(key)
+            if v is None or v == "":
+                continue
+            if not isinstance(v, str) or not rx.match(v):
+                raise ValueError(f"{kind} {key}: entity id does not fit")
+            item[key] = v
     if kind in ("pool", "jacuzzi") and f.get("values") is not None:
         vals = f["values"]
         if not isinstance(vals, list) or len(vals) > 6 or not all(isinstance(v, str) and _FURN_VAL.match(v) for v in vals):

@@ -132,7 +132,7 @@ def test_single_walls_inside_rooms():
 def test_furniture_shapes_light_idle_day_night_and_colours():
     # one furniture description for the card and the app editor
     for src in (CARD, HTML):
-        assert "function furnShapes(kind, r, back, wallH)" in src
+        assert "function furnShapes(kind, r, back, wallH, ex)" in src
         for kind in ('kind === "sofa"', 'kind === "bed"', 'kind === "kitchen"', 'kind === "bath"', 'kind === "wc"'):
             assert kind in src
     assert "h += furnSVG(F, u, pr, c);" in CARD and "function furnDetailSvg(m,f,k)" in HTML
@@ -233,4 +233,38 @@ def test_no_phone_person():
 
 def test_band_shows_time_of_every_change():
     assert "function layBandTimes()" in HTML and 'class="btimes"' in HTML
-    assert "while(r<ends.length&&ends[r]+4>x)r++;" in HTML  # close changes go to a lower row – no text overlaps
+    assert "var r=n-1-k,top=r*RH+6;" in HTML  # close changes form a stair, each with its line – no text overlaps
+
+
+def test_pool_and_jacuzzi_heating_cover_and_screen():
+    # 0.36.4: heating and cover of pool and jacuzzi, a projection screen with its projector – app and bridge alike
+    furn = [
+        {"kind": "pool", "r": [1, 1, 6, 3], "link": "binary_sensor.filter", "heat": "switch.pool_heat", "cover": "cover.pool_cover"},
+        {"kind": "jacuzzi", "r": [8, 1, 2, 2], "heat": "climate.spa"},
+        {"kind": "screen", "r": [1, 6, 2.4, 0.2], "link": "media_player.beamer", "throw": 3.5},
+    ]
+    _, m = housemap.validate_map(body([]) | {"furniture": furn}, FLOORS)
+    pool, spa, scr = m["furniture"]
+    assert pool["heat"] == "switch.pool_heat" and pool["cover"] == "cover.pool_cover" and pool["link"] == "binary_sensor.filter"
+    assert spa["heat"] == "climate.spa" and scr["throw"] == 3.5 and scr["link"] == "media_player.beamer"
+    for bad in ({"kind": "pool", "r": [1, 1, 6, 3], "heat": "light.x"}, {"kind": "pool", "r": [1, 1, 6, 3], "cover": "sensor.x"}, {"kind": "screen", "r": [1, 6, 2.4, 0.2], "throw": 20}):
+        with pytest.raises(ValueError):
+            housemap.validate_map(body([]) | {"furniture": [bad]}, FLOORS)
+    out = []
+    for fu in furn:
+        item = {"kind": fu["kind"]}
+        card._furn_extra(fu, item)
+        out.append(item)
+    assert out[0]["heat"] == "switch.pool_heat" and out[0]["cover"] == "cover.pool_cover" and out[2]["throw"] == 3.5
+    for src in (CARD, HTML):
+        assert 'kind === "screen"' in src and "function furnProj(r, b, thr)" in src
+    assert "function waterFx(u, q, z, P, run, t, c)" in CARD and "a few air bubbles" in CARD and "jets in the long wall" in CARD
+    assert 'data-pewater="' in HTML and 'id="peThrow"' in HTML and "screen:[2.4,0.2]" in HTML
+
+
+def test_card_daytime_mode_motion_glow_window_frame():
+    assert '["daytime", "cDaytime"]' in CARD and "function daylight(hass)" in CARD and '"auto", "light", "dark", "daytime"' in CARD
+    assert "/fog|mist|haze/" in CARD  # fog: darker and a haze
+    assert "no green room edge" in CARD and 'r.outl.forEach(g => { h += line(at(g[0], g[1]), at(g[2], g[3]), `stroke="${c.motionc}"' not in CARD
+    assert "the frame in the wall stays" in CARD and "the frame stays in the wall" in CARD
+    assert "function mcPreview(o,s0,cur)" in HTML  # map colours: a small map shows what changes

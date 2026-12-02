@@ -20,14 +20,14 @@ const TX = {
   missing: "Bifrost Bridge 0.27 fehlt", missingSub: "Diese Karte braucht die Integration Bifrost Bridge ab Version 0.27. Bitte aktualisieren und Home Assistant neu starten.",
   failed: "Keine Verbindung zu Bifrost", failedSub: "Neuer Versuch in Kürze …", noFloors: "Die Hauskarte hat noch keine Stockwerke.",
   errConfig: "Ungültige Konfiguration", errType: "Falscher Typ für „{k}“", errStyle: "Unbekannter Stil „{v}“. Erlaubt: aurora, glas, modell, stockwerke, rueckblick",
-  errColor: "color muss auto, light oder dark sein", errRotate: "rotate muss 0 oder 90 sein", errEntity: "protection muss eine Entitäts-ID sein", errZoom: "zoom muss eine Zahl von 1 bis 6 sein", errLights: "lights muss all oder on_only sein",
+  errColor: "color muss auto, light, dark oder daytime sein", errRotate: "rotate muss 0 oder 90 sein", errEntity: "protection muss eine Entitäts-ID sein", errZoom: "zoom muss eine Zahl von 1 bis 6 sein", errLights: "lights muss all oder on_only sein",
   zoomIn: "Vergrössern", zoomOut: "Verkleinern", zoomFit: "Ganze Karte zeigen ({v} %)",
   person1: "{n} Person", personN: "{n} Personen", light1: "{n} Licht", lightN: "{n} Lichter", openN: "{n} offen", allClosed: "Alles zu", kw: "{v} kW", stale: "Daten veraltet",
   alarmIn: "Alarm: {a} · {r}", alarmOnly: "Alarm: {a}", prot1: "Hülle geschützt", prot2: "Scharf · weg", trig: "Alarm ausgelöst",
   fire: "Feuer", water: "Wasser", gas: "Gas", burglar: "Einbruch",
   fullscreen: "Vollbild", settings: "Karte einstellen", close: "Schliessen", floorsAria: "Stockwerke", mapLabel: "Live-Karte {f}",
   tabLook: "Aussehen", tabLay: "Inhalt", tabFl: "Stockwerke", hStyle: "Stil", hColor: "Farbe", hRot: "Ausrichtung", hPresets: "Schnellwahl",
-  cAuto: "Auto", cLight: "Hell", cDark: "Dunkel", rNormal: "Normal", r90: "Gedreht 90°",
+  cAuto: "Auto", cLight: "Hell", cDark: "Dunkel", cDaytime: "Tageszeit", rNormal: "Normal", r90: "Gedreht 90°",
   rotNote: "Gedreht hilft bei schmalen, langen Häusern im breiten Dashboard.",
   alarmNote: "Alarme (Wasser, Rauch, Gas, Einbruch) sind immer sichtbar, auch wenn alles andere aus ist.",
   hFloors: "Lage der Stockwerke", floorsNote: "Die Lage änderst du in der Bifrost-App: Haus → Plan bearbeiten → Stockwerke. Hier siehst du das Ergebnis.",
@@ -84,14 +84,14 @@ const TX = {
   missing: "Bifrost Bridge 0.27 is missing", missingSub: "This card needs the Bifrost Bridge integration 0.27 or newer. Please update it and restart Home Assistant.",
   failed: "No connection to Bifrost", failedSub: "Trying again shortly …", noFloors: "The house map has no floors yet.",
   errConfig: "Invalid configuration", errType: "Wrong type for \"{k}\"", errStyle: "Unknown style \"{v}\". Allowed: aurora, glas, modell, stockwerke, rueckblick",
-  errColor: "color must be auto, light or dark", errRotate: "rotate must be 0 or 90", errEntity: "protection must be an entity ID", errZoom: "zoom must be a number from 1 to 6", errLights: "lights must be all or on_only",
+  errColor: "color must be auto, light, dark or daytime", errRotate: "rotate must be 0 or 90", errEntity: "protection must be an entity ID", errZoom: "zoom must be a number from 1 to 6", errLights: "lights must be all or on_only",
   zoomIn: "Zoom in", zoomOut: "Zoom out", zoomFit: "Show the whole map ({v} %)",
   person1: "{n} person", personN: "{n} people", light1: "{n} light", lightN: "{n} lights", openN: "{n} open", allClosed: "All closed", kw: "{v} kW", stale: "Data is stale",
   alarmIn: "Alarm: {a} · {r}", alarmOnly: "Alarm: {a}", prot1: "Perimeter armed", prot2: "Armed · away", trig: "Alarm triggered",
   fire: "Fire", water: "Water", gas: "Gas", burglar: "Break-in",
   fullscreen: "Full screen", settings: "Card settings", close: "Close", floorsAria: "Floors", mapLabel: "Live map {f}",
   tabLook: "Look", tabLay: "Content", tabFl: "Floors", hStyle: "Style", hColor: "Colour", hRot: "Orientation", hPresets: "Quick choice",
-  cAuto: "Auto", cLight: "Light", cDark: "Dark", rNormal: "Normal", r90: "Turned 90°",
+  cAuto: "Auto", cLight: "Light", cDark: "Dark", cDaytime: "Time of day", rNormal: "Normal", r90: "Turned 90°",
   rotNote: "Turning helps with long, narrow houses on a wide dashboard.",
   alarmNote: "Alarms (water, smoke, gas, break-in) are always visible, even when everything else is off.",
   hFloors: "Floor position", floorsNote: "Change the position in the Bifrost app: House → Edit plan → Floors. Here you see the result.",
@@ -202,6 +202,13 @@ const GL = {
 };
 const glyph = (n, size, col) => own(GL, n) ? `<g transform="scale(${(size / 24).toFixed(3)}) translate(-12,-12)">${col ? GL[n].replace(/#fff/g, col) : GL[n]}</g>` : "";
 const icoSVG = (n, col) => own(GL, n) ? `<svg viewBox="0 0 24 24" aria-hidden="true">${GL[n].replace(/#fff/g, col || "currentColor")}</svg>` : "";
+/* 0.36.4: daylight 0 … 1 from the sun's elevation and the weather (fog, clouds, rain and snow make it darker) */
+function daylight(hass) {
+ const st = hass && hass.states ? hass.states : {}, sun = st["sun.sun"], el = sun && sun.attributes && typeof sun.attributes.elevation === "number" ? sun.attributes.elevation : (sun && sun.state === "below_horizon" ? -10 : 20);
+ const base = Math.max(0, Math.min(1, (el + 4) / 12)), wk = Object.keys(st).find(e => e.startsWith("weather.")), ws = wk ? String(st[wk].state || "").toLowerCase() : "";
+ const f = /fog|mist|haze/.test(ws) ? 0.6 : /snow|hail/.test(ws) ? 0.8 : /rain|pour|lightning/.test(ws) ? 0.72 : /cloudy|overcast/.test(ws) ? 0.85 : 1;
+ return base * f;
+}
 const ICO = {
  fs: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
  gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
@@ -209,7 +216,8 @@ const ICO = {
  ck: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#041018" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
  auto: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18z" fill="currentColor"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
  light: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
- dark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="currentColor"/></svg>'
+ dark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="currentColor"/></svg>',
+ daytime: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 17a5 5 0 0 1 10 0z" fill="currentColor"/><path d="M12 5v3M5.6 9.6l1.8 1.4M18.4 9.6l-1.8 1.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
 };
 
 /* ================= colours and styles ================= */
@@ -305,12 +313,16 @@ function cleanFloor(f) {
   id: validEid(t.id), level: ["ceiling", "wall", "floor"].includes(t.level) ? t.level : "ceiling", spots: t.style === "spots", lamp: ["ceiling", "pendant", "floor", "spot", "bedside"].includes(t.lamp) ? t.lamp : "spot", gr: num(t.glow_r, 0.5, 8, 0) || null, gp: num(t.glow_p, 10, 200, 100) / 100,
   pts: t.pts.slice(0, 20).filter(q => Array.isArray(q) && q.length >= 2).map(q => [CO(q[0]), CO(q[1])])
  })).filter(t => t.pts.length >= 2);
- const FK = ["kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car", "sideboard", "shelf", "cupboard", "sofa_corner", "pergola"];
+ const FK = ["kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car", "sideboard", "shelf", "cupboard", "sofa_corner", "pergola", "screen"];
  const furniture = (Array.isArray(f.furniture) ? f.furniture : []).slice(0, 120).filter(u => u && typeof u === "object" && FK.includes(u.kind) && Array.isArray(u.r) && u.r.length >= 4).map(u => ({ kind: u.kind, r: [CO(u.r[0]), CO(u.r[1]), SZ(u.r[2]), SZ(u.r[3])], link: validEid(u.link),
   /* 0.36: corner sofa, pergola (roof and a blind per side), values of a pool or jacuzzi */
   turn: [1, 2, 3].includes(u.turn) ? u.turn : 0, depth: num(u.depth, 0.5, 1.5, 0.9), roof: (c => c && c.startsWith("cover.") ? c : null)(validEid(u.roof)), height: num(u.height, 2, 4, 2.5),
   sides: ["top", "right", "bottom", "left"].reduce((o, k0) => { const c = u.sides && typeof u.sides === "object" ? validEid(u.sides[k0]) : null; if (c && c.startsWith("cover.")) o[k0] = c; return o; }, {}),
-  vals: (Array.isArray(u.values) ? u.values : []).slice(0, 6).map(validEid).filter(Boolean) }));
+  vals: (Array.isArray(u.values) ? u.values : []).slice(0, 6).map(validEid).filter(Boolean),
+  /* 0.36.4: heating and cover of pool or jacuzzi */
+  throw: num(u.throw, 1, 10, 3), /* 0.36.4: projector distance */
+  heat: (c => c && /^(switch|binary_sensor|climate|water_heater|input_boolean)\./.test(c) ? c : null)(validEid(u.heat)),
+  cov: (c => c && /^(cover|binary_sensor|switch|input_boolean)\./.test(c) ? c : null)(validEid(u.cover)) }));
  const hide = (Array.isArray(f.hide) ? f.hide : []).slice(0, 200).map(validEid).filter(Boolean);
  const stairs = (Array.isArray(f.stairs) ? f.stairs : []).slice(0, 40).filter(q => Array.isArray(q) && q.length >= 4).map(q => [CO(q[0]), CO(q[1]), SZ(q[2]), SZ(q[3])]);
  /* 0.35: per stair – up or down, connects to the floor below, walking line (2–6 points) and width */
@@ -535,7 +547,7 @@ function deriveAll(k, getS, now) {
  D.night = !!sun && (sun.state === "below_horizon" || (typeof sa.elevation === "number" && sa.elevation < -2));
  D.dusk = !!sun && typeof sa.elevation === "number" && sa.elevation < 6 && !D.night;
  const wx = (k.extraEnts || []).find(e => e.startsWith("weather.")), ws = wx ? lc((getS(wx) || {}).state) : "";
- D.weather = /snow/.test(ws) ? "snow" : /rain|pour|lightning/.test(ws) ? "rain" : "";
+ D.weather = /snow/.test(ws) ? "snow" : /rain|pour|lightning/.test(ws) ? "rain" : /fog|mist|haze/.test(ws) ? "fog" : ""; /* 0.36.4: fog */
  D.asleep = lc((getS("sensor.bifrost_home_status") || {}).state) === "asleep";
  const fa = getS("sensor.bifrost_fresh_air"), rooms = fa && fa.attributes && Array.isArray(fa.attributes.rooms) ? fa.attributes.rooms : [];
  D.air = new Set(rooms.map(r => lc(r && r.area)).filter(Boolean));
@@ -546,6 +558,14 @@ function deriveAll(k, getS, now) {
   [u.roof].concat(Object.values(u.sides || {})).filter(Boolean).forEach(e => { const x = getS(e); if (!x) return; const at = x.attributes || {}; D.cv[e] = { pos: covPos(x), tilt: typeof at.current_tilt_position === "number" ? clamp(at.current_tilt_position, 0, 100) : null }; });
   (u.vals || []).forEach(e => { const x = getS(e); if (!x) return; const st = lc(x.state), at = x.attributes || {}, dom = e.slice(0, e.indexOf(".")), v = parseFloat(x.state);
    D.fv[e] = dom === "cover" ? { cover: true, closed: st === "closed" || covPos(x) === 0, pos: covPos(x) } : dom === "binary_sensor" ? { cover: /cover|abdeck|plane/.test(e), closed: st === "off" || st === "closed", on: st === "on" } : Number.isFinite(v) ? { v, u: String(at.unit_of_measurement || "").slice(0, 8), dc: at.device_class || "" } : null; });
+ }));
+ /* 0.36.4: heater on? cover closed (and how far)? */
+ D.wx = {}; k.floors.forEach(f => f.furn.forEach(u => {
+  if (u.heat) { const x = getS(u.heat); if (x) { const st = lc(x.state), at = x.attributes || {}, dom = u.heat.slice(0, u.heat.indexOf("."));
+   D.wx[u.heat] = { on: dom === "climate" ? (at.hvac_action ? at.hvac_action === "heating" : st === "heat") : dom === "water_heater" ? !["off", "unavailable", "unknown", ""].includes(st) : st === "on" }; } }
+  if (u.cov) { const x = getS(u.cov); if (x) { const st = lc(x.state), at = x.attributes || {}, dom = u.cov.slice(0, u.cov.indexOf("."));
+   if (dom === "cover") { const pos = covPos(x); D.wx[u.cov] = { cover: true, closed: st === "closed" || pos === 0, pos: pos == null ? (st === "closed" ? 0 : 100) : pos }; }
+   else { const openKind = ["opening", "door", "window", "garage_door"].includes(at.device_class), on = st === "on"; const closed = openKind ? !on : on; D.wx[u.cov] = { cover: true, closed, pos: closed ? 0 : 100 }; } } }
  }));
  D.links = {}; k.floors.forEach(f => f.furn.forEach(u => { if (!u.link) return; const x = getS(u.link), xs = x ? lc(x.state) : ""; D.links[u.link] = u.link.startsWith("light.") ? lampSt(x) : { playing: xs === "playing", on: xs === "on" || xs === "home", known: !!x && xs !== "unavailable" && xs !== "unknown" }; }));
  /* 0.31: water temperature of pool and jacuzzi, a visitor, the shell at night */
@@ -654,17 +674,18 @@ function doorSVG(m, wa, col, pr, c) {
  if (m.k === "double") return h + leaf(a, d, L0 / 2) + leaf(b, [-d[0], -d[1]], L0 / 2);
  return h + (m.hinge === "r" ? leaf(b, [-d[0], -d[1]], L0) : leaf(a, d, L0));
 }
-function paneSVG(m, wa, col, tilt, pr) {
+function paneSVG(m, wa, col, tilt, pr, fc) {
  const P = pr.P, z0 = m.tall ? 0.02 : 0.35, z1 = 0.92; let a = m.a, b = m.b, h = "";
+ /* 0.36.4: the frame in the wall stays, open or closed – the sash moves, the frame never */
+ if (fc && !m._inner) { const fr = pts([P(a[0], a[1], z0), P(b[0], b[1], z0), P(b[0], b[1], z1), P(a[0], a[1], z1)]); h += `<polygon points="${fr}" fill="${fc.glass}" fill-opacity=".22" stroke="${fc.edge}" stroke-width="6" stroke-linejoin="round"/><polygon points="${fr}" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linejoin="round"/>`; }
  if (m.swing === "out") m = Object.assign({}, m, { n: [-m.n[0], -m.n[1]] }); /* 0.35.2: "opens outwards" turns the sash to the outside */
  /* 0.35: a window opens by its type – tilt only, sliding, double, or a side hinge (tilt and turn opens like swing) */
  if (m.op === "tilt" && wa > 0.02) tilt = true;
- if (m.op === "slide") { const sh = wa * m.len * 0.8, o = [m.n[0] * 0.08, m.n[1] * 0.08], p1 = [a[0] + m.d[0] * sh + o[0], a[1] + m.d[1] * sh + o[1]], p2 = [b[0] + m.d[0] * sh + o[0], b[1] + m.d[1] * sh + o[1]]; return `<polygon points="${pts([P(p1[0], p1[1], z0), P(p2[0], p2[1], z0), P(p2[0], p2[1], z1), P(p1[0], p1[1], z1)])}" fill="${col}" fill-opacity=".4" stroke="${col}" stroke-width="2"/>`; }
- if (m.op === "double" && !tilt) { const hm = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return paneSVG(Object.assign({}, m, { op: "swing", hinge: "l", b: hm, len: m.len / 2 }), wa, col, false, pr) + paneSVG(Object.assign({}, m, { op: "swing", hinge: "r", a: hm, len: m.len / 2 }), wa, col, false, pr); }
+ if (m.op === "slide") { const sh = wa * m.len * 0.8, o = [m.n[0] * 0.08, m.n[1] * 0.08], p1 = [a[0] + m.d[0] * sh + o[0], a[1] + m.d[1] * sh + o[1]], p2 = [b[0] + m.d[0] * sh + o[0], b[1] + m.d[1] * sh + o[1]]; return h + `<polygon points="${pts([P(p1[0], p1[1], z0), P(p2[0], p2[1], z0), P(p2[0], p2[1], z1), P(p1[0], p1[1], z1)])}" fill="${col}" fill-opacity=".4" stroke="${col}" stroke-width="2"/>`; }
+ if (m.op === "double" && !tilt) { const hm = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return h + paneSVG(Object.assign({}, m, { op: "swing", hinge: "l", b: hm, len: m.len / 2, _inner: 1 }), wa, col, false, pr) + paneSVG(Object.assign({}, m, { op: "swing", hinge: "r", a: hm, len: m.len / 2, _inner: 1 }), wa, col, false, pr); }
  if (m.hinge === "r" && !tilt) { const t0 = a; a = b; b = t0; m = Object.assign({}, m, { a, b, d: [-m.d[0], -m.d[1]] }); }
- if (tilt) { const k = 0.25 * wa, ta = [a[0] + m.n[0] * k, a[1] + m.n[1] * k], tb = [b[0] + m.n[0] * k, b[1] + m.n[1] * k]; return `<polygon points="${pts([P(a[0], a[1], z0), P(b[0], b[1], z0), P(tb[0], tb[1], z1), P(ta[0], ta[1], z1)])}" fill="${col}" fill-opacity=".45" stroke="${col}" stroke-width="2"/>`; }
+ if (tilt) { const k = 0.25 * wa, ta = [a[0] + m.n[0] * k, a[1] + m.n[1] * k], tb = [b[0] + m.n[0] * k, b[1] + m.n[1] * k]; return h + `<polygon points="${pts([P(a[0], a[1], z0), P(b[0], b[1], z0), P(tb[0], tb[1], z1), P(ta[0], ta[1], z1)])}" fill="${col}" fill-opacity=".45" stroke="${col}" stroke-width="2"/>`; }
  const th = wa * 1.1, tip = [a[0] + (Math.cos(th) * m.d[0] + Math.sin(th) * m.n[0]) * m.len, a[1] + (Math.cos(th) * m.d[1] + Math.sin(th) * m.n[1]) * m.len];
- if (wa > 0.02) h += `<polygon points="${pts([P(a[0], a[1], z0), P(b[0], b[1], z0), P(b[0], b[1], z1), P(a[0], a[1], z1)])}" fill="none" stroke="${col}" stroke-dasharray="4 4" stroke-width="1.5"/>`;
  h += `<polygon points="${pts([P(a[0], a[1], z0), P(tip[0], tip[1], z0), P(tip[0], tip[1], z1), P(a[0], a[1], z1)])}" fill="${col}" fill-opacity="${(0.35 + 0.2 * wa).toFixed(2)}" stroke="${col}" stroke-width="2"/>`;
  return h + line(P(a[0] + (tip[0] - a[0]) * 0.15, a[1] + (tip[1] - a[1]) * 0.15, z1 - 0.08), P(a[0] + (tip[0] - a[0]) * 0.45, a[1] + (tip[1] - a[1]) * 0.45, z0 + 0.1), `stroke="#ffffff" stroke-opacity=".55" stroke-width="1.5"`);
 }
@@ -691,7 +712,7 @@ function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
     const lk = m.room ? RD(V, m.room).lock : null;
     if (m.front && lk) { const o = ic(-0.75); h += disc(o[0] - 12 * ICS, o[1], 11, col, "door") + disc(o[0] + 12 * ICS, o[1], 10, lk.locked ? c.shut : c.orange, lk.locked ? "lock" : "unlock"); hit(o, 22, "mark", m); }
     else if (wa > 0.5 || m.k === "gate") { const o = ic(0.65); h += disc(o[0], o[1], 10, col, m.k === "gate" ? "car" : "door"); hit(o, 14, "mark", m); }
-   } else if (pr.iso) { h += paneSVG(m, wa, col, tilt, pr); if (wa > 0.5) { const o = ic(0, 1.4); h += disc(o[0], o[1], 11, col, "window"); hit(o, 14, "mark", m); } }
+   } else if (pr.iso) { h += paneSVG(m, wa, col, tilt, pr, { glass: c.cyan, edge: mixHex(c.shut, "#000000", 0.35) }); if (wa > 0.5) { const o = ic(0, 1.4); h += disc(o[0], o[1], 11, col, "window"); hit(o, 14, "mark", m); } }
    else {
     const a = at(A[0], A[1]), b = at(B[0], B[1]);
     h += line(a, b, `stroke="${gap}" stroke-width="9" stroke-linecap="round"`) + line(a, b, `stroke="${col}" stroke-width="8" stroke-linecap="round"`);
@@ -699,6 +720,11 @@ function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
      const sp = tilt ? 9 : 26;
      if (STYLES[X.style].glow && c.mode === "dark") h += line(a, b, `stroke="${col}" stroke-width="18" opacity="${(wa * (0.25 + 0.15 * Math.sin(t * 3))).toFixed(2)}" filter="url(#${id}bl)"`);
      h += line(a, b, `stroke="${gap}" stroke-width="8.5" stroke-dasharray="12 14" stroke-dashoffset="${(-(t * sp) % 26).toFixed(1)}" opacity="${wa.toFixed(2)}"`);
+     /* 0.36.4: the frame stays in the wall – two jambs and the glass line */
+     const nx = -(b[1] - a[1]), ny = b[0] - a[0], nl = Math.hypot(nx, ny) || 1, j = 6 / nl;
+     const fe = mixHex(c.shut, "#000000", 0.35);
+     [a, b].forEach(p0 => { h += line([p0[0] - nx * j, p0[1] - ny * j], [p0[0] + nx * j, p0[1] + ny * j], `stroke="${fe}" stroke-width="5" stroke-linecap="round"`) + line([p0[0] - nx * j, p0[1] - ny * j], [p0[0] + nx * j, p0[1] + ny * j], `stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"`); });
+     h += line(a, b, `stroke="${c.cyan}" stroke-width="1.8" stroke-opacity=".9"`);
      if (wa > 0.5) { const o = ic(0.5, 0); h += disc(o[0], o[1], 11, col, "window"); hit(o, 14, "mark", m); }
     }
    }
@@ -855,7 +881,9 @@ function stairSVG(q, si, pr, c, F) {
 /* 0.36.1: furniture that looks like furniture – one description for the app map and the dashboard card.
    furnShapes(kind, r, back, h) → primitives in metres: {t:"box"|"oval"|"line", x, y, w, h, z0, z1, tone}
    r = [x, y, w, h]; back = the side against the wall (0 top, 1 right, 2 bottom, 3 left); tone: base | soft | light | water | dark | metal */
-function furnShapes(kind, r, back, wallH) {
+/* 0.36.4: where the projector of a screen hangs – centred, "throw" metres from the wall side b */
+function furnProj(r, b, thr) { var x = r[0], y = r[1], w = r[2], h = r[3]; return b === 0 ? [x + w / 2, y + thr] : b === 2 ? [x + w / 2, y + h - thr] : b === 1 ? [x + w - thr, y + h / 2] : [x + thr, y + h / 2]; }
+function furnShapes(kind, r, back, wallH, ex) {
  var x = r[0], y = r[1], w = r[2], h = r[3], out = [], b = back == null ? (w >= h ? 0 : 3) : back;
  if (Array.isArray(back)) {
   /* 0.36.2: back = distances of the four sides to the nearest wall. A sofa, kitchen or cupboard stands with a long side at the wall,
@@ -939,6 +967,11 @@ function furnShapes(kind, r, back, wallH) {
  } else if (kind === "tv") {
   add("box", r, 0, 0.45, "base");
   add("box", strip(b, 0.05, 0.08, 0.92), 0.5, 1.15, "dark");
+ } else if (kind === "screen") {
+  /* 0.36.4: the screen hangs at the wall, the projector sits at the ceiling "throw" metres in front of it */
+  var WH = wallH || 2.5, thr = (ex && ex.throw) || 3, pp = furnProj(r, b, thr);
+  add("box", strip(b, 0.05), 0.8, Math.min(2.3, WH - 0.15), "light");
+  add("box", [pp[0] - 0.18, pp[1] - 0.15, 0.36, 0.3], WH - 0.42, WH - 0.22, "dark");
  } else if (kind === "mirror") {
   add("box", r, 0.9, 1.9, "light");
  } else if (kind === "sofa_corner") {
@@ -950,6 +983,39 @@ function furnShapes(kind, r, back, wallH) {
 }
 
 /* the side of a piece of furniture that stands at a wall (0 top, 1 right, 2 bottom, 3 left) */
+/* 0.36.4: pool jets, jacuzzi bubbles, the heater and the cover – drawn on the water surface at height z */
+function waterFx(u, q, z, P, run, t, c) {
+ let h = ""; const VD0 = waterFx.V || {}, wx = VD0.wx || {}, heat = u.heat && wx[u.heat] && wx[u.heat].on, horiz = q[2] >= q[3];
+ const pt = (x, y) => P(clamp(x, q[0], q[0] + q[2]), clamp(y, q[1], q[1] + q[3]), z);
+ if (heat) { /* a heater along the short side glows red */
+  const ex = q[0] + q[2] - 0.18, ey = q[1] + q[3] - 0.18; /* on the far short side – away from the values in the middle */
+  const a = horiz ? pt(ex, q[1] + 0.25) : pt(q[0] + 0.25, ey), b = horiz ? pt(ex, q[1] + q[3] - 0.25) : pt(q[0] + q[2] - 0.25, ey), gl = 0.35 + 0.25 * Math.sin(t * 2.2);
+  h += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${c.red}" stroke-opacity="${gl.toFixed(2)}" stroke-width="11" stroke-linecap="round"/>`;
+  h += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#ff5a3c" stroke-width="3.2" stroke-linecap="round"/>`;
+ }
+ if (u.kind === "pool") { /* jets in the long wall: always visible, water flows from them while the filter runs */
+  [0.25, 0.5, 0.75].forEach((f0, i) => {
+   const n = horiz ? [q[0] + q[2] * f0, q[1] + 0.08] : [q[0] + 0.08, q[1] + q[3] * f0], d = horiz ? [0, 1] : [1, 0], s = horiz ? [1, 0] : [0, 1], L0 = Math.min(1.4, (horiz ? q[3] : q[2]) * 0.55), p0 = pt(n[0], n[1]);
+   if (run) [-1, 0, 1].forEach(k0 => { const e = pt(n[0] + d[0] * L0 + s[0] * k0 * L0 * 0.28, n[1] + d[1] * L0 + s[1] * k0 * L0 * 0.28);
+    h += `<line x1="${p0[0].toFixed(1)}" y1="${p0[1].toFixed(1)}" x2="${e[0].toFixed(1)}" y2="${e[1].toFixed(1)}" stroke="#fff" stroke-opacity="${k0 ? .45 : .8}" stroke-width="${k0 ? 1.2 : 1.8}" stroke-dasharray="3 5" stroke-dashoffset="${(-t * 24 - i * 7).toFixed(1)}" stroke-linecap="round"/>`; });
+   h += `<circle cx="${p0[0].toFixed(1)}" cy="${p0[1].toFixed(1)}" r="2.6" fill="${c.mode === "dark" ? "#0b1020" : "#2b3245"}" stroke="#fff" stroke-width="1"/>`;
+  });
+ }
+ if (u.kind === "jacuzzi" && run) { /* a few air bubbles drift with the current under water */
+  const cx = q[0] + q[2] / 2, cy = q[1] + q[3] / 2, rx = q[2] * 0.32, ry = q[3] * 0.32;
+  for (let i = 0; i < 7; i++) { const a = t * 0.9 + i * 0.9, rr = 0.55 + 0.4 * Math.sin(i * 2.1 + t * 0.6), p = pt(cx + Math.cos(a) * rx * rr, cy + Math.sin(a) * ry * rr), r0 = 1.6 + (i % 3) * 0.8, op = 0.45 + 0.35 * Math.sin(t * 3 + i);
+   h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${r0.toFixed(1)}" fill="#fff" fill-opacity="${op.toFixed(2)}" stroke="#fff" stroke-opacity=".8" stroke-width=".6"/>`; }
+ }
+ const cv = u.cov && wx[u.cov];
+ if (cv && cv.pos < 100) { /* the cover: slats over the part that is closed */
+  const part = clamp((100 - cv.pos) / 100, 0, 1), cq = horiz ? [q[0] + q[2] * (1 - part), q[1], q[2] * part, q[3]] : [q[0], q[1] + q[3] * (1 - part), q[2], q[3] * part];
+  h += `<polygon points="${pts(quad(P, cq, z + 0.005))}" fill="${c.grey}" fill-opacity=".85" stroke="${c.sec}" stroke-width="1.4" stroke-linejoin="round"/>`;
+  const n = Math.max(2, Math.round((horiz ? cq[2] : cq[3]) / 0.35));
+  for (let i = 1; i < n; i++) { const a = horiz ? P(cq[0] + cq[2] * i / n, cq[1], z) : P(cq[0], cq[1] + cq[3] * i / n, z), b = horiz ? P(cq[0] + cq[2] * i / n, cq[1] + cq[3], z) : P(cq[0] + cq[2], cq[1] + cq[3] * i / n, z);
+   h += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${c.sec}" stroke-opacity=".6" stroke-width="1"/>`; }
+ }
+ return h;
+}
 function furnBack(F, q) {
  const segs = F.ext.concat(F.roomSegs, F.iw || []), mids = [[q[0] + q[2] / 2, q[1]], [q[0] + q[2], q[1] + q[3] / 2], [q[0] + q[2] / 2, q[1] + q[3]], [q[0], q[1] + q[3] / 2]];
  const dist = mids.map(m => segs.reduce((a, g) => Math.min(a, segDist(m[0], m[1], g)), 1e9));
@@ -961,7 +1027,7 @@ function furnTone(c, tone) {
 }
 /* one piece of furniture: flat (top view) or 3D (blocks, the top details on the blocks) */
 function furnSVG(F, u, pr, c) {
- const P = pr.P, prims = furnShapes(u.kind, u.r, furnBack(F, u.r), F.wh / 0.42); if (!prims) return "";
+ const P = pr.P, prims = furnShapes(u.kind, u.r, furnBack(F, u.r), F.wh / 0.42, u); if (!prims) return "";
  const S = 0.42, oval = (q, z) => { const a = []; for (let i = 0; i < 18; i++) { const t0 = i / 18 * 2 * Math.PI; a.push(P(q[0] + q[2] / 2 + Math.cos(t0) * q[2] / 2, q[1] + q[3] / 2 + Math.sin(t0) * q[3] / 2, z)); } return a; };
  let h = "";
  const list = prims.map(p0 => ({ ...p0, k: Math.max(...quad(P, [p0.x, p0.y, p0.w, p0.h], 0).map(v => v[1])) })).sort((a, b) => pr.iso ? (a.t === "line") - (b.t === "line") || a.k - b.k || a.z0 - b.z0 : a.z1 - b.z1);
@@ -1187,13 +1253,13 @@ function renderDyn(style, c, L, id, V) {
  const F = X.F, st = STYLES[style], pr = proj(style, L), P = pr.P, s = pr.s, t = V.t, vb = pr.vb, now = V.now; let h = "";
  const vis = F.rooms.filter(r => !r.out || L.outdoor), visSet = new Set(vis.map(r => r.id)), shown = rid => visSet.has(rid), at = (x, y, z) => P(x, y, z || 0), sq = pr.iso ? 0.58 : 1, up = z => pr.iso ? z : 0;
  const off = c.mode === "dark" ? "#2a2f45" : "#c9cedb", bg = c.mode === "dark" ? "#0b0d17" : "#ffffff", vv = (id === "m" && X.vis) || vb, right = p => p[0] > vv[0] + vv[2] / 2;
- X.occ = id === "m" && X.seed ? X.seed.slice() : []; X.labs = []; X.wallGlow = []; X.noName = []; let topL = "";
+ X.occ = id === "m" && X.seed ? X.seed.slice() : []; X.labs = []; X.wallGlow = []; X.noName = []; X.mgDef = 0; let topL = "";
  const nSeed = X.occ.length;
  const hit = (p, r, kind, ref) => { if (id === "m" && X.hits.length < 600) X.hits.push({ x: p[0], y: p[1], r: Math.max(r, 12) * ICS, kind, ref }); };
  const inView = (x, y) => { const r = roomAtF(F, x, y); return r && shown(r); };
  if (L.climate) vis.forEach(r => { const tv = RD(V, r.id).temp; if (!tv) return; r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${tempCol(tv.v, c)}" fill-opacity=".09"/>`; }); });
  /* 0.29: blinds darken their room in daylight */
- const VD = V.D || {};
+ const VD = V.D || {}; waterFx.V = VD; /* 0.36.4 */
  if (!VD.night) { const cm = coverMap(F, V); vis.forEach(r => { const ps = []; F.marks.forEach(m => { if (m.room === r.id && cm.map.has(m.id)) ps.push(cm.map.get(m.id).pos); }); if (!ps.length) return; const closed = 1 - ps.reduce((a, v) => a + v, 0) / ps.length / 100; if (closed < 0.15) return; r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="#0b1020" fill-opacity="${(0.32 * closed).toFixed(2)}"/>`; }); }); }
  /* 0.29: night (or dusk) – everything outside the house gets dark, lit windows throw a soft light outside */
  if ((VD.night || VD.dusk) && L.dayNight) { /* 0.36.1: day and night can be switched off */
@@ -1202,7 +1268,10 @@ function renderDyn(style, c, L, id, V) {
   F.marks.forEach(m => { if (m.k !== "window" || !m.room || !shown(m.room)) return; const R0 = RD(V, m.room); if (!R0.lightOn) return; const o = at(m.x - m.n[0] * 0.9, m.y - m.n[1] * 0.9), col = HEX_RE.test(R0.col) ? R0.col : "#ffbf66", rad = Math.max(1.2, m.len) * s * 0.75; h += `<ellipse cx="${o[0].toFixed(1)}" cy="${o[1].toFixed(1)}" rx="${rad.toFixed(0)}" ry="${(rad * sq * 0.8).toFixed(0)}" fill="${col}" fill-opacity="${(0.28 * R0.bri + 0.12).toFixed(2)}" filter="url(#${id}bl)"/>`; });
  }
  /* 0.29: rain or snow outside */
- if (VD.weather) {
+ if (VD.weather === "fog") { /* 0.36.4: a soft haze over the outside, gently moving */
+  const big = [vb[0], vb[1], vb[2], vb[3]], fo = (0.16 + 0.04 * Math.sin(t * 0.4)).toFixed(2);
+  h += `<rect x="${big[0]}" y="${big[1]}" width="${big[2]}" height="${big[3]}" fill="${c.mode === "dark" ? "#8a93a8" : "#ffffff"}" fill-opacity="${fo}" pointer-events="none"/>`;
+ } else if (VD.weather) {
   const big = [vb[0], vb[1], vb[2], vb[3]], snow = VD.weather === "snow"; let g0 = "";
   for (let i = 0; i < 70; i++) { const x = big[0] + ((i * 977) % 1000) / 1000 * big[2], sp = snow ? 26 : 160, y = big[1] + (((t * sp + i * 131) % big[3]) + big[3]) % big[3]; g0 += snow ? `<circle cx="${(x + Math.sin(t + i) * 6).toFixed(1)}" cy="${y.toFixed(1)}" r="${(1.6 * ICS).toFixed(1)}" fill="#fff" fill-opacity=".8"/>` : `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x - 3).toFixed(1)}" y2="${(y + 11).toFixed(1)}" stroke="${c.cyan}" stroke-opacity=".45" stroke-width="1.3"/>`; }
   h += (VD.night || VD.dusk) ? `<g mask="url(#${id}nm)">${g0}</g>` : `<defs><mask id="${id}wm"><rect x="${big[0]}" y="${big[1]}" width="${big[2]}" height="${big[3]}" fill="#fff"/>${F.inside.map(r => r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}" fill="#000"/>`).join("")).join("")}</mask></defs><g mask="url(#${id}wm)">${g0}</g>`;
@@ -1273,8 +1342,11 @@ function renderDyn(style, c, L, id, V) {
  if (L.motion) vis.forEach(r => {
   const M = RD(V, r.id).motion; if (!M) return;
   const q = posOf(F, M.eids, autoPos.pir(r.big)), p = at(q[0], q[1], up(1.1)), age = motionAge(M, now), on = M.on;
-  if (age < 120) { const a = Math.max(0.15, 1 - age / 120); r.outl.forEach(g => { h += line(at(g[0], g[1]), at(g[2], g[3]), `stroke="${c.motionc}" stroke-width="${on ? 4 : 2.5}" stroke-opacity="${a.toFixed(2)}" stroke-linecap="round"`); }); }
-  if (on) { const a = (t * 0.8) % 1; h += `<ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${(12 + a * 48).toFixed(1)}" ry="${((12 + a * 48) * sq).toFixed(1)}" fill="none" stroke="${c.motionc}" stroke-width="2.5" opacity="${(0.8 * (1 - a)).toFixed(2)}" clip-path="url(#${id}c${r.id})"/>`; }
+  /* 0.36.4 (maintainer): no green room edge – a soft glow around the sensor that fades in two minutes, waves while it sees motion */
+  if (age < 120) { const a = Math.max(0.12, 1 - age / 120), fl = at(q[0], q[1], 0), R0 = Math.min(90, 26 + Math.min(r.big[2], r.big[3]) * 9);
+   if (!X.mgDef) { X.mgDef = 1; h += `<defs><radialGradient id="${id}mg"><stop offset="0" stop-color="${c.motionc}" stop-opacity=".55"/><stop offset=".55" stop-color="${c.motionc}" stop-opacity=".18"/><stop offset="1" stop-color="${c.motionc}" stop-opacity="0"/></radialGradient></defs>`; }
+   h += `<ellipse cx="${fl[0].toFixed(1)}" cy="${fl[1].toFixed(1)}" rx="${R0.toFixed(1)}" ry="${(R0 * sq).toFixed(1)}" fill="url(#${id}mg)" opacity="${(a * (on ? 1 : 0.8)).toFixed(2)}" clip-path="url(#${id}c${r.id})"/>`; }
+  if (on) [0, 0.5].forEach(o0 => { const a = (t * 0.8 + o0) % 1; h += `<ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${(12 + a * 48).toFixed(1)}" ry="${((12 + a * 48) * sq).toFixed(1)}" fill="none" stroke="${c.motionc}" stroke-width="2.5" opacity="${(0.8 * (1 - a)).toFixed(2)}" clip-path="url(#${id}c${r.id})"/>`; });
   h += disc(p[0], p[1], 11, on ? c.motionc : off, "motion"); hit(p, 14, "ent", { eid: M.eids[0], rid: r.id });
   if (age < 120) lab(p, 11, agoTxt(age), c.motionc, { left: right(p) });
  });
@@ -1355,6 +1427,16 @@ function renderDyn(style, c, L, id, V) {
  F.furn.forEach(u => {
   if (["pool", "jacuzzi", "pergola"].includes(u.kind)) { const qq = quad(P, u.r, pr.iso ? (u.kind === "pergola" ? u.height * 0.42 : 0.4) : 0).concat(quad(P, u.r, 0)), xs = qq.map(p => p[0]), ys = qq.map(p => p[1]); X.noName.push([Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]); } /* 0.36.1: room names keep off the water */
   if (u.kind === "pergola") { const rid0 = roomAtF(F, u.r[0] + u.r[2] / 2, u.r[1] + u.r[3] / 2); if (rid0 && !shown(rid0)) return; h += pergolaSVG(u, pr, c, VD, hit, rid0); return; }
+  if (u.kind === "screen") { /* 0.36.4: while the projector is on, a cone of light goes from the ceiling to the screen, the screen glows */
+   const L1 = u.link && VD.links ? VD.links[u.link] : null, on = !!(L1 && (L1.on || L1.playing)); if (!on) return;
+   const bk = furnBack(F, u.r), pp = furnProj(u.r, bk, u.throw || 3), WH = F.wh / 0.42, sc = furnShapes("screen", u.r, bk, WH, u)[0], zt = pr.iso ? Math.min(2.3, WH - 0.15) * 0.42 : 0, zb = pr.iso ? 0.8 * 0.42 : 0;
+   const horiz = sc.w >= sc.h, e1 = horiz ? [sc.x, sc.y + sc.h / 2] : [sc.x + sc.w / 2, sc.y], e2 = horiz ? [sc.x + sc.w, sc.y + sc.h / 2] : [sc.x + sc.w / 2, sc.y + sc.h], o = P(pp[0], pp[1], pr.iso ? (WH - 0.32) * 0.42 : 0), fl = (0.22 + 0.06 * Math.sin(t * 2.6)).toFixed(2);
+   h += `<polygon points="${pts([o, P(e1[0], e1[1], zt), P(e2[0], e2[1], zt), P(e2[0], e2[1], zb), P(e1[0], e1[1], zb)])}" fill="${pr.iso ? "#ffffff" : c.cyan}" fill-opacity="${pr.iso ? fl : (fl * 0.9).toFixed(2)}" stroke="none"/>`;
+   h += `<polygon points="${pts([P(e1[0], e1[1], zb), P(e2[0], e2[1], zb), P(e2[0], e2[1], zt), P(e1[0], e1[1], zt)])}" fill="${c.cyan}" fill-opacity=".55" stroke="#ffffff" stroke-width="1.5"/>`;
+   h += `<circle cx="${o[0].toFixed(1)}" cy="${o[1].toFixed(1)}" r="${(4 * ICS).toFixed(1)}" fill="#ffffff"/>`;
+   if (u.link) hit(o, 14, "ent", { eid: u.link, rid: roomAtF(F, pp[0], pp[1]) });
+   return;
+  }
   if (u.kind !== "pool" && u.kind !== "jacuzzi" && u.kind !== "car") return; const rid = roomAtF(F, u.r[0] + u.r[2] / 2, u.r[1] + u.r[3] / 2); if (rid && !shown(rid)) return;
   const q = u.r;
   if (u.kind === "pool" || u.kind === "jacuzzi") { /* 0.31: water – it moves while the pump runs */
@@ -1363,6 +1445,7 @@ function renderDyn(style, c, L, id, V) {
    if (u.kind === "jacuzzi" && pr.iso) { const base = corners(q); [0, 1, 2, 3].map(i => { const a = base[i], b = base[(i + 1) % 4]; return [P(a[0], a[1], 0), P(b[0], b[1], 0), P(b[0], b[1], z), P(a[0], a[1], z)]; }).sort((A, B) => (A[0][1] + A[1][1]) - (B[0][1] + B[1][1])).forEach(fc => { h += `<polygon points="${pts(fc)}" fill="${c.teal}" fill-opacity="${c.mode === "dark" ? .45 : .5}" stroke="${c.teal}" stroke-width="1.2" stroke-linejoin="round"/>`; }); }
    h += `<polygon points="${pts(quad(P, q, z))}" fill="${c.cyan}" fill-opacity="${c.mode === "dark" ? .34 : .42}" stroke="${c.cyan}" stroke-width="2" stroke-linejoin="round"/>`;
    for (let i = 1; i <= 3; i++) { const yy = q[1] + q[3] * i / 4, a = []; for (let j = 0; j <= 12; j++) { const xx = q[0] + q[2] * j / 12; a.push(P(xx, clamp(yy + Math.sin(j * 1.3 + ph + i) * Math.min(0.12, q[3] / 14), q[1], q[1] + q[3]), z)); } h += `<polyline points="${pts(a)}" fill="none" stroke="#fff" stroke-opacity="${run ? .75 : .35}" stroke-width="1.4" stroke-linecap="round"/>`; }
+   h += waterFx(u, q, z, P, run, t, c);
   }
   if (u.kind === "car") { /* 0.31: a parking space – the car shows when it is home */
    const L0 = u.link && VD.links ? VD.links[u.link] : null, home = !u.link || !!(L0 && L0.on);
@@ -1614,7 +1697,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--c-cyan);outline
 .scard[aria-pressed="true"]{border:2px solid var(--c-cyan)}
 .scard .ck{position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;background:var(--c-cyan);display:none;align-items:center;justify-content:center}
 .scard[aria-pressed="true"] .ck{display:flex}
-.mseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:var(--c-chip)}
+.mseg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:var(--c-chip)}
 .mseg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .mseg button{min-height:40px;border:0;border-radius:11px;background:transparent;color:var(--c-sec);font-size:13.5px;padding:0 6px}
 .mseg button svg{width:16px;height:16px}
@@ -1687,7 +1770,7 @@ class BifrostFloorCard extends HTMLElement {
    const c = {};
    if (config.floor != null) { if (typeof config.floor !== "string") fail("errType", { k: "floor" }); c.floor = config.floor.slice(0, 60); }
    if (config.style != null) { if (typeof config.style !== "string" || !own(CFG2INT, config.style)) fail("errStyle", { v: String(config.style).slice(0, 30) }); c.style = config.style; } else c.style = "aurora";
-   if (config.color != null) { if (!["auto", "light", "dark"].includes(config.color)) fail("errColor"); c.color = config.color; } else c.color = "auto";
+   if (config.color != null) { if (!["auto", "light", "dark", "daytime"].includes(config.color)) fail("errColor"); c.color = config.color; } else c.color = "auto";
    if (config.rotate != null) { if (config.rotate !== 0 && config.rotate !== 90) fail("errRotate"); c.rotate = config.rotate; } else c.rotate = 0;
    if (config.lights != null) { if (!["all", "on_only"].includes(config.lights)) fail("errLights"); c.lights = config.lights; } else c.lights = "all";
    if (config.hide != null) { if (!Array.isArray(config.hide) || config.hide.some(h => typeof h !== "string")) fail("errType", { k: "hide" }); c.hide = config.hide.filter(h => LAYKEYS.includes(h)); } else c.hide = DEF_HIDE.slice();
@@ -1709,7 +1792,7 @@ class BifrostFloorCard extends HTMLElement {
    const o = JSON.parse(localStorage.getItem(key) || "null"); if (!o || typeof o !== "object") return;
    const ov = {};
    if (own(CFG2INT, o.style)) ov.style = o.style;
-   if (["auto", "light", "dark"].includes(o.color)) ov.color = o.color;
+   if (["auto", "light", "dark", "daytime"].includes(o.color)) ov.color = o.color;
    if (o.rotate === 0 || o.rotate === 90) ov.rotate = o.rotate;
    if (o.lights === "all" || o.lights === "on_only") ov.lights = o.lights;
    if (Array.isArray(o.hide)) ov.hide = o.hide.filter(h => typeof h === "string" && LAYKEYS.includes(h));
@@ -1749,6 +1832,7 @@ class BifrostFloorCard extends HTMLElement {
   const changed = this._statesChanged();
   if (changed) this._derive(true);
   if (this._lastDark !== dark) { this._lastDark = dark; if (this._k.color === "auto") this._full(); }
+  else if (this._k.color === "daytime" && this._lastMode !== this._mode()) { this._lastMode = this._mode(); this._full(); }
   else if (changed && (this._reduced || !this._raf)) this._frame(true);
   if (this._map && !this._histTried) this._loadHistory();
  }
@@ -1872,7 +1956,7 @@ class BifrostFloorCard extends HTMLElement {
   const k = this._k, s = new Set();
   for (const rid in k.roomEnts) k.roomEnts[rid].forEach(e => s.add(e));
   k.floors.forEach(f => f.marks.forEach(m => { if (m.eid) s.add(m.eid); if (m.cov) s.add(m.cov); }));
-  k.floors.forEach(f => { f.lamps.forEach(l => s.add(l.eid)); f.strips.forEach(t => s.add(t.id)); f.furn.forEach(u => { if (u.link) s.add(u.link); if (u.roof) s.add(u.roof); Object.values(u.sides || {}).forEach(e => s.add(e)); (u.vals || []).forEach(e => s.add(e)); }); });
+  k.floors.forEach(f => { f.lamps.forEach(l => s.add(l.eid)); f.strips.forEach(t => s.add(t.id)); f.furn.forEach(u => { if (u.link) s.add(u.link); if (u.roof) s.add(u.roof); Object.values(u.sides || {}).forEach(e => s.add(e)); (u.vals || []).forEach(e => s.add(e)); if (u.heat) s.add(u.heat); if (u.cov) s.add(u.cov); }); });
   /* 0.29: the world around the house – sun, weather, doorbells and Bifrost's own status */
   const st0 = (this._hass && this._hass.states) || {};
   k.extraEnts = Object.keys(st0).filter(e => e.startsWith("weather.")).slice(0, 1).concat(Object.keys(st0).filter(e => /^(event|binary_sensor)\..*(klingel|doorbell)/.test(e)).slice(0, 6));
@@ -2081,7 +2165,7 @@ class BifrostFloorCard extends HTMLElement {
   <div class="stabs" role="tablist"><button type="button" role="tab" id="tab-look" aria-selected="true">${esc(tx("tabLook"))}</button><button type="button" role="tab" id="tab-lay" aria-selected="false">${esc(tx("tabLay"))}</button><button type="button" role="tab" id="tab-fl" aria-selected="false">${esc(tx("tabFl"))}</button></div>
   <div class="sbody" id="pane-look" role="tabpanel">
    <h5>${esc(tx("hStyle"))}</h5><div class="scards" id="scards">${STYLE_ORDER.map(s => `<button type="button" class="scard" data-s="${s}" aria-pressed="false"><svg class="prev" viewBox="0 0 10 10" aria-hidden="true"></svg><span>${esc(tx("st_" + s))}<small>${esc(tx("sub_" + s))}</small></span><i class="ck" aria-hidden="true">${ICO.ck}</i></button>`).join("")}</div>
-   <h5>${esc(tx("hColor"))}</h5><div class="mseg" id="mseg">${[["auto", "cAuto"], ["light", "cLight"], ["dark", "cDark"]].map(([m, n]) => `<button type="button" data-m="${m}" aria-pressed="false">${ICO[m]}${esc(tx(n))}</button>`).join("")}</div>
+   <h5>${esc(tx("hColor"))}</h5><div class="mseg" id="mseg">${[["auto", "cAuto"], ["light", "cLight"], ["dark", "cDark"], ["daytime", "cDaytime"]].map(([m, n]) => `<button type="button" data-m="${m}" aria-pressed="false">${ICO[m]}${esc(tx(n))}</button>`).join("")}</div>
    <h5>${esc(tx("hRot"))}</h5><div class="mseg two" id="rseg"><button type="button" data-r="0" aria-pressed="false">${esc(tx("rNormal"))}</button><button type="button" data-r="90" aria-pressed="false">${esc(tx("r90"))}</button></div>
    <p class="note">${esc(tx("rotNote"))}</p>
    ${this._yamlBlock()}
@@ -2176,7 +2260,8 @@ class BifrostFloorCard extends HTMLElement {
   this._full();
   this._startLoop();
  }
- _mode() { const k = this._k; if (k.color === "light" || k.color === "dark") return k.color; const h = this._hass; if (h && h.themes && typeof h.themes.darkMode === "boolean") return h.themes.darkMode ? "dark" : "light"; return window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
+ _mode() { const k = this._k; if (k.color === "light" || k.color === "dark") return k.color;
+  if (k.color === "daytime") return daylight(this._hass) < 0.45 ? "dark" : "light"; /* 0.36.4: by the sun and the weather */ const h = this._hass; if (h && h.themes && typeof h.themes.darkMode === "boolean") return h.themes.darkMode ? "dark" : "light"; return window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
  _setFloor(fi) {
   const k = this._k; if (!k.floors[fi] || (k.F && k.F.fi === fi)) return;
   const up = k.F && k.floors[fi].level > k.F.level; this._flushZoom(); k.F = k.floors[fi]; this._closePop(); this._lastRail = ""; this._full();
@@ -2184,6 +2269,7 @@ class BifrostFloorCard extends HTMLElement {
   const st = this.shadowRoot && this.shadowRoot.querySelector("#mapbox"); if (st && st.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) st.animate([{ opacity: 0.2, transform: `translateY(${up ? 24 : -24}px) scale(.97)` }, { opacity: 1, transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
  }
  _full() {
+  this._lastMode = this._mode(); /* 0.36.4: "time of day" switches light/dark when the daylight changes */
   if (!this._ok()) return;
   const k = this._k;
   this._with(() => {
