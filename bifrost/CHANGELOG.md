@@ -18,6 +18,8 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 - **Times in "Last 24 hours" with a line each.** Close changes form a stair (earlier lower, later higher), so the order stays readable and no line crosses a text.
 - **People walk without pushing.** Moving people no longer push room names or other labels aside – they simply walk through the 3D house.
 - **Doors without a sensor are passages.** On the card a door without a door contact shows as an opening (frame only, no leaf). The switch "Doors without a sensor as a passage" (Content, on by default) turns it off.
+- **Vistapool and other pool technique.** Filter / pump and heating may also be a select or a sensor (status like "running", "filtering", "heating", or a power above 5 W). The pickers list every entity that looks like pool technique (pool, jacuzzi, Vistapool, filter, pump, heating, cover) first.
+- **App design "Time of day".** The design button of the app (Auto, Light, Dark) has a fourth choice: light or dark by the sun and the weather of Home Assistant, like the dashboard card. The choice is remembered.
 - **"Has no smartphone" for a person.** A child without a phone, for example: Bifrost then expects no source, shows "no smartphone" instead of the warning "no source", and the setup counts the person as done.
 - **Calibration shows only proxies.** The live list and the counts while calibrating show only Bluetooth proxies placed on a map, one row per proxy.
 - **No "Baseline per signal" card.** Bifrost still uses the baseline in the background for patterns; the card said little and is gone.

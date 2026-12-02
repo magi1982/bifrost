@@ -274,3 +274,20 @@ def test_people_do_not_push_labels_and_doors_without_sensor_are_passages():
     assert "people walk through the house – they never push room names" in CARD and "X.occ.length = Math.min(X.occ.length, occN)" in CARD
     assert '["doorPass", "door", "blue", true]' in CARD and 'l_doorPass: "Türen ohne Sensor als Durchgang"' in CARD and 'l_doorPass: "Doors without a sensor as a passage"' in CARD
     assert 'isDoor && !m.eid && L.doorPass && m.k !== "gate"' in CARD
+
+
+def test_daylight_for_the_app_and_vistapool_entities():
+    from bifrost_app.service import daylight
+
+    sun = {"sun.sun": {"state": "above_horizon", "attributes": {"elevation": 30}}}
+    assert daylight({}) is None and daylight(sun) == 1.0
+    assert daylight(sun | {"weather.home": {"state": "fog"}}) == 0.6
+    assert daylight({"sun.sun": {"state": "below_horizon", "attributes": {"elevation": -12}}}) == 0.0
+    # the app: a fourth design "time of day" that asks the server for the daylight
+    assert 'var modes=["auto","light","dark","daytime"]' in HTML and "window.BF_DAY<0.45" in HTML and 'theme_daytime:"Tageszeit"' in HTML
+    # Vistapool: a select or a status / power sensor may be the pump or the heater
+    _, m = housemap.validate_map(body([]) | {"furniture": [{"kind": "pool", "r": [1, 1, 6, 3], "link": "select.vistapool_filtration", "heat": "sensor.vistapool_heating"}]}, FLOORS)
+    assert m["furniture"][0]["link"] == "select.vistapool_filtration" and m["furniture"][0]["heat"] == "sensor.vistapool_heating"
+    assert "function wetOn(x)" in CARD and "return v > 5;" in CARD
+    svc = (ROOT / "bifrost" / "app" / "bifrost_app" / "svc_house.py").read_text(encoding="utf-8")
+    assert "def _water_ents(self, ents: dict)" in svc and "vistapool" in svc

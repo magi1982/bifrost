@@ -158,7 +158,7 @@ def _floor(f: object) -> dict:
         if kind:
             item = {"kind": kind, "r": _rect(fu.get("r"))}
             link = fu.get("link")
-            if isinstance(link, str) and _ENTITY.match(link) and link.split(".")[0] in ("light", "media_player", "switch", "device_tracker", "binary_sensor", "input_boolean", "fan"):
+            if isinstance(link, str) and _ENTITY.match(link) and link.split(".")[0] in _LINK_DOMS:
                 item["link"] = link
             _furn_extra(fu, item)
             furniture.append(item)
@@ -222,6 +222,9 @@ def _floor(f: object) -> dict:
     return out
 
 
+_LINK_DOMS = ("light", "media_player", "switch", "device_tracker", "binary_sensor", "input_boolean", "fan", "select", "sensor")  # 0.36.4
+
+
 def _furn_extra(fu: dict, item: dict) -> None:
     """0.36: corner sofa, pergola (roof, side blinds, height) and pool values – as the app checks them."""
     if item["kind"] == "sofa_corner":
@@ -245,7 +248,7 @@ def _furn_extra(fu: dict, item: dict) -> None:
         item["throw"] = _f(fu["throw"], 1, 10)
     if item["kind"] in ("pool", "jacuzzi"):
         # 0.36.4: heating and cover, as the app checks them
-        for key, doms in (("heat", ("switch", "binary_sensor", "climate", "water_heater", "input_boolean")), ("cover", ("cover", "binary_sensor", "switch", "input_boolean"))):
+        for key, doms in (("heat", ("switch", "binary_sensor", "climate", "water_heater", "input_boolean", "select", "sensor")), ("cover", ("cover", "binary_sensor", "switch", "input_boolean"))):
             v = fu.get(key)
             if isinstance(v, str) and _ENTITY.match(v) and v.split(".")[0] in doms:
                 item[key] = v

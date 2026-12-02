@@ -204,6 +204,8 @@ const GL = {
 };
 const glyph = (n, size, col) => own(GL, n) ? `<g transform="scale(${(size / 24).toFixed(3)}) translate(-12,-12)">${col ? GL[n].replace(/#fff/g, col) : GL[n]}</g>` : "";
 const icoSVG = (n, col) => own(GL, n) ? `<svg viewBox="0 0 24 24" aria-hidden="true">${GL[n].replace(/#fff/g, col || "currentColor")}</svg>` : "";
+/* 0.36.4: does a pump, filter or heater run? Also Vistapool: a select or status sensor ("running", "filtering", "heating" …) or a power sensor above 5 W */
+function wetOn(x) { if (!x) return false; const st = String(x.state || "").toLowerCase(), v = parseFloat(st); if (Number.isFinite(v)) return v > 5; return ["on", "running", "run", "filtering", "filtration", "heating", "heat", "active", "true"].includes(st); }
 /* 0.36.4: daylight 0 … 1 from the sun's elevation and the weather (fog, clouds, rain and snow make it darker) */
 function daylight(hass) {
  const st = hass && hass.states ? hass.states : {}, sun = st["sun.sun"], el = sun && sun.attributes && typeof sun.attributes.elevation === "number" ? sun.attributes.elevation : (sun && sun.state === "below_horizon" ? -10 : 20);
@@ -323,7 +325,7 @@ function cleanFloor(f) {
   vals: (Array.isArray(u.values) ? u.values : []).slice(0, 6).map(validEid).filter(Boolean),
   /* 0.36.4: heating and cover of pool or jacuzzi */
   throw: num(u.throw, 1, 10, 3), /* 0.36.4: projector distance */
-  heat: (c => c && /^(switch|binary_sensor|climate|water_heater|input_boolean)\./.test(c) ? c : null)(validEid(u.heat)),
+  heat: (c => c && /^(switch|binary_sensor|climate|water_heater|input_boolean|select|sensor)\./.test(c) ? c : null)(validEid(u.heat)),
   cov: (c => c && /^(cover|binary_sensor|switch|input_boolean)\./.test(c) ? c : null)(validEid(u.cover)) }));
  const hide = (Array.isArray(f.hide) ? f.hide : []).slice(0, 200).map(validEid).filter(Boolean);
  const stairs = (Array.isArray(f.stairs) ? f.stairs : []).slice(0, 40).filter(q => Array.isArray(q) && q.length >= 4).map(q => [CO(q[0]), CO(q[1]), SZ(q[2]), SZ(q[3])]);
@@ -564,12 +566,12 @@ function deriveAll(k, getS, now) {
  /* 0.36.4: heater on? cover closed (and how far)? */
  D.wx = {}; k.floors.forEach(f => f.furn.forEach(u => {
   if (u.heat) { const x = getS(u.heat); if (x) { const st = lc(x.state), at = x.attributes || {}, dom = u.heat.slice(0, u.heat.indexOf("."));
-   D.wx[u.heat] = { on: dom === "climate" ? (at.hvac_action ? at.hvac_action === "heating" : st === "heat") : dom === "water_heater" ? !["off", "unavailable", "unknown", ""].includes(st) : st === "on" }; } }
+   D.wx[u.heat] = { on: dom === "climate" ? (at.hvac_action ? at.hvac_action === "heating" : st === "heat") : dom === "water_heater" ? !["off", "unavailable", "unknown", ""].includes(st) : wetOn(x) }; } }
   if (u.cov) { const x = getS(u.cov); if (x) { const st = lc(x.state), at = x.attributes || {}, dom = u.cov.slice(0, u.cov.indexOf("."));
    if (dom === "cover") { const pos = covPos(x); D.wx[u.cov] = { cover: true, closed: st === "closed" || pos === 0, pos: pos == null ? (st === "closed" ? 0 : 100) : pos }; }
    else { const openKind = ["opening", "door", "window", "garage_door"].includes(at.device_class), on = st === "on"; const closed = openKind ? !on : on; D.wx[u.cov] = { cover: true, closed, pos: closed ? 0 : 100 }; } } }
  }));
- D.links = {}; k.floors.forEach(f => f.furn.forEach(u => { if (!u.link) return; const x = getS(u.link), xs = x ? lc(x.state) : ""; D.links[u.link] = u.link.startsWith("light.") ? lampSt(x) : { playing: xs === "playing", on: xs === "on" || xs === "home", known: !!x && xs !== "unavailable" && xs !== "unknown" }; }));
+ D.links = {}; k.floors.forEach(f => f.furn.forEach(u => { if (!u.link) return; const x = getS(u.link), xs = x ? lc(x.state) : ""; D.links[u.link] = u.link.startsWith("light.") ? lampSt(x) : { playing: xs === "playing", on: xs === "on" || xs === "home" || ((u.kind === "pool" || u.kind === "jacuzzi") && wetOn(x)), known: !!x && xs !== "unavailable" && xs !== "unknown" }; }));
  /* 0.31: water temperature of pool and jacuzzi, a visitor, the shell at night */
  D.water = {}; (k.waterEnts || []).forEach(e => { const x = getS(e), v = x ? parseFloat(x.state) : NaN; if (Number.isFinite(v)) D.water[/jacuzzi|whirl|spa\b|hot.?tub/.test(e) ? "jacuzzi" : "pool"] = clamp(v, -20, 60); });
  const vs = getS("binary_sensor.bifrost_visit"); D.visit = !!vs && lc(vs.state) === "on";

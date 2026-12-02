@@ -55,7 +55,7 @@ FURN_KINDS = (
 PERGOLA_SIDES = ("top", "right", "bottom", "left")
 _FURN_VAL = re.compile(r"^(?:sensor|binary_sensor|cover|number|input_number|switch|climate|water_heater)\.[a-z0-9_]{1,120}$")
 # 0.29: furniture with a device; 0.31: pool and jacuzzi with their pump, a parking space with the car
-_PUMP = ("switch", "binary_sensor", "input_boolean", "fan")  # 0.36.4: filter / pump of pool or jacuzzi
+_PUMP = ("switch", "binary_sensor", "input_boolean", "fan", "select", "sensor")  # 0.36.4: also Vistapool (select, status or power sensor)  # 0.36.4: filter / pump of pool or jacuzzi
 _SCREEN = ("media_player", "switch", "binary_sensor", "input_boolean")  # 0.36.4: what switches the projector on
 FURN_LINK = {"mirror": ("light",), "tv": ("media_player",), "nightstand": ("light",), "pool": _PUMP, "jacuzzi": _PUMP, "car": ("device_tracker", "binary_sensor"), "screen": _SCREEN}
 MAX_STRIPS = 60
@@ -254,7 +254,7 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
 
 
 _COVER = re.compile(r"^cover\.[a-z0-9_]{1,120}$")
-_WATER_HEAT = re.compile(r"^(?:switch|binary_sensor|climate|water_heater|input_boolean)\.[a-z0-9_]{1,120}$")  # 0.36.4: heating of pool or jacuzzi
+_WATER_HEAT = re.compile(r"^(?:switch|binary_sensor|climate|water_heater|input_boolean|select|sensor)\.[a-z0-9_]{1,120}$")  # 0.36.4: heating of pool or jacuzzi
 _WATER_COVER = re.compile(r"^(?:cover|binary_sensor|switch|input_boolean)\.[a-z0-9_]{1,120}$")  # 0.36.4: the cover over the water
 _THING = re.compile(r"^(?:media_player|climate|cover|switch|fan|water_heater|humidifier)\.[a-z0-9_]{1,120}$")
 

@@ -118,6 +118,7 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 - Card: mode "Time of day" (sun and weather). Open windows keep their frame. Motion as a soft glow.
 - Map colours: a small preview map.
 - Card: doors without a sensor show as a passage (switch "Doors without a sensor as a passage"). People never push labels.
+- App design "Time of day": light or dark by sun and weather. Pool pump and heating may be a Vistapool select or sensor.
 - People: "Has no smartphone" – no warning for a person without a phone.
 - Calibration shows only placed Bluetooth proxies.
 
@@ -418,6 +419,7 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 - Karte: Modus „Tageszeit“ (Sonne und Wetter). Offene Fenster behalten ihren Rahmen. Bewegung als weicher Schein.
 - Kartenfarben: eine kleine Vorschau-Karte.
 - Karte: Türen ohne Sensor erscheinen als Durchgang (Schalter „Türen ohne Sensor als Durchgang“). Personen schieben keine Texte weg.
+- App-Design „Tageszeit“: hell oder dunkel nach Sonne und Wetter. Pumpe und Heizung von Pool und Jacuzzi dürfen eine Vistapool-Auswahl oder ein Sensor sein.
 - Personen: „Hat kein Smartphone“ – keine Warnung für eine Person ohne Handy.
 - Einmessen zeigt nur platzierte Bluetooth-Proxys.
 
