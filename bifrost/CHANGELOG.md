@@ -2,6 +2,19 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.42.0] – 2026-12-02
+
+### Changed
+- **Map colours: colour = state, shape = device.** The map uses exactly 6 state colours: people teal, motion green, open orange, light on amber, radio blue, attention magenta.
+- **Everything calm is grey:** furniture, stairs, pergola, closed doors, lamps that are off and sensors without an event. Also in the Neon preset.
+- Orange means only "open". Garage doors and climate devices are no longer orange.
+- Receivers are blue; a silent receiver is magenta. Bluetooth devices on the map are blue; family devices are teal. Lists keep the group colour.
+- Warnings on the card (heating with an open window, light on with nobody there, air, protection) use the attention colour.
+- **One line symbol set** (24 px grid, 1.8 px stroke, round ends) for the app map, the dashboard card and lists. The 100 Bluetooth symbols use the same stroke.
+
+### Added
+- The design file of the new map design is in `docs/design/kartendesign-final.html` (example data only).
+
 ## [0.40.0] – 2026-12-02
 
 ### Added

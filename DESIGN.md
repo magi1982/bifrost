@@ -21,9 +21,19 @@ If a rule must change, change it here first (and say so in the changelog).
 - Neon palette `--n-*` (cyan, magenta, lime, violet, orange, blue, teal, yellow, red); glow only in dark mode; saturated, not pastel, in light mode.
 - Map colour keys (owner can change each, light and dark): walls, floors, doors, windows, outside, furniture, stairs, glow, motion, people, pergola.
 - **Map presets (0.40):** Neon (built-in neon palette, glow in dark mode), Light (white solid walls, each room floor tinted in its colour, no glow), Grey (light grey surfaces, no glow). Grey is an exception to the neon rule, wished by the maintainer: surfaces grey, controls, lamps, people and states keep their colours. Light and Grey are "simple": no technical layers (Bluetooth devices, receivers, grid, location cloud, values, blinds, weather, room chips), white pins with a coloured symbol, small room names, low thick walls in 3D, real doors (wood leaf, swing line) and windows (white frame, light-blue glass); in Light everything in a room uses a deeper tone of the room colour. Every preset works in the app map, the app 3D view and every card style (also "Model"). Each preset keeps its own colours and has a "Default" button. One source: `housemap.PRESETS`; the card reads the flags tint / glow / solid.
-- Fixed meanings: people teal · motion lime · lamps yellow/warm · water cyan · blinds and stairs violet · doors orange ·
-  open red · tilted orange · gateways (Bluetooth proxies) blue with a dashed radio ring · Bluetooth devices: group colour
-  (personal violet, entertainment magenta, tags cyan, sensors lime, household orange, health red, mobility yellow), unknown white.
+- **Map: colour = state, shape = device (0.42).** Exactly 6 state colours, one meaning each:
+  | State | Variable | Light | Dark |
+  |---|---|---|---|
+  | People, visitors, car, asleep | `--people` | #00a88a | #1de9b6 |
+  | Motion now, media on, robot, pump | `--motion` | #3aa300 | #a6ff3b |
+  | Open: door, window, gate, blind, unlocked | `--open` | #f06a00 | #ff9a1f |
+  | Light on (RGB lamps in their real colour) | `--lightc` | #ffab00 | #ffc35c |
+  | Radio and locating: receivers, Bluetooth, cloud | `--radio` | #3b5bff | #7391ff |
+  | Attention: alarm, protection, heating with open window, light with nobody, air, silent receiver | `--alert` | #e0005a | #ff2d78 |
+  | Calm: furniture, stairs, closed doors, sensors without an event | `--calm` | #8b91a1 | #5d6478 |
+- Orange means only "open". Room colours (area colours in Light) are never a state colour. Bluetooth group colours stay in lists, not on the map.
+- One table: `STATE_COLORS` in the app, `STATE` + `STATE_USE` in the card; a test checks both. Design source: `docs/design/kartendesign-final.html`.
+- **Symbols (0.42):** one line symbol set – 24 px grid, 1.8 px stroke (2 px in a map disc), round ends, one colour. `LINE_SET` in the app = `GL` in the card; the 100 Bluetooth symbols use the same stroke.
 - Window frames: white frame with a dark edge, light-blue glass – the frame stays when the window opens.
 - Night (day/night on, every look): rooms without light are dark (walls and furniture too); lit rooms stay warm, lamp light adds up ("screen") and shines out of the windows.
 - Shadow (0.40, per preset: Off / Soft / Strong; Neon Off, Light and Grey Soft): a soft inner shadow along the walls, a drop shadow under furniture and under the house. Shadows are dark and neutral (never coloured); dark mode uses black with more opacity. No hard edges.

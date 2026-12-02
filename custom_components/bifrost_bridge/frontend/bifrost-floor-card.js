@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.40.0";
+const CARD_VERSION = "0.42.0";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -169,41 +169,51 @@ const f1 = v => { const s = (Math.round(v * 10) / 10).toFixed(1); return X && X.
 const agoTxt = s => s < 20 ? tx("now") : s < 90 ? tx("agoS", { n: Math.round(s) }) : s < 5400 ? tx("agoM", { n: Math.round(s / 60) }) : tx("agoH", { n: Math.round(s / 3600) });
 
 /* ================= glyphs (24×24, white, recoloured on demand) ================= */
-const GL = {
- person: '<circle cx="12" cy="8" r="3.6" fill="#fff"/><path d="M5 20c0-3.9 3.1-6.6 7-6.6s7 2.7 7 6.6z" fill="#fff"/>',
- phone: '<rect x="7.5" y="3" width="9" height="18" rx="2.4" fill="none" stroke="#fff" stroke-width="2"/><path d="M10.5 18h3" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
- watch: '<rect x="7" y="7" width="10" height="10" rx="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M9 7V3.5h6V7M9 17v3.5h6V17" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M12 10v2.4l1.6 1" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
- tablet: '<rect x="4.5" y="4" width="15" height="16" rx="2.4" fill="none" stroke="#fff" stroke-width="2"/><circle cx="12" cy="17" r="1.1" fill="#fff"/>',
- motion: '<circle cx="13.5" cy="4.3" r="2" fill="#fff"/><path d="M12.4 8.2l-2.3 5 3.4 2.3.9 5.3M10.3 13l-3.6 1.2M12.4 8.2l3 3.3h3.3M10.9 15.8l-3.4 4.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
- presence: '<circle cx="12" cy="9.5" r="2.8" fill="#fff"/><path d="M7.2 18.5c0-2.9 2.2-4.8 4.8-4.8s4.8 1.9 4.8 4.8z" fill="#fff"/><path d="M5 6.5a9 9 0 0 0 0 8M19 6.5a9 9 0 0 1 0 8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>',
- bulb: '<path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" fill="#fff"/><path d="M9.6 18.5h4.8M10.4 21h3.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>',
- window: '<rect x="5" y="4" width="14" height="16" rx="1.5" fill="none" stroke="#fff" stroke-width="2"/><path d="M12 4v16M5 12h14" stroke="#fff" stroke-width="1.8"/>',
- door: '<path d="M6.5 21V4.5a1.5 1.5 0 0 1 1.5-1.5h8a1.5 1.5 0 0 1 1.5 1.5V21" fill="none" stroke="#fff" stroke-width="2"/><path d="M4.5 21h15" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="14.3" cy="12.5" r="1.3" fill="#fff"/>',
- lock: '<rect x="6" y="10.5" width="12" height="9.5" rx="2" fill="#fff"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="#fff" stroke-width="2"/>',
- unlock: '<rect x="6" y="10.5" width="12" height="9.5" rx="2" fill="#fff"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 6.6-1.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
- tv: '<rect x="3.5" y="5" width="17" height="11.5" rx="2" fill="none" stroke="#fff" stroke-width="2"/><path d="M8.5 20h7M12 16.5V20" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
- music: '<path d="M9.5 17.5V6l9-2v11.5" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="7.3" cy="17.5" r="2.4" fill="#fff"/><circle cx="16.3" cy="15.5" r="2.4" fill="#fff"/>',
- thermo: '<path d="M12 3.5a2.3 2.3 0 0 0-2.3 2.3v7.6a4 4 0 1 0 4.6 0V5.8A2.3 2.3 0 0 0 12 3.5z" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="16.6" r="2" fill="#fff"/><path d="M12 9v6" stroke="#fff" stroke-width="2"/>',
- drop: '<path d="M12 3.5s-6 6.8-6 10.9a6 6 0 0 0 12 0C18 10.3 12 3.5 12 3.5z" fill="#fff"/>',
- blind: '<path d="M5 4h14M6 4v12M18 4v12" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M6 7.5h12M6 10.5h12M6 13.5h12" stroke="#fff" stroke-width="1.8"/><path d="M12 16v3" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="20" r="1.2" fill="#fff"/>',
- robot: '<circle cx="12" cy="12" r="8" fill="none" stroke="#fff" stroke-width="2"/><path d="M7.5 9.5h9" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="14.5" r="2" fill="#fff"/>',
- bt: '<path d="M7.5 7.5l9 9-4.5 4.5V3l4.5 4.5-9 9" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>',
- bolt: '<path d="M13.5 2.5L5.5 13.5h5.6l-1.1 8 8-11h-5.6z" fill="#fff"/>',
- alert: '<path d="M12 3.5s-6 6.8-6 10.9a6 6 0 0 0 12 0C18 10.3 12 3.5 12 3.5z" fill="#fff"/><path d="M12 9.5v4" stroke="#e8173a" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="16.4" r="1.2" fill="#e8173a"/>',
- tree: '<path d="M12 3l6 8h-3l4 5H5l4-5H6z" fill="#fff"/><path d="M12 16v5" stroke="#fff" stroke-width="2"/>',
- grid: '<path d="M4 4h16v16H4zM4 12h16M12 4v16" fill="none" stroke="#fff" stroke-width="2"/>',
- info: '<rect x="4" y="5" width="16" height="14" rx="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M8 10h8M8 14h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
+const GL = { /* 0.42: one line symbol set – 24 grid, 1.8 stroke, round ends; drawn in one colour (#fff = the colour) */
+ person: '<circle cx="12" cy="8" r="3.4"/><path d="M5.5 19.5c.9-3.7 3.5-5.7 6.5-5.7s5.6 2 6.5 5.7"/>',
+ phone: '<rect x="7.5" y="3" width="9" height="18" rx="2.2"/><path d="M11 17.6h2"/>',
+ watch: '<rect x="7" y="7" width="10" height="10" rx="3"/><path d="M9 7V3.5h6V7M9 17v3.5h6V17"/>',
+ tablet: '<rect x="4.5" y="4" width="15" height="16" rx="2.2"/><path d="M11 17h2"/>',
+ motion: '<circle cx="12" cy="17" r="1.7"/><path d="M8.6 13.6a4.8 4.8 0 0 1 6.8 0M6.1 11.1a8.3 8.3 0 0 1 11.8 0M3.6 8.6a11.8 11.8 0 0 1 16.8 0"/>',
+ presence: '<circle cx="12" cy="9" r="2.8"/><path d="M7.5 18.5c.7-2.8 2.4-4.3 4.5-4.3s3.8 1.5 4.5 4.3M5 6.5a9 9 0 0 0 0 8M19 6.5a9 9 0 0 1 0 8"/>',
+ bulb: '<path d="M9.3 18h5.4M10.2 21h3.6M12 3.2a5.6 5.6 0 0 1 3.4 10c-.6.5-.9 1.2-.9 1.9V16h-5v-.9c0-.7-.3-1.4-.9-1.9A5.6 5.6 0 0 1 12 3.2z"/>',
+ window: '<rect x="5" y="3.5" width="14" height="17" rx="1.6"/><path d="M12 3.5v17M5 12h14"/>',
+ door: '<path d="M6.5 20.5V3.5h11v17M4 20.5h16"/><circle cx="14.3" cy="12.4" r=".9" fill="#fff"/>',
+ lock: '<rect x="6" y="10.5" width="12" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.2v2"/>',
+ unlock: '<rect x="6" y="10.5" width="12" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 6.6-1.6M12 14.2v2"/>',
+ tv: '<rect x="3" y="4.5" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7"/>',
+ music: '<rect x="6.5" y="3" width="11" height="18" rx="2.6"/><circle cx="12" cy="14" r="3"/><circle cx="12" cy="7.4" r=".9" fill="#fff"/>',
+ thermo: '<path d="M10 14.6V5.2a2 2 0 0 1 4 0v9.4a3.6 3.6 0 1 1-4 0z"/><path d="M12 9.5v7.2"/>',
+ drop: '<path d="M12 3.5s-6 6.8-6 10.9a6 6 0 0 0 12 0C18 10.3 12 3.5 12 3.5z"/>',
+ blind: '<path d="M4 4h16M5.5 7.6h13M5.5 10.8h13M5.5 14h13M12 14v3.6"/><circle cx="12" cy="19.2" r="1.3"/>',
+ robot: '<circle cx="12" cy="12" r="8"/><path d="M7.5 9.5h9"/><circle cx="12" cy="14" r="1.6"/>',
+ bt: '<path d="M7 7.5l9.5 9-4.5 4.2V3.3l4.5 4.2-9.5 9"/>',
+ bolt: '<path d="M13.5 2.5L5.5 13.5h5.6l-1.1 8 8-11h-5.6z"/>',
+ alert: '<path d="M12 3.5 21 19.5H3z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="16.9" r=".9" fill="#fff"/>',
+ tree: '<path d="M12 3l6 8h-3l4 5H5l4-5H6zM12 16v5"/>',
+ grid: '<path d="M4 4h16v16H4zM4 12h16M12 4v16"/>',
+ info: '<rect x="4" y="5" width="16" height="14" rx="3"/><path d="M8 10h8M8 14h5"/>',
  play: '<path d="M9 7l8 5-8 5z" fill="#fff"/>',
- fire: '<path d="M12 2.5c.8 3.6 5.5 5.6 5.5 10.6a5.5 5.5 0 0 1-11 0c0-2.7 1.6-4.4 2.7-5.4.3 1.7 1 2.8 2.1 3.2-.3-3.2.2-5.9.7-8.4z" fill="#fff"/>',
- gas: '<path d="M7 18.5a4.2 4.2 0 0 1-.7-8.3A5.7 5.7 0 0 1 17.3 9a4.6 4.6 0 0 1 .4 9.5z" fill="#fff"/><path d="M9 21h6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
- burglar: '<rect x="4" y="4" width="16" height="16" rx="1.5" fill="none" stroke="#fff" stroke-width="2"/><path d="M4 12l5-2.5 2.2 4 3.3-3 5.5 3.5M11.2 13.5l-1 6.5" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>',
- bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" fill="#fff"/><path d="M10 21h4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
- moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z" fill="#fff"/>',
- shieldLock: '<path d="M12 2.8l7.2 3v5.8c0 4.6-3.1 8.1-7.2 9.6-4.1-1.5-7.2-5-7.2-9.6V5.8z" fill="none" stroke="#fff" stroke-width="2"/><rect x="9" y="11" width="6" height="5" rx="1" fill="#fff"/><path d="M10.2 11V9.5a1.8 1.8 0 0 1 3.6 0V11" fill="none" stroke="#fff" stroke-width="1.6"/>',
- car: '<path d="M4.5 15v-3l2-4.5h11l2 4.5v3z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="8" cy="16.5" r="1.8" fill="#fff"/><circle cx="16" cy="16.5" r="1.8" fill="#fff"/>'
+ fire: '<path d="M12 2.5c.8 3.6 5.5 5.6 5.5 10.6a5.5 5.5 0 0 1-11 0c0-2.7 1.6-4.4 2.7-5.4.3 1.7 1 2.8 2.1 3.2-.3-3.2.2-5.9.7-8.4z"/>',
+ gas: '<path d="M7 18.5a4.2 4.2 0 0 1-.7-8.3A5.7 5.7 0 0 1 17.3 9a4.6 4.6 0 0 1 .4 9.5zM9 21h6"/>',
+ burglar: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 12l5-2.5 2.2 4 3.3-3 5.5 3.5M11.2 13.5l-1 6.5"/>',
+ bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4"/>',
+ moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
+ shieldLock: '<path d="M12 3l7 3v5.6c0 4.4-2.9 7.9-7 9.4-4.1-1.5-7-5-7-9.4V6z"/><path d="M9 12l2.2 2.2L15.2 10"/>',
+ car: '<path d="M5 15.5V12l2-4.5h10l2 4.5v3.5M5 15.5h14M5 15.5v2.5M19 15.5v2.5"/><circle cx="8" cy="12.8" r=".9" fill="#fff"/><circle cx="16" cy="12.8" r=".9" fill="#fff"/>',
+ gateway: '<path d="M12 12.6V20.5M9 20.5h6"/><circle cx="12" cy="10.6" r="1.7"/><path d="M8.6 7.4a4.8 4.8 0 0 1 6.8 0M6.1 4.9a8.3 8.3 0 0 1 11.8 0"/>',
+ garage: '<path d="M3.5 10.5 12 4l8.5 6.5v10h-17z"/><path d="M7 13h10M7 16h10M7 19h10"/>',
+ led: '<path d="M3.5 17.5h17M6 17.5v-2M10 17.5v-2M14 17.5v-2M18 17.5v-2M5 11.5c2-2 4-2 6 0s4 2 6 0"/>',
+ spot: '<path d="M8 4.5h8l-1.5 5h-5zM12 12.5v1.5M7.5 15.5l-1 1M16.5 15.5l1 1M12 17.5v3"/>',
+ plug: '<path d="M9 3v4M15 3v4M6.5 7h11v3.2a5.5 5.5 0 0 1-11 0zM12 15.7V21"/>',
+ key: '<circle cx="8" cy="8" r="4"/><path d="M11 11l8.5 8.5M16 16l2-2M18.3 18.3l1.6-1.6"/>',
+ tag: '<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.2"/>',
+ unknown: '<circle cx="12" cy="12" r="8.2" stroke-dasharray="2.2 2.6"/><path d="M9.9 9.6a2.2 2.2 0 1 1 3 2c-.6.3-.9.8-.9 1.4v.5"/><circle cx="12" cy="16.4" r=".9" fill="#fff"/>',
+ stairs: '<path d="M4 20h4v-4h4v-4h4V8h4"/>',
 };
-const glyph = (n, size, col) => own(GL, n) ? `<g transform="scale(${(size / 24).toFixed(3)}) translate(-12,-12)">${col ? GL[n].replace(/#fff/g, col) : GL[n]}</g>` : "";
-const icoSVG = (n, col) => own(GL, n) ? `<svg viewBox="0 0 24 24" aria-hidden="true">${GL[n].replace(/#fff/g, col || "currentColor")}</svg>` : "";
+const GLW = c0 => `fill="none" stroke="${c0}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
+const glyph = (n, size, col) => own(GL, n) ? `<g transform="scale(${(size / 24).toFixed(3)}) translate(-12,-12)" ${GLW(col || "#fff")}>${col ? GL[n].replace(/#fff/g, col) : GL[n]}</g>` : "";
+const icoSVG = (n, col) => own(GL, n) ? `<svg viewBox="0 0 24 24" aria-hidden="true"><g ${GLW(col || "currentColor")} stroke-width="1.8">${GL[n].replace(/#fff/g, col || "currentColor")}</g></svg>` : "";
 /* 0.36.4: does a pump, filter or heater run? Also Vistapool: a select or status sensor ("running", "filtering", "heating" …) or a power sensor above 5 W */
 function wetOn(x) { if (!x) return false; const st = String(x.state || "").toLowerCase(), v = parseFloat(st); if (Number.isFinite(v)) return v > 5; return ["on", "running", "run", "filtering", "filtration", "heating", "heat", "active", "true"].includes(st); }
 /* 0.36.4: daylight 0 … 1 from the sun's elevation and the weather (fog, clouds, rain and snow make it darker) */
@@ -229,6 +239,21 @@ const ICO = {
 };
 
 /* ================= colours and styles ================= */
+/* 0.42: colour = state, shape = device. Exactly 6 state colours, one meaning each; everything calm is grey.
+   Room colours (areas) and materials (water, glass, wood) are not states. */
+const STATE = {
+ light: { people: "#00a88a", motion: "#3aa300", open: "#f06a00", lightc: "#ffab00", radio: "#3b5bff", alert: "#e0005a", calm: "#8b91a1" },
+ dark: { people: "#1de9b6", motion: "#a6ff3b", open: "#ff9a1f", lightc: "#ffc35c", radio: "#7391ff", alert: "#ff2d78", calm: "#5d6478" }
+};
+/* what each thing on the map shows, and in which state colour (a test checks this table against the drawing code) */
+const STATE_USE = {
+ person:"people", visitor:"people", doorbell:"people", car:"people", asleep:"people",
+ motion:"motion", presence:"motion", media:"motion", robot:"motion", pump:"motion",
+ door:"open", window:"open", gate:"open", blind:"open", unlocked:"open",
+ lamp:"lightc", led:"lightc",
+ receiver:"radio", bluetooth:"radio", cloud:"radio",
+ alarm:"alert", protect:"alert", heatOpen:"alert", lightIdle:"alert", air:"alert", unknownAway:"alert", silent:"alert"
+};
 const NEON = {
  dark: { blue: "#4d8dff", cyan: "#00e5ff", lime: "#39ff6a", mag: "#ff2bd6", orange: "#ff9a1f", red: "#ff4d6d", teal: "#1de9b6", violet: "#b86bff", yellow: "#ffe14d", grey: "#8a90a8", shut: "#8f9bbd" },
  light: { blue: "#2f6bff", cyan: "#009fd1", lime: "#1fae2c", mag: "#e0008f", orange: "#f57200", red: "#e8173a", teal: "#00a38c", violet: "#8a2be2", yellow: "#c99700", grey: "#7c8296", shut: "#76819a" }
@@ -254,7 +279,7 @@ const INT2CFG = { aurora: "aurora", glas: "glas", iso: "modell", stack: "stockwe
 const tok = (style, mode) => {
  const c = Object.assign({}, NEON[mode], STYLES[style][mode], { mode });
  /* 0.35: the owner's colours; tokens of their own so the neon palette stays for everything else */
- c.door = c.shut; c.win = c.shut; c.furn = c.teal; c.stair = c.violet; c.perg = c.violet; c.glowc = "#ffbf66"; c.motionc = c.lime; c.peoplec = c.teal;
+ c.door = c.shut; c.win = c.shut; c.furn = c.grey; c.stair = c.grey; c.perg = c.grey; /* 0.42: calm things are grey */ c.glowc = "#ffbf66"; Object.assign(c, STATE[mode]); c.motionc = c.motion; c.peoplec = c.people; /* 0.42 */
  const o = (X && X.colors && X.colors[mode]) || {}, iso = STYLES[style].proj !== "flat";
  if (o.walls) { c.wallHi = o.walls; c.wall = iso && !pf().solid ? o.walls + "33" : o.walls; } /* 0.40: solid walls stay opaque in 3D */
  if (o.floors) c.floor = o.floors;
@@ -663,7 +688,7 @@ const disc = (x, y, r, f, g, extra) => { r *= ICS; occAdd([x - r, y - r, 2 * r, 
   return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"${(extra || "").replace(/opacity="[.0-9]+"/, "")}><circle r="${(r + 1.5).toFixed(1)}" cy="1.2" fill="#000" fill-opacity=".16"/><circle r="${(r + 1).toFixed(1)}" fill="#ffffff"/>${g ? glyph(g, r * 1.3, gc) : ""}</g>`; }
  return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"${extra || ""}><circle r="${r.toFixed(1)}" fill="${f}"/>${g ? glyph(g, r * 1.25) : ""}</g>`; };
 const T = (x, y, s, o) => { o = o || {}; return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="${o.f || FONT}" font-size="${((o.s || 12) * ICS).toFixed(1)}" font-weight="${o.w || 600}" fill="${o.c}"${o.a ? ` text-anchor="${o.a}"` : ""}>${esc(s)}</text>`; };
-const tempCol = (v, c) => v < 18 ? c.blue : v < 20.5 ? c.cyan : v < 22.5 ? c.lime : v < 24 ? c.orange : c.red;
+const tempCol = (v, c) => c.text; /* 0.42: a value is not a state – no colour scale on the map */
 const quad = (P, q, z) => [P(q[0], q[1], z), P(q[0] + q[2], q[1], z), P(q[0] + q[2], q[1] + q[3], z), P(q[0], q[1] + q[3], z)];
 const line = (a, b, st) => `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" ${st}/>`;
 const RD = (V, rid) => (V.D && V.D.rooms[rid]) || ROOM0;
@@ -785,7 +810,7 @@ function paneSVG(m, wa, col, tilt, pr, fc) {
 function slatsSVG(m, pos, pr, c) {
  /* 0.35: the blind is drawn in its window (top of the window down to its position); no symbol, the % is in the popup */
  const P = pr.P, a = m.a, b = m.b, cover = (100 - pos) / 100, z1 = 0.92, z0 = z1 - (m.tall ? 0.9 : 0.57) * cover;
- let h = cover > 0.01 ? `<polygon points="${pts([P(a[0], a[1], z0), P(b[0], b[1], z0), P(b[0], b[1], z1), P(a[0], a[1], z1)])}" fill="${c.violet}" fill-opacity=".6"/>` : "";
+ let h = cover > 0.01 ? `<polygon points="${pts([P(a[0], a[1], z0), P(b[0], b[1], z0), P(b[0], b[1], z1), P(a[0], a[1], z1)])}" fill="${c.shut}" fill-opacity=".6"/>` : "";
  for (let z = z1 - 0.06; z > z0; z -= 0.07) h += line(P(a[0], a[1], z), P(b[0], b[1], z), `stroke="#ffffff" stroke-opacity=".5" stroke-width="1"`);
  return h;
 }
@@ -797,7 +822,7 @@ function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
  if (!pr.iso) F.marks.forEach(m => { const a = at(m.a[0], m.a[1]), b = at(m.b[0], m.b[1]), e = 6; occAdd([Math.min(a[0], b[0]) - e, Math.min(a[1], b[1]) - e, Math.abs(a[0] - b[0]) + 2 * e, Math.abs(a[1] - b[1]) + 2 * e]); });
  F.marks.forEach(m => {
   const ms = V.D && V.D.marks[m.id], st = ms ? ms.st : "closed", wa = V.wa[m.id] != null ? V.wa[m.id] : (st !== "closed" ? 1 : 0);
-  const isDoor = m.k !== "window", tilt = st === "tilt" || (!isDoor && m.op === "tilt" && st !== "closed") || (st === "closed" && V.lastSt[m.id] === "tilt"), col = mixHex(isDoor ? c.door : c.win, tilt ? c.orange : c.red, wa);
+  const isDoor = m.k !== "window", tilt = st === "tilt" || (!isDoor && m.op === "tilt" && st !== "closed") || (st === "closed" && V.lastSt[m.id] === "tilt"), col = mixHex(isDoor ? c.door : c.win, c.open, wa); /* 0.42: open = orange, tilted too */
   const A = m.a, B = m.b, cen = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], ic = (dist, z) => at(cen[0] + m.n[0] * dist, cen[1] + m.n[1] * dist, up(z == null ? 1.4 : z));
   if (L.openings) {
    if (isDoor && !m.eid && L.doorPass && m.k !== "gate") {
@@ -808,7 +833,7 @@ function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
    } else if (isDoor) {
     h += pf().simple && m.k !== "gate" ? doorReal(m, wa, col, pr, c, t) : doorSVG(m, wa, col, pr, c);
     const lk = m.room ? RD(V, m.room).lock : null;
-    if (m.front && lk) { const o = ic(-0.75); h += disc(o[0] - 12 * ICS, o[1], 11, col, "door") + disc(o[0] + 12 * ICS, o[1], 10, lk.locked ? c.shut : c.orange, lk.locked ? "lock" : "unlock"); hit(o, 22, "mark", m); }
+    if (m.front && lk) { const o = ic(-0.75); h += disc(o[0] - 12 * ICS, o[1], 11, col, "door") + disc(o[0] + 12 * ICS, o[1], 10, lk.locked ? c.calm : c.open, lk.locked ? "lock" : "unlock"); hit(o, 22, "mark", m); }
     else if (wa > 0.5 || m.k === "gate") { const o = ic(0.65); h += disc(o[0], o[1], 10, col, m.k === "gate" ? "car" : "door"); hit(o, 14, "mark", m); }
    } else if (pf().simple) { h += windowReal(m, wa, col, tilt, pr, c); if (wa > 0.5) { const o = ic(0.5, pr.iso ? 0.6 : 0); h += disc(o[0], o[1], 10, col, "window"); hit(o, 14, "mark", m); } }
    else if (pr.iso) { h += paneSVG(m, wa, col, tilt, pr, { glass: c.cyan, edge: mixHex(c.shut, "#000000", 0.35) }); if (wa > 0.5) { const o = ic(0, 1.4); h += disc(o[0], o[1], 11, col, "window"); hit(o, 14, "mark", m); } }
@@ -835,7 +860,7 @@ function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
    else {
     /* flat: a thin violet band on the inner side of the window; its length shows how far the blind is closed */
     const shut = (100 - cv.pos) / 100, off = 7 / pr.s;
-    if (shut > 0.01) { const a0 = [A[0] + m.n[0] * off, A[1] + m.n[1] * off], b0 = [a0[0] + m.d[0] * m.len * shut, a0[1] + m.d[1] * m.len * shut]; h += line(at(a0[0], a0[1]), at(b0[0], b0[1]), `stroke="${c.violet}" stroke-width="4" stroke-linecap="round"`); }
+    if (shut > 0.01) { const a0 = [A[0] + m.n[0] * off, A[1] + m.n[1] * off], b0 = [a0[0] + m.d[0] * m.len * shut, a0[1] + m.d[1] * m.len * shut]; h += line(at(a0[0], a0[1]), at(b0[0], b0[1]), `stroke="${c.shut}" stroke-width="4" stroke-linecap="round"`); }
     /* 0.35 (maintainer): no blind symbol at the window – the band shows it, a tap shows the position */
     hit(at(cen[0], cen[1]), 14, "ent", ref);
    }
@@ -845,13 +870,13 @@ function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
   const b = r.big, rr = 10 * ICS, spots = [];
   for (let yy = 0.5; yy < b[3] - 0.3 && spots.length < 24; yy += 0.9) for (let xx = 0.6 + i * 1.2; xx < b[2] - 0.3 && spots.length < 24; xx += 1.2) spots.push(at(b[0] + xx, b[1] + yy, up(1)));
   const o = spots.find(q => occFree([q[0] - rr, q[1] - rr, 2 * rr, 2 * rr])); if (!o) return;
-  h += disc(o[0], o[1], 10, c.violet, "blind"); lab(o, 10, pctTx(cv.pos), c.violet, { within: pr.iso ? null : boxOf(r) }); hit(o, 14, "ent", { eid: cv.eid, rid: r.id }); });
+  const bc = cv.pos > 0 ? c.open : c.calm; h += disc(o[0], o[1], 10, bc, "blind"); lab(o, 10, pctTx(cv.pos), bc, { within: pr.iso ? null : boxOf(r) }); hit(o, 14, "ent", { eid: cv.eid, rid: r.id }); });
  return h;
 }
 /* ================= protection and alarms ================= */
 function protectSVG(c, pr, t, id, V) {
  const F = X.F, PROT = V.D ? V.D.prot : 0; if (!PROT || !F.inside.length) return "";
- const sm = pf().simple, P = pr.P, z = pr.iso ? F.wh * (sm ? 0.42 : 1) : 0, col = PROT === 2 ? c.red : c.violet; let h = ""; /* 0.40: calm shell on the low walls in the simple looks */
+ const sm = pf().simple, P = pr.P, z = pr.iso ? F.wh * (sm ? 0.42 : 1) : 0, col = c.alert; let h = ""; /* 0.40: calm shell on the low walls in the simple looks */
  if (PROT === 2) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c.ground}" fill-opacity=".3"/>`; }));
  const glow = PROT === 2 ? (0.42 + 0.2 * Math.sin(t * 1.1)) : 0.3;
  const hb = F.inside.flatMap(r => r.rects.flatMap(q => quad(P, q, 0))), xs = hb.map(p => p[0]), ys = hb.map(p => p[1]);
@@ -870,7 +895,7 @@ function alarmSVG(c, pr, t, V) {
  if (!V.D) return "";
  V.D.alarms.filter(A => A.fi === F.fi).forEach(A => {
   const r = F.byId[A.rid]; if (!r) return;
-  const col = A.type === "gas" ? c.orange : c.red, a = (t * 1.6) % 1;
+  const col = c.alert, a = (t * 1.6) % 1;
   r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${col}" fill-opacity="${(0.12 + 0.18 * Math.abs(Math.sin(t * 4))).toFixed(2)}" stroke="${col}" stroke-width="4"/>`; });
   let p = P(r.c[0], r.c[1], pr.iso ? 1 : 0);
   if (A.type === "fire") for (let k = 0; k < 6; k++) { const ph = (t * 0.45 + k / 6) % 1; h += `<circle cx="${(p[0] + Math.sin(k * 2.1 + t) * 16).toFixed(1)}" cy="${(p[1] - ph * 80).toFixed(1)}" r="${(8 + ph * 18).toFixed(1)}" fill="${c.grey}" opacity="${(0.5 * (1 - ph)).toFixed(2)}"/>`; }
@@ -879,9 +904,9 @@ function alarmSVG(c, pr, t, V) {
   if (A.type === "burglar") {
    const ms = F.marks.filter(m => m.room === r.id), m = ms.find(x => V.D.marks[x.id] && V.D.marks[x.id].st !== "closed") || ms.find(x => x.k === "window") || ms[0];
    if (m) {
-    const z = pr.iso ? 0.6 : 0, fl = Math.sin(t * 8) > 0; h += line(P(m.a[0], m.a[1], z), P(m.b[0], m.b[1], z), `stroke="${fl ? c.red : "#ffffff"}" stroke-width="11" stroke-linecap="round"`);
+    const z = pr.iso ? 0.6 : 0, fl = Math.sin(t * 8) > 0; h += line(P(m.a[0], m.a[1], z), P(m.b[0], m.b[1], z), `stroke="${fl ? c.alert : "#ffffff"}" stroke-width="11" stroke-linecap="round"`);
     const path = []; for (let k = 0; k <= 10; k++) { const f = k / 10; path.push(P(m.x + (r.c[0] - m.x) * f, m.y + (r.c[1] - m.y) * f, 0)); }
-    h += `<polyline points="${pts(path)}" fill="none" stroke="${c.red}" stroke-width="3.5" stroke-dasharray="7 6" stroke-dashoffset="${(-(t * 30) % 13).toFixed(1)}"/>`; p = P(m.x + m.n[0] * 0.6, m.y + m.n[1] * 0.6, z);
+    h += `<polyline points="${pts(path)}" fill="none" stroke="${c.alert}" stroke-width="3.5" stroke-dasharray="7 6" stroke-dashoffset="${(-(t * 30) % 13).toFixed(1)}"/>`; p = P(m.x + m.n[0] * 0.6, m.y + m.n[1] * 0.6, z);
    }
   }
   h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(16 + a * 60).toFixed(1)}" fill="none" stroke="${col}" stroke-width="4" opacity="${(1 - a).toFixed(2)}"/>` + disc(p[0], p[1], 18, col, ALG[A.type]);
@@ -896,7 +921,7 @@ function renderStatic(style, c, L, id) {
  const vis = F.rooms.filter(r => !r.out || L.outdoor), outs = vis.filter(r => r.out).sort((a, b) => F.area(b) - F.area(a)), faint = c.mode === "dark" ? "rgba(255,255,255,.035)" : "rgba(0,0,0,.045)";
  h += `<defs><pattern id="${id}wood" width="${(s * 0.9).toFixed(1)}" height="${(s * 0.18).toFixed(1)}" patternUnits="userSpaceOnUse"><rect width="${(s * 0.9).toFixed(1)}" height="${(s * 0.18).toFixed(1)}" fill="${c.floor}"/><path d="M0 ${(s * 0.18).toFixed(1)}H${(s * 0.9).toFixed(1)}M${(s * 0.45).toFixed(1)} 0V${(s * 0.18).toFixed(1)}" stroke="${faint}"/></pattern><pattern id="${id}grass" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="${c.out}"/><circle cx="3" cy="4" r="1" fill="${c.lime}" fill-opacity=".14"/><circle cx="9" cy="9" r="1" fill="${c.lime}" fill-opacity=".14"/></pattern><pattern id="${id}g1" width="${(s / 2).toFixed(2)}" height="${(s / 2).toFixed(2)}" patternUnits="userSpaceOnUse"><path d="M0 0H${(s / 2).toFixed(2)}M0 0V${(s / 2).toFixed(2)}" stroke="${c.grid}" stroke-width=".6"/></pattern><pattern id="${id}g2" width="${s.toFixed(2)}" height="${s.toFixed(2)}" patternUnits="userSpaceOnUse"><path d="M0 0H${s.toFixed(2)}M0 0V${s.toFixed(2)}" stroke="${c.grid}" stroke-width="1.1"/></pattern>`;
  vis.forEach(r => { h += `<clipPath id="${id}c${r.id}">${r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}"/>`).join("")}</clipPath>`; });
- h += `<radialGradient id="${id}halo"><stop offset="0" stop-color="${c.teal}" stop-opacity=".4"/><stop offset="1" stop-color="${c.teal}" stop-opacity="0"/></radialGradient><radialGradient id="${id}pres"><stop offset="0" stop-color="${c.lime}" stop-opacity=".28"/><stop offset="1" stop-color="${c.lime}" stop-opacity="0"/></radialGradient><radialGradient id="${id}tvg"><stop offset="0" stop-color="${c.mag}" stop-opacity=".45"/><stop offset="1" stop-color="${c.mag}" stop-opacity="0"/></radialGradient>`;
+ h += `<radialGradient id="${id}halo"><stop offset="0" stop-color="${c.people}" stop-opacity=".4"/><stop offset="1" stop-color="${c.people}" stop-opacity="0"/></radialGradient><radialGradient id="${id}pres"><stop offset="0" stop-color="${c.motion}" stop-opacity=".28"/><stop offset="1" stop-color="${c.lime}" stop-opacity="0"/></radialGradient><radialGradient id="${id}tvg"><stop offset="0" stop-color="${c.motion}" stop-opacity=".45"/><stop offset="1" stop-color="${c.motion}" stop-opacity="0"/></radialGradient>`;
  h += `<filter id="${id}sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="${c.shade}"/></filter><filter id="${id}bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter><filter id="${id}bl2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter>`; /* 0.37: bl2 = the soft bloom of light */
  const sk = shK(), shc = c.mode === "dark" ? "#000000" : "#26303f";
  if (sk) { /* 0.40: shadows – along the walls inside (ao), the house on the ground (hs), under furniture (fs) */
@@ -1115,7 +1140,7 @@ function waterFx(u, q, z, P, run, t, c) {
  if (heat) { /* a heater along the short side glows red */
   const ex = q[0] + q[2] - 0.18, ey = q[1] + q[3] - 0.18; /* on the far short side – away from the values in the middle */
   const a = horiz ? pt(ex, q[1] + 0.25) : pt(q[0] + 0.25, ey), b = horiz ? pt(ex, q[1] + q[3] - 0.25) : pt(q[0] + q[2] - 0.25, ey), gl = 0.35 + 0.25 * Math.sin(t * 2.2);
-  h += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${c.red}" stroke-opacity="${gl.toFixed(2)}" stroke-width="11" stroke-linecap="round"/>`;
+  h += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${c.alert}" stroke-opacity="${gl.toFixed(2)}" stroke-width="11" stroke-linecap="round"/>`;
   h += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#ff5a3c" stroke-width="3.2" stroke-linecap="round"/>`;
  }
  if (u.kind === "pool") { /* jets in the long wall: always visible, water flows from them while the filter runs */
@@ -1255,11 +1280,11 @@ function roomNames(c, pr, vis, V, L) {
   if (dry || !V || !L || !L.chips || !L.roomValues) return "";
   const R0 = RD(V, r.id), it = [];
   if (R0.temp) it.push([f1(R0.temp.v) + "°", tempCol(R0.temp.v, c)]);
-  if (R0.hum && (L.climate || (r.pick && r.pick.hum))) it.push([Math.round(R0.hum.v) + " %", c.cyan]);
-  (R0.vals || []).forEach(x => it.push([f1(x.v) + (x.u ? " " + x.u : ""), c.violet]));
-  if (L.energy && R0.kw >= 0.3) it.push([tx("kw", { v: f1(R0.kw) }), c.yellow]);
+  if (R0.hum && (L.climate || (r.pick && r.pick.hum))) it.push([Math.round(R0.hum.v) + " %", c.text]);
+  (R0.vals || []).forEach(x => it.push([f1(x.v) + (x.u ? " " + x.u : ""), c.text]));
+  if (L.energy && R0.kw >= 0.3) it.push([tx("kw", { v: f1(R0.kw) }), c.text]);
   const bl = L.devices ? (V.ble || []).filter(b => b.floor === F.name && (L.unknownBle || b.group !== "unknown") && roomAtF(F, b.x, b.y) === r.id) : [];
-  if (bl.length) it.push([tx("bleN", { n: bl.length }), c.blue]);
+  if (bl.length) it.push([tx("bleN", { n: bl.length }), c.radio]);
   if (!it.length) return "";
   const vfs = clamp(fs * 0.62, 10 * px, 15 * px), q = [o[0] + d[0] * (off + vfs * 0.95), o[1] + d[1] * (off + vfs * 0.95)], txt = it.map(x => x[0]).join(" · ");
   const w = tw1(txt, W8) * vfs + 4 * px; occAdd([q[0] - w / 2, q[1] - vfs * 0.7, w, vfs * 1.3]);
@@ -1401,7 +1426,6 @@ function renderDyn(style, c, L, id, V) {
  const nSeed = X.occ.length;
  const hit = (p, r, kind, ref) => { if (id === "m" && X.hits.length < 600) X.hits.push({ x: p[0], y: p[1], r: Math.max(r, 12) * ICS, kind, ref }); };
  const inView = (x, y) => { const r = roomAtF(F, x, y); return r && shown(r); };
- if (L.climate) vis.forEach(r => { const tv = RD(V, r.id).temp; if (!tv) return; r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${tempCol(tv.v, c)}" fill-opacity=".09"/>`; }); });
  /* 0.29: blinds darken their room in daylight */
  const VD = pf().simple ? Object.assign({}, V.D || {}, { weather: null }) : (V.D || {}); waterFx.V = VD; /* 0.36.4; 0.40: no weather in the simple looks */
  if (!VD.night) { const cm = coverMap(F, V); vis.forEach(r => { const ps = []; F.marks.forEach(m => { if (m.room === r.id && cm.map.has(m.id)) ps.push(cm.map.get(m.id).pos); }); if (!ps.length) return; const closed = 1 - ps.reduce((a, v) => a + v, 0) / ps.length / 100; if (closed < 0.15) return; r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="#0b1020" fill-opacity="${(0.32 * closed).toFixed(2)}"/>`; }); }); }
@@ -1457,7 +1481,7 @@ function renderDyn(style, c, L, id, V) {
     const sh = l.lamp === "floor" ? 0.16 : 0.1, base = at(l.x, l.y, 0), t1 = at(l.x - sh, l.y + sh, zz - 0.05), t2 = at(l.x + sh, l.y - sh, zz - 0.05), t3 = at(l.x + sh * 0.6, l.y - sh * 0.6, zz + 0.08), t4 = at(l.x - sh * 0.6, l.y + sh * 0.6, zz + 0.08);
     lt += line(base, fx, `stroke="${c.sec}" stroke-opacity=".75" stroke-width="2"`) + `<ellipse cx="${base[0].toFixed(1)}" cy="${base[1].toFixed(1)}" rx="${(0.18 * s).toFixed(1)}" ry="${(0.18 * s * sq).toFixed(1)}" fill="${c.sec}" fill-opacity=".45"/>` + `<polygon points="${pts([t1, t2, t3, t4])}" fill="${S.on ? lcol : off}" fill-opacity="${S.on ? 0.9 : 0.7}" stroke="${c.sec}" stroke-opacity=".5"/>`;
    }
-   lt += disc(fx[0], fx[1], R0, S.on ? (S.rgb ? lcol : "#f0a63a") : off, "bulb", S.on ? "" : ` opacity=".8"`);
+   lt += disc(fx[0], fx[1], R0, S.on ? (S.rgb ? lcol : c.lightc) : off, "bulb", S.on ? "" : ` opacity=".8"`);
    /* 0.35: the light level under its lamp, only while it is on */
    if (S.on && !X.small && L.lampPct) { const ty = fx[1] + (R0 + 10) * ICS, tw = 26 * ICS; occAdd([fx[0] - tw / 2, ty - 9 * ICS, tw, 11 * ICS]); lt += T(fx[0], ty, Math.round(b * 100) + " %", { a: "middle", s: 9.5, w: 700, c: S.rgb ? lcol : "#e3972b" }); }
    if (pr.iso) topL += lt; else h += lt;
@@ -1475,7 +1499,7 @@ function renderDyn(style, c, L, id, V) {
   const fx = at(q[0], q[1], up(0.8)), R0 = on ? 13 : 10;
   if (pr.iso) h += line(at(q[0], q[1], 1.3), fx, `stroke="${c.sec}" stroke-opacity=".6" stroke-width="1.5"`);
   if (on) { const rr = (R0 + 4) * ICS, a = Math.min(0.999, R.bri) * 2 * Math.PI, ex = fx[0] + rr * Math.sin(a), ey = fx[1] - rr * Math.cos(a); h += `<circle cx="${fx[0].toFixed(1)}" cy="${fx[1].toFixed(1)}" r="${rr.toFixed(1)}" fill="none" stroke="${lcol}" stroke-opacity=".25" stroke-width="3"/><path d="M${fx[0].toFixed(1)} ${(fx[1] - rr).toFixed(1)}A${rr.toFixed(1)} ${rr.toFixed(1)} 0 ${R.bri > 0.5 ? 1 : 0} 1 ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="${lcol}" stroke-width="3" stroke-linecap="round"/>`; }
-  h += disc(fx[0], fx[1], R0, on ? (R.rgb ? lcol : "#f0a63a") : off, "bulb", on ? "" : ` opacity=".8"`);
+  h += disc(fx[0], fx[1], R0, on ? (R.rgb ? lcol : c.lightc) : off, "bulb", on ? "" : ` opacity=".8"`);
   if (on && !X.small && L.lampPct) { const ty = fx[1] + (R0 + 15) * ICS, tw = 26 * ICS; occAdd([fx[0] - tw / 2, ty - 9 * ICS, tw, 11 * ICS]); h += T(fx[0], ty, Math.round(R.bri * 100) + " %", { a: "middle", s: 9.5, w: 700, c: R.rgb ? lcol : "#e3972b" }); }
   hit(fx, R0 + 4, "ent", { eid: (R.lights.find(l => l.on) || R.lights[0]).eid, rid: r.id });
  });
@@ -1487,9 +1511,9 @@ function renderDyn(style, c, L, id, V) {
   if (ok) {
    const br = 0.75 + 0.25 * Math.sin(t * 1.6), rd = Math.max(r.big[2], r.big[3]) * s;
    h += `<g clip-path="url(#${id}c${r.id})" opacity="${br.toFixed(2)}"><ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${rd.toFixed(0)}" ry="${(rd * sq).toFixed(0)}" fill="url(#${id}pres)"/></g>`;
-   pplIn(r.id).forEach(w => { const qq = at(w.x, w.y); h += `<circle cx="${qq[0].toFixed(1)}" cy="${(qq[1] + (pr.iso ? 0 : 24 * ICS)).toFixed(1)}" r="${(4 * ICS).toFixed(1)}" fill="${c.lime}"/>`; });
+   pplIn(r.id).forEach(w => { const qq = at(w.x, w.y); h += `<circle cx="${qq[0].toFixed(1)}" cy="${(qq[1] + (pr.iso ? 0 : 24 * ICS)).toFixed(1)}" r="${(4 * ICS).toFixed(1)}" fill="${c.people}"/>`; });
   }
-  h += disc(p[0], p[1], 11, ok ? c.lime : off, "presence"); hit(p, 14, "ent", { eid: M.eids[0], rid: r.id });
+  h += disc(p[0], p[1], 11, ok ? c.motion : off, "presence"); hit(p, 14, "ent", { eid: M.eids[0], rid: r.id });
  });
  /* motion */
  if (L.motion) vis.forEach(r => {
@@ -1512,36 +1536,36 @@ function renderDyn(style, c, L, id, V) {
   if (tvm) {
    const q = posOf(F, [tvm.eid], autoPos.tv(r.big)), tvp = at(q[0], q[1], up(1)); /* 0.35: where the owner placed it */
    if (tvm.playing) { const fl = 0.45 + 0.55 * Math.abs(Math.sin(t * 6.1) * Math.sin(t * 1.7)), pp = at(q[0], q[1]), rd = Math.max(r.big[2], 3) * s * 0.5; h += `<g clip-path="url(#${id}c${r.id})" opacity="${(fl * 0.5).toFixed(2)}"><ellipse cx="${pp[0].toFixed(1)}" cy="${pp[1].toFixed(1)}" rx="${rd.toFixed(0)}" ry="${(rd * 0.6 * sq).toFixed(0)}" fill="url(#${id}tvg)"/></g>`; }
-   h += disc(tvp[0], tvp[1], 13, tvm.playing ? c.mag : off, "tv"); hit(tvp, 15, "ent", { eid: tvm.eid, rid: r.id });
-   if (tvm.playing) { h += `<g transform="translate(${(tvp[0] + 12 * ICS).toFixed(1)},${(tvp[1] - 11 * ICS).toFixed(1)})"><circle r="${(7 * ICS).toFixed(1)}" fill="${bg}"/>${glyph("play", 9.5 * ICS, c.mag)}</g>`; occAdd([tvp[0] + 5 * ICS, tvp[1] - 18 * ICS, 14 * ICS, 14 * ICS]); lab(tvp, 19, tx("running"), c.mag, { left: right(tvp) }); }
+   h += disc(tvp[0], tvp[1], 13, tvm.playing ? c.motion : off, "tv"); hit(tvp, 15, "ent", { eid: tvm.eid, rid: r.id });
+   if (tvm.playing) { h += `<g transform="translate(${(tvp[0] + 12 * ICS).toFixed(1)},${(tvp[1] - 11 * ICS).toFixed(1)})"><circle r="${(7 * ICS).toFixed(1)}" fill="${bg}"/>${glyph("play", 9.5 * ICS, c.motion)}</g>`; occAdd([tvp[0] + 5 * ICS, tvp[1] - 18 * ICS, 14 * ICS, 14 * ICS]); lab(tvp, 19, tx("running"), c.motion, { left: right(tvp) }); }
   }
   if (mus) {
    const q = posOf(F, [mus.eid], autoPos.spk(r.big)), sp = at(q[0], q[1], up(0.6));
-   h += disc(sp[0], sp[1], 12, mus.playing ? c.mag : off, "music"); hit(sp, 14, "ent", { eid: mus.eid, rid: r.id });
-   if (mus.playing) h += `<g transform="translate(${(sp[0] - 30 * ICS).toFixed(1)},${(sp[1] + 7 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})">${[0, 1, 2, 3].map(k => { const hh = 3 + 9 * Math.abs(Math.sin(t * 6.5 + k * 1.3)); return `<rect x="${k * 4.5}" y="${(-hh).toFixed(1)}" width="3.2" height="${hh.toFixed(1)}" rx="1" fill="${c.mag}"/>`; }).join("")}</g>`;
+   h += disc(sp[0], sp[1], 12, mus.playing ? c.motion : off, "music"); hit(sp, 14, "ent", { eid: mus.eid, rid: r.id });
+   if (mus.playing) h += `<g transform="translate(${(sp[0] - 30 * ICS).toFixed(1)},${(sp[1] + 7 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})">${[0, 1, 2, 3].map(k => { const hh = 3 + 9 * Math.abs(Math.sin(t * 6.5 + k * 1.3)); return `<rect x="${k * 4.5}" y="${(-hh).toFixed(1)}" width="3.2" height="${hh.toFixed(1)}" rx="1" fill="${c.motion}"/>`; }).join("")}</g>`;
   }
  });
  /* energy: badge only while something draws at least 300 W */
  if (false) vis.forEach(r => { const kw = RD(V, r.id).kw; if (kw < 0.3) return; const q = autoPos.app(r.big), p = at(q[0], q[1], up(0.7)), rt = right(p); h += disc(p[0], p[1], 11, c.yellow, "bolt"); lab(p, 11, tx("kw", { v: f1(kw) }), c.yellow, { f: MONO, left: rt }); hit(p, 14, "room", r); });
  if (false) vis.forEach(r => { const tv = RD(V, r.id).temp; if (!tv) return; const b = r.big; if (b[2] < 1.6 || b[3] < 1.6) return; const q = posOf(F, [tv.eid], autoPos.thermo(b)), p = at(q[0], q[1], 0), col = tempCol(tv.v, c); h += disc(p[0], p[1], 10, col, "thermo"); lab(p, 10, f1(tv.v) + "°", col, { s: 11.5 }); hit(p, 14, "ent", { eid: tv.eid, rid: r.id }); });
- if (L.gateways) F.gw.forEach(g => { if (!inView(g.x, g.y) && !L.outdoor) return; const p = at(g.x, g.y, up(1.3)); h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(13.5 * ICS).toFixed(1)}" fill="none" stroke="${c.blue}" stroke-width="1.4" stroke-dasharray="3 3" opacity=".85"/>` + disc(p[0], p[1], 10, c.blue, "bt"); hit(p, 13, "gw", g); }); /* 0.36.4: a proxy has a radio ring */
+ if (L.gateways) F.gw.forEach(g => { if (!inView(g.x, g.y) && !L.outdoor) return; const p = at(g.x, g.y, up(1.3)); h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(13.5 * ICS).toFixed(1)}" fill="none" stroke="${c.radio}" stroke-width="1.4" stroke-dasharray="3 3" opacity=".85"/>` + disc(p[0], p[1], 10, c.radio, "bt"); hit(p, 13, "gw", g); }); /* 0.36.4: a proxy has a radio ring */
  /* Bluetooth devices: close ones form one bubble with a number */
  const fade = V.stale ? ` opacity=".4"` : "";
  if (L.devices) {
   let g0 = "";
   /* 0.36.4: a placed Bluetooth device shows its own symbol (from the live list); never the Bluetooth logo of a proxy */
-  F.bleFix.forEach(d => { if (V.ble.some(b => b.floor === F.name && Math.hypot(b.x - d.x, b.y - d.y) < 0.4)) return; const p = at(d.x, d.y, up(0.9)); g0 += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(4.5 * ICS).toFixed(1)}" fill="#ffffff" stroke="${c.violet}" stroke-width="1.6"/>`; hit(p, 10, "blefix", d); });
+  F.bleFix.forEach(d => { if (V.ble.some(b => b.floor === F.name && Math.hypot(b.x - d.x, b.y - d.y) < 0.4)) return; const p = at(d.x, d.y, up(0.9)); g0 += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(4.5 * ICS).toFixed(1)}" fill="#ffffff" stroke="${c.radio}" stroke-width="1.6"/>`; hit(p, 10, "blefix", d); });
   /* 0.35 (maintainer): no group discs – people and named devices each get a small symbol of their own, unknown
      devices only with the switch "unknown devices" (small white dots, no text); the room shows the number under its name */
   const dots = V.ble.filter(b => b.floor === F.name && inView(b.x, b.y) && (L.unknownBle || b.group !== "unknown")).slice(0, 200);
   dots.forEach(d => {
    const p = at(d.x, d.y, up(0.8));
    if (d.group === "unknown" || !own(GL, d.icon)) { g0 += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(3.6 * ICS).toFixed(1)}" fill="#ffffff" stroke="${c.grey}" stroke-width="1"/>`; hit(p, 8, "ble", [d]); return; }
-   g0 += disc(p[0], p[1], 7.5, c[BLE_COL[d.group]] || c.violet, d.icon); hit(p, 10, "ble", [d]);
+   g0 += disc(p[0], p[1], 7.5, c.radio, d.icon); /* 0.42: the symbol shows the group, the colour says "radio" */ hit(p, 10, "ble", [d]);
   });
   if (g0) h += `<g${fade}>${g0}</g>`;
  }
- if (L.robot) vis.forEach(r => { const R = RD(V, r.id).robot; if (!R || !R.on) return; const q = robotPos(r, t), p = at(q[0], q[1]); h += disc(p[0], p[1], 12, c.grey, "robot"); hit(p, 14, "ent", { eid: R.eid, rid: r.id }); });
+ if (L.robot) vis.forEach(r => { const R = RD(V, r.id).robot; if (!R || !R.on) return; const q = robotPos(r, t), p = at(q[0], q[1]); h += disc(p[0], p[1], 12, c.motion, "robot"); hit(p, 14, "ent", { eid: R.eid, rid: r.id }); });
  /* iso walls, back to front */
  if (pr.iso) {
   const segs = [...F.ext, ...F.roomSegs, ...F.iw].map(g => { const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0); return { g, k: (a[1] + b[1]) / 2 }; }).sort((p, q) => p.k - q.k);
@@ -1584,12 +1608,12 @@ function renderDyn(style, c, L, id, V) {
  F.furn.forEach(u => {
   const rid = roomAtF(F, u.r[0] + u.r[2] / 2, u.r[1] + u.r[3] / 2); if (rid && !shown(rid)) return;
   const cx = u.r[0] + u.r[2] / 2, cy = u.r[1] + u.r[3] / 2, L0 = u.link && VD.links ? VD.links[u.link] : null, top = pr.iso ? 0.45 : 0;
-  if (u.kind === "tv" && L0 && L0.playing) { const fl = 0.45 + 0.55 * Math.abs(Math.sin(t * 6.1) * Math.sin(t * 1.7)), p = at(cx, cy, up(top + 0.35)); h += `<ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${(Math.max(u.r[2], u.r[3]) * s * 0.9).toFixed(0)}" ry="${(Math.max(u.r[2], u.r[3]) * s * 0.55).toFixed(0)}" fill="${c.mag}" fill-opacity="${(fl * 0.4).toFixed(2)}" filter="url(#${id}bl)"/>`; h += disc(p[0], p[1], 11, c.mag, "tv"); hit(p, 14, "ent", { eid: u.link, rid }); }
+  if (u.kind === "tv" && L0 && L0.playing) { const fl = 0.45 + 0.55 * Math.abs(Math.sin(t * 6.1) * Math.sin(t * 1.7)), p = at(cx, cy, up(top + 0.35)); h += `<ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${(Math.max(u.r[2], u.r[3]) * s * 0.9).toFixed(0)}" ry="${(Math.max(u.r[2], u.r[3]) * s * 0.55).toFixed(0)}" fill="${c.motion}" fill-opacity="${(fl * 0.4).toFixed(2)}" filter="url(#${id}bl)"/>`; h += disc(p[0], p[1], 11, c.motion, "tv"); hit(p, 14, "ent", { eid: u.link, rid }); }
   if ((u.kind === "mirror" || u.kind === "nightstand") && L0 && L0.on) { const p = at(cx, cy, up(u.kind === "mirror" ? 0.6 : 0.3)), col = HEX_RE.test(L0.col) ? L0.col : "#ffbf66"; h += `<ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${(1.1 * s).toFixed(0)}" ry="${(1.1 * s * sq).toFixed(0)}" fill="${col}" fill-opacity="${(0.25 + 0.3 * L0.bri).toFixed(2)}" filter="url(#${id}bl)"/>`; h += disc(p[0], p[1], 9, col, "bulb"); hit(p, 12, "ent", { eid: u.link, rid }); }
-  if (u.kind === "bed" && VD.asleep) { const p = at(cx, cy, up(0.3)); h += disc(p[0], p[1], 10, c.violet, "moon"); }
+  if (u.kind === "bed" && VD.asleep) { const p = at(cx, cy, up(0.3)); h += disc(p[0], p[1], 10, c.people, "moon"); }
  });
  /* 0.31: at night, while the house sleeps with the shell armed, the outer walls of the entrance floor glow softly */
- if (VD.shell && !VD.prot && F.marks.some(m => m.front)) { const gz = pr.iso ? F.wh : 0, ga = 0.35 + 0.15 * Math.sin(t * 0.8); F.ext.forEach(g => { const a = at(g[0], g[1], gz), b = at(g[2], g[3], gz); h += line(a, b, `stroke="${c.violet}" stroke-width="12" stroke-opacity="${ga.toFixed(2)}" filter="url(#${id}bl)" stroke-linecap="round"`) + line(a, b, `stroke="${c.violet}" stroke-width="2.5" stroke-opacity=".9" stroke-linecap="round"`); }); }
+ if (VD.shell && !VD.prot && F.marks.some(m => m.front)) { const gz = pr.iso ? F.wh : 0, ga = 0.35 + 0.15 * Math.sin(t * 0.8); F.ext.forEach(g => { const a = at(g[0], g[1], gz), b = at(g[2], g[3], gz); h += line(a, b, `stroke="${c.alert}" stroke-width="12" stroke-opacity="${ga.toFixed(2)}" filter="url(#${id}bl)" stroke-linecap="round"`) + line(a, b, `stroke="${c.alert}" stroke-width="2.5" stroke-opacity=".9" stroke-linecap="round"`); }); }
  /* 0.31: water temperature, the car, a visitor, room warnings */
  F.furn.forEach(u => {
   if (["pool", "jacuzzi", "pergola"].includes(u.kind)) { const qq = quad(P, u.r, pr.iso ? (u.kind === "pergola" ? u.height * 0.42 : 0.4) : 0).concat(quad(P, u.r, 0)), xs = qq.map(p => p[0]), ys = qq.map(p => p[1]); X.noName.push([Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]); } /* 0.36.1: room names keep off the water */
@@ -1620,40 +1644,40 @@ function renderDyn(style, c, L, id, V) {
   if (u.kind === "car") { /* 0.31: a parking space – the car shows when it is home */
    const L0 = u.link && VD.links ? VD.links[u.link] : null, home = !u.link || !!(L0 && L0.on);
    h += `<polygon points="${pts(quad(P, q, 0))}" fill="none" stroke="${c.sec}" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="5 4"/>`;
-   if (home) { const ins = [q[0] + q[2] * 0.12, q[1] + q[3] * 0.08, q[2] * 0.76, q[3] * 0.84]; h += `<polygon points="${pts(quad(P, ins, pr.iso ? 0.25 : 0))}" fill="${c.blue}" fill-opacity="${c.mode === "dark" ? .55 : .6}" stroke="${c.blue}" stroke-width="1.5" stroke-linejoin="round"/>`; }
+   if (home) { const ins = [q[0] + q[2] * 0.12, q[1] + q[3] * 0.08, q[2] * 0.76, q[3] * 0.84]; h += `<polygon points="${pts(quad(P, ins, pr.iso ? 0.25 : 0))}" fill="${c.people}" fill-opacity="${c.mode === "dark" ? .55 : .6}" stroke="${c.people}" stroke-width="1.5" stroke-linejoin="round"/>`; }
   }
   const L0 = u.link && VD.links ? VD.links[u.link] : null, p = at(u.r[0] + u.r[2] / 2, u.r[1] + u.r[3] / 2, up(0.4));
-  if (u.kind === "car") { if (u.link && !(L0 && L0.on)) return; h += disc(p[0], p[1], 12, c.blue, "car"); if (u.link) hit(p, 14, "ent", { eid: u.link, rid }); return; }
+  if (u.kind === "car") { if (u.link && !(L0 && L0.on)) return; h += disc(p[0], p[1], 12, c.people, "car"); if (u.link) hit(p, 14, "ent", { eid: u.link, rid }); return; }
   /* 0.36: the owner's values at the water – a closed cover lies over the water; temperature, pH, redox … as one line */
   const fv = (u.vals || []).map(e => [e, VD.fv ? VD.fv[e] : null]).filter(x => x[1]);
   const cov = fv.find(x => x[1].cover);
   if (cov && cov[1].closed) h += `<polygon points="${pts(quad(P, [q[0] + 0.05, q[1] + 0.05, q[2] - 0.1, q[3] - 0.1], pr.iso ? (u.kind === "jacuzzi" ? 0.41 : 0.02) : 0))}" fill="${c.grey}" fill-opacity=".75" stroke="${c.sec}" stroke-width="1.5"/>`;
   const nums = fv.filter(x => !x[1].cover && x[1].v != null).map(([e, x]) => { const u0 = x.u, txt = (Math.abs(x.v) >= 100 ? String(Math.round(x.v)) : f1(x.v)) + (u0 === "°C" || x.dc === "temperature" ? "°" : u0 ? " " + u0 : ""); const warn = (u0 === "mV" && x.v < 650) || (/ph/i.test(u0 + e) && (x.v < 6.8 || x.v > 7.8)); return { txt, warn, eid: e }; });
-  const w = VD.water ? VD.water[u.kind] : null; h += disc(p[0], p[1], 11, c.cyan, cov && cov[1].closed ? "lock" : "drop");
+  const w = VD.water ? VD.water[u.kind] : null; h += disc(p[0], p[1], 11, L0 && L0.on ? c.motion : c.calm, cov && cov[1].closed ? "lock" : "drop");
   const line0 = nums.length ? nums.map(x => x.txt).join(" · ") : w != null ? f1(w) + "°" : tx(u.kind);
-  if (L.waterValues) lab(p, 11, line0, nums.some(x => x.warn) ? c.orange : c.cyan, { left: right(p), s: 9 }); /* 0.36.6: smaller – a value, not a title */ if (u.link) hit(p, 14, "ent", { eid: u.link, rid }); else if (nums[0]) hit(p, 14, "ent", { eid: nums[0].eid, rid });
+  if (L.waterValues) lab(p, 11, line0, nums.some(x => x.warn) ? c.alert : c.text, { left: right(p), s: 9 }); /* 0.36.6: smaller – a value, not a title */ if (u.link) hit(p, 14, "ent", { eid: u.link, rid }); else if (nums[0]) hit(p, 14, "ent", { eid: nums[0].eid, rid });
   if (cov) hit(at(q[0] + q[2] * 0.8, q[1] + q[3] * 0.5, up(0.2)), 14, "ent", { eid: cov[0], rid });
  });
  vis.forEach(r => {
   if (r.out) return; const R = RD(V, r.id), b = r.big;
   const openWin = F.marks.some(m => m.room === r.id && m.k === "window" && VD.marks && VD.marks[m.id] && VD.marks[m.id].st !== "closed");
-  if (R.heat && openWin) { const p = at(b[0] + 0.6, b[1] + 0.5, up(0.9)); h += disc(p[0], p[1], 11, c.red, "thermo"); lab(p, 11, tx("winHeat"), c.red, { left: right(p) }); hit(p, 14, "ent", { eid: R.heat, rid: r.id }); }
+  if (R.heat && openWin) { const p = at(b[0] + 0.6, b[1] + 0.5, up(0.9)); h += disc(p[0], p[1], 11, c.alert, "thermo"); lab(p, 11, tx("winHeat"), c.alert, { left: right(p) }); hit(p, 14, "ent", { eid: R.heat, rid: r.id }); }
   const M = R.motion || R.presence, nobody = !V.ppl.some(w => w.rid === r.id);
   if (R.lightOn && M && !M.on && nobody && motionAge(M, V.now) > 1800) {
    /* 0.36.1: the room itself shows it – a yellow outline, the hint inside the room */
    const ga = 0.55 + 0.25 * Math.sin(t * 1.4);
-   r.outl.forEach(g => { h += line(at(g[0], g[1]), at(g[2], g[3]), `stroke="${c.yellow}" stroke-width="3" stroke-opacity="${ga.toFixed(2)}" stroke-dasharray="7 5" stroke-linecap="round"`); });
+   r.outl.forEach(g => { h += line(at(g[0], g[1]), at(g[2], g[3]), `stroke="${c.alert}" stroke-width="3" stroke-opacity="${ga.toFixed(2)}" stroke-dasharray="7 5" stroke-linecap="round"`); });
    const p = at(b[0] + b[2] / 2, b[1] + b[3] * 0.72, up(0.9)), q4 = quad(P, b, 0), xs = q4.map(v => v[0]), ys = q4.map(v => v[1]);
-   h += disc(p[0], p[1], 11, c.yellow, "bulb"); lab(p, 11, tx("lightIdle"), c.yellow, { left: right(p), within: [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)] });
+   h += disc(p[0], p[1], 11, c.alert, "bulb"); lab(p, 11, tx("lightIdle"), c.alert, { left: right(p), within: [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)] });
    const le = R.lights.find(x => x.on); if (le) hit(p, 14, "ent", { eid: le.eid, rid: r.id });
   }
  });
  /* 0.37 (maintainer): visitors – a named visitor at home or unknown people – stand at the entrance they used (else the front door) */
  const vlist = (V.live && V.live.visitors) || [];
- vlist.forEach((v, i) => { const dm = F.marks.find(m => v.door && m.eid === v.door) || F.marks.find(m => m.front); if (!dm) return; const n = dm.n || [0, 1], off = 1.8 + i * 0.9, p = at(dm.x - n[0] * off, dm.y - n[1] * off, up(0.5)); h += disc(p[0], p[1], 13, c.orange, "person"); lab(p, 13, v.name || tx("visitor"), c.orange, { left: right(p) }); });
- if (!vlist.length && (VD.visit || (VD.ring && F.marks.some(m => m.front && VD.marks && VD.marks[m.id] && VD.marks[m.id].st !== "closed")))) { const fm = F.marks.find(m => m.front); if (fm) { const p = at(fm.x - fm.n[0] * 1.8, fm.y - fm.n[1] * 1.8, up(0.5)); h += disc(p[0], p[1], 13, c.orange, "person"); lab(p, 13, tx("visitor"), c.orange, { left: right(p) }); } }
- if (VD.air && VD.air.size) vis.forEach(r => { if (!VD.air.has(lc(r.area))) return; const b = r.big, p = at(b[0] + b[2] - 0.5, b[1] + 0.5, up(0.9)); h += disc(p[0], p[1], 11, c.orange, "alert"); lab(p, 11, tx("air"), c.orange, { left: right(p) }); hit(p, 14, "room", r); });
- if (VD.ring) F.marks.forEach(m => { if (!m.front) return; const sw = Math.sin(t * 9) * 18, p = at(m.x - m.n[0] * 0.8, m.y - m.n[1] * 0.8, up(1)); h += `<g transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) rotate(${sw.toFixed(1)})">${disc(0, 0, 13, c.yellow, "bell")}</g>`; lab(p, 13, tx("ring"), c.yellow, { left: right(p) }); });
+ vlist.forEach((v, i) => { const dm = F.marks.find(m => v.door && m.eid === v.door) || F.marks.find(m => m.front); if (!dm) return; const n = dm.n || [0, 1], off = 1.8 + i * 0.9, p = at(dm.x - n[0] * off, dm.y - n[1] * off, up(0.5)); h += disc(p[0], p[1], 13, c.people, "person"); lab(p, 13, v.name || tx("visitor"), c.people, { left: right(p) }); });
+ if (!vlist.length && (VD.visit || (VD.ring && F.marks.some(m => m.front && VD.marks && VD.marks[m.id] && VD.marks[m.id].st !== "closed")))) { const fm = F.marks.find(m => m.front); if (fm) { const p = at(fm.x - fm.n[0] * 1.8, fm.y - fm.n[1] * 1.8, up(0.5)); h += disc(p[0], p[1], 13, c.people, "person"); lab(p, 13, tx("visitor"), c.people, { left: right(p) }); } }
+ if (VD.air && VD.air.size) vis.forEach(r => { if (!VD.air.has(lc(r.area))) return; const b = r.big, p = at(b[0] + b[2] - 0.5, b[1] + 0.5, up(0.9)); h += disc(p[0], p[1], 11, c.alert, "alert"); lab(p, 11, tx("air"), c.alert, { left: right(p) }); hit(p, 14, "room", r); });
+ if (VD.ring) F.marks.forEach(m => { if (!m.front) return; const sw = Math.sin(t * 9) * 18, p = at(m.x - m.n[0] * 0.8, m.y - m.n[1] * 0.8, up(1)); h += `<g transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) rotate(${sw.toFixed(1)})">${disc(0, 0, 13, c.people, "bell")}</g>`; lab(p, 13, tx("ring"), c.people, { left: right(p) }); });
  /* 0.28: LED strips; 0.37 (maintainer): a strip at the floor or on the wall goes behind the furniture – the furniture
     outlines (block from the floor to its top) cut it out */
  const FHD = { sideboard: 0.8, shelf: 1.9, cupboard: F.wh / 0.42, kitchen: 0.92, island: 0.92, table: 0.75, sofa: 0.8, sofa_corner: 0.8, bed: 0.5, wardrobe: 2, desk: 0.75, bath: 0.55, shower: 0.25, wc: 0.4, sink: 0.85, tv: 0.5, nightstand: 0.5 };
@@ -1686,7 +1710,7 @@ function renderDyn(style, c, L, id, V) {
  });
  h += protectSVG(c, pr, t, id, V);
  /* replay: ghost trails from the recorded snapshots */
- if (st.replay && V.trails) V.trails.forEach(d => { if (d.length < 2) return; h += `<path d="${d.map((q, i) => { const p = at(q[0], q[1]); return (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join("")}" fill="none" stroke="${c.teal}" stroke-opacity=".22" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`; });
+ if (st.replay && V.trails) V.trails.forEach(d => { if (d.length < 2) return; h += `<path d="${d.map((q, i) => { const p = at(q[0], q[1]); return (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join("")}" fill="none" stroke="${c.people}" stroke-opacity=".22" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`; });
  /* people */
  if (L.people) {
   let g0 = "";
@@ -1744,12 +1768,12 @@ function chipsHTML(style, c, L, cw, ch, V, keep, vw) {
   /* items: [html, text length] – the text length gives a width estimate before the browser measures */
   let it = [];
   if (al) it.push([`<span class="al">${icoSVG(ALG[al.type], "#fff")}${esc(tx(al.type))}</span>`, tx(al.type).length + 2]);
-  if (L.people && ppl.length) it.push([`<span style="color:${c.teal}">${icoSVG("person")}${ppl.length}</span>`, String(ppl.length).length]);
+  if (L.people && ppl.length) it.push([`<span style="color:${c.people}">${icoSVG("person")}${ppl.length}</span>`, String(ppl.length).length]);
   /* 0.28: the chip is the one value plate of the room – temperature, humidity and power together */
   /* 0.35: temperature and kW stand under the room name, the light level under its lamp */
-  if (L.climate && R.hum) it.push([`<span style="color:${c.cyan}">${icoSVG("drop")}${Math.round(R.hum.v)} %</span>`, 4]);
-  if (L.openings && win.length) it.push([`<span style="color:${c.red}">${icoSVG("window")}${win.length}</span>`, 1]);
-  if (L.media && pm) it.push([`<span style="color:${c.mag}">${icoSVG(pm.kind === "tv" ? "tv" : "music")}${icoSVG("play")}</span>`, 1]);
+  if (L.climate && R.hum) it.push([`<span style="color:${c.sec}">${icoSVG("drop")}${Math.round(R.hum.v)} %</span>`, 4]);
+  if (L.openings && win.length) it.push([`<span style="color:${c.open}">${icoSVG("window")}${win.length}</span>`, 1]);
+  if (L.media && pm) it.push([`<span style="color:${c.motion}">${icoSVG(pm.kind === "tv" ? "tv" : "music")}${icoSVG("play")}</span>`, 1]);
   if (!it.length) return;
   if (small) it = it.slice(0, al ? 2 : 3);
   const w = 12 + it.reduce((a, x) => a + 17 + x[1] * 6.6, 0) + (it.length - 1) * 6, hh = 22;
@@ -1778,8 +1802,8 @@ function miniFloor(f, fr, cur, c, ghostF, ppl) {
  if (ghostF) ghostF.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${poly(ghostF, q)}" fill="none" stroke="${c.sec}" stroke-width="${sw.toFixed(3)}" stroke-dasharray="${(sw * 3).toFixed(3)} ${(sw * 3).toFixed(3)}"/>`; }));
  f.rooms.filter(r => r.out).forEach(r => r.rects.forEach(q => { h += `<polygon points="${poly(f, q)}" fill="${c.lime}" fill-opacity=".08" stroke="${c.lime}" stroke-opacity=".5" stroke-width="${sw.toFixed(3)}" stroke-dasharray="${(sw * 3).toFixed(3)} ${(sw * 2).toFixed(3)}"/>`; }));
  f.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${poly(f, q)}" fill="${cur ? c.cyan : c.sec}" fill-opacity="${cur ? .3 : .16}" stroke="${cur ? c.cyan : c.sec}" stroke-width="${(sw * 1.3).toFixed(3)}"/>`; }));
- f.marks.forEach(m => { const ms = D && D.marks[m.id]; if (!ms || ms.st === "closed") return; const q = miniPt(f, m.x, m.y); h += `<circle cx="${q[0].toFixed(2)}" cy="${q[1].toFixed(2)}" r="${(fr[2] / 26).toFixed(2)}" fill="${ms.st === "tilt" ? c.orange : c.red}"/>`; });
- (ppl || []).forEach(w => { const q = miniPt(f, w.x, w.y); h += `<circle cx="${q[0].toFixed(2)}" cy="${q[1].toFixed(2)}" r="${(fr[2] / 30).toFixed(2)}" fill="${c.teal}"/>`; });
+ f.marks.forEach(m => { const ms = D && D.marks[m.id]; if (!ms || ms.st === "closed") return; const q = miniPt(f, m.x, m.y); h += `<circle cx="${q[0].toFixed(2)}" cy="${q[1].toFixed(2)}" r="${(fr[2] / 26).toFixed(2)}" fill="${c.open}"/>`; });
+ (ppl || []).forEach(w => { const q = miniPt(f, w.x, w.y); h += `<circle cx="${q[0].toFixed(2)}" cy="${q[1].toFixed(2)}" r="${(fr[2] / 30).toFixed(2)}" fill="${c.people}"/>`; });
  return h;
 }
 
@@ -2539,14 +2563,14 @@ class BifrostFloorCard extends HTMLElement {
    F.marks.forEach(m => { const ms = D.marks[m.id]; if (ms && ms.st !== "closed") open++; });
   }
   const parts = [];
-  parts.push(["#cPeople", "", icoSVG("person", c.teal) + esc(tx(people === 1 ? "person1" : "personN", { n: people }))]);
+  parts.push(["#cPeople", "", icoSVG("person", c.people) + esc(tx(people === 1 ? "person1" : "personN", { n: people }))]);
   parts.push(["#cLights", "chip opt", icoSVG("bulb", "#e3972b") + esc(tx(lights === 1 ? "light1" : "lightN", { n: lights }))]);
-  parts.push(["#cOpen", "chip opt", icoSVG("window", open ? c.red : c.shut) + esc(open ? tx("openN", { n: open }) : tx("allClosed"))]);
-  parts.push(["#cPower", "chip opt", icoSVG("bolt", c.yellow) + esc(tx("kw", { v: f1(kw) }))]);
+  parts.push(["#cOpen", "chip opt", icoSVG("window", open ? c.open : c.shut) + esc(open ? tx("openN", { n: open }) : tx("allClosed"))]);
+  parts.push(["#cPower", "chip opt", icoSVG("bolt", c.sec) + esc(tx("kw", { v: f1(kw) }))]);
   let prot = null;
   if (D && D.alarms.length) { const a = D.alarms.find(x => x.fi === F.fi) || D.alarms[0], f = k.floors[a.fi], r = f && f.byId[a.rid]; prot = ["chip alarmc", icoSVG(ALG[a.type], "#fff") + esc(r ? tx("alarmIn", { a: tx(a.type), r: r.name + (a.fi !== F.fi ? " (" + f.name + ")" : "") }) : tx("alarmOnly", { a: tx(a.type) }))]; }
   else if (D && D.trig) prot = ["chip alarmc", icoSVG("bell", "#fff") + esc(tx("trig"))];
-  else if (D && D.prot) prot = ["chip prot" + D.prot, icoSVG(D.prot === 2 ? "shieldLock" : "moon", D.prot === 2 ? "#fff" : c.violet) + esc(tx(D.prot === 2 ? "prot2" : "prot1"))];
+  else if (D && D.prot) prot = ["chip prot" + D.prot, icoSVG(D.prot === 2 ? "shieldLock" : "moon", D.prot === 2 ? "#fff" : c.alert) + esc(tx(D.prot === 2 ? "prot2" : "prot1"))];
   const sig = JSON.stringify([parts.map(p => p[2]), prot, V.stale, c.mode]);
   if (sig === this._lastHead) return; this._lastHead = sig;
   parts.forEach(([s, , html]) => { this.$(s).innerHTML = html; });
