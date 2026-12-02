@@ -287,3 +287,38 @@ def test_arrow_keys_move_everything_and_the_pane_follows_the_kind():
 
 def test_long_choice_lists_get_a_search_field():
     assert 'q.className="inp pe-selq"' in HTML and "sel.options.length<=8" in HTML
+
+
+def test_room_values_are_chosen_by_the_owner(tmp_path):
+    rooms = [{"area": "Kitchen", "rects": [[0, 0, 4, 4]], "temp": "sensor.room_temp", "hum": "sensor.room_hum", "values": ["sensor.redox", "sensor.redox"]}]
+    _, m = housemap.validate_map(body(rooms=rooms), FLOORS)
+    r = m["rooms"][0]
+    assert r["temp"] == "sensor.room_temp" and r["hum"] == "sensor.room_hum" and r["values"] == ["sensor.redox"]
+    for bad in ({"temp": "light.x"}, {"values": ["sensor.a"] * 7}, {"values": "sensor.a"}):
+        with pytest.raises(ValueError):
+            housemap.validate_map(body(rooms=[{**rooms[0], **bad}]), FLOORS)
+    f0 = cardfeed.map_payload([{"name": "Ground", "level": 0, "map": m}], None, datetime(2026, 12, 2, tzinfo=UTC))["floors"][0]
+    assert f0["rooms"][0]["temp"] == "sensor.room_temp" and f0["rooms"][0]["values"] == ["sensor.redox"]
+    assert card.clean_map({"floors": [f0]})["floors"][0]["rooms"][0]["hum"] == "sensor.room_hum"
+    from demo import build
+
+    vals = {v["id"]: v for v in build(str(tmp_path / "v.db")).live_view()["placeable"]["values"]}
+    assert vals["sensor.bath_humidity"]["dc"] == "humidity" and vals["sensor.hot_water_out"]["unit"] == "°C"
+    assert "function peRoomValues(d,ro)" in HTML and 'id="peRValAdd"' in HTML or "peRValAdd" in HTML
+    assert "if (eid === pk.temp)" in CARD and "&& !pk.temp" in CARD
+
+
+def test_a_floor_can_be_a_little_bigger_or_smaller_in_the_house():
+    assert housemap.validate_align({"turn": 0, "dx": 0, "dy": 0, "scale": 1.02})["scale"] == 1.02
+    assert "scale" not in housemap.validate_align({"turn": 0, "dx": 0, "dy": 0, "scale": 1})
+    with pytest.raises(ValueError):
+        housemap.validate_align({"turn": 0, "scale": 2})
+    m = {**body(), "align": {"turn": 90, "dx": 1.0, "dy": -2.0, "scale": 1.04}}
+    hx, hy, _ = h3.to_house(m, 3.0, 1.0)
+    x, y = h3.from_house(m, hx, hy)
+    assert abs(x - 3.0) < 1e-9 and abs(y - 1.0) < 1e-9
+    plain = h3.to_house({**m, "align": {"turn": 90, "dx": 1.0, "dy": -2.0}}, 3.0, 1.0)
+    assert abs(hx - plain[0]) + abs(hy - plain[1]) > 0.05  # the size changes the house position, not the plan
+    out = card.accept({"map": {"floors": [{"name": "G", "w": 5, "h": 5, "rooms": [], "align": {"turn": 0, "dx": 0, "dy": 0, "scale": 0.97}}]}})
+    assert out["map"]["floors"][0]["align"]["scale"] == 0.97
+    assert 'data-pealign="s+"' in HTML and ".pe-align>svg{" in HTML and "sc = al.s || 1" in CARD

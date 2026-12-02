@@ -42,7 +42,7 @@ def map_payload(floors: list[dict], protection: str | None, now: datetime, color
                 "level": f.get("level") if isinstance(f.get("level"), int) and not isinstance(f.get("level"), bool) else None,
                 "w": m.get("w"),
                 "h": m.get("h"),
-                "rooms": [{"area": r["area"], "rects": r["rects"], **({"outside": True} if r.get("outside") else {})} for r in rooms],
+                "rooms": [{"area": r["area"], "rects": r["rects"], **({"outside": True} if r.get("outside") else {}), **{k: r[k] for k in ("temp", "hum", "values") if r.get(k)}} for r in rooms],
                 "stairs": m.get("stairs") or [],
                 "marks": [{**mk, "len": mark_len(mk)} for mk in m.get("marks") or []],  # every mark with its width
                 "devices": [d for d in m.get("devices") or [] if d.get("kind") in ("scanner", "sensor", "ble", "thing")],

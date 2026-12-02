@@ -241,7 +241,29 @@ class HouseMixin:
             if r["fixed"]
         ]
         ble.sort(key=lambda x: (not x["ha"], x["area"] or "~", x["name"]))
-        return {"scanners": scanners + extra, "sensors": sensors[:200], "ble": ble[:200], "lights": lights[:300], "things": self._things(ents)[:300], "openings": self._openings(ents)[:300]}
+        return {
+            "scanners": scanners + extra,
+            "sensors": sensors[:200],
+            "ble": ble[:200],
+            "lights": lights[:300],
+            "things": self._things(ents)[:300],
+            "openings": self._openings(ents)[:300],
+            "values": self._value_sensors(ents)[:400],
+        }
+
+    def _value_sensors(self, ents: dict) -> list[dict]:
+        """0.35.1: sensors with a number and a unit (temperature, humidity, CO2, redox …) – the owner picks the values
+        of a room instead of the first temperature of its area (often a device that only gets warm)."""
+        out = []
+        for eid, e in sorted(ents.items()):
+            if e.info.disabled or eid.split(".", 1)[0] not in ("sensor", "number", "input_number"):
+                continue
+            unit = (e.info.unit or "").strip()
+            dc = (e.info.device_class or "").lower()
+            if not unit and not dc:
+                continue
+            out.append({"id": eid, "name": e.info.name or eid, "area": e.info.area, "dc": dc, "unit": unit[:12]})
+        return out
 
     OPEN_DC = ("door", "window", "garage_door", "opening", "garage")
 

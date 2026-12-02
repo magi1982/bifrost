@@ -14,6 +14,10 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 - **The pane follows the kind.** "This is" (door / window / garage door) stands at the top; right below it only the choices of that kind: how a door opens, how a window opens (and floor-length), a garage door only width and sensor.
 - **Arrow keys move everything.** Furniture, stairs, the hull, zones and LED strips move with the arrow keys like doors and devices (1 cm, with Shift 10 cm), and their pane has the arrow buttons too.
 - **Search in long lists.** Every choice list in the right pane with more than 8 entries (sensor, blind, linked device …) has a search field above it.
+- **Values of a room chosen by you.** Select a room in the plan editor: "Values of the room" picks its temperature and humidity sensor and up to 6 more values (CO₂, redox …). The dashboard card shows them under the room name and no longer takes the first temperature of the area – often a device (e.g. an energy meter) that only gets warm.
+- **Floor position works again.** A style rule made every symbol in "Floor position" 150 px big, so the panel was unusable. Fixed.
+- **Size of a floor in the house.** "Floor position" has "Size − / +" (0.5 % per step, with Shift 0.1 %) when a plan was drawn a little too big or small and the outer walls do not lie on top of each other. Only the floor's place in the house changes – rooms, devices, doors and furniture stay where they are on the plan.
+- **"Floor above reference" is now "Height of the floor"**, with a plain hint: how many metres this floor lies above the ground floor (ground floor 0, upper floor e.g. 2.8, basement e.g. −2.8).
 
 ## [0.35.0] – 2026-12-02
 
