@@ -127,3 +127,20 @@ def test_single_walls_inside_rooms():
     assert card.clean_map({"floors": [f0]})["floors"][0]["walls"] == [[2.0, 1.0, 2.0, 4.5]]
     assert '["iwall","edit",["iwall"]]' in HTML and "function hmIwallSvg(m,k,E)" in HTML and "walls:m.walls||[]" in HTML
     assert "...F.roomSegs, ...F.iw]" in CARD
+
+
+def test_furniture_shapes_light_idle_day_night_and_colours():
+    # one furniture description for the card and the app editor
+    for src in (CARD, HTML):
+        assert "function furnShapes(kind, r, back, wallH)" in src
+        for kind in ('kind === "sofa"', 'kind === "bed"', 'kind === "kitchen"', 'kind === "bath"', 'kind === "wc"'):
+            assert kind in src
+    assert "h += furnSVG(F, u, pr, c);" in CARD and "function furnDetailSvg(m,f,k)" in HTML
+    # light on, nobody there: the room outline, the hint inside the room
+    assert 'stroke-dasharray="7 5"' in CARD and 'tx("lightIdle"), c.yellow, { left: right(p), within:' in CARD
+    # day and night can be switched off
+    assert '["dayNight", "moon", "violet", true]' in CARD and "L.dayNight" in CARD
+    assert 'l_dayNight: "Tag und Nacht"' in CARD and 'l_dayNight: "Day and night"' in CARD
+    # map colours for light and dark together
+    assert 'id="mcBoth"' in HTML and "V4.mapColBoth!==false" in HTML
+    assert 'mc_both:"Hell und dunkel gleich ändern"' in HTML and 'mc_both:"Change light and dark together"' in HTML

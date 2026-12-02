@@ -14,6 +14,11 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 - **Dashboard card: finer and calmer.** The same line width on every floor (lines no longer get thicker on a smaller floor). Walls in 3D have a soft gradient, a finer top line and side edges where a wall ends or is cut; flat walls are thinner. In 3D a lamp (pole, disc, %) is drawn above walls and doors. Room names keep off pool, jacuzzi and pergola.
 - **Choose what to see where.** New switches in the card settings: "Values under the room name", "Values at the water", "Light % under the lamp".
 - **Single walls inside rooms.** The new tool "Wall" draws a wall piece inside a room (e.g. a T-shaped bathroom); horizontal and vertical lines snap. Tap to select, arrow keys move it, "Delete" removes it. The app map and the dashboard card draw it, in 3D as a real wall.
+- **Furniture looks like furniture.** Sofa with back, arms and cushions; bed with headboard, pillows and blanket; table with legs and chairs; desk with screen; kitchen with hob and sink; cupboards with door lines; bath, shower, WC and sink with water. Flat and 3D on the card, top view in the app editor.
+- **"Light on, nobody there" shows its room.** The room gets a pulsing yellow dashed outline; the hint stays inside the room.
+- **Day and night switch.** The card darkens the outside at dusk and at night (by `sun.sun`), lit windows glow outside. The new switch "Day and night" in the card settings (Content) turns it off.
+- **Map colours for light and dark together.** "Change light and dark together" (on by default) writes a colour to both modes; both colour rows show side by side.
+- **Lighter stairs in 3D.** Stair sides are see-through and no longer a dark violet block.
 
 ## [0.36.0] – 2026-12-02
 

@@ -68,6 +68,7 @@ const TX = {
   l_roomValues: "Werte unter dem Raumnamen", d_roomValues: "°C, kW, Bluetooth und deine Raumwerte",
   l_waterValues: "Werte am Wasser", d_waterValues: "Temperatur, pH, Redox an Pool und Jacuzzi",
   l_lampPct: "Licht-% unter der Leuchte", d_lampPct: "Helligkeit, solange die Leuchte an ist",
+  l_dayNight: "Tag und Nacht", d_dayNight: "Nach der Sonne (sun.sun): draussen wird es in der Dämmerung und nachts dunkel, beleuchtete Fenster strahlen nach aussen",
   lamp_ceiling: "Deckenleuchte", lamp_pendant: "Pendelleuchte", lamp_floor: "Stehleuchte", lamp_spot: "Spot", lamp_bedside: "Nachttischlampe", lampKind: "Leuchte: {v}", bleN: "Bluetooth {n}",
   l_gateways: "Gateways", d_gateways: "Bluetooth-Empfänger",
   l_robot: "Saugroboter", d_robot: "Fährt langsam durch seinen Raum, zählt nie als Mensch",
@@ -131,6 +132,7 @@ const TX = {
   l_roomValues: "Values under the room name", d_roomValues: "°C, kW, Bluetooth and your room values",
   l_waterValues: "Values at the water", d_waterValues: "Temperature, pH, redox at pool and jacuzzi",
   l_lampPct: "Light % under the lamp", d_lampPct: "Brightness while the lamp is on",
+  l_dayNight: "Day and night", d_dayNight: "By the sun (sun.sun): outside gets dark at dusk and at night, lit windows glow outside",
   lamp_ceiling: "Ceiling lamp", lamp_pendant: "Pendant", lamp_floor: "Floor lamp", lamp_spot: "Spot", lamp_bedside: "Bedside lamp", lampKind: "Lamp: {v}", bleN: "Bluetooth {n}",
   l_gateways: "Gateways", d_gateways: "Bluetooth receivers",
   l_robot: "Robot vacuum", d_robot: "Moves slowly through its room, never counted as a person",
@@ -259,7 +261,7 @@ const LAYERS = [
  ["people", [["people", "person", "teal", true], ["presence", "presence", "lime", true], ["motion", "motion", "lime", true]]],
  ["house", [["lights", "bulb", "yellow", true], ["openings", "window", "blue", true], ["covers", "blind", "violet", true], ["media", "tv", "mag", true], ["climate", "thermo", "cyan", false], ["energy", "bolt", "yellow", true]]],
  ["tech", [["devices", "tv", "mag", true], ["unknownBle", "bt", "grey", false], ["gateways", "bt", "blue", true], ["robot", "robot", "grey", true], ["grid", "grid", "grey", false]]],
- ["display", [["chips", "info", "cyan", true], ["outdoor", "tree", "lime", true], ["floors", "info", "violet", true], ["areaLines", "grid", "grey", true], ["sameScale", "grid", "violet", true], ["roomValues", "info", "cyan", true], ["waterValues", "drop", "cyan", true], ["lampPct", "bulb", "yellow", true]]]
+ ["display", [["chips", "info", "cyan", true], ["outdoor", "tree", "lime", true], ["floors", "info", "violet", true], ["areaLines", "grid", "grey", true], ["sameScale", "grid", "violet", true], ["roomValues", "info", "cyan", true], ["waterValues", "drop", "cyan", true], ["lampPct", "bulb", "yellow", true], ["dayNight", "moon", "violet", true]]]
 ];
 const LAYLIST = LAYERS.flatMap(g => g[1]);
 const LAYKEYS = LAYLIST.map(l => l[0]);
@@ -806,10 +808,7 @@ function renderStatic(style, c, L, id) {
    if (u.kind === "sofa_corner") { /* 0.36: an L – two blocks (or the L outline flat) */
     if (!pr.iso) { h += `<polygon points="${pts(sofaLc(q, u.turn, u.depth).map(p => P(p[0], p[1], 0)))}" fill="${c.furn}" fill-opacity="${c.mode === "dark" ? .16 : .13}" stroke="${c.furn}" stroke-opacity=".55" stroke-width="1.3" stroke-linejoin="round"/>`; return; }
     sofaArms(q, u.turn, u.depth).forEach(a => { h += boxSVG(P, a, 0.8 * 0.42, c); }); return; }
-   if (!pr.iso) { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c.furn}" fill-opacity="${c.mode === "dark" ? .16 : .13}" stroke="${c.furn}" stroke-opacity=".55" stroke-width="1.3" stroke-linejoin="round"/>`; return; }
-   const z = (FH[u.kind] || 0.8) * 0.42, base = corners(q), faces = [0, 1, 2, 3].map(i => { const a = base[i], b = base[(i + 1) % 4]; return [P(a[0], a[1], 0), P(b[0], b[1], 0), P(b[0], b[1], z), P(a[0], a[1], z)]; }).sort((A, B) => (A[0][1] + A[1][1]) - (B[0][1] + B[1][1]));
-   faces.forEach(fc => { h += `<polygon points="${pts(fc)}" fill="${c.furn}" fill-opacity="${c.mode === "dark" ? .3 : .26}" stroke="${c.furn}" stroke-opacity=".5" stroke-width="1"/>`; });
-   h += `<polygon points="${pts(quad(P, q, z))}" fill="${c.furn}" fill-opacity="${c.mode === "dark" ? .2 : .16}" stroke="${c.furn}" stroke-opacity=".7" stroke-width="1.2"/>`;
+   h += furnSVG(F, u, pr, c); /* 0.36.1: furniture looks like furniture (flat and 3D) */
   });
  }
  if (L.areaLines) F.open.forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${c.sec}" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="2 6" stroke-linecap="round"`); });
@@ -844,8 +843,8 @@ function stairSVG(q, si, pr, c, F) {
  /* every step is a solid block from the floor up to its tread – drawn far to near, like furniture */
  const blocks = steps.map(st => { const cs = st.land ? corners(st.land) : [st.c, st.d, st.e, st.f]; const g = cs.map(p => P(p[0], p[1], 0)); return { cs, z: st.z, land: !!st.land, k: g.reduce((a0, p) => a0 + p[1], 0) / 4 }; }).sort((A, B) => A.k - B.k);
  blocks.forEach(bk => {
-  if (pr.iso && bk.z > 0) [0, 1, 2, 3].map(i => { const a = bk.cs[i], b = bk.cs[(i + 1) % 4]; return [P(a[0], a[1], 0), P(b[0], b[1], 0), P(b[0], b[1], bk.z), P(a[0], a[1], bk.z)]; }).sort((A, B) => (A[0][1] + A[1][1]) - (B[0][1] + B[1][1])).forEach(fc => { h += `<polygon points="${pts(fc)}" fill="${mixHex(col, "#000000", 0.25)}" fill-opacity=".8" stroke="${col}" stroke-width=".8" stroke-linejoin="round"/>`; });
-  h += `<polygon points="${pts(bk.cs.map(p => P(p[0], p[1], bk.z)))}" fill="${pr.iso ? mixHex(col, "#ffffff", 0.45) : col}" fill-opacity="${pr.iso ? 0.95 : (bk.land ? sh + 0.1 : sh)}" stroke="${pr.iso ? "#ffffff" : col}" stroke-opacity="${pr.iso ? 0.7 : 0.8}" stroke-width="1" stroke-linejoin="round"/>`;
+  if (pr.iso && bk.z > 0) [0, 1, 2, 3].map(i => { const a = bk.cs[i], b = bk.cs[(i + 1) % 4]; return [P(a[0], a[1], 0), P(b[0], b[1], 0), P(b[0], b[1], bk.z), P(a[0], a[1], bk.z)]; }).sort((A, B) => (A[0][1] + A[1][1]) - (B[0][1] + B[1][1])).forEach(fc => { h += `<polygon points="${pts(fc)}" fill="${mixHex(col, "#ffffff", 0.15)}" fill-opacity=".38" stroke="${col}" stroke-opacity=".55" stroke-width=".8" stroke-linejoin="round"/>`; });
+  h += `<polygon points="${pts(bk.cs.map(p => P(p[0], p[1], bk.z)))}" fill="${pr.iso ? mixHex(col, "#ffffff", 0.55) : col}" fill-opacity="${pr.iso ? 0.8 : (bk.land ? sh + 0.1 : sh)}" stroke="${pr.iso ? "#ffffff" : col}" stroke-opacity="${pr.iso ? 0.7 : 0.8}" stroke-width="1" stroke-linejoin="round"/>`;
  });
  /* the arrow shows the way up (or down) */
  const e = Pt[Pt.length - 1], f = Pt[Pt.length - 2], L0 = Math.hypot(e[0] - f[0], e[1] - f[1]) || 1, dv = [(e[0] - f[0]) / L0, (e[1] - f[1]) / L0], tip = P(e[0] - dv[0] * 0.15, e[1] - dv[1] * 0.15, Z), back = P(e[0] - dv[0] * 0.55, e[1] - dv[1] * 0.55, Z * 0.96);
@@ -853,6 +852,130 @@ function stairSVG(q, si, pr, c, F) {
  return h;
 }
 
+/* 0.36.1: furniture that looks like furniture – one description for the app map and the dashboard card.
+   furnShapes(kind, r, back, h) → primitives in metres: {t:"box"|"oval"|"line", x, y, w, h, z0, z1, tone}
+   r = [x, y, w, h]; back = the side against the wall (0 top, 1 right, 2 bottom, 3 left); tone: base | soft | light | water | dark | metal */
+function furnShapes(kind, r, back, wallH) {
+ var x = r[0], y = r[1], w = r[2], h = r[3], out = [], b = back == null ? (w >= h ? 0 : 3) : back;
+ var strip = function (side, d, a0, a1) { /* a strip along one side, d deep, from a0 to a1 (0..1) along that side */
+  a0 = a0 || 0; a1 = a1 == null ? 1 : a1;
+  if (side === 0) return [x + w * a0, y, w * (a1 - a0), d];
+  if (side === 2) return [x + w * a0, y + h - d, w * (a1 - a0), d];
+  if (side === 1) return [x + w - d, y + h * a0, d, h * (a1 - a0)];
+  return [x, y + h * a0, d, h * (a1 - a0)];
+ };
+ var inset = function (q, e) { return [q[0] + e, q[1] + e, Math.max(0.05, q[2] - 2 * e), Math.max(0.05, q[3] - 2 * e)]; };
+ var add = function (t, q, z0, z1, tone) { out.push({ t: t, x: q[0], y: q[1], w: q[2], h: q[3], z0: z0, z1: z1, tone: tone || "base" }); };
+ var along = (b === 0 || b === 2) ? w : h, depth = (b === 0 || b === 2) ? h : w, side1 = (b === 0 || b === 2) ? 3 : 0, side2 = (b === 0 || b === 2) ? 1 : 2;
+ var front = (b + 2) % 4;
+ if (kind === "sofa") {
+  add("box", r, 0, 0.42, "base");
+  add("box", strip(b, Math.min(0.25, depth * 0.3)), 0.42, 0.8, "base");
+  add("box", strip(side1, Math.min(0.2, along * 0.12)), 0.42, 0.62, "base");
+  add("box", strip(side2, Math.min(0.2, along * 0.12)), 0.42, 0.62, "base");
+  var n = Math.max(2, Math.min(4, Math.round(along / 0.8)));
+  for (var i = 0; i < n; i++) { var a0 = 0.14 + 0.72 * i / n, a1 = 0.14 + 0.72 * (i + 1) / n - 0.02; var s = strip(front, Math.max(0.1, depth - 0.3), a0, a1); add("box", inset(s, 0.03), 0.42, 0.48, "soft"); }
+ } else if (kind === "bed") {
+  /* the head is at the wall side; along the short side */
+  add("box", r, 0, 0.42, "base");
+  add("box", inset(r, 0.05), 0.42, 0.5, "light");
+  add("box", strip(b, 0.08), 0, 0.95, "base");
+  var two = along >= 1.3;
+  if (two) { add("box", inset(strip(b, 0.45, 0.06, 0.48), 0.05), 0.5, 0.6, "light"); add("box", inset(strip(b, 0.45, 0.52, 0.94), 0.05), 0.5, 0.6, "light"); }
+  else add("box", inset(strip(b, 0.45, 0.1, 0.9), 0.05), 0.5, 0.6, "light");
+  add("box", strip(front, depth * 0.55, 0, 1), 0.5, 0.53, "soft");
+ } else if (kind === "table" || kind === "desk") {
+  var top = kind === "desk" ? 0.74 : 0.75;
+  add("box", r, top - 0.04, top, "base");
+  [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(function (c) { add("box", [x + 0.05 + c[0] * (w - 0.15), y + 0.05 + c[1] * (h - 0.15), 0.05, 0.05], 0, top - 0.04, "dark"); });
+  if (kind === "table") {
+   /* chairs along the long sides, just outside the table */
+   var horiz = w >= h, nn = Math.max(1, Math.min(4, Math.floor((horiz ? w : h) / 0.6)));
+   for (var j = 0; j < nn; j++) {
+    var t0 = (j + 0.5) / nn;
+    if (horiz) { add("box", [x + w * t0 - 0.21, y - 0.48, 0.42, 0.42], 0, 0.46, "soft"); add("box", [x + w * t0 - 0.21, y + h + 0.06, 0.42, 0.42], 0, 0.46, "soft"); }
+    else { add("box", [x - 0.48, y + h * t0 - 0.21, 0.42, 0.42], 0, 0.46, "soft"); add("box", [x + w + 0.06, y + h * t0 - 0.21, 0.42, 0.42], 0, 0.46, "soft"); }
+   }
+  } else {
+   add("box", strip(b, 0.08, 0.3, 0.7), top, top + 0.4, "dark"); /* the screen */
+   var cs = strip(front, 0.01, 0.35, 0.65); add("oval", [cs[0] + (cs[2] > cs[3] ? 0 : -0.5), cs[1] + (cs[2] > cs[3] ? (front === 0 ? -0.55 : 0.1) : 0), Math.max(cs[2], 0.5), Math.max(cs[3], 0.5)], 0, 0.46, "soft");
+  }
+ } else if (kind === "kitchen" || kind === "island") {
+  add("box", r, 0, 0.88, "base");
+  add("box", inset(r, 0.02), 0.88, 0.92, "light");
+  if (kind === "kitchen") {
+   var cook = strip(front, depth * 0.7, 0.62, 0.92), cw = Math.min(cook[2], cook[3]) * 0.32;
+   [[0.28, 0.28], [0.72, 0.28], [0.28, 0.72], [0.72, 0.72]].forEach(function (c) { add("oval", [cook[0] + cook[2] * c[0] - cw / 2, cook[1] + cook[3] * c[1] - cw / 2, cw, cw], 0.92, 0.93, "dark"); });
+   var sk = inset(strip(front, depth * 0.75, 0.12, 0.38), 0.06); add("oval", sk, 0.92, 0.93, "metal");
+  }
+ } else if (kind === "wardrobe" || kind === "cupboard" || kind === "sideboard" || kind === "shelf" || kind === "nightstand") {
+  var H = { wardrobe: 2, cupboard: wallH || 2.5, sideboard: 0.8, shelf: 1.9, nightstand: 0.5 }[kind];
+  add("box", r, 0, H, "base");
+  var doors = kind === "nightstand" ? 1 : Math.max(2, Math.round(along / 0.5));
+  for (var d = 1; d < doors; d++) { var ln = strip(front, 0.02, d / doors - 0.003, d / doors + 0.003); add("line", ln, 0.05, H - 0.05, "dark"); }
+  if (kind === "shelf") for (var lv = 1; lv < 5; lv++) add("line", strip(front, 0.02), H * lv / 5, H * lv / 5, "dark");
+  if (kind === "nightstand") add("oval", inset(r, Math.min(w, h) * 0.3), H, H + 0.25, "light");
+ } else if (kind === "bath") {
+  add("box", r, 0, 0.55, "light");
+  add("oval", inset(r, Math.min(w, h) * 0.14), 0.55, 0.56, "water");
+ } else if (kind === "shower") {
+  add("box", r, 0, 0.05, "light");
+  add("box", inset(r, 0.06), 0.05, 0.06, "water");
+  add("oval", [x + w / 2 - 0.05, y + h / 2 - 0.05, 0.1, 0.1], 0.06, 0.07, "dark");
+  add("line", strip((b + 1) % 4, 0.02), 0.05, 1.95, "metal");
+ } else if (kind === "wc") {
+  add("box", strip(b, Math.min(0.18, depth * 0.35)), 0, 0.8, "light");
+  add("oval", inset(strip(front, depth * 0.72), 0.03), 0, 0.42, "light");
+ } else if (kind === "sink") {
+  add("box", r, 0.72, 0.85, "light");
+  add("oval", inset(r, Math.min(w, h) * 0.18), 0.85, 0.86, "water");
+ } else if (kind === "tv") {
+  add("box", r, 0, 0.45, "base");
+  add("box", strip(b, 0.05, 0.08, 0.92), 0.5, 1.15, "dark");
+ } else if (kind === "mirror") {
+  add("box", r, 0.9, 1.9, "light");
+ } else if (kind === "sofa_corner") {
+  return null; /* drawn as its own L */
+ } else {
+  add("box", r, 0, 0.8, "base");
+ }
+ return out;
+}
+
+/* the side of a piece of furniture that stands at a wall (0 top, 1 right, 2 bottom, 3 left) */
+function furnBack(F, q) {
+ const segs = F.ext.concat(F.roomSegs, F.iw || []), mids = [[q[0] + q[2] / 2, q[1]], [q[0] + q[2], q[1] + q[3] / 2], [q[0] + q[2] / 2, q[1] + q[3]], [q[0], q[1] + q[3] / 2]];
+ const dist = mids.map(m => segs.reduce((a, g) => Math.min(a, segDist(m[0], m[1], g)), 1e9));
+ return dist.indexOf(Math.min(...dist));
+}
+function furnTone(c, tone) {
+ const dk = c.mode === "dark";
+ return { base: [c.furn, dk ? .3 : .24], soft: [mixHex(c.furn, "#ffffff", .35), dk ? .45 : .4], light: [dk ? "#dfe6f5" : "#ffffff", dk ? .55 : .9], water: [c.cyan, .5], dark: [dk ? "#0a0e1a" : "#2c3346", dk ? .75 : .6], metal: [c.grey, .7] }[tone] || [c.furn, .3];
+}
+/* one piece of furniture: flat (top view) or 3D (blocks, the top details on the blocks) */
+function furnSVG(F, u, pr, c) {
+ const P = pr.P, prims = furnShapes(u.kind, u.r, furnBack(F, u.r), F.wh / 0.42); if (!prims) return "";
+ const S = 0.42, oval = (q, z) => { const a = []; for (let i = 0; i < 18; i++) { const t0 = i / 18 * 2 * Math.PI; a.push(P(q[0] + q[2] / 2 + Math.cos(t0) * q[2] / 2, q[1] + q[3] / 2 + Math.sin(t0) * q[3] / 2, z)); } return a; };
+ let h = "";
+ const list = prims.map(p0 => ({ ...p0, k: Math.max(...quad(P, [p0.x, p0.y, p0.w, p0.h], 0).map(v => v[1])) })).sort((a, b) => pr.iso ? (a.t === "line") - (b.t === "line") || a.k - b.k || a.z0 - b.z0 : a.z1 - b.z1);
+ list.forEach(p0 => {
+  const [col, op] = furnTone(c, p0.tone), q = [p0.x, p0.y, p0.w, p0.h], z0 = pr.iso ? p0.z0 * S : 0, z1 = pr.iso ? p0.z1 * S : 0;
+  if (p0.t === "line") {
+   if (!pr.iso) return;
+   const m0 = [q[0] + q[2] / 2, q[1] + q[3] / 2], long = q[2] >= q[3];
+   if (z1 - z0 > 0.01) h += line(P(m0[0], m0[1], z0), P(m0[0], m0[1], z1), `stroke="${col}" stroke-opacity="${op}" stroke-width="1"`);
+   else h += line(P(long ? q[0] : m0[0], long ? m0[1] : q[1], z1), P(long ? q[0] + q[2] : m0[0], long ? m0[1] : q[1] + q[3], z1), `stroke="${col}" stroke-opacity="${op}" stroke-width="1"`);
+   return;
+  }
+  if (p0.t === "oval") { h += `<polygon points="${pts(oval(q, z1))}" fill="${col}" fill-opacity="${op}" stroke="${col}" stroke-opacity=".8" stroke-width=".8"/>`; return; }
+  if (pr.iso && z1 - z0 > 0.004) {
+   const base = corners(q);
+   [0, 1, 2, 3].map(i => { const a = base[i], b0 = base[(i + 1) % 4]; return [P(a[0], a[1], z0), P(b0[0], b0[1], z0), P(b0[0], b0[1], z1), P(a[0], a[1], z1)]; }).sort((A, B) => (A[0][1] + A[1][1]) - (B[0][1] + B[1][1])).forEach(fc => { h += `<polygon points="${pts(fc)}" fill="${mixHex(col, "#000000", .18)}" fill-opacity="${Math.min(.95, op + .1)}" stroke="${col}" stroke-opacity=".55" stroke-width=".8" stroke-linejoin="round"/>`; });
+  }
+  h += `<polygon points="${pts(quad(P, q, z1))}" fill="${col}" fill-opacity="${op}" stroke="${col}" stroke-opacity=".7" stroke-width=".9" stroke-linejoin="round"/>`;
+ });
+ return h;
+}
 /* 0.36: corner sofa – the L in its rectangle (turn = the corner of the L: 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left) */
 function sofaLc(q, turn, depth) {
  const [x, y, w, h] = q, d = Math.min(depth || 0.9, w / 2, h / 2);
@@ -1066,7 +1189,7 @@ function renderDyn(style, c, L, id, V) {
  const VD = V.D || {};
  if (!VD.night) { const cm = coverMap(F, V); vis.forEach(r => { const ps = []; F.marks.forEach(m => { if (m.room === r.id && cm.map.has(m.id)) ps.push(cm.map.get(m.id).pos); }); if (!ps.length) return; const closed = 1 - ps.reduce((a, v) => a + v, 0) / ps.length / 100; if (closed < 0.15) return; r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="#0b1020" fill-opacity="${(0.32 * closed).toFixed(2)}"/>`; }); }); }
  /* 0.29: night (or dusk) – everything outside the house gets dark, lit windows throw a soft light outside */
- if (VD.night || VD.dusk) {
+ if ((VD.night || VD.dusk) && L.dayNight) { /* 0.36.1: day and night can be switched off */
   const dark = VD.night ? 0.42 : 0.18, big = [vb[0] - vb[2], vb[1] - vb[3], vb[2] * 3, vb[3] * 3];
   h += `<defs><mask id="${id}nm"><rect x="${big[0]}" y="${big[1]}" width="${big[2]}" height="${big[3]}" fill="#fff"/>${F.inside.map(r => r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}" fill="#000"/>`).join("")).join("")}</mask></defs><rect x="${big[0]}" y="${big[1]}" width="${big[2]}" height="${big[3]}" fill="#020412" fill-opacity="${dark}" mask="url(#${id}nm)"/>`;
   F.marks.forEach(m => { if (m.k !== "window" || !m.room || !shown(m.room)) return; const R0 = RD(V, m.room); if (!R0.lightOn) return; const o = at(m.x - m.n[0] * 0.9, m.y - m.n[1] * 0.9), col = HEX_RE.test(R0.col) ? R0.col : "#ffbf66", rad = Math.max(1.2, m.len) * s * 0.75; h += `<ellipse cx="${o[0].toFixed(1)}" cy="${o[1].toFixed(1)}" rx="${rad.toFixed(0)}" ry="${(rad * sq * 0.8).toFixed(0)}" fill="${col}" fill-opacity="${(0.28 * R0.bri + 0.12).toFixed(2)}" filter="url(#${id}bl)"/>`; });
@@ -1255,7 +1378,14 @@ function renderDyn(style, c, L, id, V) {
   const openWin = F.marks.some(m => m.room === r.id && m.k === "window" && VD.marks && VD.marks[m.id] && VD.marks[m.id].st !== "closed");
   if (R.heat && openWin) { const p = at(b[0] + 0.6, b[1] + 0.5, up(0.9)); h += disc(p[0], p[1], 11, c.red, "thermo"); lab(p, 11, tx("winHeat"), c.red, { left: right(p) }); hit(p, 14, "ent", { eid: R.heat, rid: r.id }); }
   const M = R.motion || R.presence, nobody = !V.ppl.some(w => w.rid === r.id);
-  if (R.lightOn && M && !M.on && nobody && motionAge(M, V.now) > 1800) { const p = at(b[0] + 0.6, b[1] + b[3] - 0.6, up(0.9)); h += disc(p[0], p[1], 11, c.yellow, "bulb"); lab(p, 11, tx("lightIdle"), c.yellow, { left: right(p) }); const le = R.lights.find(x => x.on); if (le) hit(p, 14, "ent", { eid: le.eid, rid: r.id }); }
+  if (R.lightOn && M && !M.on && nobody && motionAge(M, V.now) > 1800) {
+   /* 0.36.1: the room itself shows it – a yellow outline, the hint inside the room */
+   const ga = 0.55 + 0.25 * Math.sin(t * 1.4);
+   r.outl.forEach(g => { h += line(at(g[0], g[1]), at(g[2], g[3]), `stroke="${c.yellow}" stroke-width="3" stroke-opacity="${ga.toFixed(2)}" stroke-dasharray="7 5" stroke-linecap="round"`); });
+   const p = at(b[0] + b[2] / 2, b[1] + b[3] * 0.72, up(0.9)), q4 = quad(P, b, 0), xs = q4.map(v => v[0]), ys = q4.map(v => v[1]);
+   h += disc(p[0], p[1], 11, c.yellow, "bulb"); lab(p, 11, tx("lightIdle"), c.yellow, { left: right(p), within: [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)] });
+   const le = R.lights.find(x => x.on); if (le) hit(p, 14, "ent", { eid: le.eid, rid: r.id });
+  }
  });
  if (VD.visit || (VD.ring && F.marks.some(m => m.front && VD.marks && VD.marks[m.id] && VD.marks[m.id].st !== "closed"))) { const fm = F.marks.find(m => m.front); if (fm) { const p = at(fm.x - fm.n[0] * 1.8, fm.y - fm.n[1] * 1.8, up(0.5)); h += disc(p[0], p[1], 13, c.orange, "person"); lab(p, 13, tx("visitor"), c.orange, { left: right(p) }); } }
  if (VD.air && VD.air.size) vis.forEach(r => { if (!VD.air.has(lc(r.area))) return; const b = r.big, p = at(b[0] + b[2] - 0.5, b[1] + 0.5, up(0.9)); h += disc(p[0], p[1], 11, c.orange, "alert"); lab(p, 11, tx("air"), c.orange, { left: right(p) }); hit(p, 14, "room", r); });

@@ -117,6 +117,10 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 - Zoom in steps of 10 %.
 - Dashboard card: finer lines and walls; switches for the values under the room name, at the water and the light % under the lamp.
 - Tool "Wall": draw a single wall inside a room.
+- Furniture looks like furniture (sofa, bed, table with chairs, kitchen, bath …).
+- "Light on, nobody there": the room gets a yellow dashed outline.
+- Card settings → Content → "Day and night": outside dark at dusk and at night by the sun.
+- Map colours: "Change light and dark together", both modes side by side.
 
 ### New in 0.36
 - Furniture "Corner sofa": choose its corner and seat depth.
@@ -392,6 +396,10 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 - Zoom in 10-%-Schritten.
 - Dashboard-Karte: feinere Linien und Wände; Schalter für die Werte unter dem Raumnamen, am Wasser und das Licht-% unter der Leuchte.
 - Werkzeug „Wand“: Zieh eine einzelne Wand in einen Raum.
+- Möbel sehen wie Möbel aus (Sofa, Bett, Tisch mit Stühlen, Küche, Bad …).
+- „Licht an, niemand da“: Der Raum bekommt einen gelben, gestrichelten Rand.
+- Karten-Einstellungen → Inhalt → „Tag und Nacht“: draussen dunkel in der Dämmerung und nachts, nach der Sonne.
+- Kartenfarben: „Hell und dunkel gleich ändern“, beide Modi nebeneinander.
 
 ### Neu in 0.36
 - Möbel „Ecksofa“: Wähle seine Ecke und die Sitztiefe.
