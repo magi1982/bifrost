@@ -2,6 +2,11 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.35.1] – 2026-12-02
+
+### Fixed
+- **Huge resize handles when zoomed.** The handles of a selected room, stair or piece of furniture and the points of an LED strip grew with the zoom of the plan editor. Now they keep their size on the screen at every zoom, like the symbols. `tools/gui_check.py` measures them too.
+
 ## [0.35.0] – 2026-12-02
 
 ### Fixed

@@ -110,6 +110,9 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### New in 0.35.1
+- The handles for the size of a room or a piece of furniture keep their size at every zoom.
+
 ### New in 0.35
 - "Not placed yet" offers every light and device of the house: also lights without an area or with the status "Suggested". The group "Without an area" is on every floor. Use the switch to see every floor. The search gives the reason when a device is placed elsewhere or hidden.
 - Media players (Alexa, TV, speakers), thermostats, blinds without a window and switches can be placed.
@@ -359,6 +362,9 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.35.1
+- Die Anfasser für die Grösse eines Raums oder Möbels bleiben bei jedem Zoom gleich gross.
 
 ### Neu in 0.35
 - „Noch nicht platziert“ zeigt alle Lichter und Geräte des Hauses: auch Lichter ohne Bereich oder mit Status „Vorgeschlagen“. Die Gruppe „Ohne Bereich“ steht auf jedem Stockwerk. Mit dem Schalter siehst du alle Stockwerke. Die Suche nennt den Grund, wenn ein Gerät woanders platziert oder ausgeblendet ist.

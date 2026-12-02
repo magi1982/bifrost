@@ -1888,18 +1888,18 @@ function peFurnSvg(m,k,E){return (m.furniture||[]).map(function(f,i){var q=f.r,s
 function peDim(q){var f=function(v){return String(Math.round(v*100)/100).replace(".",LANG==="de"?",":".");};return f(q[2])+" × "+f(q[3])+" m";}
 function peStripSvg(d,m,k,E){return (m.strips||[]).map(function(s,i){var L=peLight(d,s.id),col=peLightCol(L),on=L.on,pts=s.pts.map(function(p){return (p[0]*k).toFixed(1)+","+(p[1]*k).toFixed(1);}).join(" "),sel=E&&E.sel&&E.sel.t==="l"&&E.sel.i===i,a=0.35+0.65*(L.bri||0)/100;
   if(s.style==="spots"){var hs='<g class="hmstrip">'+(E?'<polyline class="ln" points="'+pts+'" style="stroke:var(--sec);stroke-width:calc(1px * var(--u));stroke-dasharray:calc(3px * var(--u)) calc(4px * var(--u))"/>':"")+s.pts.map(function(p){return (on?'<circle cx="'+p[0]*k+'" cy="'+p[1]*k+'" r="'+(0.5*k).toFixed(1)+'" style="fill:'+col+';opacity:'+(a*0.6).toFixed(2)+'" filter="url(#hmblur)"/>':"")+'<circle cx="'+p[0]*k+'" cy="'+p[1]*k+'" r="5" style="fill:'+(on?col:"var(--sec)")+';stroke:var(--card);stroke-width:1.5"/>';}).join("");
-    if(E)hs+='<polyline class="hit" points="'+pts+'" data-st="'+i+'"/>';if(sel)hs+=s.pts.map(function(p,j){return '<circle class="hmsp" data-sp="'+i+':'+j+'" cx="'+p[0]*k+'" cy="'+p[1]*k+'" r="7"/>';}).join("");return hs+'</g>';}
+    if(E)hs+='<polyline class="hit" points="'+pts+'" data-st="'+i+'"/>';if(sel)hs+=s.pts.map(function(p,j){return '<g style="transform:translate('+(p[0]*k).toFixed(1)+'px,'+(p[1]*k).toFixed(1)+'px) scale(var(--u))"><circle class="hmsp" data-sp="'+i+':'+j+'" r="7"/></g>';}).join("");return hs+'</g>';}
   var h='<g class="hmstrip">'+(on?'<polyline class="glow" points="'+pts+'" style="stroke:'+col+';stroke-width:calc(14px * var(--u));opacity:'+a.toFixed(2)+'"/>':"")+
     '<polyline class="ln" points="'+pts+'" style="stroke:'+(on?col:"var(--sec)")+';stroke-width:calc('+(on?4:2.5)+'px * var(--u))'+(on?"":";stroke-dasharray:calc(5px * var(--u)) calc(4px * var(--u))")+(sel?";stroke:var(--n-cyan)":"")+'"/>';
   if(E)h+='<polyline class="hit" points="'+pts+'" data-st="'+i+'"/>';
-  if(sel)h+=s.pts.map(function(p,j){return '<circle class="hmsp" data-sp="'+i+':'+j+'" cx="'+p[0]*k+'" cy="'+p[1]*k+'" r="7"/>';}).join("");
+  if(sel)h+=s.pts.map(function(p,j){return '<g style="transform:translate('+(p[0]*k).toFixed(1)+'px,'+(p[1]*k).toFixed(1)+'px) scale(var(--u))"><circle class="hmsp" data-sp="'+i+':'+j+'" r="7"/></g>';}).join("");
   return h+'</g>';}).join("");}
 function peLampsLive(d,m,k){return m.devices.filter(function(v){return /^light\./.test(v.id);}).map(function(v){var L=peLight(d,v.id),col=peLightCol(L),x=v.x*k,y=v.y*k,r=(1.1+1.4*(L.bri||0)/100)*k;
   return (L.on?'<circle class="hmlamp" cx="'+x+'" cy="'+y+'" r="'+r.toFixed(1)+'" style="fill:'+col+';opacity:.42" filter="url(#hmblur)"/>':"")+hmIcon("lamp",x,y,{title:devName(d,v.id),col:L.on?col:"var(--sec)"});}).join("");}
 
 /* 0.31: eight handles (corners and sides) and resizing from any of them; guide lines where an edge lines up */
 function peHandles(q,k){var x0=q[0]*k,y0=q[1]*k,x1=(q[0]+q[2])*k,y1=(q[1]+q[3])*k,xm=(x0+x1)/2,ym=(y0+y1)/2;
-  return [["nw",x0,y0],["n",xm,y0],["ne",x1,y0],["e",x1,ym],["se",x1,y1],["s",xm,y1],["sw",x0,y1],["w",x0,ym]].map(function(h){return '<rect class="hmhandle h-'+h[0]+'" data-hd="'+h[0]+'" x="'+(h[1]-7)+'" y="'+(h[2]-7)+'" width="14" height="14" rx="3"/>';}).join("");}
+  return [["nw",x0,y0],["n",xm,y0],["ne",x1,y0],["e",x1,ym],["se",x1,y1],["s",xm,y1],["sw",x0,y1],["w",x0,ym]].map(function(h){return '<g style="transform:translate('+h[1].toFixed(1)+'px,'+h[2].toFixed(1)+'px) scale(var(--u))"><rect class="hmhandle h-'+h[0]+'" data-hd="'+h[0]+'" x="-7" y="-7" width="14" height="14" rx="3"/></g>';}).join("");} /* 0.35.1: handles keep their screen size at every zoom */
 function peResize(drag,p,q,m){var o=drag.o,r=drag.r,d=drag.dir,mn=0.3,x0=o[0],y0=o[1],x1=o[0]+o[2],y1=o[1]+o[3];
   if(d.indexOf("w")>=0)x0=Math.min(Math.max(0,q(p[0])),x1-mn);if(d.indexOf("e")>=0)x1=Math.max(Math.min(m.w,q(p[0])),x0+mn);
   if(d.indexOf("n")>=0)y0=Math.min(Math.max(0,q(p[1])),y1-mn);if(d.indexOf("s")>=0)y1=Math.max(Math.min(m.h,q(p[1])),y0+mn);

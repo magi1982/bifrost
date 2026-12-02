@@ -230,3 +230,11 @@ def test_door_role_from_the_map(tmp_path):
     svc._map_roles({"marks": [mk]})  # noqa: SLF001
     stored = {o["door"]: o["role"] for o in svc.store.list_objs("door_role")}
     assert stored["binary_sensor.terrace_door"] == "inside_only"
+
+
+# --- 0.35.1 · resize handles keep their size at every zoom ---------------------------------------------------------
+def test_handles_scale_with_the_screen():
+    assert 'scale(var(--u))"><rect class="hmhandle h-' in HTML and 'scale(var(--u))"><circle class="hmsp"' in HTML
+    assert "x=\"'+(h[1]-7)+'\"" not in HTML
+    gui = (ROOT / "tools" / "gui_check.py").read_text(encoding="utf-8")
+    assert ".hmhandle, svg.hmsvg .hmsp" in gui
