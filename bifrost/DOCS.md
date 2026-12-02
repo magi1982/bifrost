@@ -110,6 +110,10 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### New in 0.36.3
+- Show the floor below or above: its walls and stairs are magnets for room edges.
+- Grid 1 cm and 5 cm; the grid choice also shows for a selected room.
+
 ### New in 0.36.2
 - A floor plan picture shows only in the editor. Outside the editor, every floor has solid floors.
 - A sofa turned by 90° keeps its back at the long side.
@@ -394,6 +398,10 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.36.3
+- Blende den Stock darunter oder darüber ein: Seine Wände und Treppen ziehen Raumkanten an (Magnet).
+- Raster 1 cm und 5 cm; die Rasterwahl steht auch beim gewählten Raum.
 
 ### Neu in 0.36.2
 - Ein Grundriss-Bild erscheint nur im Editor. Ausserhalb haben alle Stockwerke volle Böden.

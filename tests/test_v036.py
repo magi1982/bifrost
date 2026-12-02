@@ -166,3 +166,11 @@ def test_floor_position_drag_only_moves_the_floor_in_fine_steps():
     assert 'if(E.sheet==="align"&&!(E.measure&&E.measure.floor&&E.measure.on)){if(!E.see||!E.belowM){toast(t("pe_align_see_first"));return;}' in HTML
     assert "X=-dx*0.5*(al.scale_x||al.scale||1)" in HTML and "return Math.abs(v)<0.1;})" in HTML
     assert 'pe_align_see_first:"Blende zuerst' in HTML and 'pe_align_see_first:"Show the floor' in HTML
+
+
+def test_magnet_on_the_see_through_floor_and_finer_grid():
+    # 0.36.3: walls and stairs of the shown floor are magnets, on every side of a resize
+    assert "function hmMagnet(m,r,resize,dir)" in HTML and "E.see&&E.belowM" in HTML
+    assert "hmUntrn(m,P[0],P[1])" in HTML and "hmMagnet(m,drag.r,true,drag.dir)" in HTML
+    assert '[[0.01,"1 cm"],[0.05,"5 cm"],[0.1,"10 cm"]' in HTML
+    assert "peSeeRow(d,F,fl,E)+hmStepRow(E)" in HTML

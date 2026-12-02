@@ -1278,7 +1278,7 @@ function peSheet(d,F,fl,m,E){
   if(E.sug)return peSheetWrap(t("sug_title"),hmSuggestPanel(E),'id="sugClose"');
   if(E.sel){var si=hmSelInfo(d,E,m),isRoom=E.sel.t==="r",ro=isRoom?m.rooms.filter(function(r){return r.area===E.sel.a;})[0]:null;
     var title=isRoom?E.sel.a:E.sel.t==="w"?t("pe_t_iwall"):si&&si.id?devName(d,si.id):t("pe_sel");
-    var body=(isRoom?'<div class="meta">'+fmtK("hm_rects",{n:ro?ro.rects.length:0})+'</div>'+(ro?peSeeRow(d,F,fl,E)+peRoomValues(d,ro):""):hmInfoStrip(d,E,m))+(E.sel.t==="d"&&/^light\./.test(E.sel.id)?peLampRow(m,E.sel.id):"")+(E.sel.t==="m"&&m.marks[E.sel.i]?peMarkRow(d,E,m,m.marks[E.sel.i]):"")+'<div class="frow">'+
+    var body=(isRoom?'<div class="meta">'+fmtK("hm_rects",{n:ro?ro.rects.length:0})+'</div>'+(ro?peSeeRow(d,F,fl,E)+hmStepRow(E)+peRoomValues(d,ro):""):hmInfoStrip(d,E,m))+(E.sel.t==="d"&&/^light\./.test(E.sel.id)?peLampRow(m,E.sel.id):"")+(E.sel.t==="m"&&m.marks[E.sel.i]?peMarkRow(d,E,m,m.marks[E.sel.i]):"")+'<div class="frow">'+
       (E.sel.t==="m"?'<button type="button" class="ch" id="hmMarkRot">'+ic("routine")+' '+t("hm_mark_rot")+'</button>':"")+
       (isRoom&&!(ro&&ro.outside&&fl.areas.every(function(a){return a.name!==ro.area;}))?btn(t("pe_add_rect"),'data-peaddrect="'+esc(E.sel.a)+'"','sm','plus')+'<label class="ch hmsnap"><input type="checkbox" id="peAsOut"'+(ro&&ro.outside?" checked":"")+'> '+t("hm_as_out")+'</label>'+(ro&&!ro.outside?'<label class="ch hmsnap"><input type="checkbox" id="peAsTrans"'+(ro.transition?" checked":"")+'> '+t("hm_as_trans")+'</label>':""):"")+
       '<button type="button" class="ch" id="hmDel">'+ic("trash")+' '+t(isRoom?"pe_del_rect":"hm_delete")+'</button></div>'+
@@ -1774,7 +1774,7 @@ var HM_GRID=0.25;
     else if(drag.mode==="move"&&drag.dv&&drag.mk){var wl=nearestWall(clamp(drag.o[0]+dx,0,m.w),clamp(drag.o[1]+dy,0,m.h));drag.dv.x=r1(q(wl[0]));drag.dv.y=r1(q(wl[1]));
       if(wl.length>2&&drag.dv.r!==45&&drag.dv.r!==135){if(wl[2])drag.dv.r=90;else delete drag.dv.r;}}
     else if(drag.mode==="move"&&drag.dv){drag.dv.x=r1(clamp(drag.o[0]+dx,0,m.w));drag.dv.y=r1(clamp(drag.o[1]+dy,0,m.h));}
-    else if(drag.mode==="resize"){peResize(drag,p,q,m);if(hmPref("hmMagnet","1")==="1"&&/[se]/.test(drag.dir))hmMagnet(m,drag.r,true);E.guides=peGuides(m,drag.r);}
+    else if(drag.mode==="resize"){peResize(drag,p,q,m);if(hmPref("hmMagnet","1")==="1")hmMagnet(m,drag.r,true,drag.dir);E.guides=peGuides(m,drag.r);}
     else return;
     drag.moved=true;redraw();});
   function end(){clearTimeout(lpT);if(!drag)return;var dg=drag;drag=null;E.guides=null;
@@ -3337,7 +3337,7 @@ function hmR2(v){return Math.round(v*100)/100;}
 /* grid: live map 1 m + 0.5 m; editor 1 m + 0.5 m, plus the chosen step (10/25 cm) when zoomed in */
 function hmGridLines(w,h,step){var out=[],n,i;for(i=1;i*step<w-1e-6;i++)out.push(["x",i*step]);for(i=1;i*step<h-1e-6;i++)out.push(["y",i*step]);return out;}
 function hmGridSvg(m,k,mode,E){var step,cls="hmgrid";
-  if(E){if(!E.snap)return "";var g=E.grid||0.25;step=g<0.5&&(E.zoom||1)>=2?g:0.5;}
+  if(E){if(!E.snap)return "";var g=E.grid||0.25;step=g<0.5&&(E.zoom||1)>=2?Math.max(g,0.1):0.5;}
   else if(mode==="live"&&hmGridOn()){step=0.5;cls+=" live";}
   else return "";
   var W=m.w*k,H=m.h*k;return '<g class="'+cls+'">'+hmGridLines(m.w,m.h,step).map(function(l){var v=l[1],c=Math.abs(v-Math.round(v))<1e-6?"":Math.abs(v*2-Math.round(v*2))<1e-6?"mn":"fn";
@@ -3424,12 +3424,21 @@ function hmMarkBase(c,p){if(c==="window")return 26;if(c==="garage_door"||(p&&p.o
 function hmWidthRow(mk){return '<div class="frow"><label class="hmsize">'+t(mk.kind==="window"?"pe_win_len":"pe_door_len")+' <input class="inp" id="peMarkLen" type="number" min="40" max="600" step="1" inputmode="numeric" value="'+Math.round(hmMarkLen(mk)*100)+'" aria-describedby="peMarkLenHint"></label><span class="meta" id="peMarkLenHint">'+t("pe_len_hint")+'</span></div>';}
 /* editor grid steps and the magnet */
 function hmStepRow(E){var cur=E.snap?(E.grid||0.25):0;
-  return '<div class="frow" role="group" aria-label="'+esc(t("pe_grid"))+'"><span class="meta">'+t("pe_grid")+'</span>'+[[0.1,"10 cm"],[0.25,"25 cm"],[0.5,"50 cm"],[0,t("pe_grid_free")]].map(function(x){return '<button type="button" class="ch sm'+(cur===x[0]?" on":"")+'" data-pegrid="'+x[0]+'" aria-pressed="'+(cur===x[0])+'">'+x[1]+'</button>';}).join("")+'</div>';}
+  return '<div class="frow" role="group" aria-label="'+esc(t("pe_grid"))+'"><span class="meta">'+t("pe_grid")+'</span>'+[[0.01,"1 cm"],[0.05,"5 cm"],[0.1,"10 cm"],[0.25,"25 cm"],[0.5,"50 cm"],[0,t("pe_grid_free")]].map(function(x){return '<button type="button" class="ch sm'+(cur===x[0]?" on":"")+'" data-pegrid="'+x[0]+'" aria-pressed="'+(cur===x[0])+'">'+x[1]+'</button>';}).join("")+'</div>';}
 function hmNudgeStep(shift){return shift?0.1:0.01;}
-function hmMagnet(m,r,resize){var xs=[0,m.w],ys=[0,m.h],near=function(o){return o!==r;};
+function hmMagnet(m,r,resize,dir){var xs=[0,m.w],ys=[0,m.h],near=function(o){return o!==r;};
   (m.rooms||[]).forEach(function(x){x.rects.forEach(function(o){if(!near(o))return;if(o[1]<r[1]+r[3]+0.5&&o[1]+o[3]>r[1]-0.5){xs.push(o[0],o[0]+o[2]);}if(o[0]<r[0]+r[2]+0.5&&o[0]+o[2]>r[0]-0.5){ys.push(o[1],o[1]+o[3]);}});});
+  /* 0.36.2: walls and stairs of the see-through floor (violet) are magnets too – so walls and stairs on top of each other match */
+  var E=V4.medit,bm=E&&E.m===m&&E.see&&E.belowM;
+  if(bm)((bm.rooms||[]).filter(function(x){return !x.outside;}).reduce(function(a,x){return a.concat(x.rects);},[]).concat(bm.stairs||[]).concat(bm.hull||[])).forEach(function(o){if(!o||o.length<4)return;
+    var c=[hmTrn(bm,o[0],o[1]),hmTrn(bm,o[0]+o[2],o[1]+o[3])].map(function(P){return hmUntrn(m,P[0],P[1]);});xs.push(hmR2(c[0][0]),hmR2(c[1][0]));ys.push(hmR2(c[0][1]),hmR2(c[1][1]));});
   function best(v,list){var b=null,bd=HM_MAGNET+1e-6;list.forEach(function(c){var dd=Math.abs(c-v);if(dd>1e-6&&dd<bd){bd=dd;b=c;}});return b;}
-  if(resize){var bx=best(r[0]+r[2],xs),by=best(r[1]+r[3],ys);if(bx!=null&&bx-r[0]>=0.3)r[2]=hmR2(bx-r[0]);if(by!=null&&by-r[1]>=0.3)r[3]=hmR2(by-r[1]);return r;}
+  if(resize){var dd=dir||"se",x1=r[0]+r[2],y1=r[1]+r[3];
+    if(dd.indexOf("e")>=0){var bx=best(x1,xs);if(bx!=null&&bx-r[0]>=0.3)r[2]=hmR2(bx-r[0]);}
+    if(dd.indexOf("s")>=0){var by=best(y1,ys);if(by!=null&&by-r[1]>=0.3)r[3]=hmR2(by-r[1]);}
+    if(dd.indexOf("w")>=0){var bw=best(r[0],xs);if(bw!=null&&x1-bw>=0.3){r[0]=hmR2(bw);r[2]=hmR2(x1-bw);}}
+    if(dd.indexOf("n")>=0){var bn=best(r[1],ys);if(bn!=null&&y1-bn>=0.3){r[1]=hmR2(bn);r[3]=hmR2(y1-bn);}}
+    return r;}
   var l=best(r[0],xs),rr=best(r[0]+r[2],xs),tp=best(r[1],ys),bt=best(r[1]+r[3],ys);
   if(l!=null)r[0]=hmR2(l);else if(rr!=null)r[0]=hmR2(rr-r[2]);
   if(tp!=null)r[1]=hmR2(tp);else if(bt!=null)r[1]=hmR2(bt-r[3]);
