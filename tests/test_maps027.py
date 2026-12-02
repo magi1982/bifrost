@@ -198,7 +198,7 @@ def test_width_per_door_and_window_with_defaults():
 
 def test_width_is_used_by_every_map():
     html = (ROOT / "bifrost" / "app" / "bifrost_app" / "static" / "index.html").read_text(encoding="utf-8")
-    assert "function hmMarkLen(" in html and 'id="peMarkLen"' in html and "hmMarkLen(p),sc=L*k/hmMarkBase(c,p)" in html
+    assert "function hmMarkLen(" in html and 'id="peMarkLen"' in html and "hmMarkLen(p),base=hmMarkBase(c,p),sc=L*k/base" in html  # 0.34: windows keep their depth
     for key in ("pe_door_len", "pe_win_len", "pe_len_hint", "pe_len_bad"):
         assert html.count(key + ":") == 2  # German and English
     js = (CC / "frontend" / "bifrost-floor-card.js").read_text(encoding="utf-8")

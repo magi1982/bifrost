@@ -110,6 +110,12 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### New in 0.34
+- Map symbols are the same size on every screen, also when zoomed or in full screen.
+- Windows: the size changes only the width, the depth stays.
+- Plan editor: the right pane shows what you selected, with fields for position and size. With nothing selected it shows an overview of the floor. On a phone it opens from the bottom.
+- A motion sensor shows its coverage only when you select it (or with "Show the coverage of every motion sensor").
+
 ### New in 0.33
 - **Awake at night:** a light switched on by hand, motion in the last 30 min, an open door or somebody briefly outside keeps the house "home" – never "asleep".
 - **Short way out:** went out from inside and came back through the same door or window within 30 min → an info, no alarm (options `short_exit`, `short_exit_minutes`).
@@ -343,6 +349,12 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.34
+- Die Symbole auf der Karte sind auf jedem Bildschirm gleich gross, auch gezoomt und im Vollbild.
+- Fenster: Die Grösse ändert nur die Breite, die Tiefe bleibt.
+- Plan-Editor: Das rechte Fenster zeigt, was du ausgewählt hast, mit Feldern für Lage und Grösse. Ist nichts ausgewählt, zeigt es eine Übersicht des Stockwerks. Auf dem Handy öffnet es sich von unten.
+- Ein Bewegungsmelder zeigt seinen Erfassungsbereich nur, wenn du ihn auswählst (oder mit „Erfassungsbereiche aller Melder zeigen“).
 
 ### Neu in 0.33
 - **Wach in der Nacht:** Ein Licht, das von Hand eingeschaltet wurde, Bewegung in den letzten 30 Min., eine offene Tür oder jemand, der kurz draussen ist, hält das Haus auf „daheim“ – nie „schläft“.

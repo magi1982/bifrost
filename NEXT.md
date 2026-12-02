@@ -1315,6 +1315,43 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
+### Version 0.35 · Windows like doors, wardrobes, 3D stairs round a corner, colours of the map, one scale for all floors (2.12., maintainer wishes) – waiting for "mach es"
+1. **How a window opens** (like doors): sliding, swing (side and direction like a door), tilt only, tilt and turn – with the direction. Also for double doors and wider openings: width per window (exists) plus the opening type.
+2. **Windows without a sensor** that are always closed but have a blind: a window mark without an entity, only with its cover – it shows the blind position and never counts as "open". Check in the card why two windows that lie on one line in the plan sit at different heights in 3D (blind drawn lower, or the mark snapped to another wall).
+3. **Furniture:** wardrobe exists as "Schrank" (kitchen row, wardrobe …); add tall and low cupboards (sideboard, shelf, built-in cupboard) with their real heights.
+4. **Stairs in 3D and round a corner:** a stair is a list of straight runs (each with its own length and direction) joined by landings or winders; drawn as steps in 3D in the card and in the editor's 3D preview, and it still connects two floors for locating.
+5. **Colours of the map** (Setup → House map): walls, floors, doors, windows, outside areas, furniture, stairs, lamps glow, motion, people – each with a colour picker (neon palette as presets, a reset button), light and dark separately; used by the app map and the dashboard card.
+6. **Same scale on every floor:** today each floor is fitted into the card, so a floor with a big garden (EG) looks coarse and a small one (UG) fine. Option "same scale on all floors" (default on) – the zoom then shows every floor at the same metres per pixel.
+7. **Lamps:** they can be chosen since 0.28 – place a light from "Not placed yet", select it, then choose ceiling / pendant / floor / spot / bedside in the right pane. Check that this is easy to find in the new right pane (0.34) and show the lamp type also in the dashboard card's popup.
+8. **AWTRIX (answer, no code):** an AWTRIX clock (e.g. Ulanzi TC001) runs on its own over Wi-Fi with USB-C power and can stand on a table. Bifrost could send it a short status (home / away / asleep, a warning) through Home Assistant – an idea for later.
+
+### Version 0.34 · House map: one symbol size on every screen, the right pane shows what is selected (2.12., maintainer spec) – built in 0.34.0 (plus: windows keep the depth of a 75 cm window; a motion sensor shows its coverage only when selected or with a switch)
+**Found in the code (0.33.0):**
+- Symbols are scaled with `--u = (W + 16) / px` (`hmSvg`). `px` is a guess, not the real width: `hmPx(cols)` = width of `#main` − 34, capped at 1600 px (one column) or 900 px. In the editor the map sits next to the side pane and is multiplied by the zoom, in full screen it is wider than `#main`. So the guess is too big or too small, and every zoom step makes the symbols bigger as well.
+- `.hmgwn` ("3×") and a few labels have **no** `scale(var(--u))` – they grow with the map. On a small floor drawn 1 900 px wide, the 12-unit font becomes about 120 px: the "giant" numbers.
+- `--u` is set once per render; `resize` only redraws the incident chains. After a window change or full screen the old value stays.
+- Unknown Bluetooth devices at the same spot are drawn one on top of the other.
+- The right pane always shows the tree and "Not placed yet" (the device list) above the details – also with the tool "Select".
+
+**Part 1 – one symbol size (about 24 px on the screen)**
+- After each render and on `resize`, full screen on/off and every zoom step: `--u = viewBox width / rendered width in px` from `getBoundingClientRect()` of each `.hmsvg` (live, editor, full screen, signal). The guess `px` stays only for the first paint.
+- Every symbol, name, number ("3×"), door/window label and handle uses `scale(var(--u))` (or a stroke/size in `calc(… * var(--u))`); missing ones are fixed (`.hmgwn`, the door labels, the measure line, the stair arrows).
+- Unknown Bluetooth devices closer than 0.6 m: one disc with a number.
+- `tools/gui_check.py` measures `.hmic` on the screen and reports an error above 32 px (also at 1 920 and 2 560 px width).
+
+**Part 2 – the right pane follows the tool and the selection**
+- *Place device:* the device list as today.
+- *Select, nothing selected:* "Tap something on the map" and an overview of the floor (rooms, doors, windows, devices, not placed yet).
+- *Select, something selected:* the properties of this object – room rectangle (area, width, depth, x / y, transition, outside, delete); door / window (name, contact, width, role entrance / inside, side, turn, delete); stairs (size, up / down); device (name, entity, area, x / y; motion sensor: mount, angle, range; gateway: offset, calibration; Bluetooth: hide, "stays here"; "Data", "Remove from the map"); hull, outside area, zone, floor plan picture.
+- *Draw room, stairs, door, window, hull, outside, zone, floor plan, delete:* the help and the fields of the tool only.
+- Width, depth and x / y are fields: a change moves the object at once; dragging on the map updates the fields; undo / redo for both.
+- A tap selects an object in every tool; only "Select" moves it.
+- 390 px: the pane is a sheet from the bottom.
+
+**Limits:** gateway offset and calibration only show the values (they are learned); "Data" opens the info strip of 0.29.
+**Open questions:** none – the spec is clear.
+**Tests:** `--u` from the real width (live, editor, full screen, after resize and zoom); `.hmic` 20–28 px at 390 / 1 280 / 1 920 / 2 560 px; one disc with a number; pane content per tool; a door width field changes the door; drag updates x / y; undo restores both; sheet at 390 px.
+
 ### Version 0.33 · Rate incidents and learn from them, "short way out", slow motion sensors, inside/outside from the map (2.12., maintainer spec) – built in 0.33.0 ("mach es" 2.12.; pet sensors count only together with a light switched by hand; "briefly outside" is "home" with a reason; push buttons only on the window alarm; HA action = the event `bifrost_rate_incident`; a phone that goes out and back is not used yet)
 **Real case (anonymised):** at night a person walks through the house, switches on the kitchen light, goes out through the terrace window, smokes 10 min and comes back through the same window. 00:42 Bifrost switches home → asleep ("no motion inside for 30 min", the last motion was 4 min ago). At 00:49 the window rule raises an "unexplained" incident (score 70). The incident cannot be rated.
 
