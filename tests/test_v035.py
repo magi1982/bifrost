@@ -266,3 +266,14 @@ def test_door_or_window_and_its_sensor_are_chosen_on_the_map(tmp_path):
     assert "binary_sensor.front_door" in ops and "binary_sensor.living_window_garden" in ops
     assert "function peMarkRow(d,E,m,mk)" in HTML and 'id="peMarkSensor"' in HTML and "data-pemkind" in HTML
     assert "  if(E.sel){var si=hmSelInfo" in HTML  # the properties show in every tool, also right after drawing a door
+
+
+def test_floor_length_windows():
+    _, m = housemap.validate_map(body(marks=[{"kind": "window", "x": 2, "y": 0, "tall": True}]), FLOORS)
+    assert m["marks"][0]["tall"] is True
+    for bad in ({"kind": "door", "tall": True}, {"kind": "window", "tall": "yes"}):
+        with pytest.raises(ValueError):
+            housemap.validate_map(body(marks=[{"x": 2, "y": 0, **bad}]), FLOORS)
+    out = card.accept({"map": {"floors": [{"name": "G", "w": 5, "h": 5, "rooms": [], "marks": [{"kind": "window", "x": 1, "y": 0, "tall": True}]}]}})
+    assert out["map"]["floors"][0]["marks"][0]["tall"] is True
+    assert 'id="peWinTall"' in HTML and "z0 = m.tall ? 0.02 : 0.35" in CARD

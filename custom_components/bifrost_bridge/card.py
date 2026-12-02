@@ -88,6 +88,8 @@ def _mark(m: object) -> dict:
         w = _word(m.get(key), allowed)
         if w:
             out[key] = w
+    if m.get("tall") is True and out["kind"] == "window":  # 0.35.1: floor-length window
+        out["tall"] = True
     if m.get("len") is not None:
         out["len"] = _f(m["len"], 0.4, 6)  # width in metres, as the app checks it
     for key in ("entity_id", "cover"):  # cover (0.27.2): the blind that belongs to this window or door

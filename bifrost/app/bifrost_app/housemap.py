@@ -173,6 +173,10 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
                 item[key] = m[key]
         if item.get("opening") in (WINDOW_ONLY if m["kind"] == "door" else DOOR_ONLY):
             raise ValueError("opening: tilt is for windows, gate for doors")
+        if m.get("tall") is not None:  # 0.35.1: a floor-length window (French window)
+            if m["tall"] is not True or m["kind"] != "window":
+                raise ValueError("tall: true, only for a window")
+            item["tall"] = True
         if m.get("side") is not None:  # 0.35: which side of the wall is outside (a = left of the line, b = right)
             if m["side"] not in ("a", "b"):
                 raise ValueError("side: a or b")

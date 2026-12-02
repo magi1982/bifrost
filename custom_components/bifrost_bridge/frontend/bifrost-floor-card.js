@@ -287,7 +287,7 @@ function cleanFloor(f) {
   kind: m.kind === "window" ? "window" : "door", x: CO(m.x), y: CO(m.y), r: num(m.r, -360, 360, 0),
   len: num(m.len, 0.4, 6, defLen(m)),
   opening: ["swing", "slide", "double", "gate", "tilt", "tilt_turn"].includes(m.opening) ? m.opening : "swing",
-  hinge: m.hinge === "right" ? "right" : "left", swing: m.swing === "out" ? "out" : "in",
+  hinge: m.hinge === "right" ? "right" : "left", swing: m.swing === "out" ? "out" : "in", tall: m.tall === true,
   entity_id: validEid(m.entity_id), contact: str(m.contact, 20),
   cover: (c => c && c.startsWith("cover.") ? c : null)(validEid(m.cover))
  }));
@@ -393,7 +393,7 @@ function buildFloor(fd, fi) {
  f.marks = fd.marks.map((mk, i) => {
   const m = { id: "f" + fi + "m" + i, i, x: mk.x, y: mk.y, r: mk.r, eid: mk.entity_id, cov: mk.cover, len: mk.len, swing: mk.swing, hinge: mk.hinge === "right" ? "r" : "l" };
   m.k = mk.kind === "window" ? "window" : ({ swing: "door", slide: "slide", double: "double", gate: "gate" }[mk.opening] || "door");
-  m.op = mk.opening || "swing"; /* 0.35: how a window opens – swing, tilt and turn, tilt only, sliding, double */
+  m.op = mk.opening || "swing"; m.tall = !!mk.tall; /* 0.35.1: a floor-length window starts at the floor */ /* 0.35: how a window opens – swing, tilt and turn, tilt only, sliding, double */
   const a = m.r * Math.PI / 180, d = [Math.cos(a), Math.sin(a)], n1 = [-d[1], d[0]]; m.d = d;
   const ins = p => f.inside.some(r => r.rects.some(q => inRe(p[0], p[1], q)));
   m.n = ins([m.x + n1[0] * 0.35, m.y + n1[1] * 0.35]) ? n1 : [-n1[0], -n1[1]];
@@ -629,7 +629,7 @@ function doorSVG(m, wa, col, pr, c) {
  return h + (m.hinge === "r" ? leaf(b, [-d[0], -d[1]], L0) : leaf(a, d, L0));
 }
 function paneSVG(m, wa, col, tilt, pr) {
- const P = pr.P, z0 = 0.35, z1 = 0.92; let a = m.a, b = m.b, h = "";
+ const P = pr.P, z0 = m.tall ? 0.02 : 0.35, z1 = 0.92; let a = m.a, b = m.b, h = "";
  if (m.swing === "out") m = Object.assign({}, m, { n: [-m.n[0], -m.n[1]] }); /* 0.35.2: "opens outwards" turns the sash to the outside */
  /* 0.35: a window opens by its type – tilt only, sliding, double, or a side hinge (tilt and turn opens like swing) */
  if (m.op === "tilt" && wa > 0.02) tilt = true;
@@ -644,7 +644,7 @@ function paneSVG(m, wa, col, tilt, pr) {
 }
 function slatsSVG(m, pos, pr, c) {
  /* 0.35: the blind is drawn in its window (top of the window down to its position); no symbol, the % is in the popup */
- const P = pr.P, a = m.a, b = m.b, cover = (100 - pos) / 100, z1 = 0.92, z0 = z1 - 0.57 * cover;
+ const P = pr.P, a = m.a, b = m.b, cover = (100 - pos) / 100, z1 = 0.92, z0 = z1 - (m.tall ? 0.9 : 0.57) * cover;
  let h = cover > 0.01 ? `<polygon points="${pts([P(a[0], a[1], z0), P(b[0], b[1], z0), P(b[0], b[1], z1), P(a[0], a[1], z1)])}" fill="${c.violet}" fill-opacity=".6"/>` : "";
  for (let z = z1 - 0.06; z > z0; z -= 0.07) h += line(P(a[0], a[1], z), P(b[0], b[1], z), `stroke="#ffffff" stroke-opacity=".5" stroke-width="1"`);
  return h;

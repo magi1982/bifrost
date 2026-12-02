@@ -115,7 +115,7 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 - After you place a device, the list stays open at the same place. Every row shows the full name and the entity.
 - "Opens inwards" means into the house on every wall. An open window keeps its frame.
 - Plan editor → "More" → "Colours of the map": pick the colours while you edit.
-- Select a door or window: "This is" sets door, window or garage door. "Sensor" links its contact sensor.
+- Select a door or window: "This is" sets door, window or garage door. "Sensor" links its contact sensor. A window can be "floor-length".
 
 ### New in 0.35
 - "Not placed yet" offers every light and device of the house: also lights without an area or with the status "Suggested". The group "Without an area" is on every floor. Use the switch to see every floor. The search gives the reason when a device is placed elsewhere or hidden.
@@ -372,7 +372,7 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 - Nach dem Platzieren bleibt die Liste offen und an derselben Stelle. Jede Zeile zeigt den ganzen Namen und die Entität.
 - „Öffnet nach innen“ heisst an jeder Wand: ins Haus. Ein offenes Fenster behält seinen Rahmen.
 - Plan-Editor → „Mehr“ → „Farben der Karte“: Wähle die Farben direkt beim Bearbeiten.
-- Wähle eine Tür oder ein Fenster aus: „Das ist“ stellt Tür, Fenster oder Garagentor ein. „Sensor“ verknüpft den Kontakt.
+- Wähle eine Tür oder ein Fenster aus: „Das ist“ stellt Tür, Fenster oder Garagentor ein. „Sensor“ verknüpft den Kontakt. Ein Fenster kann „bodentief“ sein.
 
 ### Neu in 0.35
 - „Noch nicht platziert“ zeigt alle Lichter und Geräte des Hauses: auch Lichter ohne Bereich oder mit Status „Vorgeschlagen“. Die Gruppe „Ohne Bereich“ steht auf jedem Stockwerk. Mit dem Schalter siehst du alle Stockwerke. Die Suche nennt den Grund, wenn ein Gerät woanders platziert oder ausgeblendet ist.
