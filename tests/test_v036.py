@@ -58,3 +58,89 @@ def test_pool_values():
     out = card.accept({"map": {"floors": [{"name": "G", "w": 20, "h": 12, "rooms": [], "furniture": [pool]}]}})
     assert out["map"]["floors"][0]["furniture"][0]["values"][0] == "cover.pool_cover"
     assert 'id="peFValAdd"' in HTML and "D.fv[e]" in CARD and 'u0 === "mV" && x.v < 650' in CARD
+
+
+def test_spots_are_small_lamp_discs():
+    assert 'h += disc(q[0], q[1], tq.lamp === "spot" ? 7 : 9, on ? (S && S.rgb ? col : "#f0a63a") : off, "bulb"' in CARD
+    assert 'scale(calc(var(--u) * .6))"><circle r="12"' in HTML
+
+
+def test_any_lamp_can_be_cloned_and_the_menu_opens_after_a_drop():
+    from bifrost_app import housemap as hm
+
+    st = {"id": "light.ceiling", "pts": [[1, 1], [3, 1]], "style": "spots", "lamp": "ceiling"}
+    _, m = hm.validate_map(body([]) | {"strips": [st]}, FLOORS)
+    assert m["strips"][0]["lamp"] == "ceiling"
+    with pytest.raises(ValueError):
+        hm.validate_map(body([]) | {"strips": [{**st, "lamp": "lantern"}]}, FLOORS)
+    out = card.accept({"map": {"floors": [{"name": "G", "w": 20, "h": 12, "rooms": [], "strips": [st]}]}})
+    assert out["map"]["floors"][0]["strips"][0]["lamp"] == "ceiling"
+    assert "pe_lamp_clone:" in HTML and 'if(kind!=="spot")st.lamp=kind;' in HTML
+    assert 'id="peBackTray"' in HTML and "E.backTray={sheet:E.sheet" in HTML
+
+
+def test_floor_width_and_length_measure_and_the_floor_above():
+    from bifrost_app import house3d as h3
+
+    al = housemap.validate_align({"turn": 0, "dx": 0, "dy": 0, "scale_x": 1.0549, "scale_y": 0.995})
+    assert al["scale_x"] == 1.0549 and al["scale_y"] == 0.995  # four decimals – a measured factor is kept
+    with pytest.raises(ValueError):
+        housemap.validate_align({"turn": 0, "scale_x": 3})
+    m = {**body([]), "align": {"turn": 90, "dx": 0.5, "dy": 1.0, "scale_x": 1.05, "scale_y": 0.97}}
+    hx, hy, _ = h3.to_house(m, 4.0, 3.0)
+    x, y = h3.from_house(m, hx, hy)
+    assert abs(x - 4.0) < 1e-9 and abs(y - 3.0) < 1e-9
+    out = card.accept({"map": {"floors": [{"name": "G", "w": 5, "h": 5, "rooms": [], "align": {"turn": 0, "scale_x": 1.0549}}]}})
+    assert out["map"]["floors"][0]["align"]["scale_x"] == 1.0549
+    assert "function peAlignMeasure()" in HTML and "function hmFloorAbove(d,F,fl)" in HTML and "data-pesee" in HTML
+    assert "sx = al.sx || 1, sy = al.sy || 1" in CARD
+
+
+def test_zoom_in_ten_percent_steps_and_colours_are_sent_at_once():
+    assert "setZoom(Math.round(((E.zoom||1)+0.1)*10)/10)" in HTML and "this._zoomAt(step(0.1)" in CARD
+    svc = (ROOT / "bifrost" / "app" / "bifrost_app" / "svc_card.py").read_text(encoding="utf-8")
+    assert 'json.dumps([m["floors"], m.get("colors")]' in svc
+    assert "data-mchex" in HTML and 'mc_free:"' in HTML
+
+
+def test_card_design_is_finer_and_what_to_see_is_a_choice():
+    for key in ("roomValues", "waterValues", "lampPct"):
+        assert f'["{key}", ' in CARD and f"l_{key}:" in CARD
+    assert "vector-effect:non-scaling-stroke" in CARD  # the same line width on every floor
+    assert "if (pr.iso) topL += lt; else h += lt;" in CARD  # lamps above walls and doors in 3D
+    assert 'fill="url(#${id}wg)"' in CARD and "ends.get(" in CARD  # wall gradient and side edges where a wall ends
+    assert "X.noName.push(" in CARD  # room names keep off pool, jacuzzi and pergola
+
+
+def test_single_walls_inside_rooms():
+    from datetime import UTC, datetime
+
+    from bifrost_app import cardfeed
+
+    _, m = housemap.validate_map(body([]) | {"walls": [[2, 1, 2, 4.5]]}, FLOORS)
+    assert m["walls"] == [[2.0, 1.0, 2.0, 4.5]] and housemap.clean(m, ["Living"])["walls"] == [[2.0, 1.0, 2.0, 4.5]]
+    for bad in ([[1, 1, 1, 1.1]], [[1, 1, 50, 1]], [[1, 1, 2]], "x"):
+        with pytest.raises(ValueError):
+            housemap.validate_map(body([]) | {"walls": bad}, FLOORS)
+    f0 = cardfeed.map_payload([{"name": "Ground", "level": 0, "map": m}], None, datetime(2026, 12, 2, tzinfo=UTC))["floors"][0]
+    assert f0["walls"] == [[2.0, 1.0, 2.0, 4.5]]
+    assert card.clean_map({"floors": [f0]})["floors"][0]["walls"] == [[2.0, 1.0, 2.0, 4.5]]
+    assert '["iwall","edit",["iwall"]]' in HTML and "function hmIwallSvg(m,k,E)" in HTML and "walls:m.walls||[]" in HTML
+    assert "...F.roomSegs, ...F.iw]" in CARD
+
+
+def test_furniture_shapes_light_idle_day_night_and_colours():
+    # one furniture description for the card and the app editor
+    for src in (CARD, HTML):
+        assert "function furnShapes(kind, r, back, wallH)" in src
+        for kind in ('kind === "sofa"', 'kind === "bed"', 'kind === "kitchen"', 'kind === "bath"', 'kind === "wc"'):
+            assert kind in src
+    assert "h += furnSVG(F, u, pr, c);" in CARD and "function furnDetailSvg(m,f,k)" in HTML
+    # light on, nobody there: the room outline, the hint inside the room
+    assert 'stroke-dasharray="7 5"' in CARD and 'tx("lightIdle"), c.yellow, { left: right(p), within:' in CARD
+    # day and night can be switched off
+    assert '["dayNight", "moon", "violet", true]' in CARD and "L.dayNight" in CARD
+    assert 'l_dayNight: "Tag und Nacht"' in CARD and 'l_dayNight: "Day and night"' in CARD
+    # map colours for light and dark together
+    assert 'id="mcBoth"' in HTML and "V4.mapColBoth!==false" in HTML
+    assert 'mc_both:"Hell und dunkel gleich ändern"' in HTML and 'mc_both:"Change light and dark together"' in HTML

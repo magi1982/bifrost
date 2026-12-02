@@ -62,9 +62,9 @@ const HOUSES = {
    { kind: "door", x: 4.6, y: 0, r: 0, len: 1.6, opening: "slide", entity_id: "binary_sensor.door_terrasse" }],
   devices: [{ id: "scanner_a", kind: "scanner", x: 0.3, y: 0.3 }, { id: "scanner_b", kind: "scanner", x: 15.7, y: 0.3 }, { id: "scanner_c", kind: "scanner", x: 11.7, y: 9.7 }, { id: "binary_sensor.kuche_motion", kind: "sensor", x: 11.4, y: 3.6 }, { id: "light.essen", kind: "sensor", x: 9, y: 2, lamp: "pendant" }, { id: "light.arbeiten", kind: "sensor", x: 15.3, y: 9.3, lamp: "floor", glow_r: 2.4, glow_p: 120 }],
   /* 0.35: stairs round a corner (L) with their walking line, real wall height 2.7 m */
-  height_m: 2.7, stair_info: [{ dir: "up", path: [[12.3, 4.85], [14.35, 4.85], [14.35, 6.7]], w: 1.1 }],
+  walls: [[2, 6, 2, 8.4]], height_m: 2.7, stair_info: [{ dir: "up", path: [[12.3, 4.85], [14.35, 4.85], [14.35, 6.7]], w: 1.1 }],
   /* 0.28: an LED strip at the ceiling of the living room, furniture, one hidden light (WC) */
-  strips: [{ id: "light.wohnen", pts: [[0.3, 0.3], [6.7, 0.3], [6.7, 2.5]], level: "ceiling" }],
+  strips: [{ id: "light.wohnen", pts: [[0.3, 0.3], [6.7, 0.3], [6.7, 2.5]], level: "ceiling" }, { id: "light.flur", pts: [[7.6, 5], [9, 5], [10.4, 5]], level: "ceiling", style: "spots" }],
   furniture: [{ kind: "tv", r: [2.4, 5.4, 1.8, 0.45], link: "media_player.wohnen_tv" }, { kind: "mirror", r: [0.3, 6.2, 0.8, 0.15], link: "light.bad" }, { kind: "kitchen", r: [11.2, 0.2, 4.6, 0.6] }, { kind: "sideboard", r: [4.6, 0.6, 1.8, 0.45] }, { kind: "shelf", r: [15.5, 6.9, 0.35, 1.3] }, { kind: "island", r: [12.6, 1.9, 2, 0.9] }, { kind: "table", r: [8, 1.3, 2, 1] }, { kind: "sofa_corner", r: [0.6, 3.2, 3, 2.3], turn: 3, depth: 0.9 }, { kind: "bed", r: [4.4, 7, 1.4, 2] }, { kind: "bath", r: [0.2, 8.9, 1.7, 0.8] }, { kind: "pool", r: [17.2, -2, 6.4, 3.6], link: "switch.pool_pumpe", values: ["sensor.pool_temperature", "sensor.pool_ph", "sensor.pool_redox"] }, { kind: "pergola", r: [1, -3, 4.5, 2.7], roof: "cover.pergola_dach", sides: { left: "cover.pergola_links", top: "cover.pergola_hinten" }, height: 2.6 }, { kind: "jacuzzi", r: [24.3, -2, 2.3, 2.3], link: "switch.pool_pumpe", values: ["cover.jacuzzi_deckel", "sensor.jacuzzi_temperature"] }, { kind: "car", r: [11.4, 10.8, 4.4, 2.1], link: "device_tracker.auto" }],
   hide: ["light.wc"],
   stairs: [[12.3, 4.3, 2.6, 2.4]], open: [[11, 0.2, 11, 3.8]] }],
@@ -111,7 +111,8 @@ function setState(eid, state, attrs, keepTime) {
 function buildHouse() {
  const floors = HOUSES[house];
  MAP = { v: 1, ts: iso(Date.now()), protection: "alarm_control_panel.demo", floors: floors.map(f => ({ name: f.name, level: f.level, w: 20, h: 20, align: f.align || { turn: 0, dx: 0, dy: 0 },
-  rooms: f.rooms.map(r => Object.assign({ area: r[0], rects: r[1] }, r[3] ? { outside: true } : {})), stairs: f.stairs, marks: f.marks, devices: f.devices, open: f.open, strips: f.strips || [], furniture: f.furniture || [], hide: f.hide || [], stair_info: f.stair_info || [], height_m: f.height_m })) };
+  rooms: f.rooms.map(r => Object.assign({ area: r[0], rects: r[1] }, r[3] ? { outside: true } : {})), stairs: f.stairs, marks: f.marks, devices: f.devices, open: f.open, strips: f.strips || [], furniture: f.furniture || [], hide: f.hide || [], stair_info: f.stair_info || [], height_m: f.height_m, walls: f.walls || [] })) };
+ if (/colors/.test(location.search)) MAP.colors = { light: { walls: "#ffd400", stairs: "#ff2bd6" }, dark: { walls: "#ffd400", stairs: "#ff2bd6" } }; /* 0.36.1: the owner's map colours */
  areas = {}; entities = {}; devices = {}; states = {};
  /* 0.29: the world around the house – ?night shows the night, rain outside, one room needs fresh air */
  const night = /night/.test(location.search), lc0 = iso(Date.now() - 600000);

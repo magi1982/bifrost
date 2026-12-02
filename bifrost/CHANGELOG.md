@@ -2,6 +2,24 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.36.1] – 2026-12-02
+
+### Changed
+- **Spots look like the other lamps.** On the dashboard card (flat and 3D) and on the app map each spot is a small round lamp disc with the lamp symbol – in the light's colour when it is on – instead of a dot with a dark ring.
+- **Clone any lamp.** "Another lamp (same light)" turns a lamp into two lamps of the same light (e.g. two ceiling lamps on one switch); drag each to its place and add more. For a spot the button stays "Several spots".
+- **The menu opens right after placing.** Drag a device onto the map and its properties open at once (lamp type, glow …). "← Back to the list" returns to "Not placed yet" at the same place.
+- **Floor position: width, length, measuring and the floors around.** Width and length of a floor are set on their own (0.5 % per step, Shift 0.1 %). "Measure": draw a line along an outer wall and type its real length – Bifrost corrects the width (horizontal line) or the length (vertical line). Two clear buttons show the floor below or above in violet; the same buttons show for a selected room.
+- **Zoom in steps of 10 %** on the dashboard card and in the plan editor (before 150 % and 125 % steps).
+- **Map colours arrive at once.** The app sent a new map to the card only when a floor changed; new colours waited up to 5 minutes. Every colour row now has the neon presets, "Pick freely" and a hex field.
+- **Dashboard card: finer and calmer.** The same line width on every floor (lines no longer get thicker on a smaller floor). Walls in 3D have a soft gradient, a finer top line and side edges where a wall ends or is cut; flat walls are thinner. In 3D a lamp (pole, disc, %) is drawn above walls and doors. Room names keep off pool, jacuzzi and pergola.
+- **Choose what to see where.** New switches in the card settings: "Values under the room name", "Values at the water", "Light % under the lamp".
+- **Single walls inside rooms.** The new tool "Wall" draws a wall piece inside a room (e.g. a T-shaped bathroom); horizontal and vertical lines snap. Tap to select, arrow keys move it, "Delete" removes it. The app map and the dashboard card draw it, in 3D as a real wall.
+- **Furniture looks like furniture.** Sofa with back, arms and cushions; bed with headboard, pillows and blanket; table with legs and chairs; desk with screen; kitchen with hob and sink; cupboards with door lines; bath, shower, WC and sink with water. Flat and 3D on the card, top view in the app editor.
+- **"Light on, nobody there" shows its room.** The room gets a pulsing yellow dashed outline; the hint stays inside the room.
+- **Day and night switch.** The card darkens the outside at dusk and at night (by `sun.sun`), lit windows glow outside. The new switch "Day and night" in the card settings (Content) turns it off.
+- **Map colours for light and dark together.** "Change light and dark together" (on by default) writes a colour to both modes; both colour rows show side by side.
+- **Lighter stairs in 3D.** Stair sides are see-through and no longer a dark violet block.
+
 ## [0.36.0] – 2026-12-02
 
 ### Added

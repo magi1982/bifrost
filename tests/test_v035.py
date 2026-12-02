@@ -242,7 +242,7 @@ def test_handles_scale_with_the_screen():
 
 # --- 0.35.2 · the list stays after a drop, full names; windows open into the house and keep their frame -------------
 def test_tray_keeps_its_place_and_shows_full_names():
-    assert "if(fromTray){E.lastPlaced=id;E.sel=null;" in HTML and "E.sideScroll" in HTML
+    assert "if(fromTray){E.lastPlaced=id;E.backTray=" in HTML and "E.sideScroll" in HTML  # 0.36.1: the menu opens, the list waits
     assert 'class="pe-eid"' in HTML and "#peTray .pe-chips{display:grid" in HTML and "pe_placed_ok:" in HTML
 
 
@@ -312,7 +312,7 @@ def test_a_floor_can_be_a_little_bigger_or_smaller_in_the_house():
     assert housemap.validate_align({"turn": 0, "dx": 0, "dy": 0, "scale": 1.02})["scale"] == 1.02
     assert "scale" not in housemap.validate_align({"turn": 0, "dx": 0, "dy": 0, "scale": 1})
     with pytest.raises(ValueError):
-        housemap.validate_align({"turn": 0, "scale": 2})
+        housemap.validate_align({"turn": 0, "scale": 3})
     m = {**body(), "align": {"turn": 90, "dx": 1.0, "dy": -2.0, "scale": 1.04}}
     hx, hy, _ = h3.to_house(m, 3.0, 1.0)
     x, y = h3.from_house(m, hx, hy)
@@ -321,7 +321,7 @@ def test_a_floor_can_be_a_little_bigger_or_smaller_in_the_house():
     assert abs(hx - plain[0]) + abs(hy - plain[1]) > 0.05  # the size changes the house position, not the plan
     out = card.accept({"map": {"floors": [{"name": "G", "w": 5, "h": 5, "rooms": [], "align": {"turn": 0, "dx": 0, "dy": 0, "scale": 0.97}}]}})
     assert out["map"]["floors"][0]["align"]["scale"] == 0.97
-    assert 'data-pealign="s+"' in HTML and ".pe-align>svg{" in HTML and "sc = al.s || 1" in CARD
+    assert "data-pealign" in HTML and ".pe-align>svg{" in HTML and "sx = al.sx || 1" in CARD
 
 
 def test_a_spot_becomes_several_spots_of_one_light():

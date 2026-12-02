@@ -69,7 +69,7 @@ class CardMixin:
                 if ok:
                     now = datetime.now(UTC)
                     m = self.card_map(now)
-                    key = json.dumps(m["floors"], sort_keys=True) + str(m["protection"])
+                    key = json.dumps([m["floors"], m.get("colors")], sort_keys=True) + str(m["protection"])  # 0.36.1: new colours are a change
                     payload = {}
                     if key != last_map or mono - last_map_t >= cardfeed.MAP_EVERY_S:
                         payload["map"] = m

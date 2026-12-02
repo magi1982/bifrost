@@ -13,6 +13,7 @@ The old 36×24 cell layout (0.9) is converted once into rectangles (one cell = 0
 
 from __future__ import annotations
 
+import math
 import re
 
 MIN_SIZE, MAX_SIZE = 2.0, 80.0  # floor width/height in metres
@@ -240,6 +241,9 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
     out["hide"] = _hide(hide_in, ids | sids)
     out["align"] = validate_align(body.get("align"))
     out["open"] = clean_open(out, validate_open(body.get("open"), w, h))
+    iw = _inner_walls(body.get("walls"), w, h)
+    if iw:
+        out["walls"] = iw
     for key, lim in (("elevation_m", ELEVATION), ("height_m", HEIGHT)):  # 0.32: one 3D house
         if body.get(key) is not None:
             out[key] = _num(body.get(key), *lim, key.split("_")[0])
@@ -269,6 +273,26 @@ def _room_values(r: dict, room: dict) -> None:
             raise ValueError(f"values: at most {MAX_ROOM_VALUES} sensor entity ids")
         if vals:
             room["values"] = list(dict.fromkeys(vals))
+
+
+MAX_WALLS = 120
+
+
+def _inner_walls(items: object, w: float, h: float) -> list[list[float]]:
+    """0.36.1: single wall pieces drawn inside rooms (a T-shaped bathroom, a partition) – [x1, y1, x2, y2], 0.2–30 m."""
+    if items is None:
+        return []
+    if not isinstance(items, list) or len(items) > MAX_WALLS:
+        raise ValueError(f"walls: at most {MAX_WALLS} wall pieces")
+    out = []
+    for g in items:
+        if not (isinstance(g, list) and len(g) == 4):
+            raise ValueError("wall: [x1, y1, x2, y2]")
+        p = [_num(g[0], 0, w, "x"), _num(g[1], 0, h, "y"), _num(g[2], 0, w, "x"), _num(g[3], 0, h, "y")]
+        if not 0.2 <= math.dist(p[:2], p[2:]) <= 30:
+            raise ValueError("wall: 0.2–30 m long")
+        out.append(p)
+    return out
 
 
 def _glow(d: dict, out: dict) -> None:
@@ -351,6 +375,10 @@ def _strips(items: list, w: float, h: float, device_ids: set[str]) -> tuple[list
             raise ValueError("LED strip style: line or spots")
         ids.add(sid)
         row = {"id": sid, "pts": clean_pts, "level": level, **({"style": "spots"} if style == "spots" else {})}
+        if style == "spots" and s.get("lamp") is not None:  # 0.36.1: several lamps of one light (two ceiling lamps …)
+            if s["lamp"] not in LAMP_KINDS:
+                raise ValueError(f"lamp: {', '.join(LAMP_KINDS)}")
+            row["lamp"] = s["lamp"]
         _glow(s, row)
         out.append(row)
     return out, ids
@@ -470,9 +498,16 @@ def validate_align(a: object) -> dict:
         raise ValueError("align: turn 0, 90, 180 or 270")
     out = {"turn": int(a.get("turn", 0)), "dx": _num(a.get("dx", 0), -ALIGN_MAX, ALIGN_MAX, "align dx"), "dy": _num(a.get("dy", 0), -ALIGN_MAX, ALIGN_MAX, "align dy")}
     if a.get("scale") is not None:  # 0.35.1: the size of this floor in the house frame (a plan drawn a little too big or small)
-        sc = round(_num(a.get("scale"), 0.8, 1.25, "align scale"), 3)
+        _num(a.get("scale"), 0.5, 2.0, "align scale")
+        sc = round(float(a["scale"]), 4)
         if sc != 1:
             out["scale"] = sc
+    for key in ("scale_x", "scale_y"):  # 0.36.1: width and length on their own (measured)
+        if a.get(key) is not None:
+            _num(a.get(key), 0.5, 2.0, f"align {key}")  # checks type and range; the value keeps 4 decimals
+            v = round(float(a[key]), 4)
+            if v != 1:
+                out[key] = v
     return out
 
 
@@ -633,6 +668,8 @@ def clean(m: dict, areas: list[str]) -> dict:
     for key in ("elevation_m", "height_m"):
         if isinstance(m.get(key), (int, float)):
             out[key] = m[key]
+    if isinstance(m.get("walls"), list) and m["walls"]:  # 0.36.1
+        out["walls"] = m["walls"]
     if isinstance(m.get("stair_info"), list):  # 0.35
         out["stair_info"] = m["stair_info"][: len(out["stairs"])]
     out["open"] = clean_open(out) if out["open"] else []

@@ -110,6 +110,18 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### New in 0.36.1
+- Spots show as small lamp discs, like the other lamps.
+- "Another lamp (same light)" clones a lamp. After placing a device its menu opens at once.
+- "Floor position": width and length, "Measure" along an outer wall, and the floor below or above in violet.
+- Zoom in steps of 10 %.
+- Dashboard card: finer lines and walls; switches for the values under the room name, at the water and the light % under the lamp.
+- Tool "Wall": draw a single wall inside a room.
+- Furniture looks like furniture (sofa, bed, table with chairs, kitchen, bath …).
+- "Light on, nobody there": the room gets a yellow dashed outline.
+- Card settings → Content → "Day and night": outside dark at dusk and at night by the sun.
+- Map colours: "Change light and dark together", both modes side by side.
+
 ### New in 0.36
 - Furniture "Corner sofa": choose its corner and seat depth.
 - Furniture "Pergola": link the cover of the louvred roof and a blind per side. The dashboard card shows their positions.
@@ -376,6 +388,18 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.36.1
+- Spots erscheinen als kleine Lampen-Scheiben, wie die anderen Leuchten.
+- „Weitere Leuchte (gleiches Licht)“ klont eine Leuchte. Nach dem Platzieren öffnet sich das Menü des Geräts sofort.
+- „Lage der Stockwerke“: Breite und Länge, „Messen“ entlang einer Aussenwand und das Stockwerk darunter oder darüber in Violett.
+- Zoom in 10-%-Schritten.
+- Dashboard-Karte: feinere Linien und Wände; Schalter für die Werte unter dem Raumnamen, am Wasser und das Licht-% unter der Leuchte.
+- Werkzeug „Wand“: Zieh eine einzelne Wand in einen Raum.
+- Möbel sehen wie Möbel aus (Sofa, Bett, Tisch mit Stühlen, Küche, Bad …).
+- „Licht an, niemand da“: Der Raum bekommt einen gelben, gestrichelten Rand.
+- Karten-Einstellungen → Inhalt → „Tag und Nacht“: draussen dunkel in der Dämmerung und nachts, nach der Sonne.
+- Kartenfarben: „Hell und dunkel gleich ändern“, beide Modi nebeneinander.
 
 ### Neu in 0.36
 - Möbel „Ecksofa“: Wähle seine Ecke und die Sitztiefe.
