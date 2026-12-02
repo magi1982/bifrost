@@ -2,6 +2,13 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.36.0] – 2026-12-02
+
+### Added
+- **Corner sofa:** a new piece of furniture that fills its rectangle as an L. Choose the corner (top left … bottom left) and the seat depth. The dashboard card draws it as an L, in 3D as two blocks.
+- **Pergola:** a frame with posts, a louvred roof and a blind per side. Link the cover of the roof and, per side (top, right, bottom, left), its own blind or none; set the height (2–4 m). The dashboard card shows the louvres open, tilted or closed (tilt when the cover reports it) and each side blind down to its position; closed blinds darken the area under it a little. A tap opens the roof or a side.
+- **Values at the water:** a pool or jacuzzi takes up to 6 more entities – the cover (closed: it lies over the water with a lock), water temperature, pH, redox … The dashboard card shows them as one line on the water, orange when redox is below 650 mV or pH outside 6.8–7.8.
+
 ## [0.35.1] – 2026-12-02
 
 ### Fixed

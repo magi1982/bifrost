@@ -28,6 +28,7 @@ LEVELS = ("ceiling", "wall", "floor")
 FURN = (
     "kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car",
     "sideboard", "shelf", "cupboard",  # 0.35
+    "sofa_corner", "pergola",  # 0.36
 )  # fmt: skip
 OPENINGS = ("swing", "slide", "double", "gate", "tilt", "tilt_turn")  # 0.35: windows open like doors, or tilt
 DEV_KINDS = ("scanner", "sensor", "ble", "thing")  # 0.35: thing = media player, thermostat, blind, switch
@@ -155,6 +156,7 @@ def _floor(f: object) -> dict:
             link = fu.get("link")
             if isinstance(link, str) and _ENTITY.match(link) and link.split(".")[0] in ("light", "media_player", "switch", "device_tracker", "binary_sensor"):
                 item["link"] = link
+            _furn_extra(fu, item)
             furniture.append(item)
     hide = []
     for eid in _list(f.get("hide"), MAX_HIDE):
@@ -209,6 +211,31 @@ def _floor(f: object) -> dict:
     if any(info):
         out["stair_info"] = info
     return out
+
+
+def _furn_extra(fu: dict, item: dict) -> None:
+    """0.36: corner sofa, pergola (roof, side blinds, height) and pool values – as the app checks them."""
+    if item["kind"] == "sofa_corner":
+        if fu.get("turn") in (1, 2, 3) and not isinstance(fu.get("turn"), bool):
+            item["turn"] = fu["turn"]
+        if fu.get("mirror") is True:
+            item["mirror"] = True
+        if fu.get("depth") is not None:
+            item["depth"] = _f(fu["depth"], 0.5, 1.5)
+    if item["kind"] == "pergola":
+        roof = fu.get("roof")
+        if isinstance(roof, str) and _ENTITY.match(roof) and roof.startswith("cover."):
+            item["roof"] = roof
+        sides = fu.get("sides") if isinstance(fu.get("sides"), dict) else {}
+        ok = {k: v for k, v in sides.items() if k in ("top", "right", "bottom", "left") and isinstance(v, str) and _ENTITY.match(v) and v.startswith("cover.")}
+        if ok:
+            item["sides"] = ok
+        if fu.get("height") is not None:
+            item["height"] = _f(fu["height"], 2, 4)
+    if item["kind"] in ("pool", "jacuzzi"):
+        vals = [v for v in _list(fu.get("values"), 6) if isinstance(v, str) and _ENTITY.match(v)]
+        if vals:
+            item["values"] = vals
 
 
 def _glow(d: dict, out: dict) -> None:

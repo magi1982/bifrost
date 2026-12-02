@@ -65,7 +65,7 @@ const HOUSES = {
   height_m: 2.7, stair_info: [{ dir: "up", path: [[12.3, 4.85], [14.35, 4.85], [14.35, 6.7]], w: 1.1 }],
   /* 0.28: an LED strip at the ceiling of the living room, furniture, one hidden light (WC) */
   strips: [{ id: "light.wohnen", pts: [[0.3, 0.3], [6.7, 0.3], [6.7, 2.5]], level: "ceiling" }],
-  furniture: [{ kind: "tv", r: [2.4, 5.4, 1.8, 0.45], link: "media_player.wohnen_tv" }, { kind: "mirror", r: [0.3, 6.2, 0.8, 0.15], link: "light.bad" }, { kind: "kitchen", r: [11.2, 0.2, 4.6, 0.6] }, { kind: "sideboard", r: [4.6, 0.6, 1.8, 0.45] }, { kind: "shelf", r: [15.5, 6.9, 0.35, 1.3] }, { kind: "island", r: [12.6, 1.9, 2, 0.9] }, { kind: "table", r: [8, 1.3, 2, 1] }, { kind: "sofa", r: [1, 4.6, 3, 0.9] }, { kind: "bed", r: [4.4, 7, 1.4, 2] }, { kind: "bath", r: [0.2, 8.9, 1.7, 0.8] }, { kind: "pool", r: [17.2, -2, 6.4, 3.6], link: "switch.pool_pumpe" }, { kind: "jacuzzi", r: [24.3, -2, 2.3, 2.3], link: "switch.pool_pumpe" }, { kind: "car", r: [11.4, 10.8, 4.4, 2.1], link: "device_tracker.auto" }],
+  furniture: [{ kind: "tv", r: [2.4, 5.4, 1.8, 0.45], link: "media_player.wohnen_tv" }, { kind: "mirror", r: [0.3, 6.2, 0.8, 0.15], link: "light.bad" }, { kind: "kitchen", r: [11.2, 0.2, 4.6, 0.6] }, { kind: "sideboard", r: [4.6, 0.6, 1.8, 0.45] }, { kind: "shelf", r: [15.5, 6.9, 0.35, 1.3] }, { kind: "island", r: [12.6, 1.9, 2, 0.9] }, { kind: "table", r: [8, 1.3, 2, 1] }, { kind: "sofa_corner", r: [0.6, 3.2, 3, 2.3], turn: 3, depth: 0.9 }, { kind: "bed", r: [4.4, 7, 1.4, 2] }, { kind: "bath", r: [0.2, 8.9, 1.7, 0.8] }, { kind: "pool", r: [17.2, -2, 6.4, 3.6], link: "switch.pool_pumpe", values: ["sensor.pool_temperature", "sensor.pool_ph", "sensor.pool_redox"] }, { kind: "pergola", r: [1, -3, 4.5, 2.7], roof: "cover.pergola_dach", sides: { left: "cover.pergola_links", top: "cover.pergola_hinten" }, height: 2.6 }, { kind: "jacuzzi", r: [24.3, -2, 2.3, 2.3], link: "switch.pool_pumpe", values: ["cover.jacuzzi_deckel", "sensor.jacuzzi_temperature"] }, { kind: "car", r: [11.4, 10.8, 4.4, 2.1], link: "device_tracker.auto" }],
   hide: ["light.wc"],
   stairs: [[12.3, 4.3, 2.6, 2.4]], open: [[11, 0.2, 11, 3.8]] }],
  gross: [
@@ -124,6 +124,13 @@ function buildHouse() {
  states["binary_sensor.bifrost_visit"] = { entity_id: "binary_sensor.bifrost_visit", state: /visit/.test(location.search) ? "on" : "off", attributes: {}, last_changed: lc0 };
  states["switch.pool_pumpe"] = { entity_id: "switch.pool_pumpe", state: "on", attributes: { friendly_name: "Poolpumpe" }, last_changed: lc0 };
  states["sensor.pool_temperature"] = { entity_id: "sensor.pool_temperature", state: "27.4", attributes: { device_class: "temperature", unit_of_measurement: "°C" }, last_changed: lc0 };
+ /* 0.36: pool values, jacuzzi lid, pergola roof (tilted) and two side blinds */
+ states["sensor.pool_ph"] = { entity_id: "sensor.pool_ph", state: "7.3", attributes: { unit_of_measurement: "pH" }, last_changed: lc0 };
+ states["sensor.pool_redox"] = { entity_id: "sensor.pool_redox", state: "620", attributes: { unit_of_measurement: "mV" }, last_changed: lc0 };
+ states["cover.jacuzzi_deckel"] = { entity_id: "cover.jacuzzi_deckel", state: "closed", attributes: { friendly_name: "Jacuzzi-Deckel" }, last_changed: lc0 };
+ states["cover.pergola_dach"] = { entity_id: "cover.pergola_dach", state: "open", attributes: { friendly_name: "Pergola Dach", current_position: 100, current_tilt_position: 35 }, last_changed: lc0 };
+ states["cover.pergola_links"] = { entity_id: "cover.pergola_links", state: "closed", attributes: { friendly_name: "Pergola links", current_position: 20 }, last_changed: lc0 };
+ states["cover.pergola_hinten"] = { entity_id: "cover.pergola_hinten", state: "open", attributes: { friendly_name: "Pergola hinten", current_position: 70 }, last_changed: lc0 };
  states["sensor.jacuzzi_temperature"] = { entity_id: "sensor.jacuzzi_temperature", state: "37.5", attributes: { device_class: "temperature", unit_of_measurement: "°C" }, last_changed: lc0 };
  states["device_tracker.auto"] = { entity_id: "device_tracker.auto", state: "home", attributes: { friendly_name: "Auto" }, last_changed: lc0 };
  const add = (eid, area, state, attrs, viaDevice) => {

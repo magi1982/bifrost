@@ -48,7 +48,10 @@ STRIP_LEVELS = ("ceiling", "wall", "floor")
 FURN_KINDS = (
     "kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car",
     "sideboard", "shelf", "cupboard",  # 0.35: low and tall cupboards
+    "sofa_corner", "pergola",  # 0.36: corner sofa (L), pergola with louvred roof and side blinds
 )  # fmt: skip
+PERGOLA_SIDES = ("top", "right", "bottom", "left")
+_FURN_VAL = re.compile(r"^(?:sensor|binary_sensor|cover|number|input_number|switch|climate|water_heater)\.[a-z0-9_]{1,120}$")
 # 0.29: furniture with a device; 0.31: pool and jacuzzi with their pump, a parking space with the car
 FURN_LINK = {"mirror": ("light",), "tv": ("media_player",), "nightstand": ("light",), "pool": ("switch",), "jacuzzi": ("switch",), "car": ("device_tracker", "binary_sensor")}
 MAX_STRIPS = 60
@@ -368,8 +371,44 @@ def _furniture(items: list, w: float, h: float) -> list[dict]:
             if not dom or not isinstance(link, str) or not re.match(rf"^({'|'.join(dom)})\.[a-z0-9_]{{1,120}}$", link):
                 raise ValueError("furniture: the linked device does not fit")
             item["link"] = link
+        _furn_extra(f, item)
         out.append(item)
     return out
+
+
+def _furn_extra(f: dict, item: dict) -> None:
+    """0.36: corner sofa (which corner, mirrored, seat depth), pergola (roof cover, a blind per side, height) and the
+    extra values of a pool or jacuzzi (cover, redox, pH, water temperature …)."""
+    kind = f["kind"]
+    if kind == "sofa_corner":
+        if f.get("turn") is not None:
+            if f["turn"] not in (0, 1, 2, 3) or isinstance(f["turn"], bool):
+                raise ValueError("corner sofa: turn 0–3")
+            if f["turn"]:
+                item["turn"] = f["turn"]
+        if f.get("mirror") is True:
+            item["mirror"] = True
+        if f.get("depth") is not None:
+            item["depth"] = _num(f["depth"], 0.5, 1.5, "seat depth")
+    if kind == "pergola":
+        if f.get("roof") is not None:
+            if not isinstance(f["roof"], str) or not _COVER.match(f["roof"]):
+                raise ValueError("pergola roof: a cover entity id")
+            item["roof"] = f["roof"]
+        sides = f.get("sides")
+        if sides is not None:
+            if not isinstance(sides, dict) or not all(k in PERGOLA_SIDES and isinstance(v, str) and _COVER.match(v) for k, v in sides.items()):
+                raise ValueError("pergola sides: top, right, bottom, left with a cover entity id")
+            if sides:
+                item["sides"] = {k: sides[k] for k in PERGOLA_SIDES if k in sides}
+        if f.get("height") is not None:
+            item["height"] = _num(f["height"], 2.0, 4.0, "pergola height")
+    if kind in ("pool", "jacuzzi") and f.get("values") is not None:
+        vals = f["values"]
+        if not isinstance(vals, list) or len(vals) > 6 or not all(isinstance(v, str) and _FURN_VAL.match(v) for v in vals):
+            raise ValueError("pool values: at most 6 entity ids")
+        if vals:
+            item["values"] = list(dict.fromkeys(vals))
 
 
 def _hide(items: list, placed_ids: set[str]) -> list[str]:
