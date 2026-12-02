@@ -114,6 +114,7 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 - A floor plan picture shows only in the editor. Outside the editor, every floor has solid floors.
 - A sofa turned by 90° keeps its back at the long side.
 - Dragging a device shows a small card with name, area and entity.
+- Floor position: drag moves only the see-through floor, in fine steps.
 
 ### New in 0.36.1
 - Spots show as small lamp discs, like the other lamps.
@@ -398,6 +399,7 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 - Ein Grundriss-Bild erscheint nur im Editor. Ausserhalb haben alle Stockwerke volle Böden.
 - Ein um 90° gedrehtes Sofa hat die Lehne an der langen Seite.
 - Beim Ziehen eines Geräts erscheint eine kleine Karte mit Name, Raum und Entität.
+- Lage der Stockwerke: Ziehen bewegt nur den durchsichtigen Stock, in feinen Schritten.
 
 ### Neu in 0.36.1
 - Spots erscheinen als kleine Lampen-Scheiben, wie die anderen Leuchten.

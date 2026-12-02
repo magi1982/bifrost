@@ -160,3 +160,9 @@ def test_turned_sofa_keeps_its_back_on_a_long_side():
 
 def test_drag_ghost_is_a_small_card():
     assert ".pe-ghost.row{width:auto!important;max-width:min(260px,70vw)" in HTML
+
+
+def test_floor_position_drag_only_moves_the_floor_in_fine_steps():
+    assert 'if(E.sheet==="align"&&!(E.measure&&E.measure.floor&&E.measure.on)){if(!E.see||!E.belowM){toast(t("pe_align_see_first"));return;}' in HTML
+    assert "X=-dx*0.5*(al.scale_x||al.scale||1)" in HTML and "return Math.abs(v)<0.1;})" in HTML
+    assert 'pe_align_see_first:"Blende zuerst' in HTML and 'pe_align_see_first:"Show the floor' in HTML
