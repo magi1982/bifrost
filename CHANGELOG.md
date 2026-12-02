@@ -16,6 +16,9 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 - **Hot water and showers:** pick the hot water outlet and return sensors in Setup → Signals; a draw of at least 4 min plus a humidity jump in a bathroom within ±10 min is a shower and counts as "someone is home" for 20 min; hot water alone is a weaker hint; circulation pulses (learned as a timer) and thermal disinfection are ignored. The events appear as named steps.
 - **Dashboard card:** the jacuzzi is a box on the ground (about 0.95 m), the pool lies in the ground.
 
+### Fixed
+- **Old source outages found afterwards:** outages from before 0.28.1 (Loxone or HA restarts) are rebuilt from the stored gap events with the live rule, marked "reconstructed" and kept for the 60-day learning window. Their gaps no longer show as "unavailable" hints of single sensors in Setup → Optimizations; a sensor that drops out on its own keeps its hint. Setup → Outages shows how many were rebuilt.
+
 ## [0.31.0] – 2026-12-02
 
 ### Added

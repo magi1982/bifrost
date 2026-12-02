@@ -325,3 +325,45 @@ def test_ui_parts_and_texts():
 
 def test_card_jacuzzi_is_a_box():
     assert 'u.kind === "jacuzzi" && pr.iso' in CARD_JS and 'const CARD_VERSION = "0.32.0"' in CARD_JS
+
+
+# --- old outages from before 0.28.1, rebuilt from the stored events --------------------------------
+def test_old_outages_are_rebuilt_and_only_the_shaky_sensor_keeps_its_hint(tmp_path):
+    from demo import build
+
+    from bifrost_app import blocks
+    from bifrost_app import outages as ou
+
+    svc = build(str(tmp_path / "o.db"))
+    zha = sorted(e for e, m in svc.brain.meta.items() if (m or {}).get("integration") == "zha")
+    group, shaky = zha[:6], zha[6]
+    now = datetime.now(UTC)
+    start = now - timedelta(days=5)
+    for i in range(34):  # 34 restarts of the source within 5 days (before outages were stored)
+        t = start + timedelta(hours=3.5 * i)
+        for j, eid in enumerate(group):
+            svc.store.add_event(t + timedelta(seconds=j), eid, eid, "", "", "unavailable", kind="gap")
+            svc.store.add_event(t + timedelta(minutes=4, seconds=j), eid, eid, "", "", "off", kind="off")
+    for i in range(40):  # one shaky sensor on its own
+        t = start + timedelta(hours=2.9 * i, minutes=17)
+        svc.store.add_event(t, shaky, shaky, "", "", "unavailable", kind="gap")
+        svc.store.add_event(t + timedelta(minutes=2), shaky, shaky, "", "", "off", kind="off")
+    events = list(reversed(svc.store.events_since(start - timedelta(hours=1), limit=10000)))
+    days = (now - start).total_seconds() / 86400
+
+    def gaps(outs):
+        return {d["entity_id"] for d in blocks.sensor_doctor(events, svc.brain.meta, days, {}, outs) if d["problem"] == "gaps"}
+
+    assert set(group) <= gaps([])  # before: every sensor of the source looks broken
+    assert svc._reconstruct_outages(now) == 34
+    stored = svc.store.get_obj("model", "outages")
+    assert all(o["reconstructed"] and o["source"] == "zha" and o["entities"] >= 5 for o in stored)
+    assert gaps(stored) == {shaky}  # after: only the shaky sensor keeps its hint
+    assert svc._reconstruct_outages(now) == 0  # never twice
+    view = svc.outages_view()
+    assert view["reconstructed"] == 34 and view["summary"][0]["rec"] >= 1
+    assert ou.reconstruct([], {}, []) == []
+
+
+def test_reconstructed_outages_are_shown():
+    assert "o.reconstructed" in HTML and HTML.count("ou_rec:") == 2 and HTML.count("ou_row_rec:") == 2

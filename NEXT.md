@@ -1315,6 +1315,12 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
+### Old source outages found afterwards (2.12., maintainer report: 105 "doctor_gaps" after 0.31.0; "direkt machen und push") – built in 0.32.0
+- *Problem:* outages are stored only since 0.28.1. Loxone and HA restarts from before still counted as gaps of each sensor.
+- *Built:* at the start (the first learning run) and in every learning run, Bifrost rebuilds outages from the stored gap events with the live rule (≥ 5 entities of one integration, or half of them, within 10 s; the owner's outage settings apply). An outage ends when its last entity is back (at most 60 min). Rebuilt outages are marked "reconstructed", never stored twice, and kept 60 days (the learning window). The sensor doctor and every other user of `in_outage()` use them.
+- *Setup → Outages:* a line "N outages found afterwards (reconstructed, from …)" and "of them reconstructed" per source.
+- *Test:* demo house with 34 old restarts of one integration and one shaky sensor: afterwards no gap hint for the restarts, the shaky sensor keeps its hint.
+
 ### Version 0.32 · One 3D house, locating as a probability map (inside and garden), gateway minimap, showers (2.12., maintainer spec; "mach es" given with the spec) – built in 0.32.0 in one version (the method "automatic" uses the map unless the calibration points show it is worse; hot water sensors are picked in Setup → Signals; the minimap sits in House → Bluetooth)
 **Found in the code (0.31):** `bluetooth.locate()` = fingerprint (`knn`) with calibration points, else a weighted centre of the 3 strongest gateways – always inside the gateway hull, so house corners and the garden are never right. `_filtered()` already has a jump gate, a 10 s median and an asymmetric filter. `gateway_offsets()` fits rssi = A − 10·n·log10(d). `RoomKeeper` calms room changes. Floors have `align` {turn, dx, dy}; the dashboard card turns around the centre of the room box (`trn`). **No floor height yet** – "real wall height" was chosen on 1.12. but not built.
 

@@ -59,6 +59,7 @@ New entities: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_e
 - One 3D house: floor heights, a position suggestion (stairs on stairs), the floor below shines through in the editor, a 3D view of all floors.
 - Locating as a probability map, inside and in the garden; motion sensors with their coverage help; a minimap shows where a new gateway helps most.
 - Showers from hot water and bathroom humidity count as "someone is home".
+- Old Loxone/HA restarts are found afterwards: no more false "unavailable" hints per sensor.
 
 ### New in 0.31
 - Plan editor: all tools in groups, handles on every side, guide lines, a context menu, a saved draft, a 3D preview.
@@ -209,6 +210,7 @@ Neue Entitäten: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifros
 - Ein 3D-Haus: Höhe pro Stockwerk, ein Vorschlag für die Lage (Treppe über Treppe), das Stockwerk darunter scheint im Editor durch, eine 3D-Ansicht aller Stockwerke.
 - Ortung als Wahrscheinlichkeitskarte, innen und im Garten; Bewegungsmelder mit Erfassungsbereich helfen; eine Minimap zeigt, wo ein neues Gateway am meisten bringt.
 - Duschen aus Warmwasser und Bad-Feuchte zählen als „jemand ist daheim“.
+- Alte Loxone-/HA-Neustarts werden nachträglich erkannt: keine falschen „nicht verfügbar“-Hinweise pro Sensor mehr.
 
 ### Neu in 0.31
 - Plan-Editor: alle Werkzeuge in Gruppen, Griffe an allen Seiten, Hilfslinien, ein Kontextmenü, ein gespeicherter Entwurf, eine 3D-Vorschau.

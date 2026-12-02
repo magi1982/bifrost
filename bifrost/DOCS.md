@@ -117,6 +117,7 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 - **Locating as a probability map** (House → Bluetooth → Locating): Bifrost scores every cell of the house and of the garden (default 15 m around the house). It uses the gateways that hear a device, the gateways that do not, the floors between, the outer wall and motion sensors. A motion sensor helps every device whose own signal fits, never a device in another room. The live map shows a cloud, a circle for the uncertainty, a hint for another floor and "Why here?". "Automatic" uses the map unless your calibration points show that it is worse.
 - **Construction, cell, garden:** wood or solid (ceiling and outer-wall loss), cell size 0.5–2 m, garden 0–40 m. Bifrost learns the transmit strength of each device and warns when one gateway is the strongest almost everywhere.
 - **Minimap:** "Where does a new gateway help?" shows the uncertainty per floor and the 3 best places with the gain.
+- **Old outages:** Bifrost rebuilds Loxone and HA restarts from before 0.28.1 out of the stored events. Setup → Outages shows them as "reconstructed". Their gaps no longer count against single sensors.
 - **Hot water and showers** (Setup → Signals): pick the hot water outlet and the return sensor. Hot water for at least 4 min and a humidity jump in a bathroom within ±10 min is a shower. It counts as "someone is home" for 20 min. Circulation pulses and thermal disinfection are no draw.
 
 ### New in 0.31
@@ -339,6 +340,7 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 - **Ortung als Wahrscheinlichkeitskarte** (Haus → Bluetooth → Ortung): Bifrost bewertet jede Zelle im Haus und im Garten (Standard 15 m um das Haus). Es nutzt die Gateways, die ein Gerät hören, die Gateways, die es nicht hören, die Decken dazwischen, die Aussenwand und Bewegungsmelder. Ein Bewegungsmelder hilft jedem Gerät, dessen eigenes Signal passt, nie einem Gerät in einem anderen Raum. Die Live-Karte zeigt eine Wolke, einen Kreis für die Unsicherheit, einen Hinweis auf ein anderes Stockwerk und „Warum hier?“. „Automatisch“ nutzt die Karte, ausser deine Messpunkte zeigen, dass sie schlechter ist.
 - **Bauweise, Zelle, Garten:** Holz oder massiv (Abzug für Decke und Aussenwand), Zellgrösse 0,5–2 m, Garten 0–40 m. Bifrost lernt die Sendestärke jedes Geräts und warnt, wenn ein Gateway fast überall am stärksten ist.
 - **Minimap:** „Wo hilft ein neues Gateway?“ zeigt die Unsicherheit pro Stockwerk und die 3 besten Orte mit dem Gewinn.
+- **Alte Ausfälle:** Bifrost erkennt Loxone- und HA-Neustarts von vor 0.28.1 nachträglich aus den gespeicherten Ereignissen. Einstellungen → Ausfälle zeigt sie als „rekonstruiert“. Ihre Lücken zählen nicht mehr gegen einzelne Sensoren.
 - **Warmwasser und Duschen** (Einstellungen → Signale): Wähle den Fühler am Warmwasser-Austritt und am Rücklauf. Warmwasser ab 4 Min. und ein Feuchte-Sprung in einem Bad innerhalb von ±10 Min. ist eine Dusche. Sie zählt 20 Min. als „jemand ist daheim“. Zirkulations-Takte und thermische Desinfektion sind kein Bezug.
 
 ### Neu in 0.31

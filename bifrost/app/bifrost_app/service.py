@@ -750,6 +750,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
     def learn_job(self, now: datetime) -> None:
         """Mine patterns and learn calendars (every few hours). Never raises."""
         self._last_learn = now
+        try:
+            self._reconstruct_outages(now)  # 0.32: outages from before 0.28.1, from the stored gap events
+        except Exception:  # noqa: BLE001 – a help only
+            LOG.exception("Could not rebuild old outages")
         self.brain.outage_log = self.store.get_obj("model", "outages") or []  # 0.28.1: for the sensor doctor
         self.brain.origin_seen = self.origins.dump()  # 0.28.2: timers for the sensor check
         cal_entries: dict[str, list[dict]] = {}
@@ -1667,7 +1671,14 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
     def outages_view(self) -> dict:
         now = datetime.now(UTC)
         stored = self.store.get_obj("model", "outages") or []
-        return {"open": [o.view(now) for o in self.outages.open.values()], "summary": _outages.summary(stored, now), "settings": self.outage_settings()}
+        rec = [o for o in stored if o.get("reconstructed")]
+        return {
+            "open": [o.view(now) for o in self.outages.open.values()],
+            "summary": _outages.summary(stored, now),
+            "settings": self.outage_settings(),
+            "reconstructed": len(rec),
+            "reconstructed_from": min((o.get("start") or "" for o in rec), default=None),
+        }
 
     def sensorcheck_view(self) -> dict:
         """0.28.2: the last sensor check (from the learning job)."""
@@ -1715,10 +1726,24 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             self.store.put_obj("model", "sensorcheck", res)
         return {"ok": True}
 
+    OUTAGE_KEEP_DAYS = 60  # 0.32: as long as the learning window, so the sensor doctor knows every outage it sees
+
+    def _reconstruct_outages(self, now: datetime) -> int:
+        """0.32: rebuild outages from the stored gap events (same rule as live) and store them, marked "reconstructed"."""
+        stored = self.store.get_obj("model", "outages") or []
+        events = self.store.events_since(now - timedelta(days=self.OUTAGE_KEEP_DAYS), limit=300000)
+        st = self.outage_settings()
+        new = _outages.reconstruct(events, self.brain.meta, stored, int(st.get("min_entities", _outages.MIN_ENTITIES)), float(st.get("window_s", _outages.WINDOW_S)))
+        if new:
+            keep = [x for x in stored if _age_days(x.get("start"), now) <= self.OUTAGE_KEEP_DAYS]
+            self.store.put_obj("model", "outages", sorted([*keep, *new], key=lambda x: x.get("start") or "")[-3000:])
+            LOG.info("Rebuilt %d old source outages from the stored events", len(new))
+        return len(new)
+
     def _store_outage(self, o: dict) -> None:
-        """Keep the finished outages of the last 7 days (at most 1000)."""
+        """Keep the finished outages of the learning window (at most 3000)."""
         now = datetime.now(UTC)
-        keep = [x for x in (self.store.get_obj("model", "outages") or []) if _age_days(x.get("start"), now) <= 7][-999:]
+        keep = [x for x in (self.store.get_obj("model", "outages") or []) if _age_days(x.get("start"), now) <= self.OUTAGE_KEEP_DAYS][-2999:]
         self.store.put_obj("model", "outages", [*keep, o])
         LOG.info("Source outage: %s – %d entities, %d s", o["source"], o["entities"], o["seconds"])
 
