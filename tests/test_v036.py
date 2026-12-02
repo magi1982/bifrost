@@ -349,3 +349,9 @@ def test_design_rules_are_written_down():
 def test_card_view_is_one_for_every_floor():
     # 0.36.6: style, colours, turn and layers are stored once – an old per-floor view is taken over and removed
     assert '_storeKey() { return "bifrost.card.view"; }' in CARD and "localStorage.removeItem(old)" in CARD
+
+
+def test_measure_converts_the_plan_to_real_metres():
+    # 0.36.7: measuring width or length converts the whole plan (before only the floor in the house was stretched)
+    assert "E._scalePlan(horiz?f:sx0,horiz?sy0:f)" in HTML and "E._scalePlan=function(sx,sy)" in HTML
+    assert 'pe_meas_done:"Umgerechnet: {a} m → {b} m.' in HTML and "base*L/cur" not in HTML
