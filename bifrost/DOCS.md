@@ -28,7 +28,7 @@ The sections below describe the content; their old tab names map to the areas ab
 ### Tabs
 - **Status** – the result with a percentage for Home, Asleep and Away (and how Bifrost calculated it; below 70 % the result is *Unclear*, also in Home Assistant), reasons, “Is Bifrost wrong?” right under the result (one tap: say what is true – Bifrost finds the reason itself, and corrections fade as it learns; *Overview → Bifrost* shows how often it was wrong), “May the house be empty?” checklist, people, suspicious entry, guest mode.
 - **People** – everybody in the household with their sources and how visible they are; unknown people inside. *Assign devices* on a person assigns phones, trackers, calendars and Bluetooth devices – the same assignment as in Setup. With *Show all signals* any signal can belong to a person as a hint (a sleep mode, a bed sensor): on = home, off says nothing.
-- **House** – the house map in three tabs, all floors at once: **Live** shows who is where (family as a phone with the name) and which rooms are active; **Configuration** shows gateways, sensors, Bluetooth devices, doors and windows – **Edit map** per floor: draw rooms (several rectangles join into one room and are drawn as one shape after saving), *Outside area* (terrace, pool, path to the entrance – never counts as inside; a room that exists in Home Assistant, like a terrace, can be ticked *Show as outside area on the map* instead), *Hull* (the outline of the house, e.g. with an attached garage – drawn as one line around the outside; gaps up to about 0.7 m between rooms are closed), stairs, doors, windows (they follow the wall; *Turn 45°* turns a selected one), *Place device* for gateways and sensors, *Floor plan* to layer up to four pictures (move, size in % of the floor width, rotation around the centre, opacity). **The editor**: top bar with floor, ↶ ↷, ✕ and *Save*; tool bar at the bottom with *Select*, *Room*, *Door/window*, *Device* and *More*; a setup guide shows what is still missing. *Floor plan → Measure* sizes a picture by one line of known length; *More → Map size* grows or shrinks the map per side (left/top move everything along). *Save* cuts away the empty margin, so only rooms and areas remain up to the edge. *Place devices* puts gateways, motion and presence sensors, buttons, lights and more into the room of their HA area – one button per kind; door and window sensors become contacts on the right wall (windows on outer walls, inner doors towards the neighbour room) with their own symbol (door, garage door, window, opening) that shows *open* on the live map. Selecting a device shows its name, entity, area and state; *Show names* labels all of them, and the list below the editor selects them. *Bifrost's suggestion* only adds missing rooms unless you choose *Replace everything*. Every saved change is a version: *Versions* per floor shows the last 50 (pin to keep), with preview, restore and undo. Settings → Language & maintenance exports and imports the whole house configuration (with floor plan pictures). All floors are drawn at one scale – 1 m is equally long on every map. Changing a floor's width or depth stretches the drawing along (switch *Stretch the drawing along* off to change only the size); **Signal** shows in colour how well Bifrost can locate, on a grey map. Below: **What is happening** – the last hour as a lane per area – then live signals, the last path, gaps.
+- **House** – the house map in three tabs, all floors at once: **Live** shows who is where (family as a phone with the name) and which rooms are active; **Configuration** shows gateways, sensors, Bluetooth devices, doors and windows – **Edit map** per floor: draw rooms (several rectangles join into one room and are drawn as one shape after saving), *Outside area* (terrace, pool, path to the entrance – never counts as inside; a room that exists in Home Assistant, like a terrace, can be ticked *Show as outside area on the map* instead), *Hull* (the outline of the house, e.g. with an attached garage – drawn as one line around the outside; gaps up to about 0.7 m between rooms are closed), stairs, doors, windows (they follow the wall; *Turn 45°* turns a selected one), *Place device* for gateways and sensors, *Floor plan* to layer up to four pictures (move, size in % of the floor width, rotation around the centre, opacity). **The editor**: top bar with floor, ↶ ↷, ✕ and *Save*; tool bar at the bottom with *Select*, *Room*, *Door/window*, *Device* and *More*; a setup guide shows what is still missing. *Floor plan → Measure* sizes a picture by one line of known length; *More → Map size* grows or shrinks the map per side (left/top move everything along). *Save* cuts away the empty margin, so only rooms and areas remain up to the edge. *Place devices* puts gateways, motion and presence sensors, buttons, lights and more into the room of their HA area – one button per kind; door and window sensors become contacts on the right wall (windows on outer walls, inner doors towards the neighbour room) with their own symbol (door, garage door, window, opening) that shows *open* on the live map. Selecting a device shows its name, entity, area and state; *Show names* labels all of them, and the list below the editor selects them. *Bifrost's suggestion* only adds missing rooms unless you choose *Replace everything*. Every saved change is a version: *Versions* per floor shows the last 50 (pin to keep), with preview, restore and undo. Settings → Backup & language exports and imports the whole house configuration (with floor plan pictures). All floors are drawn at one scale – 1 m is equally long on every map. Changing a floor's width or depth stretches the drawing along (switch *Stretch the drawing along* off to change only the size); **Signal** shows in colour how well Bifrost can locate, on a grey map. Below: **What is happening** – the last hour as a lane per area – then live signals, the last path, gaps.
 - **Patterns** – learning progress, then Blocks · People · Routines. Open a pattern: a chain with lines, OR / AND groups, companions and sub-patterns that open inline; *Simple* or *Technical*. Switch **As an entity in Home Assistant** on to use it in your own automations. Detectors (baseline, paths) and calendar words at the end.
 - **Incidents** – what did not fit, bundled into a chain approach → access → inside → identity with a score. Questions and suggestions are answered here (*Yes / No / Maybe / Don't know*, optionally with a name).
 - **Balance** – key figures, hindsight, calibration and the release gate. **Setup** – language, what Bifrost sees in your home, guide, optimisations, Bluetooth help, filters and all entities; **Data** at an entity shows its state, attributes and 24 h history from Home Assistant.
@@ -95,8 +95,8 @@ actions:
 ### Note
 Entities created by an app through the REST API disappear after a Home Assistant restart until Bifrost publishes them again (within one update interval).
 
-### Entities via MQTT (0.12)
-With the **Mosquitto broker** installed, Bifrost publishes its entities via MQTT Discovery under the device **Bifrost** (nothing to configure). Without a broker it falls back to `/api/states`.
+### Bifrost's entities
+The **Bifrost Bridge** (HACS) carries Bifrost's entities under the device **Bifrost**. Before the bridge answers the first time, Bifrost writes them via `/api/states`. Since 0.37 there is no MQTT fallback.
 - `binary_sensor.bifrost_empty_confirmed` is never left on by accident: it is written *off* on start, stop and errors; on a crash every Bifrost entity becomes *unavailable*. For an alarm system: arm only while it is **on** (unavailable counts as not empty). In the fallback mode also check the attribute `valid_until`.
 - **After the update to 0.12 – check in HA:** Settings → Devices → *Bifrost* shows all entities; old Bifrost states are removed automatically, leftovers are listed in Setup → *Bifrost entities* with a remove button; dashboards that used old entities may need the entity picked again.
 
@@ -108,7 +108,21 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 4. Restart Home Assistant.
 5. Open **Settings → Devices & services → Add integration → Bifrost Bridge**.
 
-The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
+The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. Locating → Receivers shows the state and a *Check again* button.
+
+### New in 0.38
+- New menu: Home · Map · People · Locating · Routines · Safety · Settings · Experts. Every area answers one question; technical pages are under Experts.
+- Plain words: receiver (was gateway/proxy), measuring points (was calibration), sensors (was signals), events (was incidents), questions for you, tips. See GLOSSARY.md.
+- Old links and bookmarks still open the right page.
+
+### New in 0.37
+- Gateways show whether they are used for locating (green used, orange not placed, red silent, grey no data).
+- Visitors stand at the entrance on the dashboard card; a named visitor can send a push when they come.
+- Bifrost learns the damping of ceilings and walls from 8 calibration points; the Signal view shows the measured coverage.
+- Lamps and LED strips light their room; the projector beam is visible; the projector moves closer or farther.
+- Locating prefers the house: missed adverts count less, the garden needs 60 %; a device names an unplaced gateway that hears it best.
+- Kitchen rows and islands with or without hob and sink; LED strips at the floor go behind furniture.
+- MQTT is gone: install the Bifrost Bridge for Bifrost's entities.
 
 ### New in 0.36.8
 - Map editor: gateways and Bluetooth devices in two groups, filtered to this floor; "Show all" shows every floor.
@@ -125,7 +139,7 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 - Floor position: "Convert to real metres" after changing width or length.
 
 ### New in 0.36.5
-- House → Configuration → "Weather and outdoor light": pick brightness, radiation, PV, weather, rain, hail, temperature and wind. Measured values drive "Time of day" and the rain on the maps.
+- Map → Edit → "Weather and outdoor light": pick brightness, radiation, PV, weather, rain, hail, temperature and wind. Measured values drive "Time of day" and the rain on the maps.
 
 ### New in 0.36.4
 - Bluetooth proxy: blue Bluetooth logo with a dashed ring. Bluetooth device: its own symbol in its group colour.
@@ -184,7 +198,7 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 - Windows open like doors: turn, tilt and turn, tilt only, sliding, double. A window without a sensor only shows its blind.
 - Stairs can go round a corner. Mark a stair "connects to the floor below" only when it really connects. The floor position follows the outer walls; in the see-through view you drag the floor below.
 - Every lamp has its own glow. Set its size and strength in the right pane.
-- House → Configuration → "Colours of the map": pick the colours for light and dark. The dashboard card uses them too.
+- Map → Edit → "Colours of the map": pick the colours for light and dark. The dashboard card uses them too.
 - The map shows only Bluetooth devices you placed and devices that move through the house.
 - Dashboard card: values under the room name, light % under the lamp, no Bluetooth groups, no blind symbols, real wall height, the same scale on every floor (switch "Same scale").
 
@@ -197,8 +211,8 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 ### New in 0.33
 - **Awake at night:** a light switched on by hand, motion in the last 30 min, an open door or somebody briefly outside keeps the house "home" – never "asleep".
 - **Short way out:** went out from inside and came back through the same door or window within 30 min → an info, no alarm (options `short_exit`, `short_exit_minutes`).
-- **Rate incidents** (Safety → Incidents): "It was me / us", "Visitor", "Pet / disturbance", "Don't know", "Really suspicious", and a name. Also as push buttons and as the HA event `bifrost_rate_incident`. After 3 confirmations Bifrost proposes a narrow exception – it never applies without a way out from inside.
-- **Inside, outside, transition** come from the house map first (Setup → Signals shows the source; choose the side per area there). Mark a garage or porch as "transition" in the editor.
+- **Rate incidents** (Safety → Events): "It was me / us", "Visitor", "Pet / disturbance", "Don't know", "Really suspicious", and a name. Also as push buttons and as the HA event `bifrost_rate_incident`. After 3 confirmations Bifrost proposes a narrow exception – it never applies without a way out from inside.
+- **Inside, outside, transition** come from the house map first (Settings → Sensors shows the source; choose the side per area there). Mark a garage or porch as "transition" in the editor.
 - **Slow motion sensors:** a sensor that is still on counts as approach; "stuck?" only far beyond its own time.
 
 ### New in 0.32.1
@@ -209,11 +223,11 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 - **One 3D house:** each floor has a height above the reference and a room height (Plan editor → More → Floor position; empty = level × 2.8 m and 2.5 m). "Suggest the position" puts the stairs on the stairs of the floor below and shows the deviation. You confirm, and nothing changes by itself. The layer button lets the floor below shine through.
 - **3D view:** House → Live map → 3D. The floors are stacked and slightly pulled apart. Turn in 90° steps. Tap a floor for its 2D map.
 - **Motion sensors with coverage:** select a placed motion sensor and pick the mount. A ceiling sensor covers a circle (default 4 m). A wall sensor covers a cone with a direction and an angle (default 10 m, 100°). Walls cut the area, doors and open walls do not.
-- **Locating as a probability map** (House → Bluetooth → Locating): Bifrost scores every cell of the house and of the garden (default 15 m around the house). It uses the gateways that hear a device, the gateways that do not, the floors between, the outer wall and motion sensors. A motion sensor helps every device whose own signal fits, never a device in another room. The live map shows a cloud, a circle for the uncertainty, a hint for another floor and "Why here?". "Automatic" uses the map unless your calibration points show that it is worse.
+- **Locating as a probability map** (Locating → Receivers → Locating): Bifrost scores every cell of the house and of the garden (default 15 m around the house). It uses the gateways that hear a device, the gateways that do not, the floors between, the outer wall and motion sensors. A motion sensor helps every device whose own signal fits, never a device in another room. The live map shows a cloud, a circle for the uncertainty, a hint for another floor and "Why here?". "Automatic" uses the map unless your calibration points show that it is worse.
 - **Construction, cell, garden:** wood or solid (ceiling and outer-wall loss), cell size 0.5–2 m, garden 0–40 m. Bifrost learns the transmit strength of each device and warns when one gateway is the strongest almost everywhere.
 - **Minimap:** "Where does a new gateway help?" shows the uncertainty per floor and the 3 best places with the gain.
-- **Old outages:** Bifrost rebuilds Loxone and HA restarts from before 0.28.1 out of the stored events. Setup → Outages shows them as "reconstructed". Their gaps no longer count against single sensors.
-- **Hot water and showers** (Setup → Signals): pick the hot water outlet and the return sensor. Hot water for at least 4 min and a humidity jump in a bathroom within ±10 min is a shower. It counts as "someone is home" for 20 min. Circulation pulses and thermal disinfection are no draw.
+- **Old outages:** Bifrost rebuilds Loxone and HA restarts from before 0.28.1 out of the stored events. Experts → Raw data → Outages shows them as "reconstructed". Their gaps no longer count against single sensors.
+- **Hot water and showers** (Settings → Sensors): pick the hot water outlet and the return sensor. Hot water for at least 4 min and a humidity jump in a bathroom within ±10 min is a shower. It counts as "someone is home" for 20 min. Circulation pulses and thermal disinfection are no draw.
 
 ### New in 0.31
 - **Plan editor:** the tools sit in four groups (Draw, Openings, Place, Tools). A selected rectangle has eight handles. Dashed guide lines show when an edge lines up with another room. Right click or long press opens a menu: copy, rotate, hide, delete. Lamps, LED strips and devices are entities, so you cannot copy them.
@@ -228,18 +242,18 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 
 ### New in 0.29
 - **Fresh air** (`sensor.bifrost_fresh_air`): CO₂ / eCO₂ above 1000 ppm – air the room. **Windows left open** (`binary_sensor.bifrost_window_left_open`): open windows when the house turns away or asleep; a push while away.
-- **Setup → Signals:** a signal with a finding shows the reason and "Switch off for a test"; a switched-off signal keeps the reason.
+- **Settings → Sensors:** a signal with a finding shows the reason and "Switch off for a test"; a switched-off signal keeps the reason.
 - **Pets:** one card with every motion sensor – tick where pets get.
 - **Plan editor:** search, hide any device, bedside lamp, spot group, mirror cabinet / nightstand / TV board with their device, duplicate, sizes, keyboard and Ctrl + wheel zoom.
 - **Dashboard card:** night, rain and snow, blinds, moon while asleep, the doorbell, a flickering TV, a smooth change of floors.
 
 ### New in 0.28.1
-- **Outages of a source** (Setup → Outages of sources): when many entities of one integration go away at once (a Loxone restart, an HA restart), Bifrost holds its decision and never says "empty". The list shows each source for 24 h and 7 days.
-- **Sensor check** (Setup → Sensor check): each signal in use is checked every 6 h. Apply a finding with one tap, or press "Not right".
+- **Outages of a source** (Experts → Raw data → Outages of sources): when many entities of one integration go away at once (a Loxone restart, an HA restart), Bifrost holds its decision and never says "empty". The list shows each source for 24 h and 7 days.
+- **Sensor check** (Experts → Raw data → Sensor check): each signal in use is checked every 6 h. Apply a finding with one tap, or press "Not right".
 - **Doorbell:** a ring explains the next entry (2 min). While everybody is away, a ring sends a push.
 
 ### New in 0.28
-- **Plan editor** (House → Configuration → Edit): tools at the top, the context on the right (below the map on a phone): rooms with their devices, "Not placed yet", furniture and the details of your selection.
+- **Plan editor** (Map → Edit → Edit): tools at the top, the context on the right (below the map on a phone): rooms with their devices, "Not placed yet", furniture and the details of your selection.
 - **Place a device:** drag it from "Not placed yet" onto the map. On a phone, tap it, then tap the map. Bifrost places nothing by itself any more.
 - **Lamps and LED strips:** select a light on the map. Choose ceiling lamp, pendant, floor lamp or spot. "As an LED strip" makes a line: drag its points, add points (up to 20) or lay it "Round the room", choose ceiling, wall or floor.
 - **Furniture:** tab "Furniture", drag a piece into a room. Drag the corner handle for the size; "Rotate 90°" turns it.
@@ -286,7 +300,7 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 - **Room names** are written on the wall (Modell, Stockwerke) or on the floor (Aurora, Glas, Rückblick, app live map).
 
 ### New in 0.26.2
-- **Suggestions in two kinds** (Setup → Suggestions): red **"Blocks Bifrost"** first (a setting or sensor that makes "away", "asleep", learning or the alarm impossible), then **"Improve"**. Every card names the room, what Bifrost saw (numbers, time span) and what happens when you apply it.
+- **Suggestions in two kinds** (Settings → Tips): red **"Blocks Bifrost"** first (a setting or sensor that makes "away", "asleep", learning or the alarm impossible), then **"Improve"**. Every card names the room, what Bifrost saw (numbers, time span) and what happens when you apply it.
 - **People without a device** never block "away". The house sensors decide. For the alarm ("empty confirmed") Bifrost then needs a door to the outside after the last entry.
 - **Probably away**: when only the learned signals say the house is empty (no phone left, no door), Bifrost says "probably away". It becomes "away" after the release gate. "House empty" stays off.
 - **Pets**: when every device is away, motion where pets get is no person (pets cannot open doors). Set per floor where pets cannot get. Pets no longer wake the night.
@@ -298,9 +312,9 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 - **Scorecard** (Status): what Bifrost said in the last 24 h next to what hindsight knows for sure. Also `sensor.bifrost_score_24h`.
 - **Asleep** without a sleep switch: night window + 30 min without motion inside, with people home.
 - **Since when** (Status): the state shows since when it holds and the last changes with their reason.
-- **Bluetooth trackers** (Setup → Signals): judged by "last seen", not by their state. Set the timeout per tracker and mark foreign devices.
-- **Numbers** (Setup → Signals): Bifrost learns the normal of every number and finds "in use". The live switch is off by default.
-- **Alarm system** (Setup → Signals): `sensor.bifrost_alarm_recommendation` (off / shell / armed) for your alarm system; pick the entities with the real state and "switched by". Only a person's change is proof. Bifrost never disarms.
+- **Bluetooth trackers** (Settings → Sensors): judged by "last seen", not by their state. Set the timeout per tracker and mark foreign devices.
+- **Numbers** (Settings → Sensors): Bifrost learns the normal of every number and finds "in use". The live switch is off by default.
+- **Alarm system** (Settings → Sensors): `sensor.bifrost_alarm_recommendation` (off / shell / armed) for your alarm system; pick the entities with the real state and "switched by". Only a person's change is proof. Bifrost never disarms.
 - **Signals list**: one line per signal says how Bifrost uses it.
 
 ### Live list and fixed devices as a reference (0.25.4)
@@ -313,8 +327,8 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 ### Noise sources, proofs, moves while away (0.24)
 - **Noise sources** (orange): robot vacuums and mowers – never a person. Bifrost learns which motion sensors a running robot triggers; motion only there is *Unclear*, never *empty*.
 - **Proofs** (lime): only you make a signal a proof and choose which state proves *away* or *home* (e.g. a mode "away" pressed when leaving). Never learned, certain in hindsight; live, Heimdall still checks. Not the alarm "armed" – Bifrost will arm it itself in future.
-- **Bluetooth moves while away** (House → Bluetooth, *Moves while away*): a known device moving inside means somebody is home; an unknown device moving inside is a suspected entry. A device still for 24 h: Bifrost asks whether to hide it.
-- **Push for strange patterns** (Setup → Notifications, on by default, at most 5 a day).
+- **Bluetooth moves while away** (Locating → Receivers, *Moves while away*): a known device moving inside means somebody is home; an unknown device moving inside is a suspected entry. A device still for 24 h: Bifrost asks whether to hide it.
+- **Push for strange patterns** (Settings → Messages, on by default, at most 5 a day).
 - **Gateways**: "last heard" and adverts per minute per gateway; a warning names silent gateways.
 - **Plan editor**: zoom (buttons or two fingers), full screen ⛶, arrows to nudge the selection.
 
@@ -323,7 +337,7 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 - Every everyday pattern (*Patterns → Everyday*) has the switch *Create entity*: on while the pattern is happening.
 
 ### Pets (0.22.1)
-- *Setup → Language & maintenance → Pets in the house*: with pets, motion alone at sensors pets reach is *Unclear*, never *empty*. Per motion sensor *Pets reach it* (off for sensors mounted high). After *That's wrong* a chip *🐾 Pet* lets the motion of that moment learn faster.
+- *Settings → House & pets*: with pets, motion alone at sensors pets reach is *Unclear*, never *empty*. Per motion sensor *Pets reach it* (off for sensors mounted high). After *That's wrong* a chip *🐾 Pet* lets the motion of that moment learn faster.
 
 ### Operating modes (0.22)
 - **Operating mode: someone home** (guest, sleep, night) – while on, “empty” is impossible.
@@ -332,8 +346,8 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 - **Echo guard**: never feed back what an automation sets from Bifrost's own result (e.g. Loxone “away” when Bifrost reports “empty”) – Bifrost would confirm itself. Bifrost detects such signals (they change within 5 minutes after its own entities), marks them “Follows Bifrost – not learned”, asks once and never learns from them; an alarm armed right after Bifrost's signal is no proof of “empty” unless a person used a code or NFC.
 
 ### Bluetooth, calibration and zones (0.13)
-- **House → Bluetooth** lists what your gateways hear – one row per device; *Heard by n gateways* shows every Shelly/proxy that hears it with its own signal strength. Positions are refreshed every 2 s, filtered and shown as gliding dots with an error circle; **Calmness** (calm / normal / fast) sets how quickly a dot follows. Give your phone's IRK to HA's *Private BLE Device* so it shows with your name. **Names** come from Home Assistant first (a device in the device registry), then from the advertised name (the longest one seen) and from a bundled list of about 4000 manufacturers (Nordic Semiconductor's *bluetooth-numbers-database*, BSD-3; ≈ marks a guess); iBeacons keep one row when their address changes. An opened device shows **why it is in its room** – a room change needs 2 fixes there or a position 0.5 m inside. The gateway list shows each gateway's **offset** in dB, learned from the calibration points. On the live map every recognised device has one of **100 symbols** (coloured disc, white glyph, one colour per group; unknown devices are white circles); family devices keep the teal disc with the symbol of their device and the person's name. The switch **Short name / Full name** above the map chooses the labels.
-- **House → Configuration → Edit map**: place every gateway exactly (*Place device*), draw **zones** (sofa, desk …).
+- **Locating → Receivers** lists what your gateways hear – one row per device; *Heard by n gateways* shows every Shelly/proxy that hears it with its own signal strength. Positions are refreshed every 2 s, filtered and shown as gliding dots with an error circle; **Calmness** (calm / normal / fast) sets how quickly a dot follows. Give your phone's IRK to HA's *Private BLE Device* so it shows with your name. **Names** come from Home Assistant first (a device in the device registry), then from the advertised name (the longest one seen) and from a bundled list of about 4000 manufacturers (Nordic Semiconductor's *bluetooth-numbers-database*, BSD-3; ≈ marks a guess); iBeacons keep one row when their address changes. An opened device shows **why it is in its room** – a room change needs 2 fixes there or a position 0.5 m inside. The gateway list shows each gateway's **offset** in dB, learned from the calibration points. On the live map every recognised device has one of **100 symbols** (coloured disc, white glyph, one colour per group; unknown devices are white circles); family devices keep the teal disc with the symbol of their device and the person's name. The switch **Short name / Full name** above the map chooses the labels.
+- **Map → Edit → Edit map**: place every gateway exactly (*Place device*), draw **zones** (sofa, desk …).
 - **House → Signal → Start calibration**: choose your phone, walk to each numbered point, tap *Measure*. Afterwards positions use these fingerprints; the floor buttons show the expected accuracy.
 - Entities: `binary_sensor.bifrost_zone_<name>` (occupancy) and `sensor.bifrost_<person>_location`.
 
@@ -362,7 +376,7 @@ Oben sechs Bereiche, darunter jeweils die Unterreiter als Pillen-Reihe. Bifrost 
 Die Abschnitte unten beschreiben die Inhalte; ihre alten Tab-Namen entsprechen den Bereichen oben.
 
 ### Tabs
-- **Status** – das Ergebnis mit Prozent für Daheim, Schläft und Weg (und wie Bifrost gerechnet hat; unter 70 % heisst das Ergebnis *Unklar*, auch in Home Assistant), Gründe, „Liegt Bifrost falsch?“ direkt darunter (ein Tipp: sagen, was stimmt – den Grund findet Bifrost selbst, und Korrekturen verblassen, je mehr es lernt; *Übersicht → Bifrost* zeigt, wie oft es sich getäuscht hat), Checkliste „Darf das Haus leer sein?“, Personen, verdächtiger Eintritt, Gästemodus.
+- **Status** – das Ergebnis mit Prozent für Daheim, Schläft und Weg (und wie Bifrost gerechnet hat; unter 70 % heisst das Ergebnis *Unklar*, auch in Home Assistant), Gründe, „Liegt Bifrost falsch?“ direkt darunter (ein Tipp: sagen, was stimmt – den Grund findet Bifrost selbst, und Korrekturen verblassen, je mehr es lernt; *Experten → Lernen* zeigt, wie oft es sich getäuscht hat), Checkliste „Darf das Haus leer sein?“, Personen, verdächtiger Eintritt, Gästemodus.
 - **Personen** – alle im Haushalt mit ihren Quellen und wie sichtbar sie sind; Unbekannte im Haus. *Geräte zuordnen* bei einer Person ordnet Handys, Tracker, Kalender und Bluetooth-Geräte zu – dieselbe Zuordnung wie im Setup. Mit *Alle Signale zeigen* kann jedes Signal einer Person als Hinweis gehören (Schlafmodus, Bettsensor): an = daheim, aus sagt nichts.
 - **Haus** – die Hauskarte in drei Reitern, alle Stockwerke zugleich: **Live** zeigt, wer wo ist (Familie als Handy mit Namen) und welche Räume aktiv sind; **Konfiguration** zeigt Gateways, Melder, Bluetooth-Geräte, Türen und Fenster – **Karte bearbeiten** pro Stockwerk: Räume zeichnen (mehrere Rechtecke werden ein Raum und nach dem Speichern als eine Fläche gezeichnet), *Aussenbereich* (Terrasse, Pool, Weg zum Eingang – zählt nie als innen; ein Raum, den es in Home Assistant gibt, z. B. eine Terrasse, kann stattdessen *Auf der Karte als Aussenbereich* angehakt werden), *Hülle* (Umriss des Hauses, z. B. mit angebauter Garage – eine Linie aussen herum; Lücken bis etwa 0,7 m zwischen Räumen werden geschlossen), Treppe, Türen, Fenster (sie richten sich nach der Wand; *Drehen 45°* dreht eine ausgewählte), *Gerät setzen* für Gateways und Melder, *Grundriss* um bis zu vier Bilder übereinanderzulegen (verschieben, Grösse in % der Stockwerksbreite, Drehung um die Mitte, Deckkraft). **Der Editor**: oben Stockwerk, ↶ ↷, ✕ und *Speichern*; unten die Werkzeuge *Auswählen*, *Raum*, *Tür/Fenster*, *Gerät* und *Mehr*; eine Einrichtungs-Hilfe zeigt, was noch fehlt. *Grundriss → Messen* bringt ein Bild über eine Linie bekannter Länge auf die richtige Grösse; *Mehr → Kartengrösse* vergrössert oder verkleinert die Karte pro Seite (links/oben verschiebt alles mit). *Speichern* schneidet den leeren Rand weg, sodass nur Räume und Bereiche bis an den Rand bleiben. *Geräte setzen* setzt Gateways, Bewegungs- und Präsenzmelder, Taster, Lichter und mehr in den Raum ihres HA-Bereichs – ein Knopf pro Art; Tür- und Fensterkontakte kommen als Kontakte an die passende Wand (Fenster an Aussenwände, Innentüren zum Nachbarraum) mit eigenem Symbol (Tür, Garagentor, Fenster, Öffnung), das auf der Live-Karte *offen* zeigt. Ein ausgewähltes Gerät zeigt Name, Entität, Bereich und Zustand; *Namen anzeigen* beschriftet alle, die Liste unter dem Editor wählt sie aus. *Vorschlag von Bifrost* ergänzt nur fehlende Räume, ausser du wählst *Alles ersetzen*. Jede gespeicherte Änderung ist eine Version: *Versionen* pro Stockwerk zeigt die letzten 50 (Anheften behält sie), mit Vorschau, Wiederherstellen und Rückgängig. Unter Einstellungen → Sprache & Wartung lässt sich die ganze Hauskonfiguration exportieren und importieren (mit Grundriss-Bildern). Alle Stockwerke sind im gleichen Massstab gezeichnet – 1 m ist auf jeder Karte gleich lang. Breite oder Tiefe ändern skaliert die Zeichnung mit (*Zeichnung mitskalieren* ausschalten, um nur die Grösse zu ändern); **Signal** zeigt farbig auf grauer Karte, wie gut Bifrost orten kann. Darunter: **Was gerade passiert** – die letzte Stunde als Spur pro Bereich – dann Live-Signale, letzter Weg, Lücken.
 - **Mustererkennung** – Lernfortschritt, dann Bausteine · Personen · Abläufe. Ein Muster öffnen: eine Kette mit Linien, ODER-/UND-Gruppen, Begleitern und Unter-Mustern, die direkt aufklappen; *Einfach* oder *Technisch*. **Als Entität in Home Assistant** einschalten, um es in eigenen Automationen zu nutzen. Am Ende Detektoren (Grundlinie, Wege) und Kalenderwörter.
@@ -413,8 +427,8 @@ Bifrost lernt nur aus dem, was im Nachhinein sicher ist – nie aus der eigenen 
 - iPhones im Heimnetz eine **feste WLAN-Adresse** geben (Einstellungen → WLAN → (i) → Private WLAN-Adresse: Fest).
 - Roboter, Haustiere und Aussensensoren im Setup ausschalten, falls Bifrost sie nicht selbst erkennt.
 
-### Entitäten über MQTT (0.12)
-Mit dem **Mosquitto broker** veröffentlicht Bifrost seine Entitäten über MQTT Discovery unter dem Gerät **Bifrost** (nichts einzustellen). Ohne Broker schreibt es wie bisher über `/api/states`.
+### Bifrosts Entitäten
+Die **Bifrost Bridge** (HACS) trägt Bifrosts Entitäten unter dem Gerät **Bifrost**. Bevor die Bridge zum ersten Mal antwortet, schreibt Bifrost sie über `/api/states`. Seit 0.37 gibt es keinen MQTT-Rückfall mehr.
 - `binary_sensor.bifrost_empty_confirmed` bleibt nie versehentlich an: beim Start, Stopp und bei Fehlern wird es *aus* geschrieben; bei einem Absturz werden alle Bifrost-Entitäten *nicht verfügbar*. Für eine Alarmanlage: nur scharf schalten, solange es **an** ist (nicht verfügbar zählt als nicht leer). Im Rückfall-Modus zusätzlich das Attribut `valid_until` prüfen.
 - **Nach dem Update auf 0.12 – in HA prüfen:** Einstellungen → Geräte → *Bifrost* zeigt alle Entitäten; alte Bifrost-Zustände entfernt Bifrost selbst, Reste stehen im Setup unter *Bifrost-Entitäten* mit „Entfernen“; Dashboards mit alten Entitäten brauchen evtl. eine neue Auswahl.
 
@@ -426,7 +440,21 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 4. Starte Home Assistant neu.
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
-Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Ortung → Empfänger zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.38
+- Neues Menü: Zuhause · Karte · Personen · Ortung · Gewohnheiten · Sicherheit · Einstellungen · Experten. Jeder Bereich beantwortet eine Frage; technische Seiten stehen unter Experten.
+- Klare Wörter: Empfänger (war Gateway/Proxy), Messpunkte (war Einmessen), Sensoren (war Signale), Ereignisse (war Vorfälle), Rückfragen, Tipps. Siehe GLOSSARY.md.
+- Alte Links und Lesezeichen öffnen weiter die richtige Seite.
+
+### Neu in 0.37
+- Gateways zeigen, ob die Ortung sie nutzt (grün genutzt, orange nicht platziert, rot still, grau keine Daten).
+- Besuch steht auf der Dashboard-Karte am Eingang; ein benannter Besuch kann beim Kommen einen Push senden.
+- Bifrost lernt die Dämpfung von Decken und Wänden ab 8 Messpunkten; die Signal-Ansicht zeigt die gemessene Abdeckung.
+- Lampen und LED-Streifen beleuchten ihren Raum; der Lichtkegel des Beamers ist sichtbar; der Beamer geht näher oder weiter weg.
+- Die Ortung bevorzugt das Haus: verpasste Signale zählen weniger, der Garten braucht 60 %; ein Gerät nennt einen nicht platzierten Gateway, der es am besten hört.
+- Küchenzeilen und Inseln mit oder ohne Kochfeld und Spülbecken; LED-Streifen am Boden liegen hinter den Möbeln.
+- MQTT ist weg: Installiere die Bifrost Bridge für Bifrosts Entitäten.
 
 ### Neu in 0.36.8
 - Karten-Editor: Gateways und Bluetooth-Geräte in zwei Gruppen, gefiltert auf dieses Stockwerk; „Alle zeigen“ zeigt alle Stockwerke.
@@ -443,7 +471,7 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 - Lage der Stockwerke: „In echte Meter umrechnen“ nach dem Ändern von Breite oder Länge.
 
 ### Neu in 0.36.5
-- Haus → Konfiguration → „Wetter und Licht draussen“: Wähle Helligkeit, Strahlung, PV, Wetter, Regen, Hagel, Temperatur und Wind. Gemessene Werte steuern „Tageszeit“ und den Regen auf den Karten.
+- Karte → Bearbeiten → „Wetter und Licht draussen“: Wähle Helligkeit, Strahlung, PV, Wetter, Regen, Hagel, Temperatur und Wind. Gemessene Werte steuern „Tageszeit“ und den Regen auf den Karten.
 
 ### Neu in 0.36.4
 - Bluetooth-Proxy: blaues Bluetooth-Logo mit gestricheltem Ring. Bluetooth-Gerät: eigenes Symbol in seiner Gruppenfarbe.
@@ -502,7 +530,7 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 - Fenster öffnen wie Türen: drehen, drehen und kippen, nur kippen, schieben, zweiflüglig. Ein Fenster ohne Sensor zeigt nur seine Storen.
 - Treppen können um die Ecke gehen. Markiere eine Treppe nur dann als „Verbindet mit dem Stockwerk darunter“, wenn sie wirklich verbindet. Die Lage der Stockwerke folgt den Aussenwänden; in der Durchsicht ziehst du das Stockwerk darunter.
 - Jede Leuchte hat ihren eigenen Lichtschein. Grösse und Stärke stellst du im rechten Fenster ein.
-- Haus → Konfiguration → „Farben der Karte“: Wähle die Farben für hell und dunkel. Die Dashboard-Karte nutzt sie auch.
+- Karte → Bearbeiten → „Farben der Karte“: Wähle die Farben für hell und dunkel. Die Dashboard-Karte nutzt sie auch.
 - Die Karte zeigt nur Bluetooth-Geräte, die du platziert hast, und Geräte, die im Haus wandern.
 - Dashboard-Karte: Werte unter dem Raumnamen, Licht-% unter der Leuchte, keine Bluetooth-Gruppen, keine Storen-Symbole, echte Wandhöhe, gleicher Massstab auf allen Stockwerken (Schalter „Gleicher Massstab“).
 
@@ -515,7 +543,7 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 ### Neu in 0.33
 - **Wach in der Nacht:** Ein Licht, das von Hand eingeschaltet wurde, Bewegung in den letzten 30 Min., eine offene Tür oder jemand, der kurz draussen ist, hält das Haus auf „daheim“ – nie „schläft“.
 - **Kurzer Ausgang:** Von innen hinaus und innerhalb von 30 Min. durch dieselbe Tür oder dasselbe Fenster zurück → eine Info, kein Alarm (Optionen `short_exit`, `short_exit_minutes`).
-- **Vorfälle bewerten** (Sicherheit → Vorfälle): „Das war ich / wir“, „Besuch“, „Tier / Störung“, „Weiss nicht“, „Echt verdächtig“ und ein Name. Auch als Push-Knöpfe und als HA-Ereignis `bifrost_rate_incident`. Nach 3 Bestätigungen schlägt Bifrost eine enge Ausnahme vor – sie gilt nie ohne Ausgang von innen.
+- **Vorfälle bewerten** (Sicherheit → Ereignisse): „Das war ich / wir“, „Besuch“, „Tier / Störung“, „Weiss nicht“, „Echt verdächtig“ und ein Name. Auch als Push-Knöpfe und als HA-Ereignis `bifrost_rate_incident`. Nach 3 Bestätigungen schlägt Bifrost eine enge Ausnahme vor – sie gilt nie ohne Ausgang von innen.
 - **Innen, aussen, Übergang** kommen zuerst aus der Hauskarte (Einstellungen → Signale zeigt die Quelle; dort wählst du die Seite pro Bereich). Markiere Garage oder Windfang im Editor als „Übergang“.
 - **Träge Bewegungsmelder:** Ein Melder, der noch an ist, zählt als Annäherung; „hängt?“ erst weit über seiner eigenen Zeit.
 
@@ -527,7 +555,7 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 - **Ein 3D-Haus:** Jedes Stockwerk hat eine Höhe über der Referenz und eine Raumhöhe (Plan-Editor → Mehr → Lage der Stockwerke; leer = Stockwerk × 2,8 m und 2,5 m). „Lage vorschlagen“ legt die Treppe auf die Treppe darunter und zeigt die Abweichung. Du bestätigst, nichts ändert sich von selbst. Der Ebenen-Knopf lässt das Stockwerk darunter durchscheinen.
 - **3D-Ansicht:** Haus → Live-Karte → 3D. Die Stockwerke liegen gestapelt und leicht auseinandergezogen. Drehe in 90°-Schritten. Tippe auf ein Stockwerk für seine 2D-Karte.
 - **Bewegungsmelder mit Erfassungsbereich:** Wähle einen platzierten Bewegungsmelder und die Montage. Ein Decken-Melder deckt einen Kreis ab (Standard 4 m). Ein Wand-Melder deckt einen Kegel mit Richtung und Winkel ab (Standard 10 m, 100°). Wände schneiden den Bereich ab, Türen und offene Wände nicht.
-- **Ortung als Wahrscheinlichkeitskarte** (Haus → Bluetooth → Ortung): Bifrost bewertet jede Zelle im Haus und im Garten (Standard 15 m um das Haus). Es nutzt die Gateways, die ein Gerät hören, die Gateways, die es nicht hören, die Decken dazwischen, die Aussenwand und Bewegungsmelder. Ein Bewegungsmelder hilft jedem Gerät, dessen eigenes Signal passt, nie einem Gerät in einem anderen Raum. Die Live-Karte zeigt eine Wolke, einen Kreis für die Unsicherheit, einen Hinweis auf ein anderes Stockwerk und „Warum hier?“. „Automatisch“ nutzt die Karte, ausser deine Messpunkte zeigen, dass sie schlechter ist.
+- **Ortung als Wahrscheinlichkeitskarte** (Ortung → Empfänger → Ortung): Bifrost bewertet jede Zelle im Haus und im Garten (Standard 15 m um das Haus). Es nutzt die Gateways, die ein Gerät hören, die Gateways, die es nicht hören, die Decken dazwischen, die Aussenwand und Bewegungsmelder. Ein Bewegungsmelder hilft jedem Gerät, dessen eigenes Signal passt, nie einem Gerät in einem anderen Raum. Die Live-Karte zeigt eine Wolke, einen Kreis für die Unsicherheit, einen Hinweis auf ein anderes Stockwerk und „Warum hier?“. „Automatisch“ nutzt die Karte, ausser deine Messpunkte zeigen, dass sie schlechter ist.
 - **Bauweise, Zelle, Garten:** Holz oder massiv (Abzug für Decke und Aussenwand), Zellgrösse 0,5–2 m, Garten 0–40 m. Bifrost lernt die Sendestärke jedes Geräts und warnt, wenn ein Gateway fast überall am stärksten ist.
 - **Minimap:** „Wo hilft ein neues Gateway?“ zeigt die Unsicherheit pro Stockwerk und die 3 besten Orte mit dem Gewinn.
 - **Alte Ausfälle:** Bifrost erkennt Loxone- und HA-Neustarts von vor 0.28.1 nachträglich aus den gespeicherten Ereignissen. Einstellungen → Ausfälle zeigt sie als „rekonstruiert“. Ihre Lücken zählen nicht mehr gegen einzelne Sensoren.
@@ -546,18 +574,18 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 
 ### Neu in 0.29
 - **Frische Luft** (`sensor.bifrost_fresh_air`): CO₂ / eCO₂ über 1000 ppm – den Raum lüften. **Fenster offen gelassen** (`binary_sensor.bifrost_window_left_open`): offene Fenster, wenn das Haus „weg“ oder „schläft“; ein Push, wenn niemand daheim ist.
-- **Setup → Signale:** Ein Signal mit Befund zeigt den Grund und „Testweise ausschalten“. Ein ausgeschaltetes Signal behält den Grund.
+- **Einstellungen → Sensoren:** Ein Signal mit Befund zeigt den Grund und „Testweise ausschalten“. Ein ausgeschaltetes Signal behält den Grund.
 - **Haustiere:** eine Kachel mit allen Bewegungsmeldern – markiere, wo Tiere hinkommen.
 - **Plan-Editor:** Suche, jedes Gerät ausblenden, Nachttischleuchte, Spot-Gruppe, Spiegelschrank / Nachttisch / TV-Möbel mit ihrem Gerät, Kopieren, Masse, Tastatur und Zoom mit Strg + Mausrad.
 - **Dashboard-Karte:** Nacht, Regen und Schnee, Rollläden, Mond beim Schlafen, die Klingel, ein flimmernder Fernseher, ein sanfter Wechsel der Stockwerke.
 
 ### Neu in 0.28.1
-- **Ausfälle von Quellen** (Setup → Ausfälle von Quellen): Gehen viele Entitäten einer Integration gleichzeitig weg (Loxone- oder HA-Neustart), hält Bifrost die Entscheidung und sagt nie „leer“. Die Liste zeigt jede Quelle für 24 h und 7 Tage.
-- **Sensor-Prüfung** (Setup → Sensor-Prüfung): Bifrost prüft alle 6 h jedes genutzte Signal. Übernimm einen Befund mit einem Tippen, oder tippe „Stimmt nicht“.
+- **Ausfälle von Quellen** (Experten → Rohdaten → Ausfälle von Quellen): Gehen viele Entitäten einer Integration gleichzeitig weg (Loxone- oder HA-Neustart), hält Bifrost die Entscheidung und sagt nie „leer“. Die Liste zeigt jede Quelle für 24 h und 7 Tage.
+- **Sensor-Prüfung** (Experten → Rohdaten → Sensor-Prüfung): Bifrost prüft alle 6 h jedes genutzte Signal. Übernimm einen Befund mit einem Tippen, oder tippe „Stimmt nicht“.
 - **Klingel:** Ein Klingeln erklärt den nächsten Eintritt (2 Min.). Ist niemand daheim, sendet ein Klingeln eine Push-Nachricht.
 
 ### Neu in 0.28
-- **Plan-Editor** (Haus → Konfiguration → Bearbeiten): Werkzeuge oben, rechts der Kontext (am Handy unter der Karte): Räume mit ihren Geräten, „Nicht platziert“, Möbel und die Details der Auswahl.
+- **Plan-Editor** (Karte → Bearbeiten → Bearbeiten): Werkzeuge oben, rechts der Kontext (am Handy unter der Karte): Räume mit ihren Geräten, „Nicht platziert“, Möbel und die Details der Auswahl.
 - **Gerät platzieren:** Ziehe es aus „Nicht platziert“ auf die Karte. Am Handy: antippen, dann auf die Karte tippen. Bifrost platziert nichts mehr von selbst.
 - **Lampen und LED-Streifen:** Wähle ein Licht auf der Karte. Wähle Deckenlampe, Pendel, Stehlampe oder Spot. „Als LED-Streifen“ macht eine Linie: Ziehe die Punkte, füge Punkte hinzu (bis 20) oder lege ihn „Rund um den Raum“, wähle Decke, Wand oder Boden.
 - **Möbel:** Reiter „Möbel“, ziehe ein Möbel in einen Raum. Ziehe den Griff an der Ecke für die Grösse; „Drehen 90°“ dreht es.
@@ -604,7 +632,7 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 - **Raumnamen** stehen an der Wand (Modell, Stockwerke) oder auf dem Boden (Aurora, Glas, Rückblick, Live-Karte der App).
 
 ### Neu in 0.26.2
-- **Vorschläge in zwei Arten** (Setup → Vorschläge): zuerst rot **„Blockiert Bifrost“** (eine Einstellung oder ein Sensor macht „weg“, „schläft“, das Lernen oder den Alarm unmöglich), dann **„Verbessern“**. Jede Karte nennt den Raum, was Bifrost gesehen hat (Zahlen, Zeitraum) und was beim Übernehmen passiert.
+- **Vorschläge in zwei Arten** (Einstellungen → Tipps): zuerst rot **„Blockiert Bifrost“** (eine Einstellung oder ein Sensor macht „weg“, „schläft“, das Lernen oder den Alarm unmöglich), dann **„Verbessern“**. Jede Karte nennt den Raum, was Bifrost gesehen hat (Zahlen, Zeitraum) und was beim Übernehmen passiert.
 - **Personen ohne Gerät** blockieren „weg“ nie. Die Haussensoren entscheiden. Für den Alarm („leer bestätigt“) braucht Bifrost dann eine Tür nach draussen nach dem letzten Eintritt.
 - **Wahrscheinlich weg**: Sagen nur die gelernten Signale, dass das Haus leer ist (kein Handy weg, keine Tür), zeigt Bifrost „wahrscheinlich weg“. Nach der Freigabe wird daraus „weg“. „Haus leer“ bleibt aus.
 - **Haustiere**: Sind alle Geräte weg, ist Bewegung, wo Tiere hinkommen, kein Mensch (Tiere öffnen keine Türen). Stelle pro Stockwerk ein, wo keine Tiere hinkommen. Tiere wecken die Nacht nicht mehr.
@@ -616,9 +644,9 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 - **Zeugnis** (Status): was Bifrost in den letzten 24 h gesagt hat, neben dem, was der Rückblick sicher weiss. Auch als `sensor.bifrost_score_24h`.
 - **Schläft** ohne Schlaf-Schalter: Nachtzeit + 30 Min. ohne Bewegung im Haus, Personen daheim.
 - **Seit wann** (Status): der Zustand zeigt, seit wann er gilt, und die letzten Wechsel mit Grund.
-- **Bluetooth-Tracker** (Setup → Signale): nach „zuletzt gesehen“ bewertet, nicht nach ihrem Zustand. Timeout pro Tracker einstellen, fremde Geräte markieren.
-- **Zahlen** (Setup → Signale): Bifrost lernt das Normal jeder Zahl und erkennt „in Gebrauch“. Der Live-Schalter ist am Anfang aus.
-- **Alarmanlage** (Setup → Signale): `sensor.bifrost_alarm_recommendation` (off / shell / armed) für deine Alarmanlage; wähle die Entitäten mit dem echten Zustand und „geschaltet von“. Nur eine Schaltung durch eine Person ist ein Beweis. Bifrost schaltet nie aus.
+- **Bluetooth-Tracker** (Einstellungen → Sensoren): nach „zuletzt gesehen“ bewertet, nicht nach ihrem Zustand. Timeout pro Tracker einstellen, fremde Geräte markieren.
+- **Zahlen** (Einstellungen → Sensoren): Bifrost lernt das Normal jeder Zahl und erkennt „in Gebrauch“. Der Live-Schalter ist am Anfang aus.
+- **Alarmanlage** (Einstellungen → Sensoren): `sensor.bifrost_alarm_recommendation` (off / shell / armed) für deine Alarmanlage; wähle die Entitäten mit dem echten Zustand und „geschaltet von“. Nur eine Schaltung durch eine Person ist ein Beweis. Bifrost schaltet nie aus.
 - **Signal-Liste**: eine Zeile pro Signal sagt, wie Bifrost es nutzt.
 
 ### Live-Liste und feste Geräte als Referenz (0.25.4)
@@ -631,8 +659,8 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 ### Störquellen, Beweise, Bewegung bei Abwesenheit (0.24)
 - **Störquellen** (orange): Saug- und Mähroboter – nie eine Person. Bifrost lernt, welche Bewegungsmelder ein laufender Roboter auslöst; Bewegung nur dort ist *Unklar*, nie *leer*.
 - **Beweise** (lime): Nur du machst ein Signal zum Beweis und wählst, welcher Zustand *weg* oder *daheim* beweist (z. B. Modus „abwesend“ beim Gehen gedrückt). Nie gelernt, im Rückblick sicher; live prüft Heimdall weiter. Nicht der Alarm „scharf“ – den schaltet künftig Bifrost.
-- **Bluetooth-Bewegung bei Abwesenheit** (Haus → Bluetooth, *Bewegung bei Abwesenheit*): Ein bekanntes Gerät bewegt sich im Haus → jemand ist daheim; ein unbekanntes → Verdacht auf Einbruch. Steht ein Gerät 24 h still, fragt Bifrost, ob es ausgeblendet werden soll.
-- **Push bei ungewöhnlichen Mustern** (Setup → Benachrichtigungen, standardmässig an, höchstens 5 pro Tag).
+- **Bluetooth-Bewegung bei Abwesenheit** (Ortung → Empfänger, *Bewegung bei Abwesenheit*): Ein bekanntes Gerät bewegt sich im Haus → jemand ist daheim; ein unbekanntes → Verdacht auf Einbruch. Steht ein Gerät 24 h still, fragt Bifrost, ob es ausgeblendet werden soll.
+- **Push bei ungewöhnlichen Mustern** (Einstellungen → Mitteilungen, standardmässig an, höchstens 5 pro Tag).
 - **Gateways**: pro Gateway „zuletzt gehört“ und Meldungen pro Minute; eine Warnung nennt stille Gateways.
 - **Plan-Editor**: Zoom (Knöpfe oder zwei Finger), Vollbild ⛶, Pfeile zum Feinschieben der Auswahl.
 
@@ -641,7 +669,7 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 - Jedes Alltagsmuster (*Muster → Alltag*) hat den Schalter *Entität anlegen*: an, solange das Muster gerade läuft.
 
 ### Haustiere (0.22.1)
-- *Setup → Sprache & Wartung → Haustiere im Haus*: Mit Haustieren ist Bewegung allein bei Meldern, die Tiere erreichen, *Unklar*, nie *leer*. Pro Bewegungsmelder *Tiere erreichen ihn* (aus bei hoch montierten Meldern). Nach *Stimmt nicht* lässt der Knopf *🐾 Tier* die Bewegung dieses Moments schneller lernen.
+- *Einstellungen → Haus & Haustiere*: Mit Haustieren ist Bewegung allein bei Meldern, die Tiere erreichen, *Unklar*, nie *leer*. Pro Bewegungsmelder *Tiere erreichen ihn* (aus bei hoch montierten Meldern). Nach *Stimmt nicht* lässt der Knopf *🐾 Tier* die Bewegung dieses Moments schneller lernen.
 
 ### Betriebsmodi (0.22)
 - **Betriebsmodus: jemand daheim** (Gäste, Schlaf, Nacht) – solange an, ist „leer“ unmöglich.
@@ -650,8 +678,8 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 - **Echo-Schutz**: Nie zurückgeben, was eine Automation aus Bifrosts eigenem Ergebnis setzt (z. B. Loxone „abwesend“, wenn Bifrost „leer“ meldet) – Bifrost würde sich selbst bestätigen. Bifrost erkennt solche Signale (sie ändern sich innert 5 Minuten nach seinen eigenen Entitäten), markiert sie „Folgt Bifrost – nicht gelernt“, fragt einmal und lernt nie daraus; ein Alarm, der direkt nach Bifrosts Meldung scharf geht, beweist „leer“ nur, wenn kurz davor ein Mensch Code oder NFC benutzt hat.
 
 ### Bluetooth, Einmessen und Bereiche (0.13)
-- **Haus → Bluetooth** zeigt, was deine Gateways hören – eine Zeile pro Gerät; *Von n Gateways gehört* zeigt jeden Shelly/Proxy, der es hört, mit eigener Signalstärke. Positionen werden alle 2 s berechnet, gefiltert und als gleitende Punkte mit Genauigkeits-Kreis gezeigt; **Ruhe** (ruhig / normal / schnell) bestimmt, wie rasch ein Punkt folgt. Trag den IRK deines Handys in HA *Private BLE Device* ein, dann erscheint es mit deinem Namen. **Namen** kommen zuerst aus Home Assistant (ein Gerät im Geräteregister), dann aus dem gesendeten Namen (der längste gewinnt) und aus einer mitgelieferten Liste mit rund 4000 Herstellern (*bluetooth-numbers-database* von Nordic Semiconductor, BSD-3; ≈ heisst geschätzt); iBeacons behalten eine Zeile, wenn ihre Adresse wechselt. Ein aufgeklapptes Gerät zeigt, **warum es in seinem Raum ist** – ein Raumwechsel braucht 2 Messungen dort oder eine Position 0,5 m im Raum. Die Gateway-Liste zeigt pro Gateway den **Ausgleich** in dB, gelernt aus den Einmess-Punkten. Auf der Live-Karte hat jedes erkannte Gerät eines von **100 Symbolen** (farbiger Kreis, weisses Zeichen, eine Farbe pro Gruppe; unbekannte Geräte sind weisse Kreise); Geräte der Familie behalten den türkisen Kreis mit dem Symbol ihres Geräts und dem Namen der Person. Der Schalter **Kurzname / Voller Name** über der Karte wählt die Beschriftung.
-- **Haus → Konfiguration → Karte bearbeiten**: jeden Gateway genau setzen (*Gerät setzen*), **Bereiche** zeichnen (Sofa, Schreibtisch …).
+- **Ortung → Empfänger** zeigt, was deine Gateways hören – eine Zeile pro Gerät; *Von n Gateways gehört* zeigt jeden Shelly/Proxy, der es hört, mit eigener Signalstärke. Positionen werden alle 2 s berechnet, gefiltert und als gleitende Punkte mit Genauigkeits-Kreis gezeigt; **Ruhe** (ruhig / normal / schnell) bestimmt, wie rasch ein Punkt folgt. Trag den IRK deines Handys in HA *Private BLE Device* ein, dann erscheint es mit deinem Namen. **Namen** kommen zuerst aus Home Assistant (ein Gerät im Geräteregister), dann aus dem gesendeten Namen (der längste gewinnt) und aus einer mitgelieferten Liste mit rund 4000 Herstellern (*bluetooth-numbers-database* von Nordic Semiconductor, BSD-3; ≈ heisst geschätzt); iBeacons behalten eine Zeile, wenn ihre Adresse wechselt. Ein aufgeklapptes Gerät zeigt, **warum es in seinem Raum ist** – ein Raumwechsel braucht 2 Messungen dort oder eine Position 0,5 m im Raum. Die Gateway-Liste zeigt pro Gateway den **Ausgleich** in dB, gelernt aus den Einmess-Punkten. Auf der Live-Karte hat jedes erkannte Gerät eines von **100 Symbolen** (farbiger Kreis, weisses Zeichen, eine Farbe pro Gruppe; unbekannte Geräte sind weisse Kreise); Geräte der Familie behalten den türkisen Kreis mit dem Symbol ihres Geräts und dem Namen der Person. Der Schalter **Kurzname / Voller Name** über der Karte wählt die Beschriftung.
+- **Karte → Bearbeiten → Karte bearbeiten**: jeden Gateway genau setzen (*Gerät setzen*), **Bereiche** zeichnen (Sofa, Schreibtisch …).
 - **Haus → Signal → Einmessen starten**: Handy wählen, zu jedem nummerierten Punkt gehen, *Messen* tippen. Danach nutzen die Positionen diese Fingerabdrücke; die Stockwerk-Knöpfe zeigen die erwartete Genauigkeit.
 - Entitäten: `binary_sensor.bifrost_zone_<name>` (Präsenz) und `sensor.bifrost_<person>_location`.
 

@@ -163,9 +163,6 @@ class DemoClient:
         self.published.pop(eid, None)
         self.deleted = getattr(self, "deleted", []) + [eid]
 
-    def mqtt_service(self):
-        return None
-
     def notify_services(self):
         return ["mobile_app_example_phone", "persistent_notification"]
 
@@ -299,7 +296,6 @@ def demo_bluetooth(svc):
         q = hall["rects"][0]
         m["devices"].append({"id": "binary_sensor.motion_hallway", "kind": "sensor", "x": round(q[0] + q[2] / 2, 2), "y": round(q[1] + q[3] / 2, 2), "mount": "ceiling", "range": 4.0})
     svc.set_map({"floor": floor["name"], **m})
-    svc.client.mqtt_service = lambda: None
     svc.ble.tracker.ingest(demo_adverts())
     svc.ble.tracker.set_source_names({BLE_SOURCES["hall"]: "Shelly Plus 1 Hall", BLE_SOURCES["living"]: "Shelly Plus 2PM Living", BLE_SOURCES["office"]: "BT proxy office"})
     svc.ble.status.update(connected=True, bridge={"state": "ok", "version": "0.25.0", "ha_version": "2026.11.3", "scanners": 3, "need": "0.25.0"})

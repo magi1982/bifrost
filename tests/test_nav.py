@@ -1,4 +1,6 @@
-"""The navigation table in index.html: every area and sub-tab has a German and an English label."""
+"""The navigation table in index.html: every area and sub-tab has a German and an English label.
+
+0.38 (maintainer): 7 areas that each answer one question, plus Experts at the end."""
 
 import re
 from pathlib import Path
@@ -8,7 +10,7 @@ HTML = (Path(__file__).parent.parent / "bifrost/app/bifrost_app/static/index.htm
 
 def _nav():
     block = HTML.split("var NAV=[", 1)[1].split("];", 1)[0]
-    areas = re.findall(r'\["(\w+)","--n-\w+",\[(.*?)\]\]', block)
+    areas = re.findall(r'\["(\w+)","--[\w-]+",\[(.*?)\]\]', block)
     return [(a, re.findall(r'\["(\w+)","(\w+)"\]', subs)) for a, subs in areas]
 
 
@@ -19,9 +21,9 @@ def _labels(lang):
     return keys
 
 
-def test_six_areas_with_sub_tabs():
+def test_areas_with_sub_tabs():
     nav = _nav()
-    assert [a for a, _ in nav] == ["status", "house", "people", "recog", "safety", "setup"]
+    assert [a for a, _ in nav] == ["home", "map", "people", "loc", "recog", "safety", "setup", "xp"]
     assert all(subs for _, subs in nav)
 
 
@@ -44,10 +46,10 @@ def test_markers_exist_for_every_sub_tab():
     marked = set()
     for m in re.findall(r'SM\("([\w ]+)"\)', HTML):
         marked |= set(m.split())
-    for area, subs in _nav():
-        if area == "safety":  # one view per sub-tab, no markers needed
-            continue
-        for sub, _view in subs:
+    for _area, subs in _nav():
+        for sub, view in subs:
+            if view in ("dev", "questions", "balance"):  # one view per sub-tab, no markers needed
+                continue
             assert sub in marked, sub
 
 

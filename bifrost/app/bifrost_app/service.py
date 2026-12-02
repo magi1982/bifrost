@@ -39,11 +39,11 @@ from .classifier import KW_DOORBELL, Classification, EntityInfo, classify, is_wi
 from .engine import ACTIVITY_CATEGORIES, AWAY, HOME, UNKNOWN, Decision, Settings, Signal, decide, parse_time
 from .ha_client import HAClient, HAError
 from .live import AUTOMATION, PERSON, SCHEDULED, LiveBoard, NumericEvents, OriginLearner, classify_origin
-from .mqtt import MQTTClient
 from .optimize import blockers as opt_blockers
 from .optimize import suggestions as opt_suggestions
 from .optimize import timer_modes as opt_timers
-from .outlet import AVAIL, Outlet
+from .outlet import Outlet
+from .people import HOME as HOME_P
 from .people import person_sleep_switches
 from .people import public as person_public
 from .preprocess import DuplicateDetector, Edge, EdgeFilter
@@ -1020,6 +1020,8 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             return
         kind = _mv.contact_kind(entity_id.split(".", 1)[0], ent.info.device_class)
         entrance = any(x.get("door") == entity_id for x in model.get("entrances", []))
+        if entrance:
+            self._last_entry = {"door": entity_id, "ts": ts}  # 0.37: where a visitor stands on the map
         with self._lock:
             state = self.snap.decision.state if self.snap.decision else None
         if (self.brain.meta.get(entity_id) or {}).get("window") and state in ("away", "probably_away"):
@@ -2272,6 +2274,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 de = f"{who or 'Der Besuch'} ist seit {hhmm} im Haus – noch da?"
                 en = f"{who or 'The visitor'} has been in the house since {hhmm} – still there?"
             self.send_notification(de if self.language == "de" else en)
+        self._visitor_push()
         if self.visit.since is not None and d.state in (AWAY, UNKNOWN):
             since = self.visit.since.astimezone().strftime("%H:%M")
             who = f" ({self.visit.who})" if self.visit.who else ""
@@ -2280,6 +2283,18 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             v = self.visit.view()
             self.out.set_state("binary_sensor.bifrost_visit", "on" if self.visit.since else "off", {"friendly_name": "Bifrost visit", "device_class": "occupancy", **v})
         return d
+
+    def _visitor_push(self) -> None:
+        """0.37 (maintainer): a named visitor with "push when they come" arrives – one push per visit."""
+        led = (self.extra or {}).get("ledger") or {}
+        home = {r["id"] for r in led.get("people", []) if r.get("kind") == "visitor" and r.get("state") == HOME_P}
+        before = getattr(self, "_visitors_home", None)
+        self._visitors_home = home
+        if before is None:
+            return  # after a start: who is already here is no arrival
+        for p in self.brain.people.all():
+            if p.id in home and p.id not in before and p.kind == "visitor" and p.push_arrive:
+                self.send_notification(f"{p.name} ist angekommen." if self.language == "de" else f"{p.name} has arrived.")
 
     def _air_tick(self, states: dict, d: Decision, now: datetime) -> None:
         """0.29: rooms that need fresh air (CO₂ / eCO₂ ≥ 1000 ppm) and windows left open when the house turns away or asleep."""
@@ -2374,29 +2389,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
 
     # --- loop --------------------------------------------------------------------
     def start_outlet(self) -> None:
-        """MQTT when a broker is available, safety entities off until the first good evaluation.
-
-        0.27.4 (maintainer): once the Bifrost Bridge carried the entities, MQTT is not started at all."""
+        """Safety entities off until the first good evaluation. 0.37 (maintainer): no MQTT any more – the
+        Bifrost Bridge carries the entities; before its first answer they go to /api/states."""
         self.out.on_bridge_lost = self._bridge_kick.set
-        svc = None
-        if self.out.owned:
-            LOG.info("Entities through the Bifrost Bridge – MQTT is not used")
-        else:
-            try:
-                svc = self.client.mqtt_service() if hasattr(self.client, "mqtt_service") else None
-            except Exception:  # noqa: BLE001
-                svc = None
-        if svc:
-            m = MQTTClient(svc["host"], int(svc.get("port") or 1883), svc.get("username"), svc.get("password"), client_id="bifrost-app", will=(AVAIL, b"offline", True))
-            self.out.attach_mqtt(m, f"{svc['host']}:{svc.get('port') or 1883}")
-            m.start()
-            for _ in range(50):  # give the broker a moment, so the first writes already go via MQTT
-                if m.connected:
-                    break
-                self._stop.wait(0.1)
-            LOG.info("MQTT broker found at %s – entities via MQTT Discovery", self.out.broker)
-        elif not self.out.owned:
-            LOG.info("No MQTT broker – entities via /api/states until the Bifrost Bridge answers")
+        LOG.info("Entities through the Bifrost Bridge" if self.out.owned else "Entities via /api/states until the Bifrost Bridge answers")
         if self.options.get("publish_entities", True):
             self.out.fail_safe("Bifrost started")
 
@@ -2460,7 +2456,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
 
     # --- own entities (Setup card) ----------------------------------------------------
     def own_entities_view(self) -> dict:
-        return {**self.out.view(), "leftovers": self.out.leftovers() if self.out.mode == "mqtt" else []}
+        return {**self.out.view(), "leftovers": self.out.leftovers() if self.out.mode == "bridge" else []}
 
     def set_own_entity(self, body: object) -> dict:
         if not isinstance(body, dict) or not isinstance(body.get("on"), bool):

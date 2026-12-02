@@ -30,6 +30,11 @@ DEVICE_Z, GATEWAY_Z = 1.0, 1.5  # m above the floor
 FIT_MIN = 0.25  # an anchor helps a device only when this much of its own probability lies in the coverage
 AMBIG = 1.5  # two anchors that fit about equally: the hint is dropped
 METHODS = ("auto", "classic", "grid")
+MISS_FLOOR = 0.06  # 0.37: "not heard" can lower a cell to at most a quarter
+OUT_LL = {"garden": -0.5, "outside": -0.15}  # 0.37: per look – phones are mostly inside; the garden must be earned
+GARDEN_SURE = 0.6  # 0.37: the garden is named only when it holds this much of the probability
+LOSS_MAX = 20.0  # 0.37: learned wall / ceiling damping stays in 0–20 dB
+FIT_POINTS = 8  # at least this many calibration points before Bifrost learns the damping
 
 
 def _t_log(r: float) -> float:
@@ -37,9 +42,13 @@ def _t_log(r: float) -> float:
 
 
 def _miss_log(e: float) -> float:
-    """log P(not heard | expected rssi e) – a soft detection limit."""
+    """log P(not heard | expected rssi e) – a soft detection limit.
+
+    0.37: a gateway that did not report a device in this look is weak evidence only – Shelly and ESP proxies skip
+    adverts all the time. Before (floor 0.02) one silent gateway next to the phone pushed it far away, often into the
+    garden."""
     p = 1.0 / (1.0 + math.exp((e - DETECT) / 3.0))
-    return math.log(max(0.02, min(0.999, p)))
+    return math.log(max(MISS_FLOOR, min(0.999, p)))
 
 
 class Grid:
@@ -54,9 +63,13 @@ class Grid:
         garden: float = GARDEN_M,
         build: str = "wood",
         offsets: dict[str, float] | None = None,
+        loss: dict | None = None,
     ) -> None:
         self.maps, self.levels = maps, levels
-        self.loss = BUILD.get(build, BUILD["wood"])
+        self.loss = dict(BUILD.get(build, BUILD["wood"]))
+        for key in ("ceiling", "wall"):  # 0.37: learned from the calibration points
+            if loss and isinstance(loss.get(key), (int, float)):
+                self.loss[key] = max(0.0, min(LOSS_MAX, float(loss[key])))
         self.order = [f for _, f in sorted(((h3.elevation(m, levels.get(f)), f) for f, m in maps.items()), key=lambda t: t[0])]
         self.fidx = {f: i for i, f in enumerate(self.order)}
         cell = max(0.5, min(2.0, float(cell)))
@@ -77,6 +90,8 @@ class Grid:
             self.gw[src] = (hx, hy, hz, self.fidx[g["floor"]], inside)
         self.exp: dict[str, list[float]] = {s: self._expected(g) for s, g in self.gw.items()}
         self._neighbours()
+        # 0.37: a small per-look prior – generated garden cells and drawn outside areas must be earned by the signal
+        self.out_ll = [(OUT_LL["garden"] if str(self.room[k]).startswith("garden_") else OUT_LL["outside"]) if self.out[k] else 0.0 for k in range(len(self.cf))]
 
     # --- cells --------------------------------------------------------------------------------
     @staticmethod
@@ -177,7 +192,7 @@ class Grid:
     # --- one look -------------------------------------------------------------------------------
     def loglik(self, vec: dict[str, float], live: set[str], txoff: float = 0.0) -> tuple[list[float], list[str], list[str]]:
         """Log-likelihood per cell. Returns (values, heard gateways, not-heard gateways)."""
-        ll = [0.0] * len(self.cf)
+        ll = list(self.out_ll) if getattr(self, "out_ll", None) else [0.0] * len(self.cf)
         heard, missed = [], []
         for src, ex in self.exp.items():
             off = self.offsets.get(src, 0.0)
@@ -241,7 +256,7 @@ class Grid:
         for k, v in enumerate(p):
             if self.out[k]:
                 outm[self.room[k]] = outm.get(self.room[k], 0.0) + v
-        side = max(outm, key=outm.get) if outm and sum(outm.values()) > 0.5 else None  # garden: the side by its whole probability
+        side = max(outm, key=outm.get) if outm and sum(outm.values()) > GARDEN_SURE else None  # garden: the side by its whole probability
         top = max(p)
         cloud: dict[str, list] = {}
         for k in sorted(range(len(p)), key=lambda i: -p[i])[:90]:
@@ -257,7 +272,7 @@ class Grid:
             "floor_p": {f: round(v, 2) for f, v in sorted(floors.items(), key=lambda kv: -kv[1]) if v >= 0.02},
             "rooms_p": {r: round(v, 2) for r, v in sorted(rooms.items(), key=lambda kv: -kv[1])[:4] if v >= 0.03},
             "zone": side or self.room[best],
-            "outside": self.out[best],
+            "outside": self.out[best] and sum(outm.values()) > GARDEN_SURE,
             "stairs": self.stair[best] and floors[fb] < 0.75,
             "floor_sure": floors[fb] >= 0.75,
             "cloud": cloud,
@@ -319,10 +334,13 @@ class Locator:
             settings.get("cell"),
             settings.get("garden"),
             settings.get("build"),
+            repr(settings.get("loss")),
         )
         if sig != self.sig:
             self.sig, self.state, self.cov = sig, {}, {}
-            self.grid = Grid(maps, levels, scanners, settings.get("cell", CELL_M), settings.get("garden", GARDEN_M), settings.get("build", "wood"), offsets) if maps and scanners else None
+            self.grid = None
+            if maps and scanners:
+                self.grid = Grid(maps, levels, scanners, settings.get("cell", CELL_M), settings.get("garden", GARDEN_M), settings.get("build", "wood"), offsets, settings.get("loss"))
         if self.grid is not None:
             self.grid.offsets = offsets or {}
         return self.grid
@@ -467,6 +485,50 @@ def evaluate(grid: Grid, samples: list[dict], scanners: dict[str, dict], classic
         errs = [e for _, e in v if e is not None]
         out[name] = {"n": len(v), "floor_hit": round(sum(h for h, _ in v) / len(v), 2) if v else None, "error_m": round(statistics.median(errs), 2) if errs else None}
     return out
+
+
+def fit_loss(grid: Grid, samples: list[dict]) -> dict | None:
+    """0.37 (maintainer): learn the damping of a ceiling and of the outer wall from the calibration points (and the weak
+    points from motion sensors). Each heard gateway gives one residual against the free-space model; a small grid search
+    finds the two values with the least squared error. Too few points, or no point that sees through a ceiling or a
+    wall: that value stays the fixed one of the build type."""
+    rows = []
+    for smp in samples:
+        f = smp.get("floor")
+        if f not in grid.fidx or not smp.get("vec"):
+            continue
+        cand = [k for k in range(len(grid.cf)) if grid.cf[k] == f]
+        if not cand:
+            continue
+        k = min(cand, key=lambda i: (grid.cx[i] - smp["x"]) ** 2 + (grid.cy[i] - smp["y"]) ** 2)
+        w = float(smp.get("w") or 1.0)
+        for src, rssi in smp["vec"].items():
+            g = grid.gw.get(src)
+            if g is None or not isinstance(rssi, (int, float)):
+                continue
+            gx, gy, gz, gf, gin = g
+            d = math.sqrt((grid.hx[k] - gx) ** 2 + (grid.hy[k] - gy) ** 2 + (grid.hz[k] - gz) ** 2)
+            base = A0 - 10 * N0 * math.log10(max(d, 0.5)) + grid.offsets.get(src, 0.0)
+            rows.append((float(rssi) - base, abs(grid.fidx[grid.cf[k]] - gf), 1 if grid.out[k] == gin else 0, w))
+    if len({(r[1], r[2]) for r in rows}) < 2 or sum(1 for s in samples if s.get("vec")) < FIT_POINTS:
+        return None
+    n_ceil, n_wall = sum(1 for r in rows if r[1]), sum(1 for r in rows if r[2])
+
+    def err(ce: float, wa: float) -> float:
+        # a common shift (the device's own transmit power) is taken out: only the differences count
+        res = [(r[0] + ce * r[1] + wa * r[2], r[3]) for r in rows]
+        mean = sum(v * w for v, w in res) / sum(w for _, w in res)
+        return sum(w * (v - mean) ** 2 for v, w in res)
+
+    steps = [x * 1.0 for x in range(int(LOSS_MAX) + 1)]
+    best = min(((err(ce, wa), ce, wa) for ce in steps for wa in steps), key=lambda t: t[0])
+    n = max(1, len(rows))
+    out = {"n": sum(1 for s in samples if s.get("vec")), "error_before": round(err(grid.loss["ceiling"], grid.loss["wall"]) / n, 1), "error_after": round(best[0] / n, 1)}
+    if n_ceil >= 3:
+        out["ceiling"] = best[1]
+    if n_wall >= 3:
+        out["wall"] = best[2]
+    return out if ("ceiling" in out or "wall" in out) else None
 
 
 def better(ev: dict) -> bool:

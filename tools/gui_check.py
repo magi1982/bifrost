@@ -14,31 +14,34 @@ from playwright.sync_api import sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8780/"
 OUT = Path(sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix="bifrost-gui-"))
 OUT.mkdir(parents=True, exist_ok=True)
-# every area/sub-tab of the navigation (index.html NAV)
+# every area/sub-tab of the navigation (index.html NAV, 0.38)
 TABS = [
-    "status/now",
-    "status/heimdall",
-    "status/bifrost",
-    "house/live",
-    "house/config",
-    "house/signal",
-    "house/ble",
-    "house/happening",
+    "home/now",
+    "home/happening",
+    "map/live",
+    "map/config",
     "people/people",
     "people/moves",
+    "loc/rx",
+    "loc/signal",
+    "loc/near",
     "recog/everyday",
     "recog/routines",
-    "recog/detectors",
     "safety/incidents",
     "safety/questions",
-    "safety/balance",
-    "setup/signals",
-    "setup/entities",
-    "setup/notify",
-    "setup/suggest",
-    "setup/general",
+    "safety/alarm",
+    "setup/sens",
+    "setup/msg",
+    "setup/house",
+    "setup/tips",
+    "setup/bak",
+    "xp/balance",
+    "xp/learn",
+    "xp/detect",
+    "xp/locfine",
+    "xp/raw",
 ]
-CLICK_TABS = ("recog/routines", "recog/everyday", "people/people", "safety/incidents", "status/now", "house/happening", "house/ble")
+CLICK_TABS = ("recog/routines", "recog/everyday", "people/people", "safety/incidents", "home/now", "home/happening", "loc/rx")
 GO = "v => go(v)"
 WHERE = "() => S.area + '/' + S.sub"
 

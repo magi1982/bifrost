@@ -21,6 +21,7 @@ MAP_VERSION = 1
 MAX_FLOORS = 8
 MAX_PEOPLE = 30
 MAX_BLE = 300
+MAX_VISITORS = 6  # 0.37
 LIVE_EVERY_S = 2.0
 MAP_EVERY_S = 300.0
 MIN_BRIDGE = "0.27.0"  # older bridges drop strips, furniture and hide – the card still works
@@ -65,7 +66,7 @@ def map_payload(floors: list[dict], protection: str | None, now: datetime, color
     return out_map
 
 
-def live_payload(avatars: list[dict], ble_rows: list[dict], floor_of_area: dict[str, str], now: datetime) -> dict:
+def live_payload(avatars: list[dict], ble_rows: list[dict], floor_of_area: dict[str, str], now: datetime, visitors: list[dict] | None = None) -> dict:
     """People and Bluetooth dots. A person with an IRK phone gets the exact position of the phone."""
     phone = {}
     for r in ble_rows:
@@ -100,7 +101,9 @@ def live_payload(avatars: list[dict], ble_rows: list[dict], floor_of_area: dict[
             continue
         icon = str(r.get("icon") or "bt")[:20]
         ble.append({"floor": pos.get("floor"), "x": x, "y": y, "icon": icon, "group": group_of(icon), "name": str(r.get("full") or r.get("label") or "")[:40]})
-    return {"ts": now.isoformat(timespec="seconds"), "people": people, "ble": ble}
+    # 0.37 (maintainer): visitors at the entrance they used – a named visitor at home, or unknown people
+    vis = [{"name": str(v.get("name") or "")[:40], "door": str(v.get("door") or "")[:120]} for v in (visitors or [])[:MAX_VISITORS]]
+    return {"ts": now.isoformat(timespec="seconds"), "people": people, "ble": ble, "visitors": vis}
 
 
 def _dev(icon: object) -> str:
@@ -109,4 +112,4 @@ def _dev(icon: object) -> str:
 
 def same_live(a: dict | None, b: dict) -> bool:
     """True when nothing but the time stamp changed (then the app sends nothing)."""
-    return bool(a) and a.get("people") == b.get("people") and a.get("ble") == b.get("ble")
+    return bool(a) and a.get("people") == b.get("people") and a.get("ble") == b.get("ble") and a.get("visitors") == b.get("visitors")

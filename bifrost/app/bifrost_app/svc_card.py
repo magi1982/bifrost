@@ -40,7 +40,16 @@ class CardMixin:
         people = self.brain.people.all()
         room_src = {p.id: [e for e in p.sources if is_room_source(e, self.brain.meta.get(e))] for p in people}
         av = _house.avatars(people, room_src, self._states, set(floor_of), now)
-        return cardfeed.live_payload(av, [r for r in (self._ble_rows or []) if not r.get("hidden")], floor_of, now)
+        return cardfeed.live_payload(av, [r for r in (self._ble_rows or []) if not r.get("hidden")], floor_of, now, self.visitors_now())
+
+    def visitors_now(self) -> list[dict]:
+        """0.37 (maintainer): named visitors at home and unknown people, at the entrance used last."""
+        led = (getattr(self, "extra", None) or {}).get("ledger") or {}
+        door = (getattr(self, "_last_entry", None) or {}).get("door") or ""
+        out = [{"name": r.get("name") or "", "door": door} for r in led.get("people", []) if r.get("kind") == "visitor" and r.get("state") == "home"]
+        if int(led.get("unknown_min") or 0) > 0:
+            out.append({"name": "", "door": door})
+        return out[:6]
 
     def sync_open_walls(self) -> None:
         """Open walls → area pairs for the people count (blocks.Detector)."""

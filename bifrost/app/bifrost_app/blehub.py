@@ -94,6 +94,13 @@ class BleHub:
         self.moves: dict[str, list[dict]] = self._load("ble_moves", {})
         self.loc = gl.Locator()  # 0.32: locating as a probability map
         self.loc.tx.off = {k: float(v) for k, v in (self._load("ble_txoff", {}) or {}).items() if isinstance(v, (int, float))}
+        # 0.37: the weak points from motion sensors stay after a restart; the learned damping comes from all points
+        for a in (self._load("ble_anchors", []) or [])[-200:]:
+            if isinstance(a, dict) and isinstance(a.get("vec"), dict) and a.get("floor") is not None:
+                self.loc.anchor_samples.append(a)
+        self._anchors_saved = len(self.loc.anchor_samples)
+        self._loss: dict | None = self._load("ble_loss", None) or None
+        self._loss_key: tuple | None = None
         self._eval: dict = {"key": None, "res": None}
         self._mini: dict = {"key": None, "res": None}
         self._tx_learned = 0.0
@@ -352,6 +359,28 @@ class BleHub:
             self._eval = {"key": key, "res": gl.evaluate(grid, samples, scanners, lambda v, sc, o: bt.locate(v, sc, o, offsets))}
         return "grid" if gl.better(self._eval["res"]) else "classic"
 
+    def _loc_settings(self) -> dict:
+        return {**self.settings, "loss": {k: v for k, v in (self._loss or {}).items() if k in ("ceiling", "wall")} or None}
+
+    def _learn_loss(self, grid: gl.Grid, samples: list[dict]) -> None:
+        """0.37 (maintainer): learn the wall and ceiling damping when a calibration point (or a motion point) is added."""
+        pts = samples + list(self.loc.anchor_samples)
+        key = (len(samples), len(self.loc.anchor_samples) // 10, tuple(sorted(grid.gw)))
+        if key == self._loss_key:
+            return
+        self._loss_key = key
+        if len(self.loc.anchor_samples) != self._anchors_saved:  # keep the motion points over a restart
+            self._anchors_saved = len(self.loc.anchor_samples)
+            self._save("ble_anchors", list(self.loc.anchor_samples))
+        try:
+            res = gl.fit_loss(grid, pts)
+        except Exception:  # noqa: BLE001 – the fixed values stay
+            LOG.exception("Learning the damping failed")
+            return
+        if res != self._loss:
+            self._loss = res
+            self._save("ble_loss", res)
+
     def locating_view(self) -> dict:
         """0.32: method in use, the comparison over the calibration points, a dominant gateway, learned transmit offsets."""
         g = self.loc.grid
@@ -367,12 +396,15 @@ class BleHub:
             "dominant": [{**x, "name": lbl.get(x["id"], {}).get("name", x["id"])} for x in self.loc.dominant()],
             "tx": [{"key": k[-12:], "db": v, "n": self.loc.tx.n.get(k, 0)} for k, v in sorted(self.loc.tx.off.items(), key=lambda kv: -abs(kv[1]))[:12]],
             "anchor_points": len(self.loc.anchor_samples),
+            "loss": {**gl.BUILD.get(self.settings.get("build", "wood"), gl.BUILD["wood"]), **{k: v for k, v in (self._loss or {}).items() if k in ("ceiling", "wall")}},
+            "loss_learned": self._loss,  # 0.37: learned damping (None = fixed values)
+            "anchors": [{"floor": a["floor"], "x": a["x"], "y": a["y"], "scanners": len(a.get("vec") or {})} for a in list(self.loc.anchor_samples)[-200:]],
         }
 
     def minimap(self, maps: dict[str, dict], levels: dict[str, int | None], candidates: list[dict]) -> dict:
         """0.32: uncertainty per cell and the top 3 places for one more gateway (cached until the map changes)."""
         scanners = self.scanner_positions(maps, candidates)
-        grid = self.loc.ensure(maps, levels, scanners, self.settings, self.offsets(scanners))
+        grid = self.loc.ensure(maps, levels, scanners, self._loc_settings(), self.offsets(scanners))
         if grid is None:
             return {"cells": {}, "top": [], "now": None}
         if self._mini["key"] != self.loc.sig:
@@ -410,7 +442,9 @@ class BleHub:
             done.add(key)
             todo.append((d, info, key, self.tracker.vector(d, now), self.tracker.fresh(d, now)))
         # 0.32: the probability map for the devices that matter (phones, watches, tags, people) – all in one step
-        grid = self.loc.ensure(maps, levels or {}, scanners, self.settings, offsets) if self.settings.get("method", "auto") != "classic" else None
+        grid = self.loc.ensure(maps, levels or {}, scanners, self._loc_settings(), offsets) if self.settings.get("method", "auto") != "classic" else None
+        if grid is not None:
+            self._learn_loss(grid, samples_all)
         use = self.method(grid, samples_all + list(self.loc.anchor_samples), scanners, offsets) if grid is not None else "classic"
         gres: dict[str, dict] = {}
         self._used = use
@@ -461,8 +495,11 @@ class BleHub:
                 if len(seen_in) < 3:
                     seen_in.add(room)
             ha = self.ha_names.get(d.address)
+            # 0.37 (maintainer): the strongest gateway is close but not on the map – locating cannot use it
+            near_up = lbl.get(best[0], {}).get("name", best[0]) if best[0] and best[0] not in scanners and (best[1] or -200) > -68 else None
             rows.append(
                 {
+                    "near_unplaced": near_up,
                     "address": d.address,
                     "key": key,
                     "short": d.address[-5:],

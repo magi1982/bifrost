@@ -71,6 +71,50 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 - Signal "house empty confirmed" and "suspicion" as entities ✅ (off by default); ⏳ wiring to the alarm system in Loxone. **Never disarm.**
 
 
+### 0.39 · Map editor in the order of the work (maintainer 02.12.) – to discuss before building
+The maintainer: first sizes and rooms, then one thing after the other; put all floors on top of each other right at the start.
+Steps (the same order as tabs, free to jump back):
+1. **Floors & sizes** – all floors at once: outer size per floor (measure one wall), floor height, plan picture per floor; **stack the floors** (stairs over stairs, see-through) before any room is drawn.
+2. **Rooms** – per floor: rooms from HA areas, outside areas, inner walls; spots (sofa, bed).
+3. **Doors, windows & stairs** – openings on the walls, stairs that link the floors (already aligned in step 1).
+4. **Devices** – receivers first (needed for locating), then motion sensors, contacts, lights, media; Bifrost suggests the room; plan check with "Fix".
+5. **Furnish** – furniture, lamps, LED strips.
+"View" (3D, see-through, colours, grid) is not a step: a small menu on the right of the step bar.
+Inspector on the right, context menu with 6 entries, mini toolbar at the selection – as in the HTML concept.
+Open question: show steps 1–3 as a one-time wizard for a new house and as tabs afterwards?
+
+### Idea · New navigation, plain names, map editor in modes (requested 02.12.) – navigation and names built in 0.38.0, map editor see 0.39
+Analysis: today 6 areas with 21 sub-tabs, the map has its own inner tabs Live/Configuration/Signal again, about 100 editor controls; "Signal" has 3 meanings, "Rückblick" 2, gateway/proxy/receiver 3 words for one thing; English left in German texts. Others: Device Floorplan (steps measure → rooms → devices, explorer to place/placed/new, inspector with folded sections), Easy Floorplan (plan check with one-click fixes), Floor3DX (pick in the picture), HA removes its global "Advanced mode", Apple/Google reduce to 3 tabs.
+Proposal (HTML prototype delivered in the chat):
+- **Areas**: Home (Now, Today) · Map (Live, Edit) · People (Who is where, Manage) · Locating (Receivers, Measuring points, Devices nearby) · Routines (Different today, Our everyday life) · Safety (Events, Questions for you, Alarm system) · Settings (Sensors, Messages, House & pets, Backup & language) · **Experts** (Accuracy, Learning, Locating fine, Raw data) – separate, at the bottom, no global switch. Phone: 5 tabs (Home, Map, People, Safety, More).
+- **Names**: Gateway/Proxy → Empfänger (receiver); Einmessen → Messpunkte setzen; Signale → Sensoren; Heimdall → Sicherheits-Check; Bilanz → Genauigkeit; Rückblick (learning) → Nachträglich geprüft, (card) → Zeitreise; Zeugnis → Trefferquote; Evidenz-Waage → Gewicht der Sensoren; Echo → Folgt Bifrost; Beweise → Sichere Zeichen; Vorfälle → Ereignisse; Zone → Platz; Hülle → Aussenwand; one word each for delete, turn, blinds. All into GLOSSARY.md.
+- **Map editor**: 5 modes in work order (Build · Furnish · Devices · Plan & sizes · View), max 8 big buttons each (one-row ribbon); library on the left ("not on the map yet", room suggested); inspector on the right with 2–4 folded sections and a one-line summary; mini toolbar at the selection (3–4 actions); context menu one level, 6 entries in a fixed order (Edit · Duplicate · Turn · one typical · Hide · Delete) with shortcuts; status line with plan check and "Fix"; first start = 5-step wizard. Visible controls ~45 → ~16.
+- **Steps**: 0.38 names + navigation · 0.39 map editor modes/inspector/context menu/plan check · 0.40 wizard, tap = act, room sheet, search · later real 3D, replay, scan import.
+
+### Idea · The best house map (requested 02.12.) – waiting for the maintainer's choice
+Comparison with Picture Elements, ha-floorplan, floor3d-card (and forks), Home Assistant 3D Floorplan, Easy/Device Floorplan, ESPresense Companion (HTML delivered in the chat). Bifrost's chance: no other map joins presence, locating, safety and control. Proposals, in the suggested order:
+1. **Tap = act, a room = a remote** – tap a lamp to switch it; tap a room for a sheet with everything in it; swipe to the next room; long press for the history.
+2. **Editor in 5 steps** – outer size · rooms from HA areas · doors/windows · devices (room suggested) · furniture from templates; expert tools under "More".
+3. **Real 3D as a second view** – Bifrost builds the 3D model from its own plan (no Sweet Home 3D), free orbit, real occlusion, sun and shadows; three.js loads only when chosen, the SVG stays the default.
+4. **Time travel and heat map** – a slider replays the day; a weekly heat map of where most happens.
+5. **Scan import** (Apple RoomPlan / LiDAR or a Sweet Home 3D file) and **6. wall-tablet mode** (full screen, dark at night, reduced motion, list for screen readers, measured on an old tablet).
+Each one gets its own section here before it is built.
+
+### 0.37 · Decided by the maintainer (02.12.) – yes/no list – built in 0.37.0 (with gateway status, visitors, light, projector steps)
+Answers to the open points of the full chat review:
+- **Yes – build now (0.37):**
+  1. **Visitors on the map** – an unknown or named Bluetooth device near an entrance shows as a visitor token at that entrance (live map and card); it disappears when the device is gone.
+  2. **Push for named visitors** – per named visitor a switch "push when they come" (default off); one push per visit, through the push target of Setup.
+  3. **Learned wall and ceiling damping** – calibration points teach one damping value per wall type and per ceiling (wood house!) instead of the fixed values; limits 0–20 dB, falls back to the fixed values with too few points.
+  4. **Signal map from calibration points** – the Signal tab shows the measured coverage around each point (good / weak / none) next to the estimate.
+  5. **Calibration without walking** – a motion sensor fires and only one phone is near: that moment becomes a calibration point (weak weight, only for placed sensors with a known room).
+  6. **Echo signal → suggest "Proofs"** – a signal that only follows Bifrost gets the suggestion "move to Proofs" with one tap.
+  7. **Remove the MQTT fallback** – the bridge is required for Bifrost's entities; MQTT code, option and tests go.
+- **Later (stay here):** regular visitors (postman, cleaner) by Bluetooth; calendar words in pattern names; local LLM names patterns.
+- **No:** linking a wall button to a mode.
+- **Laptop session (read only, no code):** bridge shows 0 devices; three lux sensors unavailable; list of the real sensors; light error in the 3D bathroom.
+**Tests**: visitor token appears/clears; push once per visit and only when switched on; damping fit with synthetic points (converges, clamps, falls back); signal map cells from points; motion anchor only with one phone near; echo suggestion; no MQTT import left.
+
 ### Next version · Bluetooth check – which Bluetooth entities make sense (requested 27.11.)
 Goal: with Shelly proxies, Private BLE Device, Bermuda or iBeacon a house quickly gets dozens of Bluetooth entities (one distance and one signal strength per scanner and device, trackers for TVs, watches, neighbours' phones). Bifrost recognises by itself which of them help and suggests the rest to switch off.
 

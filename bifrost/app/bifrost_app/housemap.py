@@ -417,6 +417,12 @@ def _furn_extra(f: dict, item: dict) -> None:
         if f["back"] not in (0, 1, 2, 3) or isinstance(f["back"], bool):
             raise ValueError("furniture: back 0–3")
         item["back"] = f["back"]
+    if kind in ("kitchen", "island"):  # 0.37: with or without a hob and a sink
+        for key in ("hob", "sink"):
+            if f.get(key) is not None:
+                if not isinstance(f[key], bool):
+                    raise ValueError(f"kitchen: {key} true or false")
+                item[key] = f[key]
     if kind == "sofa_corner":
         if f.get("turn") is not None:
             if f["turn"] not in (0, 1, 2, 3) or isinstance(f["turn"], bool):

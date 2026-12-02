@@ -757,6 +757,8 @@ class Brain:
                 set_override(f["b"], "ignored", None, None)
             elif t == "echo":
                 echo.set_person_made(self.store, f["entity_id"], False)  # yes, it follows Bifrost – stays ignored
+                if label == "proof":  # 0.37 (maintainer): "yes – keep it as a proof" (only a person's change counts)
+                    set_override(f["entity_id"], "included", "proof", None)
             elif t == "disturbance":
                 self.inbox.add_exception(f["sensor"], label or "disturbance")
                 self.inbox.explain_deviations(f["sensor"], label)

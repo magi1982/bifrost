@@ -70,7 +70,7 @@ def test_app_start_with_bridge_connects_at_once_and_sends_all_entities(tmp_path)
     assert svc.client.silence == [svc_bridge.SILENCE_S]  # gateways exist → a silent stream is noticed
     rows = [r for p in svc.client.sent for r in p.get("entities", [])]
     assert any(r["entity_id"] == "sensor.bifrost_home_status" for r in rows)  # full sync after the connect
-    assert svc.out.mode == "bridge" and svc.out.mqtt is None
+    assert svc.out.mode == "bridge"
     assert svc.status_view()["bridge_link"]["state"] == "connected"
 
 
@@ -211,44 +211,26 @@ class _Store:
         self.v[k] = v
 
 
-class _Mqtt:
-    def __init__(self):
-        self.connected, self.pub, self.stopped = True, [], False
-        self.on_connect = self.on_message = None
-
-    def publish(self, topic, payload, retain=False, qos=0):
-        self.pub.append((topic, payload))
-        return True
-
-    def subscribe(self, topic):
-        pass
-
-    def stop(self, final=None):
-        self.stopped, self.connected = True, False
-
-
-def test_switch_to_the_bridge_keeps_entity_ids_and_never_goes_back_to_mqtt():
-    c, store, m = _Client(), _Store(), _Mqtt()
+def test_switch_to_the_bridge_keeps_entity_ids_and_never_goes_back_to_rest():
+    c, store = _Client(), _Store()
     out = Outlet(c, store)
-    out.attach_mqtt(m, "core-mosquitto:1883")
     out.set_state("binary_sensor.bifrost_house_empty", "on", {"friendly_name": "Bifrost house empty"})
     out.set_state("sensor.bifrost_home_status", "away", {"friendly_name": "Bifrost home status"})
-    assert out.mode == "mqtt" and m.pub
-    out.set_bridge(True)  # first time: the MQTT entities are removed, MQTT is stopped
-    assert m.stopped and out.mqtt is None and out.owned and store.get_value("bridge_migrated")
-    assert any(t.startswith("homeassistant/") and p == b"" for t, p in m.pub)
+    assert out.mode == "rest"
+    out.set_bridge(True)  # first time: the bridge owns the entities from now on
+    assert out.owned and store.get_value("bridge_migrated") and out.mode == "bridge"
     out._bridge_since = datetime.now(UTC) - timedelta(seconds=10)
     assert out.resync()
     rows = {r["entity_id"]: r for p in c.sent for r in p["entities"]}
     assert set(rows) == {"binary_sensor.bifrost_house_empty", "sensor.bifrost_home_status"}
     assert rows["binary_sensor.bifrost_house_empty"]["uid"] == "bifrost_house_empty"
     assert rows["binary_sensor.bifrost_house_empty"]["state"] == "off"  # a cached "on" is never replayed
-    # the bridge goes away: no MQTT, no REST – the value waits
-    c.fail, n = True, len(m.pub)
+    # the bridge goes away: no REST – the value waits
+    c.fail, n = True, len(c.rest)
     out.set_state("sensor.bifrost_home_status", "home", {"friendly_name": "Bifrost home status"})
-    assert out.bridge_ready is False and out._dirty and not c.rest and len(m.pub) == n and out.mode == "bridge"
+    assert out.bridge_ready is False and out._dirty and len(c.rest) == n and out.mode == "bridge"
     out.fail_safe("test")
-    assert not c.rest
+    assert len(c.rest) == n
     # back: same entity ids, the missed value arrives
     c.fail, c.sent = False, []
     out.set_bridge(True)
@@ -258,16 +240,13 @@ def test_switch_to_the_bridge_keeps_entity_ids_and_never_goes_back_to_mqtt():
     assert not out._dirty
 
 
-def test_owned_entities_never_start_mqtt(tmp_path):
-    svc, _ = _svc(tmp_path)
-
-    class C:
-        def mqtt_service(self):
-            raise AssertionError("MQTT must not be asked for")
-
-    svc.client = C()
-    svc.start_outlet()
-    assert svc.out.mqtt is None and svc.out.mode == "bridge"
+def test_mqtt_is_gone():
+    # 0.37 (maintainer): no MQTT fallback – the bridge carries the entities
+    app = ROOT / "bifrost" / "app" / "bifrost_app"
+    assert not (app / "mqtt.py").exists() and "mqtt" not in (ROOT / "bifrost" / "config.yaml").read_text(encoding="utf-8")
+    for f in ("service.py", "outlet.py", "ha_client.py"):
+        src = (app / f).read_text(encoding="utf-8").lower()
+        assert "mqttclient" not in src and "attach_mqtt" not in src and "mqtt_service" not in src
 
 
 # --- the bridge itself --------------------------------------------------------------------------------

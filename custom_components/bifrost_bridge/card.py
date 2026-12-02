@@ -229,6 +229,10 @@ def _furn_extra(fu: dict, item: dict) -> None:
     """0.36: corner sofa, pergola (roof, side blinds, height) and pool values – as the app checks them."""
     if fu.get("back") in (0, 1, 2, 3) and not isinstance(fu.get("back"), bool):  # 0.36.8: side at the wall after a turn
         item["back"] = fu["back"]
+    if item["kind"] in ("kitchen", "island"):  # 0.37: hob and sink, as the app checks them
+        for key in ("hob", "sink"):
+            if isinstance(fu.get(key), bool):
+                item[key] = fu[key]
     if item["kind"] == "sofa_corner":
         if fu.get("turn") in (1, 2, 3) and not isinstance(fu.get("turn"), bool):
             item["turn"] = fu["turn"]
@@ -328,7 +332,12 @@ def clean_live(v: object) -> dict:
             raise CardDataError("device: object expected")
         g = b.get("group") if b.get("group") in GROUPS else "unknown"
         ble.append({"floor": _s(b.get("floor") or ""), "x": _f(b.get("x")), "y": _f(b.get("y")), "icon": _word(b.get("icon")) or "bt", "group": g, "name": _s(b.get("name") or "", 40)})
-    return {"ts": _s(v.get("ts") or "", 40), "people": people, "ble": ble}
+    visitors = []  # 0.37: visitors at the entrance they used
+    for x in _list(v.get("visitors"), 6):
+        if isinstance(x, dict):
+            door = x.get("door") if isinstance(x.get("door"), str) and _ENTITY.match(x.get("door") or "") else ""
+            visitors.append({"name": _s(x.get("name") or "", 40), "door": door})
+    return {"ts": _s(v.get("ts") or "", 40), "people": people, "ble": ble, "visitors": visitors}
 
 
 def accept(msg: dict) -> dict:

@@ -1,16 +1,17 @@
-"""Where Bifrost's own entities go (0.12): MQTT Discovery, with /api/states as the fallback.
+"""Where Bifrost's own entities go: the Bifrost Bridge (0.27), before its first answer ``/api/states``.
+
+0.37 (maintainer): the MQTT fallback is removed – the bridge is required for real entities.
 
 Every ``set_state`` of the service lands here. The outlet
 
-* publishes the entity via MQTT Discovery under one device "Bifrost" (unique_id, device class, unit,
-  availability with a Last Will, retained values, ``expire_after`` for the safety entities) – or,
-  without a broker, writes it with ``POST /api/states`` as before;
+* sends the entity to the Bifrost Bridge (unique id, device class, unit, ``expire`` for the safety entities) –
+  before the bridge answered the first time it writes it with ``POST /api/states``;
 * adds ``updated_at`` and ``valid_until`` to every entity, so a consumer can tell a stale value;
 * fails closed: on start, on stop, after an error and when the loop hangs, the safety entities
   (``empty_confirmed``, ``house_empty``) are written ``off`` first;
 * keeps a registry of all entities with their last value, so the Setup card can list them and the owner can
   switch single entities off (removed from HA, still computed inside Bifrost);
-* removes the old /api/states entities once MQTT works, and lists leftovers it could not remove.
+* lists old /api/states entities that are left over, so the owner can remove them.
 """
 
 from __future__ import annotations
@@ -64,50 +65,21 @@ def kind_of(entity_id: str) -> str:
     return "patterns"
 
 
-def discovery(entity_id: str, attrs: dict, version: str, expire: int | None) -> tuple[str, dict]:
-    """(config topic, config payload) for one entity."""
-    domain, obj = entity_id.split(".", 1)
-    name = str(attrs.get("friendly_name") or obj).strip()
-    if name.lower().startswith("bifrost "):
-        name = name[8:]
-    cfg = {
-        "name": name[:1].upper() + name[1:],
-        "unique_id": f"{obj}_{domain}",
-        "default_entity_id": entity_id,
-        "state_topic": f"{PREFIX}/{domain}/{obj}/state",
-        "json_attributes_topic": f"{PREFIX}/{domain}/{obj}/attr",
-        "availability_topic": AVAIL,
-        "device": {"identifiers": ["bifrost"], "name": "Bifrost", "manufacturer": "Bifrost", "model": "Home Assistant app", "sw_version": version},
-    }
-    if domain == "binary_sensor":
-        cfg["payload_on"], cfg["payload_off"] = "on", "off"
-    for key in ("device_class", "unit_of_measurement", "icon", "state_class"):
-        if attrs.get(key):
-            cfg[key] = attrs[key]
-    if expire:
-        cfg["expire_after"] = expire
-    return f"homeassistant/{domain}/{PREFIX}/{obj}/config", cfg
-
-
 class Outlet:
     def __init__(self, client, store, interval: int = 30, version: str = "") -> None:  # noqa: ANN001
         self.client, self.store, self.version = client, store, version
         self.valid = timedelta(seconds=3 * max(5, interval))
-        self.mqtt = None  # MQTTClient when a broker is available
-        self.broker: str | None = None
         self._lock = threading.RLock()
         self.entities: dict[str, dict] = {}  # id → {"state", "attrs", "at", "kind"}
-        self._announced: set[str] = set()
         try:
             self.off: set[str] = set(json.loads(store.get_value("entities_off") or "[]"))
         except ValueError:
             self.off = set()
         self.failed_safe = False
-        # 0.27.1 (maintainer): entities only through the Bifrost Bridge. MQTT stays as the fallback for this one
-        # migration release; when the bridge can carry entities, the MQTT entities are removed once.
+        # 0.27.1 (maintainer): entities only through the Bifrost Bridge.
         self.bridge_ready = False
         self._bridge_since: datetime | None = None
-        # 0.27.4 (maintainer): once the bridge carried the entities, never MQTT or REST again – not even while the
+        # 0.27.4 (maintainer): once the bridge carried the entities, never REST again – not even while the
         # bridge is away (the safety entities expire there by themselves, the safe side). Missed values wait here.
         self.owned = bool(store.get_value("bridge_migrated"))
         self._dirty = False
@@ -124,19 +96,11 @@ class Outlet:
         if ready and not self.bridge_ready:
             self._bridge_since = datetime.now(UTC) - timedelta(seconds=10)  # 0.27.4: already moved – live at once
             if not self.store.get_value("bridge_migrated"):
-                # remove the MQTT entities first, so the bridge entities get the same entity ids
                 self._bridge_since = datetime.now(UTC)
-                with self._lock:
-                    known = list(self.entities)
-                for eid in known:
-                    self._remove_mqtt(eid)
                 self.store.set_value("bridge_migrated", datetime.now(UTC).isoformat())
-                LOG.info("Bifrost Bridge carries the entities now – removed %d MQTT entities", len(known))
+                LOG.info("Bifrost Bridge carries the entities now")
             self.owned = True
             self._dirty = True
-            if self.mqtt is not None:  # 0.27.4: MQTT is not needed any more
-                self.mqtt.stop()
-                self.mqtt, self.broker = None, None
         self.bridge_ready = ready
 
     def resync(self) -> bool:
@@ -178,7 +142,7 @@ class Outlet:
             self.on_bridge_lost()
 
     def _bridge_live(self) -> bool:
-        # a few seconds after the switch, so Home Assistant has freed the entity ids of the MQTT entities
+        # a few seconds after the first switch, so Home Assistant has freed the entity ids of the old REST states
         return self.bridge_ready and self._bridge_since is not None and datetime.now(UTC) - self._bridge_since >= timedelta(seconds=5)
 
     def _row(self, eid: str, state: str, attrs: dict) -> dict:
@@ -213,60 +177,9 @@ class Outlet:
         self._remove(eid)
         self.uids.pop(eid, None)
 
-    # --- MQTT wiring ---------------------------------------------------------------
-    def attach_mqtt(self, mqtt_client, broker: str) -> None:  # noqa: ANN001
-        self.mqtt, self.broker = mqtt_client, broker
-        mqtt_client.on_connect = self._on_connect
-        mqtt_client.on_message = self._on_message
-        mqtt_client.subscribe("homeassistant/status")
-
     @property
     def mode(self) -> str:
-        if self.bridge_ready or self.owned:
-            return "bridge"
-        return "mqtt" if self.mqtt is not None and self.mqtt.connected else "rest"
-
-    def _on_connect(self) -> None:
-        """After every (re)connect: safety off first, then online, then discovery and the current values."""
-        m = self.mqtt
-        if self.bridge_ready or self.owned or m is None:
-            return  # 0.27.1: the bridge carries the entities – MQTT must not bring them back
-        for eid in GUARDED:
-            if eid not in self.off:
-                m.publish(self._topic(eid, "state"), "off", retain=True)
-        m.publish(AVAIL, "online", retain=True)
-        with self._lock:
-            self._announced.clear()
-            items = list(self.entities.items())
-        for eid, e in items:
-            if eid in self.off:
-                continue
-            if eid in GUARDED and (self.failed_safe or e["state"] != "off"):
-                # 0.26.2: never replay a cached "on"/"armed" – it comes back with the next good evaluation only
-                self._publish_mqtt(eid, "off", e["attrs"])
-                continue
-            self._publish_mqtt(eid, e["state"], e["attrs"])
-        self._migrate()
-
-    def _on_message(self, topic: str, payload: bytes) -> None:
-        if topic == "homeassistant/status" and payload.strip() == b"online":
-            LOG.info("Home Assistant restarted – sending discovery again")
-            self._on_connect()
-
-    def _topic(self, eid: str, what: str) -> str:
-        domain, obj = eid.split(".", 1)
-        return f"{PREFIX}/{domain}/{obj}/{what}"
-
-    def _publish_mqtt(self, eid: str, state: str, attrs: dict) -> bool:
-        m = self.mqtt
-        if eid not in self._announced:
-            topic, cfg = discovery(eid, attrs, self.version, int(self.valid.total_seconds()) if eid in GUARDED or eid == "sensor.bifrost_home_status" else None)
-            if not m.publish(topic, json.dumps(cfg), retain=True):
-                return False
-            self._announced.add(eid)
-        clean = {k: v for k, v in attrs.items() if k not in ("friendly_name", "icon", "device_class", "unit_of_measurement", "state_class")}
-        ok = m.publish(self._topic(eid, "attr"), json.dumps(clean, default=str), retain=True)
-        return m.publish(self._topic(eid, "state"), str(state), retain=True) and ok
+        return "bridge" if self.bridge_ready or self.owned else "rest"
 
     # --- the service's entry point ----------------------------------------------------
     def set_state(self, entity_id: str, state: str, attributes: dict) -> None:
@@ -287,9 +200,7 @@ class Outlet:
         if self.bridge_ready and self._bridge_live() and self._publish_bridge(entity_id, state, attrs):
             return
         if self.bridge_ready or self.owned:
-            self._dirty = True  # 0.27.4: waits for the bridge – never MQTT or REST (no "_2" entities)
-            return
-        if self.mode == "mqtt" and self._publish_mqtt(entity_id, state, attrs):
+            self._dirty = True  # 0.27.4: waits for the bridge – never REST again (no "_2" entities)
             return
         self.client.set_state(entity_id, state, attrs)
 
@@ -313,9 +224,7 @@ class Outlet:
                 if self.bridge_ready and self._publish_bridge(eid, "off", attrs):
                     continue
                 if self.owned:
-                    continue  # 0.27.4: the bridge lets it expire (unavailable) – no MQTT or REST copy
-                if self.mode == "mqtt" and self._publish_mqtt(eid, "off", attrs):
-                    continue
+                    continue  # 0.27.4: the bridge lets it expire (unavailable) – no REST copy
                 self.client.set_state(eid, "off", attrs)
             except Exception as err:  # noqa: BLE001 – best effort, HA may be gone
                 LOG.warning("Could not write %s off: %s", eid, err)
@@ -326,8 +235,6 @@ class Outlet:
 
     def stop(self) -> None:
         self.fail_safe("Bifrost stopped")
-        if self.mqtt is not None:
-            self.mqtt.stop(final=[(AVAIL, "offline", True)])
 
     # --- switching entities on/off -------------------------------------------------
     def set_enabled(self, entity_id: str, on: bool, confirm: bool = False) -> dict:
@@ -337,7 +244,6 @@ class Outlet:
             raise ValueError("safety entity: confirm needed")
         if on:
             self.off.discard(entity_id)
-            self._announced.discard(entity_id)
             e = self.entities.get(entity_id)
             if e:
                 self.set_state(entity_id, e["state"], e["attrs"])
@@ -349,39 +255,18 @@ class Outlet:
         self.store.set_value("entities_off", json.dumps(sorted(self.off)))
         return {"entity_id": entity_id, "on": on}
 
-    def _remove_mqtt(self, eid: str) -> None:
-        domain, obj = eid.split(".", 1)
-        if self.mqtt is not None and self.mqtt.connected:
-            self.mqtt.publish(f"homeassistant/{domain}/{PREFIX}/{obj}/config", b"", retain=True)
-            self.mqtt.publish(self._topic(eid, "state"), b"", retain=True)
-            self.mqtt.publish(self._topic(eid, "attr"), b"", retain=True)
-            self._announced.discard(eid)
-
     def _remove(self, eid: str) -> None:
-        domain, obj = eid.split(".", 1)
         if self.bridge_ready:
             try:
                 self.client.bridge_entities({"remove": [self.uid_of(eid)]})
             except Exception as err:  # noqa: BLE001
                 LOG.debug("Bridge removal of %s failed: %s", eid, err)
-        if self.mqtt is not None and self.mqtt.connected:
-            self.mqtt.publish(f"homeassistant/{domain}/{PREFIX}/{obj}/config", b"", retain=True)
-            self.mqtt.publish(self._topic(eid, "state"), b"", retain=True)
-            self.mqtt.publish(self._topic(eid, "attr"), b"", retain=True)
-            self._announced.discard(eid)
         try:
             self.client.delete_state(eid)
         except Exception as err:  # noqa: BLE001 – may not exist as a REST state
             LOG.debug("No REST state to remove for %s: %s", eid, err)
 
     # --- clean-up of the old /api/states entities -------------------------------------
-    def _migrate(self) -> None:
-        if self.store.get_value("mqtt_migrated"):
-            return
-        removed = self.remove_leftovers()
-        self.store.set_value("mqtt_migrated", datetime.now(UTC).isoformat())
-        LOG.info("MQTT active – removed %d old Bifrost states", removed)
-
     def leftovers(self) -> list[str]:
         """bifrost_* states in HA that do not come from the registry (old /api/states entities)."""
         try:
@@ -420,5 +305,4 @@ class Outlet:
             ]
         for eid in sorted(self.off - set(self.entities)):
             rows.append({"entity_id": eid, "name": eid, "kind": kind_of(eid), "state": None, "updated": None, "on": False, "safety": eid in SAFETY})
-        m = self.mqtt
-        return {"mode": self.mode, "broker": self.broker, "connected": bool(m and m.connected), "error": (m.last_error if m else None), "entities": rows, "kinds": list(KINDS)}
+        return {"mode": self.mode, "entities": rows, "kinds": list(KINDS)}
