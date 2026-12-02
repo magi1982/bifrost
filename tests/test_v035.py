@@ -322,3 +322,7 @@ def test_a_floor_can_be_a_little_bigger_or_smaller_in_the_house():
     out = card.accept({"map": {"floors": [{"name": "G", "w": 5, "h": 5, "rooms": [], "align": {"turn": 0, "dx": 0, "dy": 0, "scale": 0.97}}]}})
     assert out["map"]["floors"][0]["align"]["scale"] == 0.97
     assert 'data-pealign="s+"' in HTML and ".pe-align>svg{" in HTML and "sc = al.s || 1" in CARD
+
+
+def test_a_spot_becomes_several_spots_of_one_light():
+    assert 'id="pe2spots"' in HTML and 'style:"spots"' in HTML and "pe_spots_many_hint:" in HTML

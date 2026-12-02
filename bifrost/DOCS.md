@@ -120,6 +120,7 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 - Long lists in the right pane have a search field.
 - Select a room: "Values of the room" sets its temperature, humidity and more values for the dashboard card.
 - "Floor position" → "Size": make a floor a little bigger or smaller so its outer walls lie on the floor below. Nothing on the plan moves.
+- A spot light with several spots: set the lamp to "Spot", then "Several spots".
 
 ### New in 0.35
 - "Not placed yet" offers every light and device of the house: also lights without an area or with the status "Suggested". The group "Without an area" is on every floor. Use the switch to see every floor. The search gives the reason when a device is placed elsewhere or hidden.
@@ -381,6 +382,7 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 - Lange Listen im rechten Fenster haben ein Suchfeld.
 - Wähle einen Raum aus: „Werte im Raum“ legt Temperatur, Feuchte und weitere Werte für die Dashboard-Karte fest.
 - „Lage der Stockwerke“ → „Grösse“: Mach ein Stockwerk ein wenig grösser oder kleiner, bis seine Aussenwände auf dem Stockwerk darunter liegen. Auf dem Plan verschiebt sich nichts.
+- Ein Licht mit mehreren Spots: Stelle die Leuchte auf „Spot“, dann „Mehrere Spots“.
 
 ### Neu in 0.35
 - „Noch nicht platziert“ zeigt alle Lichter und Geräte des Hauses: auch Lichter ohne Bereich oder mit Status „Vorgeschlagen“. Die Gruppe „Ohne Bereich“ steht auf jedem Stockwerk. Mit dem Schalter siehst du alle Stockwerke. Die Suche nennt den Grund, wenn ein Gerät woanders platziert oder ausgeblendet ist.

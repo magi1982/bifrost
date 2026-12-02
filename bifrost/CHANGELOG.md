@@ -18,6 +18,7 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 - **Floor position works again.** A style rule made every symbol in "Floor position" 150 px big, so the panel was unusable. Fixed.
 - **Size of a floor in the house.** "Floor position" has "Size − / +" (0.5 % per step, with Shift 0.1 %) when a plan was drawn a little too big or small and the outer walls do not lie on top of each other. Only the floor's place in the house changes – rooms, devices, doors and furniture stay where they are on the plan.
 - **"Floor above reference" is now "Height of the floor"**, with a plain hint: how many metres this floor lies above the ground floor (ground floor 0, upper floor e.g. 2.8, basement e.g. −2.8).
+- **Several spots of one light.** A lamp set to "Spot" has the button "Several spots": it becomes a row of 3 spots of the same light; drag each point to its place and add more.
 
 ## [0.35.0] – 2026-12-02
 
