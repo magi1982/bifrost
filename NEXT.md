@@ -1315,6 +1315,42 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
+### Version 0.33 · Rate incidents and learn from them, "short way out", slow motion sensors, inside/outside from the map (2.12., maintainer spec) – waiting for "mach es"
+**Real case (anonymised):** at night a person walks through the house, switches on the kitchen light, goes out through the terrace window, smokes 10 min and comes back through the same window. 00:42 Bifrost switches home → asleep ("no motion inside for 30 min", the last motion was 4 min ago). At 00:49 the window rule raises an "unexplained" incident (score 70). The incident cannot be rated.
+
+**Part 0 – "asleep" while someone is awake (most important). Found in the code:**
+- "asleep" comes from `brain._derive_sleep`: asleep ≥ 70 % from `_sleep_likely` (0.85 when `motion_last` is older than 30 min). The reason text is fixed, it does not say which motion counted.
+- `motion_last` changes only on an "on" edge of category `motion` that is not on the side "outside" **and not** a pet sensor (pets set and the sensor not ticked "pets do not reach") **and not** a floor group. Possible causes of the real case, to check on the real data in the laptop session: (1) the living-room sensor counts as "pets reach it" → its motion never wakes the house; (2) it is marked as a floor group; (3) `motion_last` lives only in memory – after an app restart (update) it is empty and counts as "quiet for 30 min" at once; (4) switching entities to "ignored" at 00:24 starts a new scan – `motion_last` is not recomputed, but signals that were removed no longer feed it.
+- *Fix:*
+  - `motion_last` is restored from the stored events at the start (last inside motion of the last 2 h), never "empty = quiet".
+  - "Awake" hints block "asleep": inside motion in the last 30 min (pet sensors count when 2 different sensors fire within 5 min, or when a light was switched by hand), a light or device switched on **by a person** that is still on, a door or window that is open, a person who went out from inside and has not come back.
+  - The reason names the last motion: "Night time, last motion inside 00:12 (Hall)".
+  - A person who went out from inside = "home – somebody briefly outside" (attribute `outside_since`), never "asleep".
+- *Test:* exactly the real order in the demo house → no "asleep", no incident.
+
+**Part 1 – rate incidents (the safety net).**
+- Buttons on every incident card (Safety → Incidents): "It was me / one of us" (person optional), "Visitor", "Pet / disturbance", "Don't know", "Really suspicious". Optional name, e.g. "Smoking break". The same choices as push actions and as HA action `bifrost.rate_incident`. API `POST /api/incidents/rate` (header, size limit, allowed values).
+- The rating is a learning label like an inbox answer: hindsight (somebody was home), evidence, patterns, person timing. "Me / visitor / pet" = false alarm, "really suspicious" = hit. The guard gets quieter when the false-alarm rate rises, and says so.
+- Pattern of a named incident: the opening, the order of steps, the time window, the sensors. The same pattern again shows "looks like 'Smoking break' (3× confirmed)" and lowers the score. After 3 confirmations Bifrost **proposes** a narrow known exception (this opening + a way out from inside before + night time), visible and deletable under "Known exceptions". Never "ignore this sensor".
+- Safety: an exception never clears an alarm without a way out from inside before. A burglar cannot "teach" Bifrost.
+- List: rated incidents show as "explained" with their label, filterable; the rating can be changed later.
+
+**Part 2 – "short way out".** An entry (window rule, suspicious entry) is "explained" (info, no alarm) when within 30 min (setting) somebody went out through the **same** opening from inside (motion inside → opening → motion outside or outside sensor on → closed) and nobody else arrived in between (no other door, no new phone). Stronger with a known phone that went out and came back. The incident shows "Way out at 00:39 through the same window". At night still a quiet info. Settings: on/off, time window.
+
+**Part 3 – slow motion sensors.** Per motion sensor the typical "on" time is learned (median and 90th percentile). An outside sensor that is already on when a door or window opens counts as approach too (weight by how long it is on). The sensor doctor says "stuck?" only when it stays on far longer than learned (> 3 × p90 and > 30 min).
+
+**Part 4 – old source outages:** built in 0.32.0.
+
+**Part 5 – inside, outside, transition: the map is the truth.**
+- Three sides: inside · outside · transition (garage, porch, conservatory, covered seat).
+- Order of sources: (1) hull of the sensor's **own** floor on the map (inside the hull = inside; a room with `outside: true` is always outside, also above an inside room of the floor below; a room can be marked "transition"); (2) the HA floor for outside (name Outside/Aussen/Garten or icon `mdi:tree`); (3) HA area label `inside` / `outside` / `transition`; (4) the area name (garden, terrace, driveway, pool → outside; garage → transition) as a proposal; (5) learned behaviour.
+- A sensor without a place inherits "inside" when all placed sensors of its area are inside. Learned behaviour never overrides the map; a contradiction makes a question. "unknown" only when nothing says anything.
+- All rules use this side; transition counts as approach, never as "somebody is inside".
+- UI: the side with its source at every sensor; rooms can be marked "transition" on the map (own colour); Setup overrides the side per area.
+
+**Open questions:** (a) "somebody briefly outside" as an own state, or "home" with an attribute? Proposal: "home" with attribute and reason (no new state for automations). (b) Push action for rating: only for "unexplained" incidents? Proposal: yes. (c) Version: 0.33.0 after 0.32.1.
+**Tests:** the acceptance list of the spec (real order, smoking break with a slow outside sensor, burglary without a way out despite an exception, rating → false-alarm rate and exception proposal after 3, stuck vs. slow sensor, hull inside/outside, upper-floor terrace outside, garage transition, learned contradiction → question).
+
 ### Old source outages found afterwards (2.12., maintainer report: 105 "doctor_gaps" after 0.31.0; "direkt machen und push") – built in 0.32.0
 - *Problem:* outages are stored only since 0.28.1. Loxone and HA restarts from before still counted as gaps of each sensor.
 - *Built:* at the start (the first learning run) and in every learning run, Bifrost rebuilds outages from the stored gap events with the live rule (≥ 5 entities of one integration, or half of them, within 10 s; the owner's outage settings apply). An outage ends when its last entity is back (at most 60 min). Rebuilt outages are marked "reconstructed", never stored twice, and kept 60 days (the learning window). The sensor doctor and every other user of `in_outage()` use them.
