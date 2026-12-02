@@ -61,6 +61,21 @@ OVERFLOW_JS = """() => {
 }"""
 
 
+# 0.34: map symbols must look the same size on every screen (about 24 px) – measure each disc and label group
+ICON_JS = """() => {
+  let big = 0, n = 0;
+  for (const g of document.querySelectorAll('svg.hmsvg .hmic')) {
+    const c = g.querySelector('circle');
+    if (!c) continue;
+    const r = c.getBoundingClientRect();
+    if (!r.width) continue;
+    n++; big = Math.max(big, r.width);
+  }
+  return {n, big: Math.round(big * 10) / 10};
+}"""
+ICON_MAX = 32
+MAP_TABS = ("house/live", "house/config")
+
 ENGLISH_JS = r"""() => {
   const words = 'the|is|are|and|with|not|of|for|from|only|never|when|while|Home|Away|Asleep|Leaving|Arriving|Used|Saved'
     + '|Search|Last|Activity|entries|Entities|Learning|Patterns|Shadow|Guest|confidence|Why';
@@ -84,6 +99,31 @@ def run() -> int:
     with sync_playwright() as p:
         chrome = os.environ.get("BIFROST_CHROME") or ("/usr/bin/google-chrome" if Path("/usr/bin/google-chrome").exists() else None)
         b = p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch()
+        # 0.34: symbol size on the maps (live, editor, full screen) at many widths, also after a resize
+        for scheme, w, h in (("light", 390, 844), ("dark", 1280, 900), ("light", 1920, 1080), ("dark", 2560, 1440)):
+            ctx = b.new_context(viewport={"width": w, "height": h}, color_scheme=scheme, locale="de-CH")
+            pg = ctx.new_page()
+            pg.goto(BASE)
+            pg.wait_for_timeout(800)
+            for view in ("live", "editor", "fullscreen", "resized"):
+                pg.evaluate(GO, "house/config" if view == "editor" else "house/live")
+                pg.wait_for_timeout(700)
+                if view == "editor":
+                    pg.evaluate("() => { const b = document.querySelector('[data-hmedit]'); if (b) b.click(); }")
+                    pg.wait_for_timeout(700)
+                if view == "fullscreen":
+                    pg.evaluate("() => { const b = document.querySelector('[data-hmopt=full]'); if (b) b.click(); }")
+                    pg.wait_for_timeout(700)
+                if view == "resized":
+                    pg.set_viewport_size({"width": max(390, w // 2), "height": h})
+                    pg.wait_for_timeout(400)
+                res = pg.evaluate(ICON_JS)
+                if res["n"] and res["big"] > ICON_MAX:
+                    problems.append({"where": f"icons-{view}-{scheme}-{w}", **res})
+                pg.screenshot(path=str(OUT / f"icons-{view}-{scheme}-{w}.png"))
+                if view == "resized":
+                    pg.set_viewport_size({"width": w, "height": h})
+            ctx.close()
         for scheme, w, h in (("light", 1200, 900), ("dark", 1200, 900), ("light", 390, 844), ("dark", 390, 844)):
             ctx = b.new_context(viewport={"width": w, "height": h}, color_scheme=scheme, locale="de-CH")
             pg = ctx.new_page()

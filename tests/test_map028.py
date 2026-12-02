@@ -129,7 +129,7 @@ def test_service_places_nothing_by_itself_and_offers_every_light(tmp_path):
 
 
 def test_editor_layout_has_a_tool_bar_a_context_pane_and_no_sheet_over_the_map():
-    assert '<nav class="pe-tbar"' in HTML and 'class="pe-side2"' in HTML and "peTree(d,fl,m,E)+peTray(d,fl,m,E)" in HTML
+    assert '<nav class="pe-tbar"' in HTML and 'class="pe-side2"' in HTML and "peSide(d,F,fl,m,E)" in HTML  # 0.34: the pane follows the tool and the selection
     assert '<nav class="pe-bar"' not in HTML  # the old bottom bar is gone
     assert ".pe-side2 .pe-sheet{position:static" in HTML  # details sit in the pane, never over the map
     assert "data-pechip" in HTML and "function peDrop" in HTML

@@ -55,6 +55,9 @@ Bifrost listens live to every used sensor (exact time and order, short door open
 
 New entities: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (only with `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
 
+### New in 0.34
+- Map symbols stay the same size on every screen; the editor's right pane shows the selected object; windows change only their width.
+
 ### New in 0.33
 - No more "asleep" while somebody is up; a short way out through the same door or window is no alarm.
 - Rate incidents (also by push); Bifrost learns named patterns. Inside / outside / transition come from the house map.
@@ -209,6 +212,9 @@ Bifrost hört live auf jeden genutzten Sensor (genaue Uhrzeit und Reihenfolge, a
 **Bilanz.** Bifrost führt Buch: falsches „leer“, erkannte leere Zeit, Verdachte und Fehlalarme. Die Option `alarm_signal` wirkt erst, wenn die Freigabe grün ist (30 Tage Schattenmodus, 20 erkannte Abfahrten, 0 falsches „leer“, Datengesundheit ≥ 90 %, mindestens eine Person im Haushalt).
 
 Neue Entitäten: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (nur mit `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
+
+### Neu in 0.34
+- Die Kartensymbole bleiben auf jedem Bildschirm gleich gross; das rechte Fenster im Editor zeigt das ausgewählte Objekt; Fenster ändern nur ihre Breite.
 
 ### Neu in 0.33
 - Kein „schläft“ mehr, wenn jemand wach ist; ein kurzer Ausgang durch dieselbe Tür oder dasselbe Fenster ist kein Alarm.

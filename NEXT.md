@@ -1315,7 +1315,17 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
-### Version 0.34 · House map: one symbol size on every screen, the right pane shows what is selected (2.12., maintainer spec) – waiting for "mach es"
+### Version 0.35 · Windows like doors, wardrobes, 3D stairs round a corner, colours of the map, one scale for all floors (2.12., maintainer wishes) – waiting for "mach es"
+1. **How a window opens** (like doors): sliding, swing (side and direction like a door), tilt only, tilt and turn – with the direction. Also for double doors and wider openings: width per window (exists) plus the opening type.
+2. **Windows without a sensor** that are always closed but have a blind: a window mark without an entity, only with its cover – it shows the blind position and never counts as "open". Check in the card why two windows that lie on one line in the plan sit at different heights in 3D (blind drawn lower, or the mark snapped to another wall).
+3. **Furniture:** wardrobe exists as "Schrank" (kitchen row, wardrobe …); add tall and low cupboards (sideboard, shelf, built-in cupboard) with their real heights.
+4. **Stairs in 3D and round a corner:** a stair is a list of straight runs (each with its own length and direction) joined by landings or winders; drawn as steps in 3D in the card and in the editor's 3D preview, and it still connects two floors for locating.
+5. **Colours of the map** (Setup → House map): walls, floors, doors, windows, outside areas, furniture, stairs, lamps glow, motion, people – each with a colour picker (neon palette as presets, a reset button), light and dark separately; used by the app map and the dashboard card.
+6. **Same scale on every floor:** today each floor is fitted into the card, so a floor with a big garden (EG) looks coarse and a small one (UG) fine. Option "same scale on all floors" (default on) – the zoom then shows every floor at the same metres per pixel.
+7. **Lamps:** they can be chosen since 0.28 – place a light from "Not placed yet", select it, then choose ceiling / pendant / floor / spot / bedside in the right pane. Check that this is easy to find in the new right pane (0.34) and show the lamp type also in the dashboard card's popup.
+8. **AWTRIX (answer, no code):** an AWTRIX clock (e.g. Ulanzi TC001) runs on its own over Wi-Fi with USB-C power and can stand on a table. Bifrost could send it a short status (home / away / asleep, a warning) through Home Assistant – an idea for later.
+
+### Version 0.34 · House map: one symbol size on every screen, the right pane shows what is selected (2.12., maintainer spec) – built in 0.34.0 (plus: windows keep the depth of a 75 cm window; a motion sensor shows its coverage only when selected or with a switch)
 **Found in the code (0.33.0):**
 - Symbols are scaled with `--u = (W + 16) / px` (`hmSvg`). `px` is a guess, not the real width: `hmPx(cols)` = width of `#main` − 34, capped at 1600 px (one column) or 900 px. In the editor the map sits next to the side pane and is multiplied by the zoom, in full screen it is wider than `#main`. So the guess is too big or too small, and every zoom step makes the symbols bigger as well.
 - `.hmgwn` ("3×") and a few labels have **no** `scale(var(--u))` – they grow with the map. On a small floor drawn 1 900 px wide, the 12-unit font becomes about 120 px: the "giant" numbers.

@@ -2,6 +2,17 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.34.0] – 2026-12-02
+
+### Fixed
+- **Giant symbols on wide screens.** The size of map symbols came from a guessed width (capped at 1600 px) and grew with every zoom step; the "3×" badge was not scaled at all. Now every map measures its real width after each render, a window change, full screen and each zoom step: discs, names, numbers and handles are about 24 px on every screen. Unknown Bluetooth devices at one spot share one disc with a number.
+- **Window size changes only the width.** Windows, openings, sliding doors and garage doors keep the depth of a 75 cm window.
+- **Motion sensor coverage no longer covers the whole map.** Only the selected sensor shows its area (the own room clear, the reach through doors faint); a switch shows all of them.
+
+### Changed
+- **The right pane of the plan editor follows the tool and the selection.** "Select" with nothing selected: a hint and an overview of the floor (rooms, outside areas, doors, windows, devices, not placed). Something selected: its properties with fields for X, Y, width and depth – a change moves it at once, dragging updates the fields, undo covers both. Stairs say whether they lie above the stairs below; gateways say that damping is learned. "Place device" and furniture show the device list as before; drawing tools show their help. A tap selects an object in every tool (only "Select" moves it). On a phone the properties open as a sheet from the bottom.
+- `tools/gui_check.py` measures the map symbols at 390, 1 280, 1 920 and 2 560 px (live, editor, full screen, after a resize) and reports anything above 32 px.
+
 ## [0.33.0] – 2026-12-02
 
 ### Fixed
