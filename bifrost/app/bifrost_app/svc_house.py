@@ -236,7 +236,14 @@ class HouseMixin:
         extra = [{"id": f"ble:{s}", "name": v.get("name") or s, "model": "Bluetooth", "area": None} for s, v in sorted(self.ble.tracker.sources.items()) if s not in owner]
         # 0.25.4: fixed devices to place – HA name and HA room first, sorted by room
         ble = [
-            {"id": f"ble:{r['address']}", "name": r["label"] + ("≈" if r["guess"] else ""), "model": r["short"], "area": r.get("ha_area") or r["room"], "ha": bool(r.get("ha_area"))}
+            {
+                "id": f"ble:{r['address']}",
+                "name": r["label"] + ("≈" if r["guess"] else ""),
+                "model": r["short"],
+                "area": r.get("ha_area") or r["room"],
+                "ha": bool(r.get("ha_area")),
+                "icon": r.get("icon") or "bt",  # 0.36.4: its own symbol on the map
+            }
             for r in self._ble_rows
             if r["fixed"]
         ]

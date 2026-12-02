@@ -2,6 +2,14 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.36.4] – 2026-12-02
+
+### Changed
+- **Bluetooth proxies and Bluetooth devices look different.** A proxy (receiver, e.g. a Shelly or an ESPHome Atom) keeps the blue Bluetooth logo and gets a dashed radio ring. A placed Bluetooth device shows its own symbol in its group colour (TV, tag, sensor …) and its name – in the app editor and on the dashboard card.
+- **Only proxies are grouped.** The badge "2×" counts proxies at one place; Bluetooth devices never join it.
+- **"Not placed yet" lists them apart.** "Bluetooth proxies (receivers)" and "Bluetooth devices (fixed)" are two groups, so you choose each kind on its own.
+- **Lighter stairs in 3D.** Steps are light and solid; see-through faces no longer stack up to a dark violet block.
+
 ## [0.36.3] – 2026-12-02
 
 ### Changed

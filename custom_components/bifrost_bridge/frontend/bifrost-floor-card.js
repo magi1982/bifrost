@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.36.3";
+const CARD_VERSION = "0.36.4";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -843,8 +843,8 @@ function stairSVG(q, si, pr, c, F) {
  /* every step is a solid block from the floor up to its tread – drawn far to near, like furniture */
  const blocks = steps.map(st => { const cs = st.land ? corners(st.land) : [st.c, st.d, st.e, st.f]; const g = cs.map(p => P(p[0], p[1], 0)); return { cs, z: st.z, land: !!st.land, k: g.reduce((a0, p) => a0 + p[1], 0) / 4 }; }).sort((A, B) => A.k - B.k);
  blocks.forEach(bk => {
-  if (pr.iso && bk.z > 0) [0, 1, 2, 3].map(i => { const a = bk.cs[i], b = bk.cs[(i + 1) % 4]; return [P(a[0], a[1], 0), P(b[0], b[1], 0), P(b[0], b[1], bk.z), P(a[0], a[1], bk.z)]; }).sort((A, B) => (A[0][1] + A[1][1]) - (B[0][1] + B[1][1])).forEach(fc => { h += `<polygon points="${pts(fc)}" fill="${mixHex(col, "#ffffff", 0.15)}" fill-opacity=".38" stroke="${col}" stroke-opacity=".55" stroke-width=".8" stroke-linejoin="round"/>`; });
-  h += `<polygon points="${pts(bk.cs.map(p => P(p[0], p[1], bk.z)))}" fill="${pr.iso ? mixHex(col, "#ffffff", 0.55) : col}" fill-opacity="${pr.iso ? 0.8 : (bk.land ? sh + 0.1 : sh)}" stroke="${pr.iso ? "#ffffff" : col}" stroke-opacity="${pr.iso ? 0.7 : 0.8}" stroke-width="1" stroke-linejoin="round"/>`;
+  if (pr.iso && bk.z > 0) [0, 1, 2, 3].map(i => { const a = bk.cs[i], b = bk.cs[(i + 1) % 4]; return [P(a[0], a[1], 0), P(b[0], b[1], 0), P(b[0], b[1], bk.z), P(a[0], a[1], bk.z)]; }).sort((A, B) => (A[0][1] + A[1][1]) - (B[0][1] + B[1][1])).forEach(fc => { h += `<polygon points="${pts(fc)}" fill="${mixHex(col, "#ffffff", 0.5)}" stroke="${mixHex(col, "#ffffff", 0.2)}" stroke-opacity=".7" stroke-width=".8" stroke-linejoin="round"/>`; });
+  h += `<polygon points="${pts(bk.cs.map(p => P(p[0], p[1], bk.z)))}" fill="${pr.iso ? mixHex(col, "#ffffff", 0.72) : col}" fill-opacity="${pr.iso ? 1 : (bk.land ? sh + 0.1 : sh)}" stroke="${pr.iso ? "#ffffff" : col}" stroke-opacity="${pr.iso ? 0.7 : 0.8}" stroke-width="1" stroke-linejoin="round"/>`;
  });
  /* the arrow shows the way up (or down) */
  const e = Pt[Pt.length - 1], f = Pt[Pt.length - 2], L0 = Math.hypot(e[0] - f[0], e[1] - f[1]) || 1, dv = [(e[0] - f[0]) / L0, (e[1] - f[1]) / L0], tip = P(e[0] - dv[0] * 0.15, e[1] - dv[1] * 0.15, Z), back = P(e[0] - dv[0] * 0.55, e[1] - dv[1] * 0.55, Z * 0.96);
@@ -1299,12 +1299,13 @@ function renderDyn(style, c, L, id, V) {
  /* energy: badge only while something draws at least 300 W */
  if (false) vis.forEach(r => { const kw = RD(V, r.id).kw; if (kw < 0.3) return; const q = autoPos.app(r.big), p = at(q[0], q[1], up(0.7)), rt = right(p); h += disc(p[0], p[1], 11, c.yellow, "bolt"); lab(p, 11, tx("kw", { v: f1(kw) }), c.yellow, { f: MONO, left: rt }); hit(p, 14, "room", r); });
  if (false) vis.forEach(r => { const tv = RD(V, r.id).temp; if (!tv) return; const b = r.big; if (b[2] < 1.6 || b[3] < 1.6) return; const q = posOf(F, [tv.eid], autoPos.thermo(b)), p = at(q[0], q[1], 0), col = tempCol(tv.v, c); h += disc(p[0], p[1], 10, col, "thermo"); lab(p, 10, f1(tv.v) + "°", col, { s: 11.5 }); hit(p, 14, "ent", { eid: tv.eid, rid: r.id }); });
- if (L.gateways) F.gw.forEach(g => { if (!inView(g.x, g.y) && !L.outdoor) return; const p = at(g.x, g.y, up(1.3)); h += disc(p[0], p[1], 10, c.blue, "bt"); hit(p, 13, "gw", g); });
+ if (L.gateways) F.gw.forEach(g => { if (!inView(g.x, g.y) && !L.outdoor) return; const p = at(g.x, g.y, up(1.3)); h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(13.5 * ICS).toFixed(1)}" fill="none" stroke="${c.blue}" stroke-width="1.4" stroke-dasharray="3 3" opacity=".85"/>` + disc(p[0], p[1], 10, c.blue, "bt"); hit(p, 13, "gw", g); }); /* 0.36.4: a proxy has a radio ring */
  /* Bluetooth devices: close ones form one bubble with a number */
  const fade = V.stale ? ` opacity=".4"` : "";
  if (L.devices) {
   let g0 = "";
-  F.bleFix.forEach(d => { const p = at(d.x, d.y, up(0.9)); g0 += disc(p[0], p[1], 9, c.lime, "bt"); hit(p, 12, "blefix", d); });
+  /* 0.36.4: a placed Bluetooth device shows its own symbol (from the live list); never the Bluetooth logo of a proxy */
+  F.bleFix.forEach(d => { if (V.ble.some(b => b.floor === F.name && Math.hypot(b.x - d.x, b.y - d.y) < 0.4)) return; const p = at(d.x, d.y, up(0.9)); g0 += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(4.5 * ICS).toFixed(1)}" fill="#ffffff" stroke="${c.violet}" stroke-width="1.6"/>`; hit(p, 10, "blefix", d); });
   /* 0.35 (maintainer): no group discs – people and named devices each get a small symbol of their own, unknown
      devices only with the switch "unknown devices" (small white dots, no text); the room shows the number under its name */
   const dots = V.ble.filter(b => b.floor === F.name && inView(b.x, b.y) && (L.unknownBle || b.group !== "unknown")).slice(0, 200);

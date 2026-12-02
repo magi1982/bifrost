@@ -174,3 +174,15 @@ def test_magnet_on_the_see_through_floor_and_finer_grid():
     assert "hmUntrn(m,P[0],P[1])" in HTML and "hmMagnet(m,drag.r,true,drag.dir)" in HTML
     assert '[[0.01,"1 cm"],[0.05,"5 cm"],[0.1,"10 cm"]' in HTML
     assert "peSeeRow(d,F,fl,E)+hmStepRow(E)" in HTML
+
+
+def test_proxies_and_bluetooth_devices_look_and_list_apart():
+    # 0.36.4: a proxy has a radio ring, a placed Bluetooth device its own symbol in its group colour
+    assert 'if(kind==="gw")inner=\'<circle r="16" class="hmgwring"/>\'+inner;' in HTML
+    assert 'inner:biDisc(br.icon||"bt")' in HTML and 'return o.kind==="scanner"&&Math.hypot' in HTML
+    assert '(P.ble||[]).map(function(x){return {id:x.id,name:x.name,area:x.area,category:"ble",thing:"ble"};})' in HTML
+    assert 'pe_g_ble:"Bluetooth-Geräte (fest)"' in HTML and 'pe_g_ble:"Bluetooth devices (fixed)"' in HTML
+    svc = (ROOT / "bifrost" / "app" / "bifrost_app" / "svc_house.py").read_text(encoding="utf-8")
+    assert '"icon": r.get("icon") or "bt",  # 0.36.4' in svc
+    # the card: never the Bluetooth logo for a device, the ring for a proxy
+    assert 'g0 += disc(p[0], p[1], 9, c.lime, "bt")' not in CARD and "a proxy has a radio ring" in CARD
