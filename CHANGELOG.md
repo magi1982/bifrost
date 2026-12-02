@@ -9,6 +9,10 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 - **Only proxies are grouped.** The badge "2×" counts proxies at one place; Bluetooth devices never join it.
 - **"Not placed yet" lists them apart.** "Bluetooth proxies (receivers)" and "Bluetooth devices (fixed)" are two groups, so you choose each kind on its own.
 - **Lighter stairs in 3D.** Steps are light and solid; see-through faces no longer stack up to a dark violet block.
+- **Times of every change in "Last 24 hours".** The time stands inside the band, at the start of each part. A part too narrow sends its time below, in up to three rows; more changes close together show as "+2". No text overlaps.
+- **"Has no smartphone" for a person.** A child without a phone, for example: Bifrost then expects no source, shows "no smartphone" instead of the warning "no source", and the setup counts the person as done.
+- **Calibration shows only proxies.** The live list and the counts while calibrating show only Bluetooth proxies placed on a map, one row per proxy.
+- **No "Baseline per signal" card.** Bifrost still uses the baseline in the background for patterns; the card said little and is gone.
 
 ## [0.36.3] – 2026-12-02
 

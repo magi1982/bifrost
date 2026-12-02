@@ -113,6 +113,9 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 ### New in 0.36.4
 - Bluetooth proxy: blue Bluetooth logo with a dashed ring. Bluetooth device: its own symbol in its group colour.
 - "Not placed yet": proxies and Bluetooth devices are two groups. Only proxies are grouped on the map.
+- Last 24 hours: the time of every change stands in the band.
+- People: "Has no smartphone" – no warning for a person without a phone.
+- Calibration shows only placed Bluetooth proxies.
 
 ### New in 0.36.3
 - Show the floor below or above: its walls and stairs are magnets for room edges.
@@ -406,6 +409,9 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 ### Neu in 0.36.4
 - Bluetooth-Proxy: blaues Bluetooth-Logo mit gestricheltem Ring. Bluetooth-Gerät: eigenes Symbol in seiner Gruppenfarbe.
 - „Noch nicht platziert“: Proxys und Bluetooth-Geräte sind zwei Gruppen. Auf der Karte werden nur Proxys gruppiert.
+- Letzte 24 Stunden: Die Zeit jedes Wechsels steht im Balken.
+- Personen: „Hat kein Smartphone“ – keine Warnung für eine Person ohne Handy.
+- Einmessen zeigt nur platzierte Bluetooth-Proxys.
 
 ### Neu in 0.36.3
 - Blende den Stock darunter oder darüber ein: Seine Wände und Treppen ziehen Raumkanten an (Magnet).

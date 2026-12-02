@@ -186,3 +186,51 @@ def test_proxies_and_bluetooth_devices_look_and_list_apart():
     assert '"icon": r.get("icon") or "bt",  # 0.36.4' in svc
     # the card: never the Bluetooth logo for a device, the ring for a proxy
     assert 'g0 += disc(p[0], p[1], 9, c.lime, "bt")' not in CARD and "a proxy has a radio ring" in CARD
+
+
+def test_calibration_lists_only_placed_proxies():
+    # 0.36.4: during calibration only Bluetooth proxies placed on a map are shown and counted
+    from bifrost_app import blehub
+
+    class _Store:
+        def get_value(self, *_a, **_k):
+            return None
+
+        def set_value(self, *_a, **_k):
+            return None
+
+    hub = blehub.BleHub.__new__(blehub.BleHub)
+    hub.cands = []
+    hub.samples = []
+    hub.labels = lambda _c: {"AA:AA:AA:AA:AA:01": {"name": "Proxy Office"}, "AA:AA:AA:AA:AA:02": {"name": "Relay"}}
+
+    class _Cal:
+        def status(self):
+            return {"running": True, "live": {"AA:AA:AA:AA:AA:01": -61.0, "AA:AA:AA:AA:AA:02": -70.0}}
+
+        def finish(self):
+            return None
+
+    hub.cal = _Cal()
+    s = hub.cal_poll({"AA:AA:AA:AA:AA:01"})
+    assert s["live"] == {"Proxy Office": -61.0}
+    assert hub.cal_poll(None)["live"] == {"Proxy Office": -61.0, "Relay": -70.0}
+
+
+def test_no_phone_person():
+    # 0.36.4: "has no smartphone" – kept on save, and the person counts as set up
+    from bifrost_app import people
+
+    p = people.validate({"name": "Kid", "no_phone": True})
+    assert p.no_phone is True
+    keep = people.validate({"name": "Kid"}, existing=p)
+    assert keep.no_phone is True
+    assert people.validate({"name": "Kid", "no_phone": False}, existing=p).no_phone is False
+    assert 'id="pf_nophone"' in HTML and 'no_phone:"Hat kein Smartphone"' in HTML and 'no_phone:"Has no smartphone"' in HTML
+    brain = (ROOT / "bifrost" / "app" / "bifrost_app" / "brain.py").read_text(encoding="utf-8")
+    assert "if p.sources or p.no_phone" in brain
+
+
+def test_band_shows_time_of_every_change():
+    assert "function layBandTimes()" in HTML and 'class="btimes"' in HTML
+    assert "while(r<ends.length&&ends[r]+4>x)r++;" in HTML  # close changes go to a lower row – no text overlaps
