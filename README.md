@@ -20,7 +20,7 @@
 
    | Entity | Content |
    |---|---|
-   | `sensor.bifrost_home_status` | home / asleep / leaving / away / arriving / unknown |
+   | `sensor.bifrost_home_status` | home / asleep / leaving / away / arriving / unclear |
    | `binary_sensor.bifrost_house_empty` | `on` when the house is empty |
    | `sensor.bifrost_confidence` | confidence in % |
    | `sensor.bifrost_reason` | main reason (all reasons as attribute) |

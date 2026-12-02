@@ -1357,7 +1357,8 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 - *Editor*: all tools visible in four groups; eight handles per rectangle; guide lines when an edge lines up; context menu (right click, long press): copy, rotate, hide, delete; a draft in this browser for 7 days and a warning before the page closes; bigger room names; a 3D preview; the side pane folds away on a phone; drag the empty map to move it when zoomed.
 - *Card*: furniture kinds pool, jacuzzi (link: pump switch) and parking space (link: car tracker or binary sensor); the water moves while the pump runs; the water temperature comes from a temperature sensor with pool / jacuzzi / whirlpool / spa in its id; the outer walls of the entrance floor glow at night while the alarm recommendation is "shell"; a visitor sign at the front door; "window open, heating on" and "light on, nobody there" (30 min); a switch button for lights in the popup.
 - *Audit*: M1–M8, M10, M11, L1–L3, L5 built.
-- *Open questions for the maintainer*:
+- *Answers (2.12.), built in 0.32.1:* M9 – keep filling every entity, also in shadow mode (no Loxone automation yet). M12 – "unclear" instead of "unknown", German and English in HA. L5 – `use_learning` removed. L7 – unused code deleted.
+- *Open questions for the maintainer* (answered, see above):
   1. M9 – shadow mode: `sensor.bifrost_alarm_recommendation` still says "shell" in shadow mode. Should it say "off" while shadow mode is on? This changes what Loxone reads.
   2. M12 – `sensor.bifrost_home_status` shows "unknown", which Home Assistant reads as "no value". Should it say "unclear"? Automations that test "unknown" must change.
   3. L5 – the option `use_learning` is declared but never read. Remove it?

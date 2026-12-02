@@ -23,6 +23,7 @@ DE: dict[str, str] = {
     "Learned from the house's signals: {} % empty": "Aus den Signalen des Hauses gelernt: {} % leer",
     "Arriving": "Kommt heim",
     "Unknown": "Unklar",
+    "Unclear": "Unklar",
     "Loading…": "Lädt …",
     "Saved": "Gespeichert",
     "Ignored": "Ignoriert",

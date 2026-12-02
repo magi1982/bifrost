@@ -22,5 +22,20 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "home_status": {
+        "state": {
+          "home": "Daheim",
+          "asleep": "Schläft",
+          "leaving": "Geht weg",
+          "away": "Weg",
+          "arriving": "Kommt heim",
+          "probably_away": "Wahrscheinlich weg",
+          "unclear": "Unklar"
+        }
+      }
+    }
   }
 }

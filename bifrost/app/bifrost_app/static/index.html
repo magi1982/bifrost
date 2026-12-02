@@ -920,7 +920,6 @@ var HM_ASP={};
 function hmAspect(url){if(HM_ASP[url])return HM_ASP[url];HM_ASP[url]=0.75;var im=new Image();im.onload=function(){if(im.naturalWidth){HM_ASP[url]=im.naturalHeight/im.naturalWidth;if(S.view==="house")render();}};im.src=url;return HM_ASP[url];}
 function hmEmpty(){return {w:18,h:12,rooms:[],stairs:[],marks:[],devices:[],hull:[],layers:[],zones:[]};}
 function hmLayF(d,fname){var l=(d.layouts||{})[fname||""];if(!l)return {key:"none",map:hmEmpty(),plans:[]};var m=l.map||hmEmpty();["rooms","stairs","marks","devices","hull","layers","zones","open"].forEach(function(k){m[k]=m[k]||[];});m.align=m.align||{turn:0,dx:0,dy:0};return {key:l.key,map:m,plans:l.plans||[],saved:l.map_saved};}
-function hmName(d,id){var P=d.placeable||{},all=(P.scanners||[]).concat(P.sensors||[],P.ble||[]);for(var i=0;i<all.length;i++)if(all[i].id===id)return all[i].name;return nm(id,d.names);}
 function hmKind(d,id){var P=d.placeable||{};if((P.scanners||[]).some(function(x){return x.id===id;}))return "scanner";if((P.ble||[]).some(function(x){return x.id===id;}))return "ble";return "sensor";}
 function hmCat(d,id){var s=((d.placeable||{}).sensors||[]).filter(function(x){return x.id===id;})[0];return s?s.category:"";}
 function hmCenter(rects){var b=rects.slice().sort(function(a,c){return c[2]*c[3]-a[2]*a[3];})[0];return [(b[0]+b[2]/2)*HM_PX,(b[1]+b[3]/2)*HM_PX];}
@@ -2047,8 +2046,6 @@ function viewPeople(){
   h+='<div class="card"><div class="prow"><div class="av" style="--c:var(--pri)">'+ic("edit")+'</div><div class="grow"><h3>'+t("sources_where")+'</h3><div class="meta">'+t("sources_hint")+'</div></div>'+btn(t("to_setup"),'data-go="setup/signals"','sm p')+'</div></div>';
   return h;
 }
-function trName(id,d){var x=(d.trackers||[]).filter(function(t){return t.entity_id===id;})[0];return x?x.name:id;}
-function calName(id,d){var x=(d.calendars||[]).filter(function(t){return t.entity_id===id;})[0];return x?x.name:id;}
 function personForm(p,d){
   var isNew=!p.id;
   return '<div class="card" id="pform"><h2>'+(isNew?t("add_person"):esc(p.name))+'</h2>'+
@@ -2088,7 +2085,6 @@ function ago(ts){if(!ts)return "–";var s=Math.max(0,Math.round((Date.now()-Dat
 function chip(label,kind,icon,dash){var c=kind==="out"?"var(--out)":kind==="door"?"var(--then)":kind==="unk"?"var(--unc)":"var(--in)";
   return '<span class="mchip'+(kind==="door"?" door":"")+(dash?" dash":"")+'" style="--c:'+c+'"><span class="d">'+ic(icon||(kind==="door"?"door":"motion"))+'</span><span>'+esc(label)+'</span></span>';}
 function arrow(txt){return '<span class="marr">→'+(txt?' '+esc(txt)+' →':'')+'</span>';}
-function sigKind(x){return x.category==="openings"?"door":x.side==="outside"?"out":"in";}
 function originText(x){if(x.noise)return t("o_noise");if(x.event)return t("ev_"+x.event);return x.origin&&x.origin!=="sensor"?t("o_"+x.origin):"";}
 function sigRow(x,d){var on=x.active,col=on?"var(--ac)":x.noise?"var(--unc)":"var(--unc)",o=originText(x),tr=x.trend;
   var nb=(x.neighbours||[]).map(function(n){return "→ "+nm(n.entity_id,d.names)+(n.typical!=null?" "+Math.round(n.typical)+" s":"")+(n.count?" · "+n.count+"×":"");}).join(" · ");
@@ -2311,8 +2307,6 @@ function factText(o,names){var f=o.facts||{};var parts=[];
   if(f.too_weak)parts.push(LANG==="de"?"nur schwache Erklärung (Bluetooth/WLAN)":"only a weak explanation (Bluetooth/Wi-Fi)");
   if(f.ts)parts.push(new Date(f.ts).toLocaleString());
   return parts.join(" · ");}
-function viewDev(){var d=V4.dev;if(!d)return '<div class="empty2">…</div>';if(!d.items.length)return '<div class="card empty2">'+ic("check","l")+'<div style="margin-top:6px">'+t("no_dev")+'</div></div>';
-  return d.items.map(function(x){var c=DEVC[x.kind]||"var(--sec)";return '<div class="card qcard" style="--c:'+c+'"><div class="chips">'+pill(t("d_"+x.kind),c,true)+pill(t(x.status),x.status==="open"?"var(--warn)":"var(--in)")+(x.label?pill(x.label,"var(--blk)"):"")+'<span class="meta">'+new Date(x.ts).toLocaleString()+'</span></div><div class="qfacts">'+factText(x,d.names)+'</div></div>';}).join("");}
 var QC={echo:"var(--err)",suspicious_entry:"var(--err)",duplicate:"var(--and)",door_role:"var(--then)",disturbance:"var(--blk)",sensor_problem:"var(--warn)",deviation:"var(--or)"};
 function qCard(q,names){var c=QC[q.type]||"var(--pri)",needLabel=q.type==="disturbance"||q.type==="suspicious_entry"||q.type==="deviation";
   return '<div class="card qcard" style="--c:'+c+'"><div class="chips">'+pill(q.category==="suggestion"?t("sugg"):t("qs"),c,true)+(q.safety?pill("!","var(--err)"):"")+(q.count>1?pill(q.count+"×"):"")+(q.status==="waiting"?pill(t("dontknow"),"var(--sec)"):"")+'</div><h3 style="margin-top:6px">'+t("q_"+q.type)+'</h3><div class="qfacts">'+factText(q,names)+'</div>'+

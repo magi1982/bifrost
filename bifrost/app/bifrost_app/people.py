@@ -381,11 +381,6 @@ class PeopleStore:
                 n += 1
         return {"deleted": n}
 
-    def delete_irk(self, iid: object) -> dict:
-        if not isinstance(iid, str) or not ID_RE.match(iid):
-            raise ValueError("invalid id")
-        return {"deleted": self.store.del_obj("irk", iid)}
-
     def delete(self, pid: str) -> bool:
         for d in self.store.list_objs("irk"):
             if d.get("owner") == pid:

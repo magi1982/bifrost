@@ -2,6 +2,15 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.32.1] – 2026-12-02
+
+### Changed
+- **`sensor.bifrost_home_status` says "unclear" instead of "unknown"** when Bifrost is not sure. Home Assistant reads "unknown" as "no value". The bridge shows the states in the language of Home Assistant (German or English). Automations that test "unknown" must test "unclear" now.
+- **The option `use_learning` is gone from the app options.** It was never read; Bifrost always learns.
+
+### Removed
+- Unused code: old trust, pattern and calendar-statistics store functions, three unused helpers, the API routes `/api/correct/candidates`, `/api/layout/reset` and `/api/map/reset`, and five unused UI functions. Nothing changes in the app.
+
 ## [0.32.0] – 2026-12-02
 
 ### Added

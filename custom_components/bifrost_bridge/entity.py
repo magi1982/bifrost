@@ -11,6 +11,8 @@ from homeassistant.helpers.entity import Entity
 
 from .const import DOMAIN, VERSION
 
+TRANSLATED = {"sensor.bifrost_home_status": "home_status"}
+
 
 def store(hass: HomeAssistant) -> dict:
     return hass.data.setdefault(DOMAIN, {}).setdefault("ents", {"rows": {}, "seen": {}, "adders": {}, "objs": {}})
@@ -32,6 +34,11 @@ class BifrostEntity(Entity):
     @property
     def name(self) -> str | None:
         return self._row.get("name")
+
+    @property
+    def translation_key(self) -> str | None:
+        """0.32.1: the states of the home status in the language of Home Assistant (German or English)."""
+        return TRANSLATED.get(self._row.get("entity_id") or "")
 
     @property
     def icon(self) -> str | None:

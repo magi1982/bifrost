@@ -139,7 +139,3 @@ def check(  # noqa: C901
     counts["good"] = sum(1 for eid, j in judged.items() if eid not in bad and j.get("verdict") in ("valuable", "little"))
     counts["too_few"] = sum(1 for eid, j in judged.items() if eid not in bad and j.get("verdict") == "too_few")
     return {"ready": True, "days": round(days, 1), "findings": out[:200], "counts": counts}
-
-
-def since_days(events: list[dict], now: datetime) -> float:
-    return (now - _t(events[0]["ts"])).total_seconds() / 86400 if events else 0.0

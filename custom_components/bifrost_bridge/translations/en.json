@@ -22,5 +22,20 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "home_status": {
+        "state": {
+          "home": "Home",
+          "asleep": "Asleep",
+          "leaving": "Leaving",
+          "away": "Away",
+          "arriving": "Arriving",
+          "probably_away": "Probably away",
+          "unclear": "Unclear"
+        }
+      }
+    }
   }
 }

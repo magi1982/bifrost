@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 from . import alarm as _alarm
 from .balance import signal as _signal
-from .engine import ARRIVING, AWAY, HOME, Decision, Signal, parse_time
+from .engine import ARRIVING, AWAY, HOME, UNKNOWN, Decision, Signal, parse_time
 from .ha_client import HAError
 from .svc_const import STATE_LABEL
 
@@ -25,7 +25,7 @@ class PublishMixin:
         try:
             self.out.set_state(
                 "sensor.bifrost_home_status",
-                d.state,
+                "unclear" if d.state == UNKNOWN else d.state,  # 0.32.1: HA reads "unknown" as "no value"
                 {
                     **common,
                     "friendly_name": "Bifrost home status",

@@ -367,3 +367,30 @@ def test_old_outages_are_rebuilt_and_only_the_shaky_sensor_keeps_its_hint(tmp_pa
 
 def test_reconstructed_outages_are_shown():
     assert "o.reconstructed" in HTML and HTML.count("ou_rec:") == 2 and HTML.count("ou_row_rec:") == 2
+
+
+# --- 0.32.1: the owner's answers -------------------------------------------------------------------
+def test_home_status_says_unclear_and_is_translated(tmp_path):
+    import json as _json
+
+    from demo import build
+
+    from bifrost_app.engine import UNKNOWN, Decision
+
+    svc = build(str(tmp_path / "u.db"))
+    svc.publish(Decision(UNKNOWN, 20, ["Not sure"], 100))
+    assert svc.out.entities["sensor.bifrost_home_status"]["state"] == "unclear"
+    ent = (ROOT / "custom_components" / "bifrost_bridge" / "entity.py").read_text(encoding="utf-8")
+    assert 'TRANSLATED = {"sensor.bifrost_home_status": "home_status"}' in ent
+    for lang, word in (("de", "Unklar"), ("en", "Unclear")):
+        tr = _json.loads((ROOT / "custom_components" / "bifrost_bridge" / "translations" / f"{lang}.json").read_text(encoding="utf-8"))
+        assert tr["entity"]["sensor"]["home_status"]["state"]["unclear"] == word
+
+
+def test_unused_code_and_option_are_gone():
+    from bifrost_app import guard, store
+
+    assert not hasattr(store.Store, "get_trust") and not hasattr(guard.GuardState, "suspicion_active")
+    web = (ROOT / "bifrost" / "app" / "bifrost_app" / "web.py").read_text(encoding="utf-8")
+    assert "/api/map/reset" not in web and "/api/correct/candidates" not in web
+    assert "function viewDev" not in HTML and "use_learning" not in (ROOT / "bifrost" / "config.yaml").read_text(encoding="utf-8")
