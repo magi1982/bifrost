@@ -116,7 +116,7 @@ def test_map_colours_are_validated():
     assert "colors" not in cardfeed.map_payload([], None, datetime(2026, 12, 2, tzinfo=UTC), {"light": {}, "dark": {}})
     clean = card.accept({"map": {"floors": [], "colors": {"light": {"walls": "#123456", "evil": "#000000"}, "dark": {"glow": "url(x)"}}}})["map"]
     assert clean["colors"] == {"light": {"walls": "#123456"}, "dark": {}}
-    assert "function mapColorCard(d)" in HTML and 'api("api/map/colors",c)' in HTML
+    assert "function mapColorCard(d,inSheet)" in HTML and 'api("api/map/colors",c)' in HTML
 
 
 def test_map_colours_are_stored(tmp_path):
