@@ -418,7 +418,7 @@ class HouseMixin:
     def map_colors(self) -> dict:
         """0.40: the map preset, the owner's own colours per preset and the colours to draw (light and dark)."""
         st = _housemap.color_settings(self.store.get_obj("map_colors", "all"))
-        return {**_housemap.effective_colors(st), "own": st["own"], "presets": _housemap.PRESETS}
+        return {**_housemap.effective_colors(st), "own": st["own"], "own_shadow": st["shadow"], "presets": _housemap.PRESETS}
 
     def set_map_colors(self, body: object) -> dict:
         st = _housemap.validate_color_settings(body, self.store.get_obj("map_colors", "all"))

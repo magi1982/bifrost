@@ -26,6 +26,7 @@ If a rule must change, change it here first (and say so in the changelog).
   (personal violet, entertainment magenta, tags cyan, sensors lime, household orange, health red, mobility yellow), unknown white.
 - Window frames: white frame with a dark edge, light-blue glass – the frame stays when the window opens.
 - Night (day/night on, every look): rooms without light are dark (walls and furniture too); lit rooms stay warm, lamp light adds up ("screen") and shines out of the windows.
+- Shadow (0.40, per preset: Off / Soft / Strong; Neon Off, Light and Grey Soft): a soft inner shadow along the walls, a drop shadow under furniture and under the house. Shadows are dark and neutral (never coloured); dark mode uses black with more opacity. No hard edges.
 
 ## 3. Sizes – dashboard card (px at zoom 100 %, all scale with the zoom factor `ICS`)
 

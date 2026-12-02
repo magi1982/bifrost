@@ -272,6 +272,9 @@ const tok = (style, mode) => {
 /* 0.40: map presets (Bifrost app → Map → Colours) – the same three looks as the app, in every style incl. 3D "Model" */
 const PRESET_FLAGS = { neon: { tint: false, glow: true, solid: false, simple: false }, white: { tint: true, glow: false, solid: true, simple: true }, grey: { tint: false, glow: false, solid: true, simple: true } };
 const pf = () => PRESET_FLAGS[(X && X.colors && X.colors.preset) || "neon"] || PRESET_FLAGS.neon;
+/* 0.40: soft shadows like a model house (Bifrost app → Map → Colours): 0 = off, 1 = soft, 1.7 = strong */
+const SHADOW_K = { off: 0, soft: 1, strong: 1.7 };
+const shK = () => SHADOW_K[(X && X.colors && X.colors.shadow) || "off"] || 0;
 /* 0.40: "simple" looks (Light, Grey) – calm like a picture book: no technical layers, no weather, no values;
    everything in a room takes the room colour (Light) or one grey (Grey); devices are white pins */
 const SIMPLE_OFF = { chips: false, covers: false, devices: false, unknownBle: false, gateways: false, grid: false, areaLines: false, climate: false, roomValues: false, waterValues: false, lampPct: false, energy: false };
@@ -372,6 +375,7 @@ function cleanMap(m) {
  const cols = { light: {}, dark: {} }, cm = m.colors && typeof m.colors === "object" ? m.colors : {};
  ["light", "dark"].forEach(sc => { const o = cm[sc] && typeof cm[sc] === "object" ? cm[sc] : {}; COLOR_KEYS.forEach(k0 => { if (typeof o[k0] === "string" && HEX_RE.test(o[k0])) cols[sc][k0] = o[k0]; }); });
  cols.preset = PRESET_FLAGS[cm.preset] ? cm.preset : "neon"; /* 0.40 */
+ cols.shadow = own(SHADOW_K, cm.shadow) ? cm.shadow : "off";
  return { protection: validEid(m.protection), floors, ts: Date.parse(str(m.ts, 40)) || 0, colors: cols };
 }
 function cleanLive(l) {
@@ -894,6 +898,12 @@ function renderStatic(style, c, L, id) {
  vis.forEach(r => { h += `<clipPath id="${id}c${r.id}">${r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}"/>`).join("")}</clipPath>`; });
  h += `<radialGradient id="${id}halo"><stop offset="0" stop-color="${c.teal}" stop-opacity=".4"/><stop offset="1" stop-color="${c.teal}" stop-opacity="0"/></radialGradient><radialGradient id="${id}pres"><stop offset="0" stop-color="${c.lime}" stop-opacity=".28"/><stop offset="1" stop-color="${c.lime}" stop-opacity="0"/></radialGradient><radialGradient id="${id}tvg"><stop offset="0" stop-color="${c.mag}" stop-opacity=".45"/><stop offset="1" stop-color="${c.mag}" stop-opacity="0"/></radialGradient>`;
  h += `<filter id="${id}sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="${c.shade}"/></filter><filter id="${id}bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter><filter id="${id}bl2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter>`; /* 0.37: bl2 = the soft bloom of light */
+ const sk = shK(), shc = c.mode === "dark" ? "#000000" : "#26303f";
+ if (sk) { /* 0.40: shadows – along the walls inside (ao), the house on the ground (hs), under furniture (fs) */
+  h += `<filter id="${id}ao" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${(s * 0.2).toFixed(1)}"/></filter><filter id="${id}hs" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${(s * 0.3).toFixed(1)}"/></filter>`;
+  h += `<filter id="${id}fs" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="${(s * 0.05).toFixed(1)}" dy="${(s * 0.1).toFixed(1)}" stdDeviation="${(s * 0.08).toFixed(1)}" flood-color="${shc}" flood-opacity="${Math.min(.9, (c.mode === "dark" ? .55 : .32) * sk).toFixed(2)}"/></filter>`;
+  h += `<clipPath id="${id}inA">${F.inside.map(r => r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}"/>`).join("")).join("")}</clipPath>`;
+ }
  if (st.glassy) h += `<filter id="${id}blob" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="80"/></filter>`;
  h += `</defs><rect x="${vb[0] - 4 * vb[2]}" y="${vb[1] - 4 * vb[3]}" width="${9 * vb[2]}" height="${9 * vb[3]}" fill="${c.ground}"/>`;
  if (st.glassy) { const cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2, R0 = Math.max(vb[2], vb[3]) * 0.3; h += `<g filter="url(#${id}blob)" opacity="${c.mode === "dark" ? .7 : .6}"><circle cx="${(cx - vb[2] * 0.28).toFixed(0)}" cy="${(cy - vb[3] * 0.2).toFixed(0)}" r="${R0.toFixed(0)}" fill="${c.blobA}"/><circle cx="${(cx + vb[2] * 0.3).toFixed(0)}" cy="${(cy - vb[3] * 0.1).toFixed(0)}" r="${(R0 * 0.9).toFixed(0)}" fill="${c.blobB}"/><circle cx="${cx.toFixed(0)}" cy="${(cy + vb[3] * 0.3).toFixed(0)}" r="${R0.toFixed(0)}" fill="${c.blobC}"/></g>`; }
@@ -906,10 +916,12 @@ function renderStatic(style, c, L, id) {
   r.rects.forEach(q => { if (st.glassy) h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c.ground}" fill-opacity=".55"/>`; h += `<polygon points="${pts(quad(P, q, 0))}" fill="${pr.iso || pf().simple ? c.out : `url(#${id}grass)`}"/>`; });
   if (!pf().simple) r.outl.forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${c[r.col]}" stroke-opacity=".6" stroke-width="2" stroke-dasharray="8 6"`); });
  });
+ if (sk) { h += `<g filter="url(#${id}hs)" opacity="${Math.min(.9, (c.mode === "dark" ? .55 : .26) * sk).toFixed(2)}" transform="translate(${(s * 0.15).toFixed(1)} ${(s * 0.3).toFixed(1)})">`; F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${shc}"/>`; })); h += "</g>"; }
  F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${pf().tint ? floorTint(c, c[r.col]) : c.floor}"${pr.iso ? ` filter="url(#${id}sh)"` : ""}/>`; }));
  if (!pr.iso && st.mat && !pf().simple) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="url(#${id}wood)"/>`; }));
  if (!pf().simple) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c[r.col]}" fill-opacity="${c.tint}"/>`; }));
  if (!pr.iso && L.grid) { const bb = F.bb, q = quad(P, [bb[0], bb[1], bb[2] - bb[0], bb[3] - bb[1]], 0), x0 = Math.min(...q.map(p => p[0])), y0 = Math.min(...q.map(p => p[1])), x1 = Math.max(...q.map(p => p[0])), y1 = Math.max(...q.map(p => p[1])); h += `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="url(#${id}g1)"/><rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="url(#${id}g2)"/>`; }
+ if (sk) { h += `<g clip-path="url(#${id}inA)"><g filter="url(#${id}ao)" opacity="${Math.min(.9, (c.mode === "dark" ? .55 : .3) * sk).toFixed(2)}">`; F.roomSegs.concat(F.iw, F.ext).forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${shc}" stroke-width="${(s * 0.5).toFixed(1)}" stroke-linecap="round"`); }); h += "</g></g>"; }
  F.stairs.forEach((q, qi) => { h += stairSVG(q, F.sinfo[qi] || {}, pr, pf().tint ? Object.assign({}, c, { stair: roomTone(c, F, q[0] + q[2] / 2, q[1] + q[3] / 2) }) : c, F); });
  if (!pr.iso) {
   if (st.glassy) { F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.glassline}" stroke-width="2.5" stroke-linecap="round"`); }); F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wallHi}" stroke-opacity=".95" stroke-width="5" stroke-linecap="square"`); }); }
@@ -931,8 +943,8 @@ function renderStatic(style, c, L, id) {
   F.furn.filter(u => ok(u.r, u.kind)).forEach(u => {
    const q = u.r;
    if (WET[u.kind]) return;
-   if (pr.iso) { const st = h.length; drawFurn(u, q); const svg = h.slice(st); h = h.slice(0, st); const cp = P(q[0] + q[2] / 2, q[1] + q[3] / 2, 0); fiso.push({ k: cp[1], svg, r: q }); return; }
-   drawFurn(u, q);
+   if (pr.iso) { const st = h.length; drawFurn(u, q); const svg = sk ? `<g filter="url(#${id}fs)">${h.slice(st)}</g>` : h.slice(st); h = h.slice(0, st); const cp = P(q[0] + q[2] / 2, q[1] + q[3] / 2, 0); fiso.push({ k: cp[1], svg, r: q }); return; }
+   if (sk) h += `<g filter="url(#${id}fs)">`; drawFurn(u, q); if (sk) h += "</g>";
   });
   function drawFurn(u, q) { /* 0.31: pool, jacuzzi and car are drawn live (water moves, the car comes and goes); 0.36: the pergola too */
    RC = pf().simple ? roomTone(c, F, q[0] + q[2] / 2, q[1] + q[3] / 2) : null;

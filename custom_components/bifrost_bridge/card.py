@@ -34,6 +34,7 @@ FURN = (
 OPENINGS = ("swing", "slide", "double", "gate", "tilt", "tilt_turn")  # 0.35: windows open like doors, or tilt
 DEV_KINDS = ("scanner", "sensor", "ble", "thing")  # 0.35: thing = media player, thermostat, blind, switch
 PRESET_IDS = ("neon", "white", "grey")  # 0.40
+SHADOW_IDS = ("off", "soft", "strong")  # 0.40
 COLOR_KEYS = ("walls", "floors", "doors", "windows", "outside", "furniture", "stairs", "glow", "motion", "people", "pergola")  # 0.36.6: pergola
 _HEX = re.compile(r"^#[0-9a-f]{6}$")
 COORD = (-100.0, 200.0)
@@ -294,6 +295,8 @@ def _colors(c: object) -> dict | None:
             out[scheme] = {k: v for k, v in part.items() if k in COLOR_KEYS and isinstance(v, str) and _HEX.match(v)}
     if c.get("preset") in PRESET_IDS:
         out["preset"] = c["preset"]  # 0.40: the map preset (neon, white, grey)
+    if c.get("shadow") in SHADOW_IDS:
+        out["shadow"] = c["shadow"]  # 0.40: soft shadows (off, soft, strong)
     return out or None
 
 

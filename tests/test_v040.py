@@ -34,18 +34,18 @@ def test_presets_have_every_colour_light_and_dark():
 
 
 def test_settings_new_old_and_bad():
-    assert housemap.color_settings(None) == {"preset": "white", "own": {}}
+    assert housemap.color_settings(None) == {"preset": "white", "own": {}, "shadow": {}}
     old = {"light": {"walls": "#ffd400"}, "dark": {}}
-    assert housemap.color_settings(old) == {"preset": "neon", "own": {"neon": {"light": {"walls": "#ffd400"}, "dark": {}}}}
+    assert housemap.color_settings(old) == {"preset": "neon", "own": {"neon": {"light": {"walls": "#ffd400"}, "dark": {}}}, "shadow": {}}
     # the old form sets the own colours of the current preset
     st = housemap.validate_color_settings({"light": {"doors": "#FF2BD6"}}, {"preset": "grey", "own": {}})
-    assert st == {"preset": "grey", "own": {"grey": {"light": {"doors": "#ff2bd6"}, "dark": {}}}}
+    assert st == {"preset": "grey", "own": {"grey": {"light": {"doors": "#ff2bd6"}, "dark": {}}}, "shadow": {}}
     # choosing a preset keeps the own colours of every preset
     st2 = housemap.validate_color_settings({"preset": "white"}, st)
     assert st2["preset"] == "white" and st2["own"]["grey"]["light"]["doors"] == "#ff2bd6"
     # "Default" for a preset = empty own colours, which are dropped
     st3 = housemap.validate_color_settings({"preset": "grey", "own": {"grey": {"light": {}, "dark": {}}}}, st2)
-    assert st3 == {"preset": "grey", "own": {}}
+    assert st3 == {"preset": "grey", "own": {}, "shadow": {}}
     for bad in ([], {"preset": "pink"}, {"own": {"pink": {}}}, {"own": []}, {"own": {"grey": {"light": {"walls": "red"}}}}, {"light": {"sky": "#000000"}}):
         with pytest.raises(ValueError):
             housemap.validate_color_settings(bad, None)
@@ -131,3 +131,34 @@ def test_night_doors_windows_and_light():
     assert "mix-blend-mode:screen" in CARD  # the lamp light adds up at night
     assert "function doorReal(m, wa, col, pr, c, t)" in CARD and "function windowReal(m, wa, col, tilt, pr, c)" in CARD
     assert 'pf().simple && m.k !== "gate" ? doorReal(' in CARD
+
+
+def test_shadow_option_per_preset(tmp_path):
+    """0.40 (maintainer): soft shadows like a model house – off / soft / strong per preset, with a default per preset."""
+    assert housemap.SHADOWS == ("off", "soft", "strong")
+    assert {p: v["shadow"] for p, v in housemap.PRESETS.items()} == {"neon": "off", "white": "soft", "grey": "soft"}
+    st = housemap.validate_color_settings({"preset": "white", "shadow": "strong"}, None)
+    assert st["shadow"] == {"white": "strong"} and housemap.effective_colors(st)["shadow"] == "strong"
+    assert housemap.effective_colors(housemap.validate_color_settings({"preset": "grey"}, st))["shadow"] == "soft"  # grey keeps its default
+    assert housemap.validate_color_settings({"preset": "white", "shadow": "soft"}, st)["shadow"] == {}  # = the default, not stored
+    assert housemap.validate_color_settings({"preset": "white", "shadow": None}, st)["shadow"] == {}  # "Default" button
+    for bad in ("dark", 1, True, "<b>"):
+        with pytest.raises(ValueError):
+            housemap.validate_color_settings({"shadow": bad}, None)
+    assert housemap.color_settings({"preset": "neon", "own": {}, "shadow": {"neon": "x", "pink": "soft"}})["shadow"] == {}
+    from demo import build
+
+    svc = build(str(tmp_path / "s.db"))
+    svc.set_map_colors({"preset": "neon", "shadow": "strong"})
+    assert svc.map_colors()["shadow"] == "strong" and svc.map_colors()["own_shadow"] == {"neon": "strong"}
+    assert svc.card_map()["colors"]["shadow"] == "strong"
+    assert card._colors({"preset": "grey", "shadow": "soft"})["shadow"] == "soft"
+    assert "shadow" not in (card._colors({"preset": "grey", "shadow": "<x>"}) or {})
+    # the card draws them in every style; the app reads data-msh
+    m = re.search(r"const SHADOW_K = (\{.*?\});", CARD)
+    assert set(json.loads(re.sub(r"(\w+):", r'"\1":', m.group(1)))) == set(housemap.SHADOWS)
+    for k in ("${id}ao", "${id}hs", "${id}fs", "${id}inA", "cols.shadow"):
+        assert k in CARD, k
+    for k in ('id="hmish"', "[data-msh=soft]", "dataset.msh", "data-mshv", "shadow:null", 'msh_strong:"Stark"', 'msh_strong:"Strong"'):
+        assert k in HTML, k
+    assert ".catch(fail)" not in HTML[HTML.index("function mapColorBind") : HTML.index("function hmEditStart")]

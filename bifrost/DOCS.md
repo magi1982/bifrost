@@ -114,6 +114,7 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 - Map → Edit → Colours of the map: choose a look – Neon, Light or Grey. It applies to the map, the 3D view and the dashboard card.
 - Light and Grey are calm: they show only rooms, people, lamps, doors, windows and warnings. Use Neon to see every layer.
 - Day and night: in the evening, rooms without light are dark. Rooms with light shine warm.
+- Shadow: choose Off, Soft or Strong under Map → Colours. The shadows lie along the walls, under furniture and under the house.
 - Change single colours of a look. "Default for …" sets this look back.
 - New menu: a side rail on the computer, a bottom bar with "More" on the phone.
 
@@ -460,6 +461,7 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 - Karte → Bearbeiten → Farben der Karte: Wähle einen Look – Neon, Hell oder Grau. Er gilt für die Karte, die 3D-Ansicht und die Dashboard-Karte.
 - Hell und Grau sind ruhig: Sie zeigen nur Räume, Personen, Lampen, Türen, Fenster und Warnungen. Wähle Neon für alle Ebenen.
 - Tag und Nacht: Am Abend sind Räume ohne Licht dunkel. Räume mit Licht leuchten warm.
+- Schatten: Wähle unter Karte → Farben „Aus“, „Weich“ oder „Stark“. Die Schatten liegen an den Wänden, unter Möbeln und unter dem Haus.
 - Ändere einzelne Farben eines Looks. „Standard für …“ setzt diesen Look zurück.
 - Neues Menü: eine Leiste links am Computer, unten eine Leiste mit „Mehr“ am Handy.
 

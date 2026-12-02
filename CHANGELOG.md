@@ -13,6 +13,7 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 - **Light and Grey show only the important things:** no Bluetooth devices, receivers, grid, location cloud, values under names, blinds, weather or room chips; small room names; in 3D low, thick walls so you see into every room.
 - **The presets work everywhere:** the app map, the app 3D view and every dashboard card style, also the 3D "Model" style. Light and Grey draw thick, solid walls and no neon glow.
 - **Own colours per preset.** Each preset keeps its own changes. The button "Default for …" sets the colours of this preset back.
+- **Shadow: Off, Soft or Strong (Map → Colours).** Soft shadows like a model house: along the walls inside the rooms, under furniture and under the house. Each preset has its own shadow (Neon: Off, Light and Grey: Soft). It works in the app map, the 3D view and every card style.
 
 ### Changed
 - **Clearer menu.** Computer and tablet: a side rail with icons; Settings and Experts below a line. Phone: a bottom bar with Home · Map · People · Safety · More. Pages are tabs with a blue line. Every page shows its title and the question it answers.
@@ -20,6 +21,7 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 
 ### Fixed
 - Map → Edit now shows the saved preset at once, also after a reload.
+- Map → Colours: a click on a preset tile no longer stops with a script error.
 
 ## [0.39.0] – 2026-12-02
 

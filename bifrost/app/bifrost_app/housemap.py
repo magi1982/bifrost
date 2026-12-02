@@ -488,12 +488,13 @@ _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 _PRESET_COMMON_L = {"windows": "#4fb6e3", "glow": "#ffbf66", "motion": "#1fae2c", "people": "#00a38c"}
 _PRESET_COMMON_D = {"windows": "#5cc8f0", "glow": "#ffbf66", "motion": "#39ff14", "people": "#00f5d4"}
 PRESETS = {
-    "neon": {"tint": False, "glow": True, "solid": False, "simple": False, "light": {}, "dark": {}},
+    "neon": {"tint": False, "glow": True, "solid": False, "simple": False, "shadow": "off", "light": {}, "dark": {}},
     "white": {
         "tint": True,
         "glow": False,
         "solid": True,
         "simple": True,
+        "shadow": "soft",
         "light": {"walls": "#ffffff", "floors": "#ffffff", "outside": "#e6ebe7", "furniture": "#d9dee5", "doors": "#aeb5c0", "stairs": "#aeb5c0", "pergola": "#aeb5c0", **_PRESET_COMMON_L},
         "dark": {"walls": "#e8ecf2", "floors": "#1b1f26", "outside": "#161b18", "furniture": "#3a4049", "doors": "#7d8594", "stairs": "#7d8594", "pergola": "#7d8594", **_PRESET_COMMON_D},
     },
@@ -502,16 +503,19 @@ PRESETS = {
         "glow": False,
         "solid": True,
         "simple": True,
+        "shadow": "soft",
         "light": {"walls": "#fbfbfc", "floors": "#eef0f2", "outside": "#e4e6e9", "furniture": "#d9dce1", "doors": "#b4b9c1", "stairs": "#c9cdd3", "pergola": "#b4b9c1", **_PRESET_COMMON_L},
         "dark": {"walls": "#5a5f68", "floors": "#26292e", "outside": "#1c1e21", "furniture": "#3b3f46", "doors": "#6c727c", "stairs": "#4a4f57", "pergola": "#6c727c", **_PRESET_COMMON_D},
     },
 }
+SHADOWS = ("off", "soft", "strong")  # 0.40: soft shadows like a model house – walls, furniture and the house on the ground
 DEFAULT_PRESET = "white"  # a new house starts calm; a house with colours from before 0.40 stays "neon"
 
 
 def validate_color_settings(body: object, current: dict | None = None) -> dict:
-    """0.40: {"preset": "neon"|"white"|"grey", "own": {preset: {"light": {...}, "dark": {...}}}}.
-    The old form {"light": …, "dark": …} sets the own colours of the current preset."""
+    """0.40: {"preset": "neon"|"white"|"grey", "own": {preset: {"light": {...}, "dark": {...}}}, "shadow": "off"|"soft"|"strong"|null}.
+    The old form {"light": …, "dark": …} sets the own colours of the current preset; "shadow" sets the shadow of the
+    current preset (null = back to the preset's shadow)."""
     if not isinstance(body, dict):
         raise ValueError("colours: object expected")
     cur = color_settings(current)
@@ -526,18 +530,33 @@ def validate_color_settings(body: object, current: dict | None = None) -> dict:
     elif "light" in body or "dark" in body:
         own[preset] = validate_colors({"light": body.get("light"), "dark": body.get("dark")})
     own = {k: v for k, v in own.items() if v.get("light") or v.get("dark")}
-    return {"preset": preset, "own": own}
+    shadow = dict(cur["shadow"])
+    if "shadow" in body:
+        sh = body["shadow"]
+        if sh is None:
+            shadow.pop(preset, None)
+        elif sh in SHADOWS:
+            shadow[preset] = sh
+        else:
+            raise ValueError(f"colours: shadow {', '.join(SHADOWS)}")
+    shadow = {k: v for k, v in shadow.items() if v != PRESETS[k]["shadow"]}
+    return {"preset": preset, "own": own, "shadow": shadow}
 
 
 def color_settings(stored: object) -> dict:
     """The stored settings in the 0.40 form; colours saved before 0.40 belong to "neon"."""
     if not isinstance(stored, dict) or not stored:
-        return {"preset": DEFAULT_PRESET, "own": {}}
+        return {"preset": DEFAULT_PRESET, "own": {}, "shadow": {}}
     if "preset" in stored:
         own = stored.get("own") if isinstance(stored.get("own"), dict) else {}
-        return {"preset": stored["preset"] if stored["preset"] in PRESETS else DEFAULT_PRESET, "own": {k: v for k, v in own.items() if k in PRESETS}}
+        sh = stored.get("shadow") if isinstance(stored.get("shadow"), dict) else {}
+        return {
+            "preset": stored["preset"] if stored["preset"] in PRESETS else DEFAULT_PRESET,
+            "own": {k: v for k, v in own.items() if k in PRESETS},
+            "shadow": {k: v for k, v in sh.items() if k in PRESETS and v in SHADOWS},
+        }
     old = {s: dict(stored.get(s) or {}) for s in ("light", "dark")}
-    return {"preset": "neon", "own": {"neon": old} if old["light"] or old["dark"] else {}}
+    return {"preset": "neon", "own": {"neon": old} if old["light"] or old["dark"] else {}, "shadow": {}}
 
 
 def effective_colors(settings: dict) -> dict:
@@ -545,6 +564,7 @@ def effective_colors(settings: dict) -> dict:
     p = settings["preset"]
     own = settings["own"].get(p) or {}
     out = {"preset": p, **{k: PRESETS[p][k] for k in ("tint", "glow", "solid", "simple")}}
+    out["shadow"] = (settings.get("shadow") or {}).get(p, PRESETS[p]["shadow"])
     for s in ("light", "dark"):
         out[s] = {**PRESETS[p][s], **(own.get(s) or {})}
     return out
