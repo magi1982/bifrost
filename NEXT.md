@@ -115,6 +115,94 @@ Steps (the same order as tabs, free to jump back):
 Inspector on the right, context menu with 6 entries, mini toolbar at the selection – as in the HTML concept.
 Open question: show steps 1–3 as a one-time wizard for a new house and as tabs afterwards?
 
+### 0.42–0.46 · New map design: colours, icons, house styles, floor switch (maintainer 02.12.) – to discuss before building
+Source: the design file `bifrost-kartendesign-final.html` (example data only; goes to `docs/design/kartendesign-final.html` in step 0.42) and the prompt "neues Kartendesign".
+Wish of the maintainer: closer to what the map already does today, and split into **colours**, **icons** and **house (map styles)**, plus the floor switch.
+
+**What we already have (base for every step)**
+- 0.40 presets: Neon, Light (room colour, white walls, real doors/windows, white pins, shadow), Grey (calm, only states coloured). They work in the app map, the app 3D view and every card style.
+- Card styles: Aurora (2D), Glass (2D), Model (3D iso), Floors (stacked 3D), Time travel (replay).
+- Shadow option (off/soft/strong), day and night, lamp light, low walls in 3D, room names on the floor.
+- So: **Puppenhaus ≈ Light + Model**, **Ton-Modell ≈ Grey + Model in matt white**, **Signal ≈ app 2D map in grey plates**, **Glas & Aurora ≈ card style Glass**. We change and finish these – we do not start again.
+
+**Part A · Colours – "colour = state, shape = device" (step 0.42)**
+- Exactly 6 state colours, one meaning each, as CSS variables `--people --motion --open --lightc --radio --alert` (light and dark values from the design; source stays the neon palette):
+  people (teal) · motion now (lime) · open: door/window/gate/blind (orange) · light on (amber; RGB lamps in their real colour) · radio and locating (blue) · attention/problem (magenta).
+- Everything calm is grey: furniture, walls, motion sensors without motion, closed doors.
+- One colour table in the code (`STATE_COLORS` in the app and in the card) – a test checks that no other colour is used for a state on the map.
+- Old double meanings go away: orange only "open" (no more climate, "not placed", garage); receiver ok = blue, silent = magenta; Bluetooth group colours leave the map (the symbol shows the group; lists keep a small mark).
+- `CLAUDE.md` "Colours" and "House map icons" are rewritten to this concept (text below, shown to the maintainer first).
+- Limits: room colours (Light/Puppenhaus) are not state colours – they stay area colours, never one of the 6.
+
+**Part B · Icons (steps 0.42 + 0.43)**
+- 0.42 – **one line symbol set**: 24 px grid, 1.8 px stroke, round ends, `currentColor` (person, phone, receiver, motion, door, window, garage door, lamp, LED, spot, thermostat, speaker, TV, socket, blind, access, Bluetooth, tag, unknown, alarm, stairs, car). The 100 Bluetooth symbols of `bleicons.py` are redrawn in the same stroke. Same set in the app, the card and lists.
+- 0.43 – **five icon designs**, each with the states calm / motion / light on / open / attention / person + name:
+  1. Signal chip (circle; calm grey; active = coloured ring + halo; motion pulses; name as a chip),
+  2. Glass bubble (glass ball with a highlight; active = filled; glow can be off),
+  3. Drop pin (white drop like SmartThings; active = filled; the tip is on the place) – this replaces today's white disc pins of Light,
+  4. Clay pin (white disc on a thin stand; active = only ring + symbol),
+  5. Cube pin (rounded square on a stand; for the optional 3D Glass).
+- Symbols and names have **the same size on the screen (≈ 24 px)** at every map size, zoom and screen width (counter-scale like today's `--u`).
+- New setting **"Icon style"**: Automatic (fits the map style) or one fixed design. Description: "How devices and people look on the map."
+
+**Part C · House – map styles (steps 0.44 + 0.45)**
+- New setting **"Map style"** with 4 final styles (+1 optional). Map style = look of the house; icon style and colours (Part A/B) are separate. Saved for the app and per dashboard card (card YAML `style:`).
+- 0.44 – **2D**:
+  - **A · Signal** (default, also the editor look): grey plates on a base plate, rooms with a joint, furniture as fine grey lines, doors/windows as wall gaps (open = orange arc/line), real light glow, active room with a green inner glow, radio cloud as contour lines, **status line per room** ("21.5° · Light on · Motion", "Window open", "1 person"). Built from today's app map and card style Aurora.
+  - **C · Glass & Aurora**: frosted-glass tiles (radius ≈ 22) over a colour gradient, soft light spots (people teal, motion green, light warm), glass bubbles, big room names bottom left with a green dot when active. Built from today's card style Glass.
+- 0.45 – **3D (view only; editing stays 2D)**:
+  - **D · Puppenhaus**: every room in its strong room colour (not pastel), white walls with real openings (door = gap, open = orange threshold; window = sill + glass + lintel, open = orange), furniture as blocks in the room tone, beds with pillows, soft floor shadow, drop pins, room names flat on the floor. Built from Light + Model.
+  - **I · Ton-Modell**: matt white architecture model, no room colours; only states colour (active room light green, light warm, open orange), clay pins. Built from Grey + Model.
+  - **B · 3D Glass** (optional, only after A, C, D, I): half-high glass walls, neutral blocks, cube pins.
+  - **Pin rule (all 3D styles)**: a device on furniture stands on the furniture (foot at furniture height); all pin heads at the same height (≈ 1.55 m, people a bit higher); the stand is only as long as needed (at least 0.45 m above the top); never in a wall; pool and pergola do not count as furniture. Stand off: the head floats, with a small shadow dot on the place. Drop pins stand with the tip on the top or the floor.
+  - **Map bar switches**: "Stand" (3D), "Glow" (light glow, aurora, icon glow, LED glow; without glow the map stays fully readable; no blur/glow element in the SVG), "Walls: flat · half · high" (default half; flat ≈ 0.2 m, half = today's cut height, high ≈ 2.5 m but the walls towards the viewer stay half-high). Stored per device / dashboard. Must fit at 390 px.
+
+**Part D · Floor switch (step 0.46, every style)**
+- The current floor big in the middle, its short name (EG/OG/UG) top right; the other floors as small previews on the left: higher ones top left, lower ones bottom left, the nearest closest to the middle; works with 2, 3, 4+ floors (stack, scroll when there is little space).
+- Click on a preview: the map fades and shrinks a little (≈ 300 ms), the new floor grows out of its preview (≈ 500 ms, ease-out); `prefers-reduced-motion`: fade only.
+- Keyboard: previews are buttons with `aria-label`; arrow up/down changes the floor. The stacked 3D view ("Floors") stays as its own view.
+
+**What happens with the 0.40 presets (decision needed)**
+- Proposal: the presets become the map styles – Neon → Signal (dark plates with glow), Light → Puppenhaus (3D) or a Light 2D, Grey → Ton-Modell. Own colours and the shadow stay per style; the "Default" button stays.
+- The 0.40 day and night stays as an option ("Day/night" switch). The design dropped draft G "Tag & Nacht" only as a map style, not as a function.
+
+**Data model**
+- `housemap` map data stays unchanged (rooms, hull, doors/windows with length, furniture with kind and size). New only: default heights per furniture kind for 3D (as `h` in the design) and the setting entries `map_style`, `icon_style`, `stand`, `glow`, `walls` (validated: fixed lists; app API `api/map/colors` gets these keys; the bridge checks the same lists).
+
+**Limits**
+- Stdlib only, all SVG, no JS library (no three.js). 3D is an isometric drawing, not a real 3D engine.
+- The editor stays 2D in the Signal look.
+- Old card YAML (`style: aurora|glas|modell|stockwerke|rueckblick`) keeps working (mapped to the new names).
+
+**Open questions for the maintainer**
+1. Do the 0.40 presets become the map styles (proposal above), or do both stay side by side?
+2. Order: first the map editor (0.41) and then the map design (0.42–0.46), or the map design first?
+3. Light 2D: do we keep a 2D "Light" (room colours, flat), or is Puppenhaus (3D) enough?
+4. Time travel (replay) and Floors (stack): keep them as views in the card next to the 4 styles?
+5. Status line per room in Signal: which values (temperature, light, motion, open, people) and at most how many?
+
+**Tests (per step)**
+- Colour table: every state has exactly one colour; calm devices are grey; no Bluetooth group colour on the map.
+- Symbol set: every symbol has stroke 1.8 on a 24 grid; all 100 `bleicons` symbols exist in the new set.
+- Icon size: `tools/gui_check.py` measures 20–28 px at 390/1280/1920/2560 px in every style.
+- Pin rule: device on the kitchen island → foot on the island, head as high as the others; stand off → floating head + shadow dot.
+- Glow off → no blur/glow element in the SVG.
+- Walls flat/half/high: heights as above; front outer walls half-high at "high".
+- Floor switch: previews top/bottom left for UG/EG/OG, keyboard, no overflow at 390 px.
+- Settings: validation of every new key (app + bridge), old card YAML still works.
+- GUI check light, dark, DE/EN, 390/1280/1920/2560 px; screenshots of every style.
+
+**Steps (each one testable and releasable)**
+- 0.42 Colours + line symbol set + CLAUDE.md + design file in `docs/design/`.
+- 0.43 Icon designs + setting "Icon style" + same size on screen.
+- 0.44 Map styles 2D: Signal (incl. status line) + Glass & Aurora; setting "Map style"; switch "Glow".
+- 0.45 Map styles 3D: Puppenhaus + Ton-Modell, pin rule, switches "Stand" and "Walls"; then optional 3D Glass.
+- 0.46 Floor switch for every style.
+
+**Proposed new text for `CLAUDE.md` (Colours + house map icons) – shown before it is changed**
+> **Colours: colour = state, shape = device.** Exactly 6 state colours from the neon palette (`--people` teal, `--motion` lime, `--open` orange, `--lightc` amber or the real RGB colour, `--radio` blue, `--alert` magenta), each with one meaning. Everything calm is grey (furniture, walls, sensors without an event, closed doors). Light mode saturated, dark mode with glow. Room colours (area colours) are not state colours.
+> **House map icons:** one line symbol set (24 px grid, 1.8 px stroke) for everything incl. the 100 Bluetooth symbols (`bleicons.py`); the design (chip, bubble, drop, clay pin, cube) follows the map style or the setting "Icon style". Calm = grey symbol, active = state colour. People: teal with the symbol of their device and the name as a chip. Unknown Bluetooth devices: grey "unknown" symbol (magenta while nobody is at home). Icons and names are always ≈ 24 px on the screen.
+
 ### Idea · New navigation, plain names, map editor in modes (requested 02.12.) – navigation and names built in 0.38.0, map editor see 0.39
 Analysis: today 6 areas with 21 sub-tabs, the map has its own inner tabs Live/Configuration/Signal again, about 100 editor controls; "Signal" has 3 meanings, "Rückblick" 2, gateway/proxy/receiver 3 words for one thing; English left in German texts. Others: Device Floorplan (steps measure → rooms → devices, explorer to place/placed/new, inspector with folded sections), Easy Floorplan (plan check with one-click fixes), Floor3DX (pick in the picture), HA removes its global "Advanced mode", Apple/Google reduce to 3 tabs.
 Proposal (HTML prototype delivered in the chat):
