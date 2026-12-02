@@ -71,6 +71,15 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 - Signal "house empty confirmed" and "suspicion" as entities ✅ (off by default); ⏳ wiring to the alarm system in Loxone. **Never disarm.**
 
 
+### Idea · The best house map (requested 02.12.) – waiting for the maintainer's choice
+Comparison with Picture Elements, ha-floorplan, floor3d-card (and forks), Home Assistant 3D Floorplan, Easy/Device Floorplan, ESPresense Companion (HTML delivered in the chat). Bifrost's chance: no other map joins presence, locating, safety and control. Proposals, in the suggested order:
+1. **Tap = act, a room = a remote** – tap a lamp to switch it; tap a room for a sheet with everything in it; swipe to the next room; long press for the history.
+2. **Editor in 5 steps** – outer size · rooms from HA areas · doors/windows · devices (room suggested) · furniture from templates; expert tools under "More".
+3. **Real 3D as a second view** – Bifrost builds the 3D model from its own plan (no Sweet Home 3D), free orbit, real occlusion, sun and shadows; three.js loads only when chosen, the SVG stays the default.
+4. **Time travel and heat map** – a slider replays the day; a weekly heat map of where most happens.
+5. **Scan import** (Apple RoomPlan / LiDAR or a Sweet Home 3D file) and **6. wall-tablet mode** (full screen, dark at night, reduced motion, list for screen readers, measured on an old tablet).
+Each one gets its own section here before it is built.
+
 ### 0.37 · Decided by the maintainer (02.12.) – yes/no list – built in 0.37.0 (with gateway status, visitors, light, projector steps)
 Answers to the open points of the full chat review:
 - **Yes – build now (0.37):**
