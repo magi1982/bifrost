@@ -101,3 +101,12 @@ def test_zoom_in_ten_percent_steps_and_colours_are_sent_at_once():
     svc = (ROOT / "bifrost" / "app" / "bifrost_app" / "svc_card.py").read_text(encoding="utf-8")
     assert 'json.dumps([m["floors"], m.get("colors")]' in svc
     assert "data-mchex" in HTML and 'mc_free:"' in HTML
+
+
+def test_card_design_is_finer_and_what_to_see_is_a_choice():
+    for key in ("roomValues", "waterValues", "lampPct"):
+        assert f'["{key}", ' in CARD and f"l_{key}:" in CARD
+    assert "vector-effect:non-scaling-stroke" in CARD  # the same line width on every floor
+    assert "if (pr.iso) topL += lt; else h += lt;" in CARD  # lamps above walls and doors in 3D
+    assert 'fill="url(#${id}wg)"' in CARD and "ends.get(" in CARD  # wall gradient and side edges where a wall ends
+    assert "X.noName.push(" in CARD  # room names keep off pool, jacuzzi and pergola

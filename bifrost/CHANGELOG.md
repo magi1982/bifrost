@@ -11,6 +11,8 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 - **Floor position: width, length, measuring and the floors around.** Width and length of a floor are set on their own (0.5 % per step, Shift 0.1 %). "Measure": draw a line along an outer wall and type its real length – Bifrost corrects the width (horizontal line) or the length (vertical line). Two clear buttons show the floor below or above in violet; the same buttons show for a selected room.
 - **Zoom in steps of 10 %** on the dashboard card and in the plan editor (before 150 % and 125 % steps).
 - **Map colours arrive at once.** The app sent a new map to the card only when a floor changed; new colours waited up to 5 minutes. Every colour row now has the neon presets, "Pick freely" and a hex field.
+- **Dashboard card: finer and calmer.** The same line width on every floor (lines no longer get thicker on a smaller floor). Walls in 3D have a soft gradient, a finer top line and side edges where a wall ends or is cut; flat walls are thinner. In 3D a lamp (pole, disc, %) is drawn above walls and doors. Room names keep off pool, jacuzzi and pergola.
+- **Choose what to see where.** New switches in the card settings: "Values under the room name", "Values at the water", "Light % under the lamp".
 
 ## [0.36.0] – 2026-12-02
 

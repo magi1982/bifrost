@@ -65,6 +65,9 @@ const TX = {
   l_devices: "Bluetooth-Geräte", d_devices: "Personen und bekannte Geräte als kleines Symbol, die Zahl unter dem Raumnamen",
   l_unknownBle: "Unbekannte Geräte", d_unknownBle: "Kleine weisse Punkte ohne Text",
   l_sameScale: "Gleicher Massstab", d_sameScale: "Ein Meter ist auf jedem Stockwerk gleich lang",
+  l_roomValues: "Werte unter dem Raumnamen", d_roomValues: "°C, kW, Bluetooth und deine Raumwerte",
+  l_waterValues: "Werte am Wasser", d_waterValues: "Temperatur, pH, Redox an Pool und Jacuzzi",
+  l_lampPct: "Licht-% unter der Leuchte", d_lampPct: "Helligkeit, solange die Leuchte an ist",
   lamp_ceiling: "Deckenleuchte", lamp_pendant: "Pendelleuchte", lamp_floor: "Stehleuchte", lamp_spot: "Spot", lamp_bedside: "Nachttischlampe", lampKind: "Leuchte: {v}", bleN: "Bluetooth {n}",
   l_gateways: "Gateways", d_gateways: "Bluetooth-Empfänger",
   l_robot: "Saugroboter", d_robot: "Fährt langsam durch seinen Raum, zählt nie als Mensch",
@@ -125,6 +128,9 @@ const TX = {
   l_devices: "Bluetooth devices", d_devices: "People and known devices as a small symbol, the number under the room name",
   l_unknownBle: "Unknown devices", d_unknownBle: "Small white dots without text",
   l_sameScale: "Same scale", d_sameScale: "A metre is as long on every floor",
+  l_roomValues: "Values under the room name", d_roomValues: "°C, kW, Bluetooth and your room values",
+  l_waterValues: "Values at the water", d_waterValues: "Temperature, pH, redox at pool and jacuzzi",
+  l_lampPct: "Light % under the lamp", d_lampPct: "Brightness while the lamp is on",
   lamp_ceiling: "Ceiling lamp", lamp_pendant: "Pendant", lamp_floor: "Floor lamp", lamp_spot: "Spot", lamp_bedside: "Bedside lamp", lampKind: "Lamp: {v}", bleN: "Bluetooth {n}",
   l_gateways: "Gateways", d_gateways: "Bluetooth receivers",
   l_robot: "Robot vacuum", d_robot: "Moves slowly through its room, never counted as a person",
@@ -253,7 +259,7 @@ const LAYERS = [
  ["people", [["people", "person", "teal", true], ["presence", "presence", "lime", true], ["motion", "motion", "lime", true]]],
  ["house", [["lights", "bulb", "yellow", true], ["openings", "window", "blue", true], ["covers", "blind", "violet", true], ["media", "tv", "mag", true], ["climate", "thermo", "cyan", false], ["energy", "bolt", "yellow", true]]],
  ["tech", [["devices", "tv", "mag", true], ["unknownBle", "bt", "grey", false], ["gateways", "bt", "blue", true], ["robot", "robot", "grey", true], ["grid", "grid", "grey", false]]],
- ["display", [["chips", "info", "cyan", true], ["outdoor", "tree", "lime", true], ["floors", "info", "violet", true], ["areaLines", "grid", "grey", true], ["sameScale", "grid", "violet", true]]]
+ ["display", [["chips", "info", "cyan", true], ["outdoor", "tree", "lime", true], ["floors", "info", "violet", true], ["areaLines", "grid", "grey", true], ["sameScale", "grid", "violet", true], ["roomValues", "info", "cyan", true], ["waterValues", "drop", "cyan", true], ["lampPct", "bulb", "yellow", true]]]
 ];
 const LAYLIST = LAYERS.flatMap(g => g[1]);
 const LAYKEYS = LAYLIST.map(l => l[0]);
@@ -783,8 +789,8 @@ function renderStatic(style, c, L, id) {
   if (st.glassy) { F.roomSegs.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.glassline}" stroke-width="2.5" stroke-linecap="round"`); }); F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wallHi}" stroke-opacity=".95" stroke-width="5" stroke-linecap="square"`); }); }
   else {
    if (st.glow && c.mode === "dark") F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="none" stroke="${c[r.col]}" stroke-opacity=".2"/>`; }));
-   F.roomSegs.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="6" stroke-linecap="square"`); });
-   F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="11" stroke-linecap="square"`); });
+   F.roomSegs.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="4" stroke-linecap="square"`); });
+   F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="7.5" stroke-linecap="square"`); });
   }
  }
  /* 0.28: furniture – real heights in metres, the walls are 2.5 m (1.05 units) */
@@ -920,7 +926,7 @@ function roomNames(c, pr, vis, V, L) {
  /* 0.35 (maintainer): the values of a room go under its name – temperature in its colour, kW in yellow, the number of
     Bluetooth devices (tap: the list); no value plate in the middle of the room */
  const vline = (r, o, u, d, off, fs) => {
-  if (dry || !V || !L || !L.chips) return "";
+  if (dry || !V || !L || !L.chips || !L.roomValues) return "";
   const R0 = RD(V, r.id), it = [];
   if (R0.temp) it.push([f1(R0.temp.v) + "°", tempCol(R0.temp.v, c)]);
   if (R0.hum && (L.climate || (r.pick && r.pick.hum))) it.push([Math.round(R0.hum.v) + " %", c.cyan]);
@@ -940,7 +946,7 @@ function roomNames(c, pr, vis, V, L) {
  let dry = false, cap = Infinity; const got = [];
  const put = (o, u, d, lines, lw, fs, n) => {
   const hh = lines.length * fs * 1.12, bs = blockBoxes(o, u, d, lw * fs + 4 * px, -hh / 2, hh / 2, n);
-  if (!bs.every(occFree)) return false;
+  if (!bs.every(occFree) || bs.some(b => (X.noName || []).some(q => ovl(b, q)))) return false;
   bs.forEach(occAdd); return true;
  };
  const svg = (o, u, d, lines, fs, col, op) => {
@@ -1049,7 +1055,7 @@ function renderDyn(style, c, L, id, V) {
  const F = X.F, st = STYLES[style], pr = proj(style, L), P = pr.P, s = pr.s, t = V.t, vb = pr.vb, now = V.now; let h = "";
  const vis = F.rooms.filter(r => !r.out || L.outdoor), visSet = new Set(vis.map(r => r.id)), shown = rid => visSet.has(rid), at = (x, y, z) => P(x, y, z || 0), sq = pr.iso ? 0.58 : 1, up = z => pr.iso ? z : 0;
  const off = c.mode === "dark" ? "#2a2f45" : "#c9cedb", bg = c.mode === "dark" ? "#0b0d17" : "#ffffff", vv = (id === "m" && X.vis) || vb, right = p => p[0] > vv[0] + vv[2] / 2;
- X.occ = id === "m" && X.seed ? X.seed.slice() : []; X.labs = []; X.wallGlow = [];
+ X.occ = id === "m" && X.seed ? X.seed.slice() : []; X.labs = []; X.wallGlow = []; X.noName = []; let topL = "";
  const nSeed = X.occ.length;
  const hit = (p, r, kind, ref) => { if (id === "m" && X.hits.length < 600) X.hits.push({ x: p[0], y: p[1], r: Math.max(r, 12) * ICS, kind, ref }); };
  const inView = (x, y) => { const r = roomAtF(F, x, y); return r && shown(r); };
@@ -1089,15 +1095,18 @@ function renderDyn(style, c, L, id, V) {
     if (pr.iso && l.lamp === "spot") h += `<polygon points="${pts([fx, at(l.x - gr * 0.5, l.y + gr * 0.5), at(l.x + gr * 0.5, l.y - gr * 0.5)])}" fill="${lcol}" fill-opacity="${(op * 0.35).toFixed(2)}" filter="url(#${id}bl)"/>`;
     if (pr.iso) X.wallGlow.push({ x: l.x, y: l.y, rid: r.id, rad: gr, col: lcol, a: op * 0.8 });
    }
-   if (pr.iso && (l.lamp === "pendant" || l.lamp === "spot" || l.lamp === "ceiling")) h += line(at(l.x, l.y, F.wh), fx, `stroke="${c.sec}" stroke-opacity=".5" stroke-width="1.2"`);
+   /* 0.36.1: in 3D the lamp itself is drawn above walls and doors (its glow stays on the floor) */
+   let lt = "";
+   if (pr.iso && (l.lamp === "pendant" || l.lamp === "spot" || l.lamp === "ceiling")) lt += line(at(l.x, l.y, F.wh), fx, `stroke="${c.sec}" stroke-opacity=".5" stroke-width="1.2"`);
    if (pr.iso && (l.lamp === "floor" || l.lamp === "bedside")) {
     /* a floor lamp stands: pole and shade at 1.6 m; a bedside lamp is small and low */
     const sh = l.lamp === "floor" ? 0.16 : 0.1, base = at(l.x, l.y, 0), t1 = at(l.x - sh, l.y + sh, zz - 0.05), t2 = at(l.x + sh, l.y - sh, zz - 0.05), t3 = at(l.x + sh * 0.6, l.y - sh * 0.6, zz + 0.08), t4 = at(l.x - sh * 0.6, l.y + sh * 0.6, zz + 0.08);
-    h += line(base, fx, `stroke="${c.sec}" stroke-opacity=".75" stroke-width="2"`) + `<ellipse cx="${base[0].toFixed(1)}" cy="${base[1].toFixed(1)}" rx="${(0.18 * s).toFixed(1)}" ry="${(0.18 * s * sq).toFixed(1)}" fill="${c.sec}" fill-opacity=".45"/>` + `<polygon points="${pts([t1, t2, t3, t4])}" fill="${S.on ? lcol : off}" fill-opacity="${S.on ? 0.9 : 0.7}" stroke="${c.sec}" stroke-opacity=".5"/>`;
+    lt += line(base, fx, `stroke="${c.sec}" stroke-opacity=".75" stroke-width="2"`) + `<ellipse cx="${base[0].toFixed(1)}" cy="${base[1].toFixed(1)}" rx="${(0.18 * s).toFixed(1)}" ry="${(0.18 * s * sq).toFixed(1)}" fill="${c.sec}" fill-opacity=".45"/>` + `<polygon points="${pts([t1, t2, t3, t4])}" fill="${S.on ? lcol : off}" fill-opacity="${S.on ? 0.9 : 0.7}" stroke="${c.sec}" stroke-opacity=".5"/>`;
    }
-   h += disc(fx[0], fx[1], R0, S.on ? (S.rgb ? lcol : "#f0a63a") : off, "bulb", S.on ? "" : ` opacity=".8"`);
+   lt += disc(fx[0], fx[1], R0, S.on ? (S.rgb ? lcol : "#f0a63a") : off, "bulb", S.on ? "" : ` opacity=".8"`);
    /* 0.35: the light level under its lamp, only while it is on */
-   if (S.on && !X.small) { const ty = fx[1] + (R0 + 10) * ICS, tw = 26 * ICS; occAdd([fx[0] - tw / 2, ty - 9 * ICS, tw, 11 * ICS]); h += T(fx[0], ty, Math.round(b * 100) + " %", { a: "middle", s: 9.5, w: 700, c: S.rgb ? lcol : "#e3972b" }); }
+   if (S.on && !X.small && L.lampPct) { const ty = fx[1] + (R0 + 10) * ICS, tw = 26 * ICS; occAdd([fx[0] - tw / 2, ty - 9 * ICS, tw, 11 * ICS]); lt += T(fx[0], ty, Math.round(b * 100) + " %", { a: "middle", s: 9.5, w: 700, c: S.rgb ? lcol : "#e3972b" }); }
+   if (pr.iso) topL += lt; else h += lt;
    hit(fx, R0 + 4, "ent", { eid: l.eid, rid: r.id, lamp: l.lamp });
   });
  });
@@ -1113,7 +1122,7 @@ function renderDyn(style, c, L, id, V) {
   if (pr.iso) h += line(at(q[0], q[1], 1.3), fx, `stroke="${c.sec}" stroke-opacity=".6" stroke-width="1.5"`);
   if (on) { const rr = (R0 + 4) * ICS, a = Math.min(0.999, R.bri) * 2 * Math.PI, ex = fx[0] + rr * Math.sin(a), ey = fx[1] - rr * Math.cos(a); h += `<circle cx="${fx[0].toFixed(1)}" cy="${fx[1].toFixed(1)}" r="${rr.toFixed(1)}" fill="none" stroke="${lcol}" stroke-opacity=".25" stroke-width="3"/><path d="M${fx[0].toFixed(1)} ${(fx[1] - rr).toFixed(1)}A${rr.toFixed(1)} ${rr.toFixed(1)} 0 ${R.bri > 0.5 ? 1 : 0} 1 ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="${lcol}" stroke-width="3" stroke-linecap="round"/>`; }
   h += disc(fx[0], fx[1], R0, on ? (R.rgb ? lcol : "#f0a63a") : off, "bulb", on ? "" : ` opacity=".8"`);
-  if (on && !X.small) { const ty = fx[1] + (R0 + 15) * ICS, tw = 26 * ICS; occAdd([fx[0] - tw / 2, ty - 9 * ICS, tw, 11 * ICS]); h += T(fx[0], ty, Math.round(R.bri * 100) + " %", { a: "middle", s: 9.5, w: 700, c: R.rgb ? lcol : "#e3972b" }); }
+  if (on && !X.small && L.lampPct) { const ty = fx[1] + (R0 + 15) * ICS, tw = 26 * ICS; occAdd([fx[0] - tw / 2, ty - 9 * ICS, tw, 11 * ICS]); h += T(fx[0], ty, Math.round(R.bri * 100) + " %", { a: "middle", s: 9.5, w: 700, c: R.rgb ? lcol : "#e3972b" }); }
   hit(fx, R0 + 4, "ent", { eid: (R.lights.find(l => l.on) || R.lights[0]).eid, rid: r.id });
  });
  const pplIn = rid => V.ppl.filter(p => p.rid === rid);
@@ -1178,7 +1187,11 @@ function renderDyn(style, c, L, id, V) {
  /* iso walls, back to front */
  if (pr.iso) {
   const segs = [...F.ext, ...F.roomSegs].map(g => { const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0); return { g, k: (a[1] + b[1]) / 2 }; }).sort((p, q) => p.k - q.k);
-  segs.forEach(({ g }) => { const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0), bt = P(g[2], g[3], F.wh), atp = P(g[0], g[1], F.wh); h += `<polygon points="${pts([a, b, bt, atp])}" fill="${c.wall}"/>` + line(atp, bt, `stroke="${c.wallHi}" stroke-width="2"`); });
+  /* 0.36.1: finer walls – a soft gradient (lighter at the top), the top line and, where a wall ends or is cut, its side edges */
+  h += `<defs><linearGradient id="${id}wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.wallHi}" stop-opacity="${c.mode === "dark" ? .22 : .16}"/><stop offset="1" stop-color="${c.wallHi}" stop-opacity="0"/></linearGradient></defs>`;
+  const ends = new Map(); segs.forEach(({ g }) => { [[g[0], g[1]], [g[2], g[3]]].forEach(p0 => { const kk = p0[0].toFixed(2) + "," + p0[1].toFixed(2); ends.set(kk, (ends.get(kk) || 0) + 1); }); });
+  segs.forEach(({ g }) => { const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0), bt = P(g[2], g[3], F.wh), atp = P(g[0], g[1], F.wh); h += `<polygon points="${pts([a, b, bt, atp])}" fill="${c.wall}"/><polygon points="${pts([a, b, bt, atp])}" fill="url(#${id}wg)"/>` + line(atp, bt, `stroke="${c.wallHi}" stroke-width="1.6" stroke-linecap="round"`);
+   [[g[0], g[1], a, atp], [g[2], g[3], b, bt]].forEach(([x0, y0, p0, p1]) => { if ((ends.get(x0.toFixed(2) + "," + y0.toFixed(2)) || 0) < 2) h += line(p0, p1, `stroke="${c.wallHi}" stroke-width="1.2" stroke-opacity=".85" stroke-linecap="round"`); }); });
   /* 0.35: a lit lamp also lights the nearby far walls of its room (their inside faces the viewer) */
   X.wallGlow.slice(0, 40).forEach(gl => {
    const r = F.byId[gl.rid]; if (!r) return; if (!r.ws) r.ws = outline(r.rects, F.open);
@@ -1193,7 +1206,7 @@ function renderDyn(style, c, L, id, V) {
     h += `<polygon points="${pts([P(A[0], A[1], 0), P(B[0], B[1], 0), P(B[0], B[1], F.wh * 0.85), P(A[0], A[1], F.wh * 0.85)])}" fill="${gl.col}" fill-opacity="${(gl.a * 0.55 * k0).toFixed(2)}" filter="url(#${id}bl)"/>`;
    });
   });
-  h += ops; mark1 = h.length;
+  h += ops; mark1 = h.length; h += topL; topL = "";
  }
  /* 0.29: devices on furniture, moons on the beds, rooms that need fresh air, a ring at the front door */
  F.furn.forEach(u => {
@@ -1207,6 +1220,7 @@ function renderDyn(style, c, L, id, V) {
  if (VD.shell && !VD.prot && F.marks.some(m => m.front)) { const gz = pr.iso ? F.wh : 0, ga = 0.35 + 0.15 * Math.sin(t * 0.8); F.ext.forEach(g => { const a = at(g[0], g[1], gz), b = at(g[2], g[3], gz); h += line(a, b, `stroke="${c.violet}" stroke-width="12" stroke-opacity="${ga.toFixed(2)}" filter="url(#${id}bl)" stroke-linecap="round"`) + line(a, b, `stroke="${c.violet}" stroke-width="2.5" stroke-opacity=".9" stroke-linecap="round"`); }); }
  /* 0.31: water temperature, the car, a visitor, room warnings */
  F.furn.forEach(u => {
+  if (["pool", "jacuzzi", "pergola"].includes(u.kind)) { const qq = quad(P, u.r, pr.iso ? (u.kind === "pergola" ? u.height * 0.42 : 0.4) : 0).concat(quad(P, u.r, 0)), xs = qq.map(p => p[0]), ys = qq.map(p => p[1]); X.noName.push([Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]); } /* 0.36.1: room names keep off the water */
   if (u.kind === "pergola") { const rid0 = roomAtF(F, u.r[0] + u.r[2] / 2, u.r[1] + u.r[3] / 2); if (rid0 && !shown(rid0)) return; h += pergolaSVG(u, pr, c, VD, hit, rid0); return; }
   if (u.kind !== "pool" && u.kind !== "jacuzzi" && u.kind !== "car") return; const rid = roomAtF(F, u.r[0] + u.r[2] / 2, u.r[1] + u.r[3] / 2); if (rid && !shown(rid)) return;
   const q = u.r;
@@ -1231,7 +1245,7 @@ function renderDyn(style, c, L, id, V) {
   const nums = fv.filter(x => !x[1].cover && x[1].v != null).map(([e, x]) => { const u0 = x.u, txt = (Math.abs(x.v) >= 100 ? String(Math.round(x.v)) : f1(x.v)) + (u0 === "°C" || x.dc === "temperature" ? "°" : u0 ? " " + u0 : ""); const warn = (u0 === "mV" && x.v < 650) || (/ph/i.test(u0 + e) && (x.v < 6.8 || x.v > 7.8)); return { txt, warn, eid: e }; });
   const w = VD.water ? VD.water[u.kind] : null; h += disc(p[0], p[1], 11, c.cyan, cov && cov[1].closed ? "lock" : "drop");
   const line0 = nums.length ? nums.map(x => x.txt).join(" · ") : w != null ? f1(w) + "°" : tx(u.kind);
-  lab(p, 11, line0, nums.some(x => x.warn) ? c.orange : c.cyan, { left: right(p) }); if (u.link) hit(p, 14, "ent", { eid: u.link, rid }); else if (nums[0]) hit(p, 14, "ent", { eid: nums[0].eid, rid });
+  if (L.waterValues) lab(p, 11, line0, nums.some(x => x.warn) ? c.orange : c.cyan, { left: right(p) }); if (u.link) hit(p, 14, "ent", { eid: u.link, rid }); else if (nums[0]) hit(p, 14, "ent", { eid: nums[0].eid, rid });
   if (cov) hit(at(q[0] + q[2] * 0.8, q[1] + q[3] * 0.5, up(0.2)), 14, "ent", { eid: cov[0], rid });
  });
  vis.forEach(r => {
@@ -1383,6 +1397,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--c-cyan);outline
 .mapbox{position:relative;margin:4px 10px 12px;border-radius:16px;overflow:hidden;background:var(--c-ground);height:320px}
 .mapbox[hidden]{display:none}
 .mapbox svg.map{display:block;width:100%;height:100%;touch-action:pan-x pan-y;-webkit-user-select:none;user-select:none}
+.mapbox svg.map line,.mapbox svg.map polyline,.mapbox svg.map polygon,.mapbox svg.map path,.mapbox svg.map ellipse,.mapbox svg.map rect{vector-effect:non-scaling-stroke}
 .mapbox svg.map.zoomed{touch-action:none;cursor:grab}
 .mapbox svg.map.zoomed.drag{cursor:grabbing}
 .zbar{position:absolute;left:8px;bottom:8px;z-index:4;display:flex;gap:4px;padding:3px;border-radius:15px;background:var(--c-glass);border:1px solid var(--c-glassline);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
