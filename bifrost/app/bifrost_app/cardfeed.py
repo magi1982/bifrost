@@ -30,7 +30,7 @@ def _r(v: object) -> float | None:
     return round(float(v), 2) if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v else None  # noqa: PLR0124
 
 
-def map_payload(floors: list[dict], protection: str | None, now: datetime, colors: dict | None = None) -> dict:
+def map_payload(floors: list[dict], protection: str | None, now: datetime, colors: dict | None = None, weather: dict | None = None) -> dict:
     """floors: [{name, level, map}] (maps already cleaned). Only the fields the card draws."""
     out = []
     for f in floors[:MAX_FLOORS]:
@@ -60,6 +60,8 @@ def map_payload(floors: list[dict], protection: str | None, now: datetime, color
     out_map = {"v": MAP_VERSION, "ts": now.isoformat(timespec="seconds"), "protection": protection, "floors": out}
     if colors and (colors.get("light") or colors.get("dark")):
         out_map["colors"] = colors  # 0.35: the owner's map colours
+    if weather:
+        out_map["weather"] = weather  # 0.36.4: weather and outdoor light entities for "time of day" and rain
     return out_map
 
 

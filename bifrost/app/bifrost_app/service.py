@@ -5,6 +5,7 @@ from __future__ import annotations
 import inspect
 import json
 import logging
+import math
 import re
 import threading
 from collections import Counter
@@ -1150,7 +1151,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             "bridge_link": self.link_view(),  # 0.27.4: the status banner
             "visit": self.visit.view(),  # 0.30
             "version": __version__,
-            "daylight": daylight(self._states),  # 0.36.4: the app's design "time of day"
+            "daylight": daylight(self._states, self.weather_cfg() if hasattr(self, "weather_cfg") else None),  # 0.36.4: design "time of day"
             "language": self.language,
             "shadow_mode": bool(self.options.get("shadow_mode", True)),
             "decided_at": at.isoformat() if at else None,
@@ -2473,8 +2474,32 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         return {"removed": self.out.remove_leftovers(eid)}
 
 
-def daylight(states: dict[str, dict]) -> float | None:
-    """0.36.4: daylight 0 … 1 from the sun's elevation and the weather (fog, clouds, rain, snow make it darker)."""
+def _num_state(states: dict[str, dict], eid: str | None) -> float | None:
+    if not eid:
+        return None
+    try:
+        v = float((states.get(eid) or {}).get("state"))
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
+def daylight(states: dict[str, dict], cfg: dict | None = None) -> float | None:
+    """0.36.4: daylight 0 … 1 – measured first (outdoor lux, then solar radiation), else the sun's elevation and the
+    weather (fog, clouds, rain, snow make it darker); a PV system that produces says it is day."""
+    cfg = cfg or {}
+    lux, rad, pv = _num_state(states, cfg.get("lux")), _num_state(states, cfg.get("radiation")), _num_state(states, cfg.get("pv"))
+    if lux is not None:
+        return round(max(0.0, min(1.0, math.log10(max(0.0, lux) + 1) / 4)), 2)  # 100 lx = 0.5, 10 000 lx = 1
+    if rad is not None:
+        return round(max(0.0, min(1.0, math.log10(max(0.0, rad) + 1) / math.log10(401))), 2)  # 400 W/m² = 1
+    d = _sun_weather(states, cfg.get("weather"))
+    if pv is not None and pv > 20 and (d is None or d < 0.5):
+        d = 0.5  # the panels produce: it is day
+    return d
+
+
+def _sun_weather(states: dict[str, dict], weather: str | None = None) -> float | None:
     sun = states.get("sun.sun") or {}
     el = (sun.get("attributes") or {}).get("elevation")
     if not isinstance(el, (int, float)) or isinstance(el, bool):
@@ -2482,7 +2507,7 @@ def daylight(states: dict[str, dict]) -> float | None:
             return None
         el = -10.0 if sun.get("state") == "below_horizon" else 20.0
     base = max(0.0, min(1.0, (float(el) + 4) / 12))
-    ws = next((str(v.get("state") or "").lower() for k, v in sorted(states.items()) if k.startswith("weather.")), "")
+    ws = str((states.get(weather) or {}).get("state") or "").lower() if weather else next((str(v.get("state") or "").lower() for k, v in sorted(states.items()) if k.startswith("weather.")), "")
     f = 1.0
     for words, k in ((("fog", "mist", "haze"), 0.6), (("snow", "hail"), 0.8), (("rain", "pour", "lightning"), 0.72), (("cloudy", "overcast"), 0.85)):
         if any(w in ws for w in words):

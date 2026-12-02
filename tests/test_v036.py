@@ -99,7 +99,7 @@ def test_floor_width_and_length_measure_and_the_floor_above():
 def test_zoom_in_ten_percent_steps_and_colours_are_sent_at_once():
     assert "setZoom(Math.round(((E.zoom||1)+0.1)*10)/10)" in HTML and "this._zoomAt(step(0.1)" in CARD
     svc = (ROOT / "bifrost" / "app" / "bifrost_app" / "svc_card.py").read_text(encoding="utf-8")
-    assert 'json.dumps([m["floors"], m.get("colors")]' in svc
+    assert 'json.dumps([m["floors"], m.get("colors"), m.get("weather")]' in svc
     assert "data-mchex" in HTML and 'mc_free:"' in HTML
 
 
@@ -263,7 +263,7 @@ def test_pool_and_jacuzzi_heating_cover_and_screen():
 
 
 def test_card_daytime_mode_motion_glow_window_frame():
-    assert '["daytime", "cDaytime"]' in CARD and "function daylight(hass)" in CARD and '"auto", "light", "dark", "daytime"' in CARD
+    assert '["daytime", "cDaytime"]' in CARD and "function daylight(hass, wc)" in CARD and '"auto", "light", "dark", "daytime"' in CARD
     assert "/fog|mist|haze/" in CARD  # fog: darker and a haze
     assert "no green room edge" in CARD and 'r.outl.forEach(g => { h += line(at(g[0], g[1]), at(g[2], g[3]), `stroke="${c.motionc}"' not in CARD
     assert "the frame in the wall stays" in CARD and "the frame stays in the wall" in CARD
@@ -291,3 +291,25 @@ def test_daylight_for_the_app_and_vistapool_entities():
     assert "function wetOn(x)" in CARD and "return v > 5;" in CARD
     svc = (ROOT / "bifrost" / "app" / "bifrost_app" / "svc_house.py").read_text(encoding="utf-8")
     assert "def _water_ents(self, ents: dict)" in svc and "vistapool" in svc
+
+
+def test_weather_and_outdoor_light_settings():
+    # 0.36.5: the owner picks weather and light entities; measured values beat the forecast
+    from bifrost_app import cardfeed
+    from bifrost_app.service import daylight
+
+    cfg = housemap.validate_weather({"lux": "sensor.garden_brightness", "radiation": "sensor.garden_radiation", "rain": "sensor.garden_rain", "weather": "weather.home"})
+    assert cfg["lux"] == "sensor.garden_brightness"
+    for bad in ({"lux": "light.x"}, {"nope": "sensor.x"}, {"weather": "sensor.x"}, []):
+        with pytest.raises(ValueError):
+            housemap.validate_weather(bad)
+    night = {"sun.sun": {"state": "below_horizon", "attributes": {"elevation": -12}}}
+    assert daylight(night | {"sensor.garden_brightness": {"state": "2056"}}, cfg) > 0.8  # measured light wins over the sun
+    assert daylight(night | {"sensor.garden_brightness": {"state": "3"}}, cfg) < 0.45
+    assert daylight(night | {"sensor.pv": {"state": "350"}}, {"pv": "sensor.pv"}) == 0.5
+    from datetime import UTC, datetime
+
+    m = cardfeed.map_payload([], None, datetime(2026, 12, 2, tzinfo=UTC), None, cfg)
+    assert m["weather"] == cfg and card.clean_map(m)["weather"] == cfg
+    assert "k.wcfg = {}; if (m.weather" in CARD and "function daylight(hass, wc)" in CARD and "a real rain or hail sensor wins" in CARD
+    assert "function weatherCard(d)" in HTML and 'wx_title:"Wetter und Licht draussen"' in HTML and 'api("api/weather"' in HTML

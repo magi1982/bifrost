@@ -2,6 +2,11 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.36.5] – 2026-12-02
+
+### Added
+- **Weather and outdoor light (House → Configuration).** Pick outdoor brightness (lx), solar radiation (W/m²), PV power, the weather entity, precipitation, hail, outdoor temperature and wind; Bifrost offers fitting entities. Measured values count first: "Time of day" in the app and on the dashboard card uses brightness, then radiation, then sun and weather; while the PV system produces it is day. A rain or hail sensor above 0 shows rain on the card – below 0.5 °C snow.
+
 ## [0.36.4] – 2026-12-02
 
 ### Changed

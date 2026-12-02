@@ -471,6 +471,34 @@ COLOR_KEYS = ("walls", "floors", "doors", "windows", "outside", "furniture", "st
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
+WEATHER_KEYS = {  # 0.36.4: the owner's weather and outdoor light entities – key: allowed domains
+    "weather": ("weather",),
+    "lux": ("sensor",),
+    "radiation": ("sensor",),
+    "pv": ("sensor",),
+    "rain": ("sensor", "binary_sensor"),
+    "hail": ("sensor", "binary_sensor"),
+    "wind": ("sensor",),
+    "temp": ("sensor",),
+}
+
+
+def validate_weather(body: object) -> dict:
+    """0.36.4: weather and outdoor light entities (each optional) – for "time of day" and the weather on the maps."""
+    if not isinstance(body, dict):
+        raise ValueError("weather: object expected")
+    out = {}
+    for k, v in body.items():
+        if k not in WEATHER_KEYS:
+            raise ValueError(f"weather: unknown key {k}")
+        if v in (None, ""):
+            continue
+        if not isinstance(v, str) or not re.match(rf"^({'|'.join(WEATHER_KEYS[k])})\.[a-z0-9_]{{1,120}}$", v):
+            raise ValueError(f"weather {k}: entity id does not fit")
+        out[k] = v
+    return out
+
+
 def validate_colors(body: object) -> dict:
     """0.35: the owner's map colours – {"light": {key: "#rrggbb"}, "dark": {…}}; a missing key keeps the default."""
     if not isinstance(body, dict):

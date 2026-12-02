@@ -30,7 +30,8 @@ class CardMixin:
     def card_map(self, now: datetime | None = None) -> dict:
         cfg = self._alarm_cfg() if hasattr(self, "_alarm_cfg") else {}
         cols = self.map_colors() if hasattr(self, "map_colors") else None
-        return cardfeed.map_payload(self._card_floors(), (cfg or {}).get("state_entity"), now or datetime.now(UTC), cols)
+        wcfg = self.weather_cfg() if hasattr(self, "weather_cfg") else None
+        return cardfeed.map_payload(self._card_floors(), (cfg or {}).get("state_entity"), now or datetime.now(UTC), cols, wcfg)
 
     def card_live(self, now: datetime | None = None) -> dict:
         now = now or datetime.now(UTC)
@@ -69,7 +70,7 @@ class CardMixin:
                 if ok:
                     now = datetime.now(UTC)
                     m = self.card_map(now)
-                    key = json.dumps([m["floors"], m.get("colors")], sort_keys=True) + str(m["protection"])  # 0.36.1: new colours are a change
+                    key = json.dumps([m["floors"], m.get("colors"), m.get("weather")], sort_keys=True) + str(m["protection"])  # 0.36.1: new colours are a change
                     payload = {}
                     if key != last_map or mono - last_map_t >= cardfeed.MAP_EVERY_S:
                         payload["map"] = m
