@@ -71,7 +71,7 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 - Signal "house empty confirmed" and "suspicion" as entities ✅ (off by default); ⏳ wiring to the alarm system in Loxone. **Never disarm.**
 
 
-### 0.39 · Design "HA clear" for the whole app (chosen 02.12.) – waiting for "mach es"
+### 0.39 · Design "HA clear" for the whole app (chosen 02.12.) – built in 0.39.0
 **Scope**
 - Design tokens in one place (CSS variables): card radius 12 px, flat cards with a thin line and a light shadow, HA blue (#03a9f4) for main buttons and selected items; neon colours only for data (states, people, lamps, charts, map).
 - Exactly 5 font sizes (28 · 20 · 16 · 14 · 12), Roboto/system font; numbers with tabular digits.

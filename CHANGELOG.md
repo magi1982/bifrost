@@ -2,6 +2,19 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.39.0] – 2026-12-02
+
+### Changed
+- **Design "HA clear" for the whole app.** Flat cards with a thin line and a light shadow, radius 12. HA blue for main buttons and selected items; neon colours only for data (states, people, lamps, charts, map). The map keeps its glow in dark mode.
+- **5 font sizes only** (28 · 20 · 16 · 14 · 12) outside the map; numbers use tabular digits. Map labels keep their small sizes.
+- **One component set:** buttons (main, normal, text, danger, small), switch 44 × 26, slider, segmented choice, chips, status pill with a dot, card header with a round icon, KPI tile. DESIGN.md lists the tokens and rules.
+- **Home:** the hero shows a ring with how sure Bifrost is (the same number as the probability block), then three small cards: people home, last activity, alarm recommendation.
+
+### Added
+- **Locating → Receivers:** summary pills per status and a bar chart of messages per minute per receiver, with a tooltip.
+- **Experts → Accuracy:** a line chart of the hit rate per day and the calibration as dots on the diagonal, both with tooltips and validated colours (light and dark).
+- **Settings → Sensors:** "Bifrost suggests" inbox – suggested sensors grouped by room, a bar for how sure Bifrost is, a switch to use one and a "No" button to ignore it.
+
 ## [0.38.0] – 2026-12-02
 
 ### Changed

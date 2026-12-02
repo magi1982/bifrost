@@ -43,16 +43,37 @@ If a rule must change, change it here first (and say so in the changelog).
 Heights in 3D: z units = metres × 0.42 (`F.wh` = wall height × 0.42). Walls are drawn back to front; furniture goes in
 just before the first wall in front of it.
 
-## 4. Sizes – app
+## 4. Sizes – app (0.39 design "HA clear")
+
+**Tokens** (CSS variables in `index.html`, one place): `--r` card radius 12 px · `--r-s` control radius 10 px ·
+`--line` thin card line · `--sh` light shadow · `--pri` HA blue #03a9f4 (main buttons, selected items only) ·
+`--fs-xl/l/m/s/xs` the 5 font sizes. Neon `--n-*` is for **data only** (states, people, lamps, charts, map).
+
+**Exactly 5 font sizes outside the map:** 28 (hero, big number) · 20 (KPI number, page title) · 16 (card title) ·
+14 (body, buttons) · 12 (hints, pills, chips, axis). Numbers use tabular digits. Map labels (`.hm*`, editor marks)
+keep their own small sizes (≤ 10.5 px) because they scale with the zoom.
 
 | Thing | Size |
 |---|---|
 | Body text | 14 px, line height 1.45 |
-| Card title `h2` | 16 px, weight 500 |
+| Card | radius 12, 1 px line, light shadow, padding 16 |
+| Card title `h2` | 16 px, weight 500; optional round icon 32 px in front (`cardHead`) |
 | Hints, meta text | 12 px, secondary colour |
+| KPI tile | number 20 px tabular, word 12 px |
+| Hero | ring 96 px, state word 28 px |
+| Buttons `.b` | height 36, radius 10, 14 px; small `sm` height 30, 12 px |
+| Switch | 44 × 26, knob 20 |
 | Map icons in the editor | radius 12 × `--u` (keep their screen size at every zoom) |
 | Handles | 14 × 14 × `--u` |
-| Buttons | `btn(…,'sm')` in panes; primary action `p` |
+
+**Components** (use these, do not invent new ones): buttons `btn(label, attrs, cls)` – `p` main (one per card), normal,
+`ghost` text, `no` danger (red), `sm` small; switch `.switch`; slider `input[type=range]`; segmented choice `.seg`;
+chips `.ch`; status pill `pill()` = dot + word; input `.inp`; KPI tile `.kpi`; bar `.sbar` (strength 0–100 %).
+
+**Charts:** inline SVG, `role="img"` + `aria-label`, a hover tooltip (`.tip`) on every mark, recessive grid.
+Validated series colours – light #2f8f00 home · #7429d1 sleep · #0094b3 away · #d86400 leaving;
+dark #2fb00a · #b44dff · #00a0bb · #f07510 (`--c-home/sleep/away/leave`). The bright neon stays for glow, not chart fills.
+The map keeps its neon glow in dark mode.
 
 ## 5. Interaction rules
 
