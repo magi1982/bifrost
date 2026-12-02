@@ -156,3 +156,7 @@ def test_turned_sofa_keeps_its_back_on_a_long_side():
     for src in (CARD, HTML):
         assert "if (Array.isArray(back))" in src and 'kind === "bed" || kind === "wc" ? shortS' in src
     assert "return dist; /* 0.36.2" in CARD and "return d;}" in HTML
+
+
+def test_drag_ghost_is_a_small_card():
+    assert ".pe-ghost.row{width:auto!important;max-width:min(260px,70vw)" in HTML
