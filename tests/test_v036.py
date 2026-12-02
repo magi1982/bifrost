@@ -268,3 +268,9 @@ def test_card_daytime_mode_motion_glow_window_frame():
     assert "no green room edge" in CARD and 'r.outl.forEach(g => { h += line(at(g[0], g[1]), at(g[2], g[3]), `stroke="${c.motionc}"' not in CARD
     assert "the frame in the wall stays" in CARD and "the frame stays in the wall" in CARD
     assert "function mcPreview(o,s0,cur)" in HTML  # map colours: a small map shows what changes
+
+
+def test_people_do_not_push_labels_and_doors_without_sensor_are_passages():
+    assert "people walk through the house – they never push room names" in CARD and "X.occ.length = Math.min(X.occ.length, occN)" in CARD
+    assert '["doorPass", "door", "blue", true]' in CARD and 'l_doorPass: "Türen ohne Sensor als Durchgang"' in CARD and 'l_doorPass: "Doors without a sensor as a passage"' in CARD
+    assert 'isDoor && !m.eid && L.doorPass && m.k !== "gate"' in CARD

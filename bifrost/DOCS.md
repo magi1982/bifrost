@@ -117,6 +117,7 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 - Pool and jacuzzi: filter (jets, bubbles), heating (red heater), cover. Screen + projector as one element.
 - Card: mode "Time of day" (sun and weather). Open windows keep their frame. Motion as a soft glow.
 - Map colours: a small preview map.
+- Card: doors without a sensor show as a passage (switch "Doors without a sensor as a passage"). People never push labels.
 - People: "Has no smartphone" – no warning for a person without a phone.
 - Calibration shows only placed Bluetooth proxies.
 
@@ -416,6 +417,7 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 - Pool und Jacuzzi: Filter (Düsen, Luftblasen), Heizung (roter Heizstab), Abdeckung. Leinwand + Beamer als ein Element.
 - Karte: Modus „Tageszeit“ (Sonne und Wetter). Offene Fenster behalten ihren Rahmen. Bewegung als weicher Schein.
 - Kartenfarben: eine kleine Vorschau-Karte.
+- Karte: Türen ohne Sensor erscheinen als Durchgang (Schalter „Türen ohne Sensor als Durchgang“). Personen schieben keine Texte weg.
 - Personen: „Hat kein Smartphone“ – keine Warnung für eine Person ohne Handy.
 - Einmessen zeigt nur platzierte Bluetooth-Proxys.
 

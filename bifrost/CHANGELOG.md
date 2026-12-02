@@ -16,6 +16,8 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 - **Card mode "Time of day".** Next to Auto, Light and Dark: the card turns light or dark by the sun and the weather – fog, clouds, rain and snow make it darker; fog also lays a soft haze over the map.
 - **Map colours: a preview.** A small map in the chosen colours shows what changes; with "light and dark together" both modes stand side by side, the one being edited is marked.
 - **Times in "Last 24 hours" with a line each.** Close changes form a stair (earlier lower, later higher), so the order stays readable and no line crosses a text.
+- **People walk without pushing.** Moving people no longer push room names or other labels aside – they simply walk through the 3D house.
+- **Doors without a sensor are passages.** On the card a door without a door contact shows as an opening (frame only, no leaf). The switch "Doors without a sensor as a passage" (Content, on by default) turns it off.
 - **"Has no smartphone" for a person.** A child without a phone, for example: Bifrost then expects no source, shows "no smartphone" instead of the warning "no source", and the setup counts the person as done.
 - **Calibration shows only proxies.** The live list and the counts while calibrating show only Bluetooth proxies placed on a map, one row per proxy.
 - **No "Baseline per signal" card.** Bifrost still uses the baseline in the background for patterns; the card said little and is gone.

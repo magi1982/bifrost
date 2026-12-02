@@ -68,6 +68,7 @@ const TX = {
   l_roomValues: "Werte unter dem Raumnamen", d_roomValues: "°C, kW, Bluetooth und deine Raumwerte",
   l_waterValues: "Werte am Wasser", d_waterValues: "Temperatur, pH, Redox an Pool und Jacuzzi",
   l_lampPct: "Licht-% unter der Leuchte", d_lampPct: "Helligkeit, solange die Leuchte an ist",
+  l_doorPass: "Türen ohne Sensor als Durchgang", d_doorPass: "Eine Tür ohne Türkontakt erscheint offen, ohne Türblatt – aus: geschlossen",
   l_dayNight: "Tag und Nacht", d_dayNight: "Nach der Sonne (sun.sun): draussen wird es in der Dämmerung und nachts dunkel, beleuchtete Fenster strahlen nach aussen",
   lamp_ceiling: "Deckenleuchte", lamp_pendant: "Pendelleuchte", lamp_floor: "Stehleuchte", lamp_spot: "Spot", lamp_bedside: "Nachttischlampe", lampKind: "Leuchte: {v}", bleN: "Bluetooth {n}",
   l_gateways: "Gateways", d_gateways: "Bluetooth-Empfänger",
@@ -132,6 +133,7 @@ const TX = {
   l_roomValues: "Values under the room name", d_roomValues: "°C, kW, Bluetooth and your room values",
   l_waterValues: "Values at the water", d_waterValues: "Temperature, pH, redox at pool and jacuzzi",
   l_lampPct: "Light % under the lamp", d_lampPct: "Brightness while the lamp is on",
+  l_doorPass: "Doors without a sensor as a passage", d_doorPass: "A door without a contact shows as an opening, without a leaf – off: closed",
   l_dayNight: "Day and night", d_dayNight: "By the sun (sun.sun): outside gets dark at dusk and at night, lit windows glow outside",
   lamp_ceiling: "Ceiling lamp", lamp_pendant: "Pendant", lamp_floor: "Floor lamp", lamp_spot: "Spot", lamp_bedside: "Bedside lamp", lampKind: "Lamp: {v}", bleN: "Bluetooth {n}",
   l_gateways: "Gateways", d_gateways: "Bluetooth receivers",
@@ -267,7 +269,7 @@ const ALG = { water: "alert", fire: "fire", gas: "gas", burglar: "burglar" };
 
 const LAYERS = [
  ["people", [["people", "person", "teal", true], ["presence", "presence", "lime", true], ["motion", "motion", "lime", true]]],
- ["house", [["lights", "bulb", "yellow", true], ["openings", "window", "blue", true], ["covers", "blind", "violet", true], ["media", "tv", "mag", true], ["climate", "thermo", "cyan", false], ["energy", "bolt", "yellow", true]]],
+ ["house", [["lights", "bulb", "yellow", true], ["openings", "window", "blue", true], ["doorPass", "door", "blue", true], ["covers", "blind", "violet", true], ["media", "tv", "mag", true], ["climate", "thermo", "cyan", false], ["energy", "bolt", "yellow", true]]],
  ["tech", [["devices", "tv", "mag", true], ["unknownBle", "bt", "grey", false], ["gateways", "bt", "blue", true], ["robot", "robot", "grey", true], ["grid", "grid", "grey", false]]],
  ["display", [["chips", "info", "cyan", true], ["outdoor", "tree", "lime", true], ["floors", "info", "violet", true], ["areaLines", "grid", "grey", true], ["sameScale", "grid", "violet", true], ["roomValues", "info", "cyan", true], ["waterValues", "drop", "cyan", true], ["lampPct", "bulb", "yellow", true], ["dayNight", "moon", "violet", true]]]
 ];
@@ -707,7 +709,12 @@ function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
   const isDoor = m.k !== "window", tilt = st === "tilt" || (!isDoor && m.op === "tilt" && st !== "closed") || (st === "closed" && V.lastSt[m.id] === "tilt"), col = mixHex(isDoor ? c.door : c.win, tilt ? c.orange : c.red, wa);
   const A = m.a, B = m.b, cen = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], ic = (dist, z) => at(cen[0] + m.n[0] * dist, cen[1] + m.n[1] * dist, up(z == null ? 1.4 : z));
   if (L.openings) {
-   if (isDoor) {
+   if (isDoor && !m.eid && L.doorPass && m.k !== "gate") {
+    /* 0.36.4: a door without a sensor is a passage – only the frame in the wall, no leaf */
+    const a = at(A[0], A[1]), b = at(B[0], B[1]), fe = mixHex(c.shut, "#000000", 0.25);
+    if (pr.iso) { const zt = 0.84; [A, B].forEach(p0 => { h += line(P(p0[0], p0[1], 0), P(p0[0], p0[1], zt), `stroke="${fe}" stroke-width="3" stroke-linecap="round"`); }); h += line(P(A[0], A[1], zt), P(B[0], B[1], zt), `stroke="${fe}" stroke-width="3" stroke-linecap="round"`); }
+    else { const nx = -(b[1] - a[1]), ny = b[0] - a[0], nl = Math.hypot(nx, ny) || 1, j = 5 / nl; [a, b].forEach(p0 => { h += line([p0[0] - nx * j, p0[1] - ny * j], [p0[0] + nx * j, p0[1] + ny * j], `stroke="${fe}" stroke-width="3" stroke-linecap="round"`); }); }
+   } else if (isDoor) {
     h += doorSVG(m, wa, col, pr, c);
     const lk = m.room ? RD(V, m.room).lock : null;
     if (m.front && lk) { const o = ic(-0.75); h += disc(o[0] - 12 * ICS, o[1], 11, col, "door") + disc(o[0] + 12 * ICS, o[1], 10, lk.locked ? c.shut : c.orange, lk.locked ? "lock" : "unlock"); hit(o, 22, "mark", m); }
@@ -1497,6 +1504,8 @@ function renderDyn(style, c, L, id, V) {
  /* people */
  if (L.people) {
   let g0 = "";
+  /* 0.36.4 (maintainer): people walk through the house – they never push room names or other labels away */
+  const occN = X.occ ? X.occ.length : 0;
   V.ppl.forEach(w => {
    if (!inView(w.x, w.y) && !(w.rid && shown(w.rid))) return;
    const b = at(w.x, w.y), hd = pr.iso ? at(w.x, w.y, 1.05) : b;
@@ -1505,10 +1514,10 @@ function renderDyn(style, c, L, id, V) {
    if (st.glow) g0 += `<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="${(38 * ICS).toFixed(1)}" fill="url(#${id}halo)"/>`;
    const dg = w.dev === "watch" ? "watch" : w.dev === "tablet" ? "tablet" : "phone", lw = clamp(w.name.length * 6.8 + 16, 36, 140);
    g0 += disc(hd[0], hd[1], 17, c.peoplec, "person") + `<g transform="translate(${(hd[0] + 14 * ICS).toFixed(1)},${(hd[1] - 13 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><circle r="9" fill="${bg}" stroke="${c.peoplec}" stroke-width="1.5"/>${glyph(dg, 12, c.peoplec)}</g>`;
-   occAdd([hd[0] + 5 * ICS, hd[1] - 22 * ICS, 18 * ICS, 18 * ICS]); occAdd([hd[0] - lw / 2 * ICS, hd[1] + 21 * ICS, lw * ICS, 19 * ICS]);
    g0 += `<g transform="translate(${hd[0].toFixed(1)},${(hd[1] + 31 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><rect x="${(-lw / 2).toFixed(1)}" y="-10" width="${lw.toFixed(1)}" height="19" rx="9.5" fill="${c.glass}" stroke="${c.glassline}"/><text x="0" y="3.5" font-family="${FONT}" font-size="11.5" font-weight="700" fill="${c.text}" text-anchor="middle">${esc(w.name)}</text></g>`;
    hit(hd, 20, "person", w);
   });
+  if (X.occ) X.occ.length = Math.min(X.occ.length, occN);
   if (g0) h += `<g${fade}>${g0}</g>`;
  }
  h += alarmSVG(c, pr, t, V);
