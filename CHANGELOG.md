@@ -13,6 +13,7 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 - **Map colours arrive at once.** The app sent a new map to the card only when a floor changed; new colours waited up to 5 minutes. Every colour row now has the neon presets, "Pick freely" and a hex field.
 - **Dashboard card: finer and calmer.** The same line width on every floor (lines no longer get thicker on a smaller floor). Walls in 3D have a soft gradient, a finer top line and side edges where a wall ends or is cut; flat walls are thinner. In 3D a lamp (pole, disc, %) is drawn above walls and doors. Room names keep off pool, jacuzzi and pergola.
 - **Choose what to see where.** New switches in the card settings: "Values under the room name", "Values at the water", "Light % under the lamp".
+- **Single walls inside rooms.** The new tool "Wall" draws a wall piece inside a room (e.g. a T-shaped bathroom); horizontal and vertical lines snap. Tap to select, arrow keys move it, "Delete" removes it. The app map and the dashboard card draw it, in 3D as a real wall.
 
 ## [0.36.0] – 2026-12-02
 

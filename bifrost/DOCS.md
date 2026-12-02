@@ -116,6 +116,7 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 - "Floor position": width and length, "Measure" along an outer wall, and the floor below or above in violet.
 - Zoom in steps of 10 %.
 - Dashboard card: finer lines and walls; switches for the values under the room name, at the water and the light % under the lamp.
+- Tool "Wall": draw a single wall inside a room.
 
 ### New in 0.36
 - Furniture "Corner sofa": choose its corner and seat depth.
@@ -390,6 +391,7 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 - „Lage der Stockwerke“: Breite und Länge, „Messen“ entlang einer Aussenwand und das Stockwerk darunter oder darüber in Violett.
 - Zoom in 10-%-Schritten.
 - Dashboard-Karte: feinere Linien und Wände; Schalter für die Werte unter dem Raumnamen, am Wasser und das Licht-% unter der Leuchte.
+- Werkzeug „Wand“: Zieh eine einzelne Wand in einen Raum.
 
 ### Neu in 0.36
 - Möbel „Ecksofa“: Wähle seine Ecke und die Sitztiefe.

@@ -13,6 +13,7 @@ The old 36×24 cell layout (0.9) is converted once into rectangles (one cell = 0
 
 from __future__ import annotations
 
+import math
 import re
 
 MIN_SIZE, MAX_SIZE = 2.0, 80.0  # floor width/height in metres
@@ -240,6 +241,9 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
     out["hide"] = _hide(hide_in, ids | sids)
     out["align"] = validate_align(body.get("align"))
     out["open"] = clean_open(out, validate_open(body.get("open"), w, h))
+    iw = _inner_walls(body.get("walls"), w, h)
+    if iw:
+        out["walls"] = iw
     for key, lim in (("elevation_m", ELEVATION), ("height_m", HEIGHT)):  # 0.32: one 3D house
         if body.get(key) is not None:
             out[key] = _num(body.get(key), *lim, key.split("_")[0])
@@ -269,6 +273,26 @@ def _room_values(r: dict, room: dict) -> None:
             raise ValueError(f"values: at most {MAX_ROOM_VALUES} sensor entity ids")
         if vals:
             room["values"] = list(dict.fromkeys(vals))
+
+
+MAX_WALLS = 120
+
+
+def _inner_walls(items: object, w: float, h: float) -> list[list[float]]:
+    """0.36.1: single wall pieces drawn inside rooms (a T-shaped bathroom, a partition) – [x1, y1, x2, y2], 0.2–30 m."""
+    if items is None:
+        return []
+    if not isinstance(items, list) or len(items) > MAX_WALLS:
+        raise ValueError(f"walls: at most {MAX_WALLS} wall pieces")
+    out = []
+    for g in items:
+        if not (isinstance(g, list) and len(g) == 4):
+            raise ValueError("wall: [x1, y1, x2, y2]")
+        p = [_num(g[0], 0, w, "x"), _num(g[1], 0, h, "y"), _num(g[2], 0, w, "x"), _num(g[3], 0, h, "y")]
+        if not 0.2 <= math.dist(p[:2], p[2:]) <= 30:
+            raise ValueError("wall: 0.2–30 m long")
+        out.append(p)
+    return out
 
 
 def _glow(d: dict, out: dict) -> None:
@@ -644,6 +668,8 @@ def clean(m: dict, areas: list[str]) -> dict:
     for key in ("elevation_m", "height_m"):
         if isinstance(m.get(key), (int, float)):
             out[key] = m[key]
+    if isinstance(m.get("walls"), list) and m["walls"]:  # 0.36.1
+        out["walls"] = m["walls"]
     if isinstance(m.get("stair_info"), list):  # 0.35
         out["stair_info"] = m["stair_info"][: len(out["stairs"])]
     out["open"] = clean_open(out) if out["open"] else []

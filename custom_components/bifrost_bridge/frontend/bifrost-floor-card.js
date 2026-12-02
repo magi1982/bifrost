@@ -317,9 +317,10 @@ function cleanFloor(f) {
   const path = (Array.isArray(i.path) ? i.path : []).slice(0, 6).filter(q => Array.isArray(q) && q.length >= 2).map(q => [CO(q[0]), CO(q[1])]);
   return { dir: i.dir === "down" ? "down" : "up", link: i.link === true, path: path.length >= 2 ? path : null, w: num(i.w, 0.5, 4, 1) };
  });
+ const iwalls = (Array.isArray(f.walls) ? f.walls : []).slice(0, 120).filter(g => Array.isArray(g) && g.length >= 4).map(g => [CO(g[0]), CO(g[1]), CO(g[2]), CO(g[3])]); /* 0.36.1 */
  const open = (Array.isArray(f.open) ? f.open : []).slice(0, 200).filter(g => Array.isArray(g) && g.length >= 4).map(g => [CO(g[0]), CO(g[1]), CO(g[2]), CO(g[3])]);
  if (!rooms.length) return null;
- return { name: str(f.name, 60) || "?", level: Number.isInteger(f.level) ? clamp(f.level, -20, 50) : null, rooms, stairs, marks, devices, open, strips, furniture, hide, align: { turn, dx: num(al.dx, -100, 200, 0), dy: num(al.dy, -100, 200, 0), sx: num(al.scale_x, 0.5, 2, num(al.scale, 0.5, 2, 1)), sy: num(al.scale_y, 0.5, 2, num(al.scale, 0.5, 2, 1)) }, outside_only: f.outside_only === true, sinfo, height: num(f.height_m, 1.8, 8, 2.5) };
+ return { name: str(f.name, 60) || "?", level: Number.isInteger(f.level) ? clamp(f.level, -20, 50) : null, rooms, stairs, marks, devices, open, strips, furniture, hide, align: { turn, dx: num(al.dx, -100, 200, 0), dy: num(al.dy, -100, 200, 0), sx: num(al.scale_x, 0.5, 2, num(al.scale, 0.5, 2, 1)), sy: num(al.scale_y, 0.5, 2, num(al.scale, 0.5, 2, 1)) }, outside_only: f.outside_only === true, iwalls, sinfo, height: num(f.height_m, 1.8, 8, 2.5) };
 }
 const COLOR_KEYS = ["walls", "floors", "doors", "windows", "outside", "furniture", "stairs", "glow", "motion", "people"];
 function cleanMap(m) {
@@ -385,6 +386,7 @@ function buildFloor(fd, fi) {
  const f = { fi, name: fd.name, short: shortName(fd.name), level: fd.level == null ? 0 : fd.level, outOnly: !!fd.outside_only, align: fd.align, rooms, stairs: fd.stairs, open: fd.open, sinfo: fd.sinfo || [] };
  /* 0.35: the real wall height of this floor (the drawing uses 0.42 units per metre, 2.5 m = 1.05) */
  f.wh = clamp(fd.height || 2.5, 1.8, 8) * 0.42;
+ f.iw = fd.iwalls || []; /* 0.36.1: single wall pieces inside rooms */
  f.inside = rooms.filter(r => !r.out);
  f.area = r => r.rects.reduce((a, q) => a + q[2] * q[3], 0);
  f.outSorted = rooms.filter(r => r.out).sort((a, b) => f.area(a) - f.area(b));
@@ -786,10 +788,10 @@ function renderStatic(style, c, L, id) {
  if (!pr.iso && L.grid) { const bb = F.bb, q = quad(P, [bb[0], bb[1], bb[2] - bb[0], bb[3] - bb[1]], 0), x0 = Math.min(...q.map(p => p[0])), y0 = Math.min(...q.map(p => p[1])), x1 = Math.max(...q.map(p => p[0])), y1 = Math.max(...q.map(p => p[1])); h += `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="url(#${id}g1)"/><rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="url(#${id}g2)"/>`; }
  F.stairs.forEach((q, qi) => { h += stairSVG(q, F.sinfo[qi] || {}, pr, c, F); });
  if (!pr.iso) {
-  if (st.glassy) { F.roomSegs.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.glassline}" stroke-width="2.5" stroke-linecap="round"`); }); F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wallHi}" stroke-opacity=".95" stroke-width="5" stroke-linecap="square"`); }); }
+  if (st.glassy) { F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.glassline}" stroke-width="2.5" stroke-linecap="round"`); }); F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wallHi}" stroke-opacity=".95" stroke-width="5" stroke-linecap="square"`); }); }
   else {
    if (st.glow && c.mode === "dark") F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="none" stroke="${c[r.col]}" stroke-opacity=".2"/>`; }));
-   F.roomSegs.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="4" stroke-linecap="square"`); });
+   F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="4" stroke-linecap="square"`); });
    F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="7.5" stroke-linecap="square"`); });
   }
  }
@@ -1186,7 +1188,7 @@ function renderDyn(style, c, L, id, V) {
  if (L.robot) vis.forEach(r => { const R = RD(V, r.id).robot; if (!R || !R.on) return; const q = robotPos(r, t), p = at(q[0], q[1]); h += disc(p[0], p[1], 12, c.grey, "robot"); hit(p, 14, "ent", { eid: R.eid, rid: r.id }); });
  /* iso walls, back to front */
  if (pr.iso) {
-  const segs = [...F.ext, ...F.roomSegs].map(g => { const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0); return { g, k: (a[1] + b[1]) / 2 }; }).sort((p, q) => p.k - q.k);
+  const segs = [...F.ext, ...F.roomSegs, ...F.iw].map(g => { const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0); return { g, k: (a[1] + b[1]) / 2 }; }).sort((p, q) => p.k - q.k);
   /* 0.36.1: finer walls – a soft gradient (lighter at the top), the top line and, where a wall ends or is cut, its side edges */
   h += `<defs><linearGradient id="${id}wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.wallHi}" stop-opacity="${c.mode === "dark" ? .22 : .16}"/><stop offset="1" stop-color="${c.wallHi}" stop-opacity="0"/></linearGradient></defs>`;
   const ends = new Map(); segs.forEach(({ g }) => { [[g[0], g[1]], [g[2], g[3]]].forEach(p0 => { const kk = p0[0].toFixed(2) + "," + p0[1].toFixed(2); ends.set(kk, (ends.get(kk) || 0) + 1); }); });

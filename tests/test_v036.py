@@ -110,3 +110,20 @@ def test_card_design_is_finer_and_what_to_see_is_a_choice():
     assert "if (pr.iso) topL += lt; else h += lt;" in CARD  # lamps above walls and doors in 3D
     assert 'fill="url(#${id}wg)"' in CARD and "ends.get(" in CARD  # wall gradient and side edges where a wall ends
     assert "X.noName.push(" in CARD  # room names keep off pool, jacuzzi and pergola
+
+
+def test_single_walls_inside_rooms():
+    from datetime import UTC, datetime
+
+    from bifrost_app import cardfeed
+
+    _, m = housemap.validate_map(body([]) | {"walls": [[2, 1, 2, 4.5]]}, FLOORS)
+    assert m["walls"] == [[2.0, 1.0, 2.0, 4.5]] and housemap.clean(m, ["Living"])["walls"] == [[2.0, 1.0, 2.0, 4.5]]
+    for bad in ([[1, 1, 1, 1.1]], [[1, 1, 50, 1]], [[1, 1, 2]], "x"):
+        with pytest.raises(ValueError):
+            housemap.validate_map(body([]) | {"walls": bad}, FLOORS)
+    f0 = cardfeed.map_payload([{"name": "Ground", "level": 0, "map": m}], None, datetime(2026, 12, 2, tzinfo=UTC))["floors"][0]
+    assert f0["walls"] == [[2.0, 1.0, 2.0, 4.5]]
+    assert card.clean_map({"floors": [f0]})["floors"][0]["walls"] == [[2.0, 1.0, 2.0, 4.5]]
+    assert '["iwall","edit",["iwall"]]' in HTML and "function hmIwallSvg(m,k,E)" in HTML and "walls:m.walls||[]" in HTML
+    assert "...F.roomSegs, ...F.iw]" in CARD

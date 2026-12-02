@@ -51,6 +51,7 @@ def map_payload(floors: list[dict], protection: str | None, now: datetime, color
                 "furniture": m.get("furniture") or [],
                 "hide": m.get("hide") or [],
                 "open": m.get("open") or [],
+                "walls": m.get("walls") or [],  # 0.36.1: single wall pieces inside rooms
                 "align": m.get("align") or {"turn": 0, "dx": 0.0, "dy": 0.0},
                 **({"outside_only": True} if rooms and all(r.get("outside") for r in rooms) else {}),
                 **{k: m[k] for k in ("height_m", "elevation_m") if isinstance(m.get(k), (int, float))},  # 0.35: real wall height

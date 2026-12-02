@@ -185,6 +185,7 @@ def _floor(f: object) -> dict:
         "furniture": furniture,
         "hide": hide,
         "open": opens,
+        "walls": [[_f(v) for v in g] for g in _list(f.get("walls"), 120) if isinstance(g, list) and len(g) == 4],  # 0.36.1
         "align": {
             "turn": al.get("turn") if al.get("turn") in (0, 90, 180, 270) else 0,
             "dx": _f(al.get("dx", 0), -80, 80),
