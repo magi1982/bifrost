@@ -1,5 +1,5 @@
 name: Bifrost
-version: "0.36.5"
+version: "0.36.6"
 slug: bifrost
 description: Local, learning presence detection – knows when your home is empty.
 url: https://github.com/magi1982/bifrost
