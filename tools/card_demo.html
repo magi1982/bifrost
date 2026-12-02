@@ -56,7 +56,7 @@ const HOUSES = {
   /* "Gäste- und Bügelzimmer …" = very long name, "WC" = tiny room, "Eingang" = L-shaped */
   /* windows with cover: blind drawn on that window (positions 0, 40, 100) */
   marks: [{ kind: "window", x: 9, y: 0, r: 0, len: 2, opening: "tilt_turn", entity_id: "binary_sensor.window_essen", cover: "cover.rollladen_essen" }, { kind: "window", x: 3.25, y: 0, r: 0, len: 3.5, entity_id: "binary_sensor.window_wohnen", cover: "cover.rollladen_wohnen" },
-   { kind: "window", x: 13.75, y: 0, r: 0, len: 2.5, cover: "cover.rollladen_kueche" }, { kind: "window", x: 1.9, y: 10, r: 0, len: 1.8, opening: "tilt", entity_id: "sensor.window_bad_handle", cover: "cover.rollladen_bad" }, { kind: "window", x: 16, y: 7.3, r: 90, len: 2.6, cover: "cover.rollladen_arbeiten" },
+   { kind: "window", x: 13.75, y: 0, r: 0, len: 2.5, tall: true, cover: "cover.rollladen_kueche" }, { kind: "window", x: 1.9, y: 10, r: 0, len: 1.8, opening: "tilt", entity_id: "sensor.window_bad_handle", cover: "cover.rollladen_bad" }, { kind: "window", x: 16, y: 7.3, r: 90, len: 2.6, cover: "cover.rollladen_arbeiten" },
    { kind: "window", x: 5.5, y: 10, r: 0, len: 1.2, cover: "cover.rollladen_gast" },
    { kind: "door", x: 9, y: 10, r: 0, len: 1.4, contact: "door", entity_id: "binary_sensor.front_door" }, { kind: "door", x: 5.5, y: 6, r: 0, len: 0.9, opening: "swing", hinge: "right", swing: "in", entity_id: "binary_sensor.door_gast" },
    { kind: "door", x: 4.6, y: 0, r: 0, len: 1.6, opening: "slide", entity_id: "binary_sensor.door_terrasse" }],

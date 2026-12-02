@@ -71,6 +71,12 @@ ICON_JS = """() => {
     if (!r.width) continue;
     n++; big = Math.max(big, r.width);
   }
+  /* 0.35.1: resize handles and strip points keep their screen size too */
+  for (const h of document.querySelectorAll('svg.hmsvg .hmhandle, svg.hmsvg .hmsp, svg.hmsvg .hmmh')) {
+    const r = h.getBoundingClientRect();
+    if (!r.width) continue;
+    n++; big = Math.max(big, r.width);
+  }
   return {n, big: Math.round(big * 10) / 10};
 }"""
 ICON_MAX = 32

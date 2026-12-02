@@ -241,7 +241,44 @@ class HouseMixin:
             if r["fixed"]
         ]
         ble.sort(key=lambda x: (not x["ha"], x["area"] or "~", x["name"]))
-        return {"scanners": scanners + extra, "sensors": sensors[:200], "ble": ble[:200], "lights": lights[:300], "things": self._things(ents)[:300]}
+        return {
+            "scanners": scanners + extra,
+            "sensors": sensors[:200],
+            "ble": ble[:200],
+            "lights": lights[:300],
+            "things": self._things(ents)[:300],
+            "openings": self._openings(ents)[:300],
+            "values": self._value_sensors(ents)[:400],
+        }
+
+    def _value_sensors(self, ents: dict) -> list[dict]:
+        """0.35.1: sensors with a number and a unit (temperature, humidity, CO2, redox …) – the owner picks the values
+        of a room instead of the first temperature of its area (often a device that only gets warm)."""
+        out = []
+        for eid, e in sorted(ents.items()):
+            if e.info.disabled or eid.split(".", 1)[0] not in ("sensor", "number", "input_number"):
+                continue
+            unit = (e.info.unit or "").strip()
+            dc = (e.info.device_class or "").lower()
+            if not unit and not dc:
+                continue
+            out.append({"id": eid, "name": e.info.name or eid, "area": e.info.area, "dc": dc, "unit": unit[:12]})
+        return out
+
+    OPEN_DC = ("door", "window", "garage_door", "opening", "garage")
+
+    def _openings(self, ents: dict) -> list[dict]:
+        """0.35.2: every door or window sensor of HA (also ones Bifrost does not use) – the owner links it to a door or
+        window on the map and can say door or window, whatever HA's device class says."""
+        out = []
+        for eid, e in sorted(ents.items()):
+            dom, dc = eid.split(".", 1)[0], (e.info.device_class or "").lower()
+            if e.info.disabled or dom not in ("binary_sensor", "sensor", "event", "cover", "lock"):
+                continue
+            if not (e.category == "openings" or (dom == "binary_sensor" and dc in self.OPEN_DC) or (dom == "cover" and dc in ("garage", "gate")) or dom == "lock"):
+                continue
+            out.append({"id": eid, "name": e.info.name or eid, "area": e.info.area, "contact": _mv.contact_kind(dom, dc)})
+        return out
 
     THING_GROUPS = {"media_player": "media", "climate": "climate", "water_heater": "climate", "humidifier": "climate", "fan": "climate", "cover": "cover", "switch": "switch"}
 
@@ -558,6 +595,7 @@ class HouseMixin:
         placeable += [c["id"] for c in self._covers()]  # 0.27.2: every blind can belong to a window
         placeable += [eid for eid in ents if eid.startswith("light.")]  # 0.28: lamps and LED strips
         placeable += [eid for eid in ents if eid.split(".", 1)[0] in self.THING_GROUPS]  # 0.35: media, thermostats, switches
+        placeable += [o["id"] for o in self._openings(ents)]  # 0.35.2: every door or window sensor
         on_maps += [s["id"] for m in self._maps().values() for s in m.get("strips", [])]
         for eid in on_maps + list(scanners) + placeable:  # also what is not placed yet – the editor names it right away
             if eid in out:

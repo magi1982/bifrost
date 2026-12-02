@@ -2,6 +2,24 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.35.1] – 2026-12-02
+
+### Fixed
+- **Huge resize handles when zoomed.** The handles of a selected room, stair or piece of furniture and the points of an LED strip grew with the zoom of the plan editor. Now they keep their size on the screen at every zoom, like the symbols. `tools/gui_check.py` measures them too.
+- **Placing from the list.** After you drop a device on the map, the list "Not placed yet" stays open at the same place. A note says what you placed, with "Edit" and "Undo". Every row shows the full name, the area and the entity – nothing is cut off.
+- **Windows open the right way.** "Opens inwards" now always opens into the house, on every wall; before, the direction depended on how the window lay on the map. The same holds for doors and in the dashboard card. An open window keeps its frame in the wall.
+- **Colours of the map in the editor.** "More" → "Colours of the map" opens the colours right in the plan editor (before only at the bottom of House → Configuration).
+- **Door or window, and its sensor.** Select a door or window on the map: "This is" switches between door, window and garage door (Home Assistant's device class can be wrong – a front door sensor that reports "window" was drawn as a window). "Sensor" links any door or window sensor of Home Assistant, also one Bifrost does not use yet. The properties show right after you draw a door, in every tool.
+- **Floor-length windows.** A window can be marked "floor-length": the dashboard card draws it down to the floor in 3D, its blind too.
+- **The pane follows the kind.** "This is" (door / window / garage door) stands at the top; right below it only the choices of that kind: how a door opens, how a window opens (and floor-length), a garage door only width and sensor.
+- **Arrow keys move everything.** Furniture, stairs, the hull, zones and LED strips move with the arrow keys like doors and devices (1 cm, with Shift 10 cm), and their pane has the arrow buttons too.
+- **Search in long lists.** Every choice list in the right pane with more than 8 entries (sensor, blind, linked device …) has a search field above it.
+- **Values of a room chosen by you.** Select a room in the plan editor: "Values of the room" picks its temperature and humidity sensor and up to 6 more values (CO₂, redox …). The dashboard card shows them under the room name and no longer takes the first temperature of the area – often a device (e.g. an energy meter) that only gets warm.
+- **Floor position works again.** A style rule made every symbol in "Floor position" 150 px big, so the panel was unusable. Fixed.
+- **Size of a floor in the house.** "Floor position" has "Size − / +" (0.5 % per step, with Shift 0.1 %) when a plan was drawn a little too big or small and the outer walls do not lie on top of each other. Only the floor's place in the house changes – rooms, devices, doors and furniture stay where they are on the plan.
+- **"Floor above reference" is now "Height of the floor"**, with a plain hint: how many metres this floor lies above the ground floor (ground floor 0, upper floor e.g. 2.8, basement e.g. −2.8).
+- **Several spots of one light.** A lamp set to "Spot" has the button "Several spots": it becomes a row of 3 spots of the same light; drag each point to its place and add more.
+
 ## [0.35.0] – 2026-12-02
 
 ### Fixed

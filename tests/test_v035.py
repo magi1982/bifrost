@@ -59,7 +59,7 @@ def test_window_opening_types_and_sides():
 def test_editor_offers_window_types_and_the_nosensor_hint():
     for key in ("pe_win_tilt_turn", "pe_win_tilt", "pe_win_slide", "pe_win_nosensor", "pe_role_learned", "pe_side_out"):
         assert key + ':"' in HTML
-    assert "function hmWinShape(p,open)" in HTML and "hmDoorPicker(m.marks[E.sel.i])+peRoleRow(" in HTML
+    assert "function hmWinShape(p,open)" in HTML and 'hmDoorPicker(mk)+\'<label class="hmsize pe-wide">' in HTML
 
 
 # --- 3 · cupboards ----------------------------------------------------------------------------------------
@@ -116,7 +116,7 @@ def test_map_colours_are_validated():
     assert "colors" not in cardfeed.map_payload([], None, datetime(2026, 12, 2, tzinfo=UTC), {"light": {}, "dark": {}})
     clean = card.accept({"map": {"floors": [], "colors": {"light": {"walls": "#123456", "evil": "#000000"}, "dark": {"glow": "url(x)"}}}})["map"]
     assert clean["colors"] == {"light": {"walls": "#123456"}, "dark": {}}
-    assert "function mapColorCard(d)" in HTML and 'api("api/map/colors",c)' in HTML
+    assert "function mapColorCard(d,inSheet)" in HTML and 'api("api/map/colors",c)' in HTML
 
 
 def test_map_colours_are_stored(tmp_path):
@@ -230,3 +230,99 @@ def test_door_role_from_the_map(tmp_path):
     svc._map_roles({"marks": [mk]})  # noqa: SLF001
     stored = {o["door"]: o["role"] for o in svc.store.list_objs("door_role")}
     assert stored["binary_sensor.terrace_door"] == "inside_only"
+
+
+# --- 0.35.1 · resize handles keep their size at every zoom ---------------------------------------------------------
+def test_handles_scale_with_the_screen():
+    assert 'scale(var(--u))"><rect class="hmhandle h-' in HTML and 'scale(var(--u))"><circle class="hmsp"' in HTML
+    assert "x=\"'+(h[1]-7)+'\"" not in HTML
+    gui = (ROOT / "tools" / "gui_check.py").read_text(encoding="utf-8")
+    assert ".hmhandle, svg.hmsvg .hmsp" in gui
+
+
+# --- 0.35.2 · the list stays after a drop, full names; windows open into the house and keep their frame -------------
+def test_tray_keeps_its_place_and_shows_full_names():
+    assert "if(fromTray){E.lastPlaced=id;E.sel=null;" in HTML and "E.sideScroll" in HTML
+    assert 'class="pe-eid"' in HTML and "#peTray .pe-chips{display:grid" in HTML and "pe_placed_ok:" in HTML
+
+
+def test_windows_open_into_the_house_and_keep_their_frame():
+    assert "function hmInSide(m,p,rot)" in HTML and "hmDoorFlip(p,ws)" in HTML and "hmDoorFlip(p,-hmInSide(m,p,rot))" in HTML
+    shape = HTML[HTML.index("function hmWinShape(p,open)") :]
+    shape = shape[: shape.index("function hmWinPrev")]
+    assert shape.count("return frame") >= 4  # every open state keeps the frame in the wall
+    assert 'if (m.swing === "out") m = Object.assign({}, m, { n: [-m.n[0], -m.n[1]] });' in CARD
+
+
+def test_map_colours_also_in_the_editor():
+    assert '["colors","palette","mc_title","sheet3"]' in HTML and 'E.sheet==="colors"' in HTML and "mapColorCard(d,true)" in HTML
+
+
+def test_door_or_window_and_its_sensor_are_chosen_on_the_map(tmp_path):
+    from demo import build
+
+    svc = build(str(tmp_path / "o.db"))
+    ops = {o["id"]: o for o in svc.live_view()["placeable"]["openings"]}
+    assert "binary_sensor.front_door" in ops and "binary_sensor.living_window_garden" in ops
+    assert "function peMarkRow(d,E,m,mk)" in HTML and 'id="peMarkSensor"' in HTML and "data-pemkind" in HTML
+    assert "  if(E.sel){var si=hmSelInfo" in HTML  # the properties show in every tool, also right after drawing a door
+
+
+def test_floor_length_windows():
+    _, m = housemap.validate_map(body(marks=[{"kind": "window", "x": 2, "y": 0, "tall": True}]), FLOORS)
+    assert m["marks"][0]["tall"] is True
+    for bad in ({"kind": "door", "tall": True}, {"kind": "window", "tall": "yes"}):
+        with pytest.raises(ValueError):
+            housemap.validate_map(body(marks=[{"x": 2, "y": 0, **bad}]), FLOORS)
+    out = card.accept({"map": {"floors": [{"name": "G", "w": 5, "h": 5, "rooms": [], "marks": [{"kind": "window", "x": 1, "y": 0, "tall": True}]}]}})
+    assert out["map"]["floors"][0]["marks"][0]["tall"] is True
+    assert 'id="peWinTall"' in HTML and "z0 = m.tall ? 0.02 : 0.35" in CARD
+
+
+def test_arrow_keys_move_everything_and_the_pane_follows_the_kind():
+    assert "E._nudge=function(dir)" in HTML and 'if(s2.t==="l")' in HTML and '["s","h","z"].indexOf(s2.t)>=0' in HTML
+    assert HTML.count("peNudgeRow()") >= 3  # the pane, furniture and LED strips
+    assert "pe_garage_hint:" in HTML and 'class="pe-seg pe-kindsw"' in HTML
+
+
+def test_long_choice_lists_get_a_search_field():
+    assert 'q.className="inp pe-selq"' in HTML and "sel.options.length<=8" in HTML
+
+
+def test_room_values_are_chosen_by_the_owner(tmp_path):
+    rooms = [{"area": "Kitchen", "rects": [[0, 0, 4, 4]], "temp": "sensor.room_temp", "hum": "sensor.room_hum", "values": ["sensor.redox", "sensor.redox"]}]
+    _, m = housemap.validate_map(body(rooms=rooms), FLOORS)
+    r = m["rooms"][0]
+    assert r["temp"] == "sensor.room_temp" and r["hum"] == "sensor.room_hum" and r["values"] == ["sensor.redox"]
+    for bad in ({"temp": "light.x"}, {"values": ["sensor.a"] * 7}, {"values": "sensor.a"}):
+        with pytest.raises(ValueError):
+            housemap.validate_map(body(rooms=[{**rooms[0], **bad}]), FLOORS)
+    f0 = cardfeed.map_payload([{"name": "Ground", "level": 0, "map": m}], None, datetime(2026, 12, 2, tzinfo=UTC))["floors"][0]
+    assert f0["rooms"][0]["temp"] == "sensor.room_temp" and f0["rooms"][0]["values"] == ["sensor.redox"]
+    assert card.clean_map({"floors": [f0]})["floors"][0]["rooms"][0]["hum"] == "sensor.room_hum"
+    from demo import build
+
+    vals = {v["id"]: v for v in build(str(tmp_path / "v.db")).live_view()["placeable"]["values"]}
+    assert vals["sensor.bath_humidity"]["dc"] == "humidity" and vals["sensor.hot_water_out"]["unit"] == "°C"
+    assert "function peRoomValues(d,ro)" in HTML and 'id="peRValAdd"' in HTML or "peRValAdd" in HTML
+    assert "if (eid === pk.temp)" in CARD and "&& !pk.temp" in CARD
+
+
+def test_a_floor_can_be_a_little_bigger_or_smaller_in_the_house():
+    assert housemap.validate_align({"turn": 0, "dx": 0, "dy": 0, "scale": 1.02})["scale"] == 1.02
+    assert "scale" not in housemap.validate_align({"turn": 0, "dx": 0, "dy": 0, "scale": 1})
+    with pytest.raises(ValueError):
+        housemap.validate_align({"turn": 0, "scale": 2})
+    m = {**body(), "align": {"turn": 90, "dx": 1.0, "dy": -2.0, "scale": 1.04}}
+    hx, hy, _ = h3.to_house(m, 3.0, 1.0)
+    x, y = h3.from_house(m, hx, hy)
+    assert abs(x - 3.0) < 1e-9 and abs(y - 1.0) < 1e-9
+    plain = h3.to_house({**m, "align": {"turn": 90, "dx": 1.0, "dy": -2.0}}, 3.0, 1.0)
+    assert abs(hx - plain[0]) + abs(hy - plain[1]) > 0.05  # the size changes the house position, not the plan
+    out = card.accept({"map": {"floors": [{"name": "G", "w": 5, "h": 5, "rooms": [], "align": {"turn": 0, "dx": 0, "dy": 0, "scale": 0.97}}]}})
+    assert out["map"]["floors"][0]["align"]["scale"] == 0.97
+    assert 'data-pealign="s+"' in HTML and ".pe-align>svg{" in HTML and "sc = al.s || 1" in CARD
+
+
+def test_a_spot_becomes_several_spots_of_one_light():
+    assert 'id="pe2spots"' in HTML and 'style:"spots"' in HTML and "pe_spots_many_hint:" in HTML

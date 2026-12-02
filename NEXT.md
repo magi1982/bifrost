@@ -1315,6 +1315,23 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
+### Version 0.36 (proposal, 2.12., maintainer wishes) · Corner sofa, pergola, pool values
+1. **Corner sofa (L shape), like the stairs round a corner:** furniture kind `sofa_corner`. It fills its rectangle as an L: the long side along one wall, the short side along the next. Buttons "turn" (corner in one of 4 corners) and "mirror". Seat depth 0.9 m by default; field "depth" (0.6–1.2 m). Drawn as an L in the app map; in 3D as an L block (seat 0.45 m, back 0.8 m) in the dashboard card.
+2. **Pergola** (new furniture kind `pergola`, for outside areas): a frame with 4 posts and a roof of louvres.
+   - **Roof:** link a cover entity (louvred roof, e.g. a Somfy or Loxone "Lamellendach"). The card shows the louvres open or closed by its position (and tilt, when the cover has `current_tilt_position`); rain on a closed roof stays outside.
+   - **Sides:** a blind per side – top, right, bottom, left – each with its own cover entity (or none). The card draws each side blind down to its position, like the window blinds.
+   - Height 2.5 m by default (field 2–4 m). In the app map: the frame dashed, the louvres as lines, the sides that have a blind marked.
+   - The popup shows roof and each side with its position; a tap on a side opens its cover.
+3. **Pool and jacuzzi with more values** (maintainer): besides the pump (`link`) up to 6 extra entities per pool or jacuzzi – e.g. the cover (open / closed: the card draws the cover over the water and a lock symbol), redox (mV), pH, water temperature, chlorine, the heat pump. The card shows them on the water as a small value line (like under a room name: "28.4° · pH 7.2 · 720 mV"), coloured when outside a range the owner sets (redox below 650 mV orange); the popup lists all. Bifrost guesses the kind from the unit and device class (°C, mV, pH, cover); the owner can rename the label.
+4. **Model and checks:** `furniture` gets `depth` (corner sofa), `turn` and `mirror`, and for a pergola `roof` (cover id) and `sides` {top, right, bottom, left: cover id}; validated in the app and the bridge like `link`.
+5. **Limits:** drawing only – Bifrost does not use the pergola or pool values for presence. A pergola without covers is just a frame.
+6. **Open questions:** Is the roof one cover with tilt, or two (open/close and tilt)? Should a closed side blind darken the area under the pergola in the card, like blinds darken a room?
+7. **Tests:** validation (kinds, ids, sides, pool values), card payload, the card draws the L and the pergola in flat and 3D, light and dark, 390 px.
+
+### Idea (2.12., maintainer question) · Light and dark by the sun
+Today the app and the dashboard card take light or dark from Home Assistant (card option `color: auto | light | dark`). The sun (`sun.sun`) only darkens the outside at dusk and at night and lets lit windows glow – in both modes.
+Proposal: a new choice "by the sun" for the card and the app map – light while the sun is up, dark from sunset; at dusk a soft change. Open question: also the whole app, or only the maps? Waits for "mach es".
+
 ### Version 0.35 · Windows like doors, wardrobes, 3D stairs round a corner, colours of the map, one scale for all floors (2.12., maintainer wishes) – "mach es" 2.12., built in 0.35.0
 1. **How a window opens** (like doors): sliding, swing (side and direction like a door), tilt only, tilt and turn – with the direction. Also for double doors and wider openings: width per window (exists) plus the opening type.
 2. **Windows without a sensor** that are always closed but have a blind: a window mark without an entity, only with its cover – it shows the blind position and never counts as "open". Check in the card why two windows that lie on one line in the plan sit at different heights in 3D (blind drawn lower, or the mark snapped to another wall). **Found (0.35):** the card drew the blind band up to 0.95 and its symbol 1.35 above the floor, so a window with a blind looked higher than one without. Now the blind stays inside the window frame (top 0.92) and the symbol is gone.

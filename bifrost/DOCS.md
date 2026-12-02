@@ -110,6 +110,18 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### New in 0.35.1
+- The handles for the size of a room or a piece of furniture keep their size at every zoom.
+- After you place a device, the list stays open at the same place. Every row shows the full name and the entity.
+- "Opens inwards" means into the house on every wall. An open window keeps its frame.
+- Plan editor → "More" → "Colours of the map": pick the colours while you edit.
+- Select a door or window: "This is" sets door, window or garage door. "Sensor" links its contact sensor. A window can be "floor-length".
+- Arrow keys move every selected object: 1 cm, with Shift 10 cm.
+- Long lists in the right pane have a search field.
+- Select a room: "Values of the room" sets its temperature, humidity and more values for the dashboard card.
+- "Floor position" → "Size": make a floor a little bigger or smaller so its outer walls lie on the floor below. Nothing on the plan moves.
+- A spot light with several spots: set the lamp to "Spot", then "Several spots".
+
 ### New in 0.35
 - "Not placed yet" offers every light and device of the house: also lights without an area or with the status "Suggested". The group "Without an area" is on every floor. Use the switch to see every floor. The search gives the reason when a device is placed elsewhere or hidden.
 - Media players (Alexa, TV, speakers), thermostats, blinds without a window and switches can be placed.
@@ -359,6 +371,18 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.35.1
+- Die Anfasser für die Grösse eines Raums oder Möbels bleiben bei jedem Zoom gleich gross.
+- Nach dem Platzieren bleibt die Liste offen und an derselben Stelle. Jede Zeile zeigt den ganzen Namen und die Entität.
+- „Öffnet nach innen“ heisst an jeder Wand: ins Haus. Ein offenes Fenster behält seinen Rahmen.
+- Plan-Editor → „Mehr“ → „Farben der Karte“: Wähle die Farben direkt beim Bearbeiten.
+- Wähle eine Tür oder ein Fenster aus: „Das ist“ stellt Tür, Fenster oder Garagentor ein. „Sensor“ verknüpft den Kontakt. Ein Fenster kann „bodentief“ sein.
+- Die Pfeiltasten verschieben jedes ausgewählte Objekt: 1 cm, mit Umschalt 10 cm.
+- Lange Listen im rechten Fenster haben ein Suchfeld.
+- Wähle einen Raum aus: „Werte im Raum“ legt Temperatur, Feuchte und weitere Werte für die Dashboard-Karte fest.
+- „Lage der Stockwerke“ → „Grösse“: Mach ein Stockwerk ein wenig grösser oder kleiner, bis seine Aussenwände auf dem Stockwerk darunter liegen. Auf dem Plan verschiebt sich nichts.
+- Ein Licht mit mehreren Spots: Stelle die Leuchte auf „Spot“, dann „Mehrere Spots“.
 
 ### Neu in 0.35
 - „Noch nicht platziert“ zeigt alle Lichter und Geräte des Hauses: auch Lichter ohne Bereich oder mit Status „Vorgeschlagen“. Die Gruppe „Ohne Bereich“ steht auf jedem Stockwerk. Mit dem Schalter siehst du alle Stockwerke. Die Suche nennt den Grund, wenn ein Gerät woanders platziert oder ausgeblendet ist.

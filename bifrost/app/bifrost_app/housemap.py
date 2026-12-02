@@ -116,6 +116,7 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
             room["outside"] = True
         elif r.get("transition") is True:  # 0.33: garage, porch, conservatory – the way into the house, not living space
             room["transition"] = True
+        _room_values(r, room)
         rooms.append(room)
     if n + len(stairs_in) > MAX_RECTS:
         raise ValueError(f"at most {MAX_RECTS} rectangles")
@@ -173,6 +174,10 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
                 item[key] = m[key]
         if item.get("opening") in (WINDOW_ONLY if m["kind"] == "door" else DOOR_ONLY):
             raise ValueError("opening: tilt is for windows, gate for doors")
+        if m.get("tall") is not None:  # 0.35.1: a floor-length window (French window)
+            if m["tall"] is not True or m["kind"] != "window":
+                raise ValueError("tall: true, only for a window")
+            item["tall"] = True
         if m.get("side") is not None:  # 0.35: which side of the wall is outside (a = left of the line, b = right)
             if m["side"] not in ("a", "b"):
                 raise ValueError("side: a or b")
@@ -240,6 +245,27 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
 
 _COVER = re.compile(r"^cover\.[a-z0-9_]{1,120}$")
 _THING = re.compile(r"^(?:media_player|climate|cover|switch|fan|water_heater|humidifier)\.[a-z0-9_]{1,120}$")
+
+
+_SENSOR = re.compile(r"^(?:sensor|binary_sensor|number|input_number|climate|weather)\.[a-z0-9_]{1,120}$")
+MAX_ROOM_VALUES = 6
+
+
+def _room_values(r: dict, room: dict) -> None:
+    """0.35.1: the owner picks the temperature and humidity of a room (a device that only gets warm is no room
+    temperature) and up to 6 more values to show under the room name."""
+    for key in ("temp", "hum"):
+        v = r.get(key)
+        if v is not None:
+            if not isinstance(v, str) or not _SENSOR.match(v):
+                raise ValueError(f"{key}: a sensor entity id")
+            room[key] = v
+    vals = r.get("values")
+    if vals is not None:
+        if not isinstance(vals, list) or len(vals) > MAX_ROOM_VALUES or not all(isinstance(v, str) and _SENSOR.match(v) for v in vals):
+            raise ValueError(f"values: at most {MAX_ROOM_VALUES} sensor entity ids")
+        if vals:
+            room["values"] = list(dict.fromkeys(vals))
 
 
 def _glow(d: dict, out: dict) -> None:
@@ -403,7 +429,12 @@ def validate_align(a: object) -> dict:
         return {"turn": 0, "dx": 0.0, "dy": 0.0}
     if not isinstance(a, dict) or isinstance(a.get("turn", 0), bool) or a.get("turn", 0) not in TURNS:
         raise ValueError("align: turn 0, 90, 180 or 270")
-    return {"turn": int(a.get("turn", 0)), "dx": _num(a.get("dx", 0), -ALIGN_MAX, ALIGN_MAX, "align dx"), "dy": _num(a.get("dy", 0), -ALIGN_MAX, ALIGN_MAX, "align dy")}
+    out = {"turn": int(a.get("turn", 0)), "dx": _num(a.get("dx", 0), -ALIGN_MAX, ALIGN_MAX, "align dx"), "dy": _num(a.get("dy", 0), -ALIGN_MAX, ALIGN_MAX, "align dy")}
+    if a.get("scale") is not None:  # 0.35.1: the size of this floor in the house frame (a plan drawn a little too big or small)
+        sc = round(_num(a.get("scale"), 0.8, 1.25, "align scale"), 3)
+        if sc != 1:
+            out["scale"] = sc
+    return out
 
 
 def validate_open(pieces: object, w: float, h: float) -> list[list[float]]:

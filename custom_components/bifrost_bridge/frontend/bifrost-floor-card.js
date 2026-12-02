@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.35.0";
+const CARD_VERSION = "0.35.1";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -277,7 +277,7 @@ function cleanFloor(f) {
   const rects = (Array.isArray(r.rects) ? r.rects : []).filter(q => Array.isArray(q) && q.length >= 4).slice(0, budget).map(q => [CO(q[0]), CO(q[1]), SZ(q[2]), SZ(q[3])]);
   if (!rects.length) continue;
   budget -= rects.length;
-  rooms.push({ area: str(r.area, 80), rects, out: r.outside === true });
+  rooms.push({ area: str(r.area, 80), rects, out: r.outside === true, temp: validEid(r.temp), hum: validEid(r.hum), vals: (Array.isArray(r.values) ? r.values : []).slice(0, 6).map(validEid).filter(Boolean) });
  }
  const al = f.align && typeof f.align === "object" ? f.align : {};
  const turn = ((Math.round(num(al.turn, -3600, 3600, 0) / 90) * 90) % 360 + 360) % 360;
@@ -287,7 +287,7 @@ function cleanFloor(f) {
   kind: m.kind === "window" ? "window" : "door", x: CO(m.x), y: CO(m.y), r: num(m.r, -360, 360, 0),
   len: num(m.len, 0.4, 6, defLen(m)),
   opening: ["swing", "slide", "double", "gate", "tilt", "tilt_turn"].includes(m.opening) ? m.opening : "swing",
-  hinge: m.hinge === "right" ? "right" : "left", swing: m.swing === "out" ? "out" : "in",
+  hinge: m.hinge === "right" ? "right" : "left", swing: m.swing === "out" ? "out" : "in", tall: m.tall === true,
   entity_id: validEid(m.entity_id), contact: str(m.contact, 20),
   cover: (c => c && c.startsWith("cover.") ? c : null)(validEid(m.cover))
  }));
@@ -309,7 +309,7 @@ function cleanFloor(f) {
  });
  const open = (Array.isArray(f.open) ? f.open : []).slice(0, 200).filter(g => Array.isArray(g) && g.length >= 4).map(g => [CO(g[0]), CO(g[1]), CO(g[2]), CO(g[3])]);
  if (!rooms.length) return null;
- return { name: str(f.name, 60) || "?", level: Number.isInteger(f.level) ? clamp(f.level, -20, 50) : null, rooms, stairs, marks, devices, open, strips, furniture, hide, align: { turn, dx: num(al.dx, -100, 200, 0), dy: num(al.dy, -100, 200, 0) }, outside_only: f.outside_only === true, sinfo, height: num(f.height_m, 1.8, 8, 2.5) };
+ return { name: str(f.name, 60) || "?", level: Number.isInteger(f.level) ? clamp(f.level, -20, 50) : null, rooms, stairs, marks, devices, open, strips, furniture, hide, align: { turn, dx: num(al.dx, -100, 200, 0), dy: num(al.dy, -100, 200, 0), s: num(al.scale, 0.8, 1.25, 1) }, outside_only: f.outside_only === true, sinfo, height: num(f.height_m, 1.8, 8, 2.5) };
 }
 const COLOR_KEYS = ["walls", "floors", "doors", "windows", "outside", "furniture", "stairs", "glow", "motion", "people"];
 function cleanMap(m) {
@@ -367,7 +367,7 @@ function shortName(n) {
 }
 function buildFloor(fd, fi) {
  const rooms = fd.rooms.map((t, ri) => {
-  const r = { id: "f" + fi + "r" + ri, name: t.area || "?", area: t.area, col: ROOM_COLS[ri % ROOM_COLS.length], rects: t.rects, out: t.out };
+  const r = { id: "f" + fi + "r" + ri, name: t.area || "?", area: t.area, col: ROOM_COLS[ri % ROOM_COLS.length], rects: t.rects, out: t.out, pick: { temp: t.temp || null, hum: t.hum || null, vals: t.vals || [] } };
   r.big = r.rects.reduce((a, b) => a[2] * a[3] >= b[2] * b[3] ? a : b);
   r.c = [r.big[0] + r.big[2] / 2, r.big[1] + r.big[3] / 2];
   return r;
@@ -393,7 +393,7 @@ function buildFloor(fd, fi) {
  f.marks = fd.marks.map((mk, i) => {
   const m = { id: "f" + fi + "m" + i, i, x: mk.x, y: mk.y, r: mk.r, eid: mk.entity_id, cov: mk.cover, len: mk.len, swing: mk.swing, hinge: mk.hinge === "right" ? "r" : "l" };
   m.k = mk.kind === "window" ? "window" : ({ swing: "door", slide: "slide", double: "double", gate: "gate" }[mk.opening] || "door");
-  m.op = mk.opening || "swing"; /* 0.35: how a window opens – swing, tilt and turn, tilt only, sliding, double */
+  m.op = mk.opening || "swing"; m.tall = !!mk.tall; /* 0.35.1: a floor-length window starts at the floor */ /* 0.35: how a window opens – swing, tilt and turn, tilt only, sliding, double */
   const a = m.r * Math.PI / 180, d = [Math.cos(a), Math.sin(a)], n1 = [-d[1], d[0]]; m.d = d;
   const ins = p => f.inside.some(r => r.rects.some(q => inRe(p[0], p[1], q)));
   m.n = ins([m.x + n1[0] * 0.35, m.y + n1[1] * 0.35]) ? n1 : [-n1[0], -n1[1]];
@@ -415,8 +415,8 @@ function roomAtF(F, x, y) {
  return null;
 }
 /* floor alignment: every floor sits in one house frame */
-const trn = (f, x, y) => { const al = f.align, cx = (f.bb[0] + f.bb[2]) / 2, cy = (f.bb[1] + f.bb[3]) / 2; let X0 = x - cx, Y0 = y - cy; for (let i = 0; i < ((al.turn / 90) % 4 + 4) % 4; i++) { const o = X0; X0 = -Y0; Y0 = o; } return [X0 + cx + al.dx, Y0 + cy + al.dy]; };
-const untrn = (f, X0, Y0) => { const al = f.align, cx = (f.bb[0] + f.bb[2]) / 2, cy = (f.bb[1] + f.bb[3]) / 2; let x = X0 - cx - al.dx, y = Y0 - cy - al.dy; for (let i = 0; i < ((al.turn / 90) % 4 + 4) % 4; i++) { const o = x; x = y; y = -o; } return [x + cx, y + cy]; };
+const trn = (f, x, y) => { const al = f.align, cx = (f.bb[0] + f.bb[2]) / 2, cy = (f.bb[1] + f.bb[3]) / 2, sc = al.s || 1; let X0 = (x - cx) * sc, Y0 = (y - cy) * sc; /* 0.35.1: the floor's size in the house frame */ for (let i = 0; i < ((al.turn / 90) % 4 + 4) % 4; i++) { const o = X0; X0 = -Y0; Y0 = o; } return [X0 + cx + al.dx, Y0 + cy + al.dy]; };
+const untrn = (f, X0, Y0) => { const al = f.align, cx = (f.bb[0] + f.bb[2]) / 2, cy = (f.bb[1] + f.bb[3]) / 2, sc = al.s || 1; let x = X0 - cx - al.dx, y = Y0 - cy - al.dy; for (let i = 0; i < ((al.turn / 90) % 4 + 4) % 4; i++) { const o = x; x = y; y = -o; } return [x / sc + cx, y / sc + cy]; };
 const xfer = (fa, fb, x, y) => untrn(fb, ...trn(fa, x, y));
 const belowOf = f => f.outOnly ? null : X.floors.filter(g => !g.outOnly && g !== f && g.level < f.level).sort((a, b) => b.level - a.level)[0] || null;
 
@@ -471,12 +471,17 @@ function deriveAll(k, getS, now) {
  for (const f of k.floors) {
   for (const r of f.rooms) {
    const ids = k.roomEnts[r.id]; if (!ids || !ids.length) continue;
-   const R = { lights: [], lightOn: false, bri: 0, col: "#ffbf66", rgb: false, motion: null, presence: null, covers: [], media: [], temp: null, hum: null, kw: 0, robot: null, lock: null, heat: null };
+   const R = { lights: [], lightOn: false, bri: 0, col: "#ffbf66", rgb: false, motion: null, presence: null, covers: [], media: [], temp: null, hum: null, kw: 0, robot: null, lock: null, heat: null, vals: [] };
+   const pk = r.pick || {};
    for (const eid of ids) {
     const s = getS(eid); if (!s || typeof s !== "object") continue;
     const st = String(s.state), at = s.attributes && typeof s.attributes === "object" ? s.attributes : {}, dc = at.device_class, dom = eid.slice(0, eid.indexOf("."));
     if (st === "unavailable" || st === "unknown") continue;
     const since = Date.parse(s.last_changed) || now;
+    /* 0.35.1: the owner's sensors of this room win over the first temperature or humidity of its area */
+    if ((pk.vals || []).includes(eid)) { const v = parseFloat(st); if (Number.isFinite(v)) R.vals.push({ eid, v, u: String(at.unit_of_measurement || "").slice(0, 8) }); continue; }
+    if (eid === pk.temp) { const v = parseFloat(st); if (Number.isFinite(v)) R.temp = { v: clamp(v, -60, 90), eid }; continue; }
+    if (eid === pk.hum) { const v = parseFloat(st); if (Number.isFinite(v)) R.hum = { v: clamp(v, 0, 100), eid }; continue; }
     if (dom === "light") {
      if (hidden.has(eid) || (Array.isArray(at.entity_id) && at.entity_id.length)) continue; /* 0.28: hidden lights and light groups are no lamps */
      const on = st === "on", b = on ? (typeof at.brightness === "number" && Number.isFinite(at.brightness) ? clamp(at.brightness / 255, 0.05, 1) : 1) : 0, c = lightCol(at);
@@ -495,8 +500,8 @@ function deriveAll(k, getS, now) {
      R.media.push({ eid, kind: at.device_class === "tv" || /tv/i.test(String(at.friendly_name || eid)) ? "tv" : "music", playing: st === "playing" });
     } else if (dom === "sensor") {
      const v = parseFloat(st); if (!Number.isFinite(v)) continue;
-     if (dc === "temperature" && !R.temp) R.temp = { v: clamp(v, -60, 90), eid };
-     else if (dc === "humidity" && !R.hum) R.hum = { v: clamp(v, 0, 100), eid };
+     if (dc === "temperature" && !R.temp && !pk.temp) R.temp = { v: clamp(v, -60, 90), eid };
+     else if (dc === "humidity" && !R.hum && !pk.hum) R.hum = { v: clamp(v, 0, 100), eid };
      else if (dc === "power") { const u = String(at.unit_of_measurement || ""); const kw = u === "kW" ? v : u === "W" ? v / 1000 : NaN; if (Number.isFinite(kw)) R.kw += clamp(kw, -1e4, 1e4); }
     } else if (dom === "vacuum") { if (!R.robot) R.robot = { eid, on: st === "cleaning", state: st }; }
     else if (dom === "lock") { if (!R.lock) R.lock = { eid, locked: st === "locked" }; }
@@ -629,7 +634,8 @@ function doorSVG(m, wa, col, pr, c) {
  return h + (m.hinge === "r" ? leaf(b, [-d[0], -d[1]], L0) : leaf(a, d, L0));
 }
 function paneSVG(m, wa, col, tilt, pr) {
- const P = pr.P, z0 = 0.35, z1 = 0.92; let a = m.a, b = m.b, h = "";
+ const P = pr.P, z0 = m.tall ? 0.02 : 0.35, z1 = 0.92; let a = m.a, b = m.b, h = "";
+ if (m.swing === "out") m = Object.assign({}, m, { n: [-m.n[0], -m.n[1]] }); /* 0.35.2: "opens outwards" turns the sash to the outside */
  /* 0.35: a window opens by its type – tilt only, sliding, double, or a side hinge (tilt and turn opens like swing) */
  if (m.op === "tilt" && wa > 0.02) tilt = true;
  if (m.op === "slide") { const sh = wa * m.len * 0.8, o = [m.n[0] * 0.08, m.n[1] * 0.08], p1 = [a[0] + m.d[0] * sh + o[0], a[1] + m.d[1] * sh + o[1]], p2 = [b[0] + m.d[0] * sh + o[0], b[1] + m.d[1] * sh + o[1]]; return `<polygon points="${pts([P(p1[0], p1[1], z0), P(p2[0], p2[1], z0), P(p2[0], p2[1], z1), P(p1[0], p1[1], z1)])}" fill="${col}" fill-opacity=".4" stroke="${col}" stroke-width="2"/>`; }
@@ -643,7 +649,7 @@ function paneSVG(m, wa, col, tilt, pr) {
 }
 function slatsSVG(m, pos, pr, c) {
  /* 0.35: the blind is drawn in its window (top of the window down to its position); no symbol, the % is in the popup */
- const P = pr.P, a = m.a, b = m.b, cover = (100 - pos) / 100, z1 = 0.92, z0 = z1 - 0.57 * cover;
+ const P = pr.P, a = m.a, b = m.b, cover = (100 - pos) / 100, z1 = 0.92, z0 = z1 - (m.tall ? 0.9 : 0.57) * cover;
  let h = cover > 0.01 ? `<polygon points="${pts([P(a[0], a[1], z0), P(b[0], b[1], z0), P(b[0], b[1], z1), P(a[0], a[1], z1)])}" fill="${c.violet}" fill-opacity=".6"/>` : "";
  for (let z = z1 - 0.06; z > z0; z -= 0.07) h += line(P(a[0], a[1], z), P(b[0], b[1], z), `stroke="#ffffff" stroke-opacity=".5" stroke-width="1"`);
  return h;
@@ -863,6 +869,8 @@ function roomNames(c, pr, vis, V, L) {
   if (dry || !V || !L || !L.chips) return "";
   const R0 = RD(V, r.id), it = [];
   if (R0.temp) it.push([f1(R0.temp.v) + "°", tempCol(R0.temp.v, c)]);
+  if (R0.hum && (L.climate || (r.pick && r.pick.hum))) it.push([Math.round(R0.hum.v) + " %", c.cyan]);
+  (R0.vals || []).forEach(x => it.push([f1(x.v) + (x.u ? " " + x.u : ""), c.violet]));
   if (L.energy && R0.kw >= 0.3) it.push([tx("kw", { v: f1(R0.kw) }), c.yellow]);
   const bl = L.devices ? (V.ble || []).filter(b => b.floor === F.name && (L.unknownBle || b.group !== "unknown") && roomAtF(F, b.x, b.y) === r.id) : [];
   if (bl.length) it.push([tx("bleN", { n: bl.length }), c.blue]);
@@ -1639,7 +1647,7 @@ class BifrostFloorCard extends HTMLElement {
    let l = byArea.get(a); if (!l) { l = []; byArea.set(a, l); } if (l.length < 150) l.push(eid);
   }
   const areaId = name => { if (!name) return null; if (own(areas, name)) return name; const n = lc(name); for (const id in areas) { const a = areas[id]; if (a && lc(a.name) === n) return id; } return null; };
-  k.floors.forEach(f => f.rooms.forEach(r => { const id = areaId(r.area); const l = id ? byArea.get(id) || [] : []; k.roomEnts[r.id] = l; l.forEach(eid => { if (!k.eidInfo[eid]) k.eidInfo[eid] = { rid: r.id, fi: f.fi }; }); }));
+  k.floors.forEach(f => f.rooms.forEach(r => { const id = areaId(r.area), pk = r.pick || {}; const l = [pk.temp, pk.hum].concat(pk.vals || []).filter(Boolean).concat(id ? byArea.get(id) || [] : []).filter((e, i, a) => a.indexOf(e) === i); k.roomEnts[r.id] = l; /* 0.35.1: the owner's sensors first */ l.forEach(eid => { if (!k.eidInfo[eid]) k.eidInfo[eid] = { rid: r.id, fi: f.fi }; }); }));
   k.floors.forEach(f => f.marks.forEach(m => { if (m.eid) { const r = m.room && f.byId[m.room]; k.eidInfo[m.eid] = Object.assign({}, k.eidInfo[m.eid] || { fi: f.fi, rid: m.room }, { mark: m }); void r; } }));
  }
  _trackedList() {

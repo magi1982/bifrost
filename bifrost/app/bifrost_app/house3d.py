@@ -51,7 +51,8 @@ def to_house(m: dict, x: float, y: float, level: int | None = None, z: float = 0
     al = m.get("align") or {}
     b = box(m)
     cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
-    tx, ty = _turn(x - cx, y - cy, int(al.get("turn", 0) or 0))
+    sc = float(al.get("scale", 1) or 1)  # 0.35.1: the floor's size in the house frame
+    tx, ty = _turn((x - cx) * sc, (y - cy) * sc, int(al.get("turn", 0) or 0))
     return tx + cx + float(al.get("dx", 0) or 0), ty + cy + float(al.get("dy", 0) or 0), elevation(m, level) + z
 
 
@@ -61,6 +62,8 @@ def from_house(m: dict, hx: float, hy: float) -> tuple[float, float]:
     b = box(m)
     cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
     x, y = _unturn(hx - cx - float(al.get("dx", 0) or 0), hy - cy - float(al.get("dy", 0) or 0), int(al.get("turn", 0) or 0))
+    sc = float(al.get("scale", 1) or 1)
+    x, y = x / sc, y / sc
     return x + cx, y + cy
 
 
@@ -135,7 +138,7 @@ def suggest_align(maps: dict[str, dict], levels: dict[str, int | None], floor: s
         return None
     best = None
     for turn in (0, 90, 180, 270):
-        trial = {**m, "align": {"turn": turn, "dx": 0.0, "dy": 0.0}}
+        trial = {**m, "align": {"turn": turn, "dx": 0.0, "dy": 0.0, "scale": (m.get("align") or {}).get("scale", 1)}}
         if st_a and st_b:
             pa = [to_house(trial, x, y)[:2] for x, y in st_a]
             # the stair pair that fits best decides the shift; the other stairs only score
