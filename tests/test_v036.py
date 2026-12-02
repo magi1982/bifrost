@@ -373,7 +373,7 @@ def test_only_heard_devices_are_gateways(tmp_path):
 def test_gateways_and_bluetooth_devices_per_floor():
     # 0.36.8: two groups, each filtered to this floor, with a button for all floors
     assert 'var PE_BTG=["gateway","ble"];' in HTML and "data-pebtall" in HTML
-    assert 'pe_g_gateway:"Gateways (Bluetooth-Proxys)"' in HTML and 'pe_bt_all:"Alle zeigen ({n})"' in HTML
+    assert 'pe_g_gateway:"Empfänger (Bluetooth)"' in HTML and 'pe_bt_all:"Alle zeigen ({n})"' in HTML
     assert 'pe_bt_all:"Show all ({n})"' in HTML and 'pe_bt_floor:"Only this floor"' in HTML
 
 

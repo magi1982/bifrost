@@ -2,6 +2,18 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.38.0] – 2026-12-02
+
+### Changed
+- **New menu.** Seven areas that each answer one question, plus Experts at the end: Home (Now, Today) · Map (Live, Edit) · People (People, Paths) · Locating (Receivers, Measuring points, Devices nearby) · Routines (Our everyday life, Sequences) · Safety (Events, Questions for you, Alarm system) · Settings (Sensors, Messages, House & pets, Tips, Backup & language) · Experts (Accuracy, Learning, Patterns in detail, Locating fine-tuning, Raw data).
+- **Technical pages under Experts.** Accuracy and release, learning, the paths table, locating fine-tuning (method, dB, cells), all entities, sensor check, outages and numbers moved there. The simple pages keep what you need every day.
+- **Plain words.** Receiver (was gateway/proxy), measuring points (was calibration), sensors (was signals), events (was incidents), questions for you, tips, hit rate, sensor weights, checked afterwards, spot (was zone), outer wall (was hull). GLOSSARY.md lists every word.
+- **Bluetooth split up.** "Locating → Receivers" shows each receiver with its status and the minimap; "Devices nearby" shows the devices; the fine settings are under Experts.
+- **One menu for the map.** The map's own tabs Live / Configuration / Signal are gone; the menu has them.
+
+### Fixed
+- Old links and bookmarks (for example #house/ble or #setup/signals) open the right new page.
+
 ## [0.37.0] – 2026-12-02
 
 ### Added

@@ -56,6 +56,8 @@ just before the first wall in front of it.
 
 ## 5. Interaction rules
 
+- **Menu (0.38):** 7 areas that each answer one question, plus "Experts" at the end (no global expert switch). At most 2 levels: area → page. Technical numbers (dB, weights, raw entities) live under Experts; a simple page links there with "Details". Words come from GLOSSARY.md only.
+
 - Long choice lists (> 8 entries) open with a search field at the top that filters at once (`comboAll`).
 - Choices for a value start with "automatic" and "none" where both make sense.
 - The editor keeps the page and list scroll position; "Back to the list" returns to the same place.

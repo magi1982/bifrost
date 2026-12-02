@@ -71,7 +71,19 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 - Signal "house empty confirmed" and "suspicion" as entities ✅ (off by default); ⏳ wiring to the alarm system in Loxone. **Never disarm.**
 
 
-### Idea · New navigation, plain names, map editor in modes (requested 02.12.) – waiting for the maintainer's choice
+### 0.39 · Map editor in the order of the work (maintainer 02.12.) – to discuss before building
+The maintainer: first sizes and rooms, then one thing after the other; put all floors on top of each other right at the start.
+Steps (the same order as tabs, free to jump back):
+1. **Floors & sizes** – all floors at once: outer size per floor (measure one wall), floor height, plan picture per floor; **stack the floors** (stairs over stairs, see-through) before any room is drawn.
+2. **Rooms** – per floor: rooms from HA areas, outside areas, inner walls; spots (sofa, bed).
+3. **Doors, windows & stairs** – openings on the walls, stairs that link the floors (already aligned in step 1).
+4. **Devices** – receivers first (needed for locating), then motion sensors, contacts, lights, media; Bifrost suggests the room; plan check with "Fix".
+5. **Furnish** – furniture, lamps, LED strips.
+"View" (3D, see-through, colours, grid) is not a step: a small menu on the right of the step bar.
+Inspector on the right, context menu with 6 entries, mini toolbar at the selection – as in the HTML concept.
+Open question: show steps 1–3 as a one-time wizard for a new house and as tabs afterwards?
+
+### Idea · New navigation, plain names, map editor in modes (requested 02.12.) – navigation and names built in 0.38.0, map editor see 0.39
 Analysis: today 6 areas with 21 sub-tabs, the map has its own inner tabs Live/Configuration/Signal again, about 100 editor controls; "Signal" has 3 meanings, "Rückblick" 2, gateway/proxy/receiver 3 words for one thing; English left in German texts. Others: Device Floorplan (steps measure → rooms → devices, explorer to place/placed/new, inspector with folded sections), Easy Floorplan (plan check with one-click fixes), Floor3DX (pick in the picture), HA removes its global "Advanced mode", Apple/Google reduce to 3 tabs.
 Proposal (HTML prototype delivered in the chat):
 - **Areas**: Home (Now, Today) · Map (Live, Edit) · People (Who is where, Manage) · Locating (Receivers, Measuring points, Devices nearby) · Routines (Different today, Our everyday life) · Safety (Events, Questions for you, Alarm system) · Settings (Sensors, Messages, House & pets, Backup & language) · **Experts** (Accuracy, Learning, Locating fine, Raw data) – separate, at the bottom, no global switch. Phone: 5 tabs (Home, Map, People, Safety, More).
