@@ -256,3 +256,13 @@ def test_windows_open_into_the_house_and_keep_their_frame():
 
 def test_map_colours_also_in_the_editor():
     assert '["colors","palette","mc_title","sheet3"]' in HTML and 'E.sheet==="colors"' in HTML and "mapColorCard(d,true)" in HTML
+
+
+def test_door_or_window_and_its_sensor_are_chosen_on_the_map(tmp_path):
+    from demo import build
+
+    svc = build(str(tmp_path / "o.db"))
+    ops = {o["id"]: o for o in svc.live_view()["placeable"]["openings"]}
+    assert "binary_sensor.front_door" in ops and "binary_sensor.living_window_garden" in ops
+    assert "function peMarkRow(d,E,m,mk)" in HTML and 'id="peMarkSensor"' in HTML and "data-pemkind" in HTML
+    assert "  if(E.sel){var si=hmSelInfo" in HTML  # the properties show in every tool, also right after drawing a door

@@ -9,6 +9,7 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 - **Placing from the list.** After you drop a device on the map, the list "Not placed yet" stays open at the same place. A note says what you placed, with "Edit" and "Undo". Every row shows the full name, the area and the entity – nothing is cut off.
 - **Windows open the right way.** "Opens inwards" now always opens into the house, on every wall; before, the direction depended on how the window lay on the map. The same holds for doors and in the dashboard card. An open window keeps its frame in the wall.
 - **Colours of the map in the editor.** "More" → "Colours of the map" opens the colours right in the plan editor (before only at the bottom of House → Configuration).
+- **Door or window, and its sensor.** Select a door or window on the map: "This is" switches between door, window and garage door (Home Assistant's device class can be wrong – a front door sensor that reports "window" was drawn as a window). "Sensor" links any door or window sensor of Home Assistant, also one Bifrost does not use yet. The properties show right after you draw a door, in every tool.
 
 ## [0.35.0] – 2026-12-02
 
