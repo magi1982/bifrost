@@ -55,6 +55,10 @@ Bifrost listens live to every used sensor (exact time and order, short door open
 
 New entities: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (only with `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
 
+### New in 0.33
+- No more "asleep" while somebody is up; a short way out through the same door or window is no alarm.
+- Rate incidents (also by push); Bifrost learns named patterns. Inside / outside / transition come from the house map.
+
 ### New in 0.32
 - One 3D house: floor heights, a position suggestion (stairs on stairs), the floor below shines through in the editor, a 3D view of all floors.
 - Locating as a probability map, inside and in the garden; motion sensors with their coverage help; a minimap shows where a new gateway helps most.
@@ -205,6 +209,10 @@ Bifrost hört live auf jeden genutzten Sensor (genaue Uhrzeit und Reihenfolge, a
 **Bilanz.** Bifrost führt Buch: falsches „leer“, erkannte leere Zeit, Verdachte und Fehlalarme. Die Option `alarm_signal` wirkt erst, wenn die Freigabe grün ist (30 Tage Schattenmodus, 20 erkannte Abfahrten, 0 falsches „leer“, Datengesundheit ≥ 90 %, mindestens eine Person im Haushalt).
 
 Neue Entitäten: `binary_sensor.bifrost_suspicious_entry`, `binary_sensor.bifrost_empty_confirmed` (nur mit `alarm_signal`), `sensor.bifrost_open_questions`, `sensor.bifrost_unknown_people`, `sensor.bifrost_person_<id>`.
+
+### Neu in 0.33
+- Kein „schläft“ mehr, wenn jemand wach ist; ein kurzer Ausgang durch dieselbe Tür oder dasselbe Fenster ist kein Alarm.
+- Vorfälle bewerten (auch per Push); Bifrost lernt benannte Muster. Innen / aussen / Übergang kommen aus der Hauskarte.
 
 ### Neu in 0.32
 - Ein 3D-Haus: Höhe pro Stockwerk, ein Vorschlag für die Lage (Treppe über Treppe), das Stockwerk darunter scheint im Editor durch, eine 3D-Ansicht aller Stockwerke.

@@ -24,6 +24,15 @@ DE: dict[str, str] = {
     "Arriving": "Kommt heim",
     "Unknown": "Unklar",
     "Unclear": "Unklar",
+    "Night time, last motion inside at {} – everybody home is asleep": "Nachtzeit, letzte Bewegung im Haus um {} – alle daheim schlafen",
+    "Not asleep: {}": "Nicht schlafend: {}",
+    "Motion inside at {} ({})": "Bewegung im Haus um {} ({})",
+    "{} switched on by hand at {} and still on": "{} um {} von Hand eingeschaltet und noch an",
+    "Motion where pets go, together with a light switched by hand": "Bewegung, wo Tiere hinkommen, und ein Licht von Hand geschaltet",
+    "{} is open": "{} ist offen",
+    "Somebody went out at {} through {} – briefly outside": "Jemand ist um {} durch {} hinaus – kurz draussen",
+    "Somebody went out at {} – briefly outside": "Jemand ist um {} hinaus – kurz draussen",
+    "Short way out at {} through {} – the same person came back": "Kurzer Ausgang um {} durch {} – dieselbe Person kam zurück",
     "Loading…": "Lädt …",
     "Saved": "Gespeichert",
     "Ignored": "Ignoriert",
@@ -389,7 +398,7 @@ def tr(text: str, lang: str) -> str:
     for rx, out in _TEMPLATES:
         m = rx.match(text)
         if m:
-            parts = [DE.get(g, g) for g in m.groups()]
+            parts = [DE.get(g) or (tr(g, lang) if g != text else g) for g in m.groups()]  # 0.33: nested texts too
             res = out
             for p in parts:
                 res = res.replace("{}", p, 1)

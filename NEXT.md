@@ -1315,7 +1315,7 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
-### Version 0.33 · Rate incidents and learn from them, "short way out", slow motion sensors, inside/outside from the map (2.12., maintainer spec) – waiting for "mach es"
+### Version 0.33 · Rate incidents and learn from them, "short way out", slow motion sensors, inside/outside from the map (2.12., maintainer spec) – built in 0.33.0 ("mach es" 2.12.; pet sensors count only together with a light switched by hand; "briefly outside" is "home" with a reason; push buttons only on the window alarm; HA action = the event `bifrost_rate_incident`; a phone that goes out and back is not used yet)
 **Real case (anonymised):** at night a person walks through the house, switches on the kitchen light, goes out through the terrace window, smokes 10 min and comes back through the same window. 00:42 Bifrost switches home → asleep ("no motion inside for 30 min", the last motion was 4 min ago). At 00:49 the window rule raises an "unexplained" incident (score 70). The incident cannot be rated.
 
 **Part 0 – "asleep" while someone is awake (most important). Found in the code:**

@@ -249,6 +249,10 @@ class HouseMixin:
             if dx or dy:
                 self.ble.shift_samples(floor, float(dx), float(dy))
         v = self._save_map(floor, m, "save")
+        try:
+            self.apply_sides()  # 0.33: a new map can change inside / outside at once
+        except Exception:  # noqa: BLE001
+            LOG.exception("Sides from the map failed")
         return {"floor": floor, "rooms": len(m["rooms"]), "devices": len(m["devices"]), "version": v}
 
     # --- house configuration with versions (0.18) ----------------------------------------------------

@@ -21,6 +21,7 @@ from datetime import UTC, datetime, timedelta
 
 from . import alarm, balance, baseline, blocks, calwords, corrections, echo, evidence, guard, hindsight, house, scorecard, sensorcheck, special, timing, value
 from . import routines as rt
+from . import sides as _sides
 from .classifier import is_sleep_text
 from .engine import ASLEEP, AWAY, HOME, LEAVING, PROBABLY_AWAY, UNKNOWN, Decision, parse_time
 from .floorplan import validate_floorplan
@@ -62,6 +63,11 @@ class Brain:
         self._lock = threading.Lock()
         self.identity: deque = deque(maxlen=200)  # recent identity events for explaining entries
         self.motion_last: datetime | None = None
+        self.motion_last_eid: str | None = None
+        self._motion_restored = False  # 0.33: after a restart the last inside motion comes from the stored events
+        self.manual_on: dict[str, datetime] = {}  # 0.33: lights/devices a person switched on that are still on (set by the service)
+        self.outside: dict | None = None  # 0.33: somebody went out from inside and is not back yet (set by the service)
+        self.pet_motion: deque = deque(maxlen=50)  # 0.33: motion at sensors pets reach (counts only with a manual action)
         self.meta: dict[str, dict] = {}
         self.last_extra: dict = {}
         self._missing_reported: set[str] = set()
@@ -161,8 +167,12 @@ class Brain:
             self._watch(edge, m)
             # 0.26.2: a pet at night, or a whole-floor presence group that stays on for minutes, does not wake the house
             pet = (self.pets != "none" and eid not in self.pet_free) or eid in self.floor_groups
-            if kind == "on" and m.get("category") == "motion" and not pet and self.detector.model.get("sides", {}).get(eid, {}).get("side") != "outside":
-                self.motion_last = _p(edge["ts"])
+            side = self.detector.model.get("sides", {}).get(eid, {}).get("side")
+            if kind == "on" and m.get("category") == "motion" and side not in ("outside", "transition"):
+                if not pet:
+                    self.motion_last, self.motion_last_eid = _p(edge["ts"]), eid
+                elif eid not in self.floor_groups:
+                    self.pet_motion.append((_p(edge["ts"]), eid))
             owner = self._tracker_owner().get(eid)
             if owner and kind in ("home", "away"):
                 self.identity.append({"ts": _p(edge["ts"]), "who": owner[1], "pid": owner[0], "kind": kind, "strength": self.strength(eid)})
@@ -213,6 +223,9 @@ class Brain:
                 ts = _p(o["ts"])
                 night = ts.astimezone().hour < 6
                 exc = [x for x in self.inbox.exceptions() if x.get("door") == o["door"]]
+                way_out = self.exit_explain(o["door"], ts) if getattr(self, "exit_explain", None) else None
+                if way_out:  # 0.33: the same door was used to go out from inside a few minutes ago
+                    exc = [*exc, {"label": "short way out", "strength": "strong"}]
                 # 0.28.2: somebody rang the doorbell up to 2 min before – a visitor, no suspicious entry
                 if any(timedelta(0) <= ts - r <= timedelta(minutes=2) for r in getattr(self, "rings", [])):
                     exc = [*exc, {"label": "visitor (doorbell)", "strength": "medium"}]
@@ -249,7 +262,7 @@ class Brain:
             can_dir = any(e.get("direction") for e in self.detector.model.get("entrances", []))
             prob = self.probabilities(d, states, now)
             d = self._apply_evidence(d, prob)
-            d = self._derive_sleep(d, prob)
+            d = self.sleep_or_awake(d, prob, states, now)
             d = self._apply_certainty(d, prob)
             warming = now - self.started_at < guard.STARTUP_HOLD
             d2, checks = guard.apply(d, led, self.gs, now, can_dir, warming_up=warming)
@@ -304,8 +317,83 @@ class Brain:
         inside = (sw["from"] <= m or m < sw["to"]) if sw["from"] > sw["to"] else sw["from"] <= m < sw["to"]
         if not inside:
             return 0.05
+        self.restore_motion(now)
         quiet = self.motion_last is None or now - self.motion_last > timedelta(minutes=30)
         return 0.85 if quiet else 0.4
+
+    # --- 0.33: awake hints – somebody is up, the house is not asleep ----------------------------------
+    AWAKE_MIN = 30
+    MANUAL_MAX_H = 2  # a light switched on by a person keeps the house awake for at most this long
+
+    def sleep_or_awake(self, d: Decision, prob: dict, states: dict[str, dict], now: datetime) -> Decision:
+        """0.33: the derived "asleep" – unless somebody is awake (real case: light on, motion 4 min ago, out on the terrace)."""
+        d0, d = d, self._derive_sleep(d, prob)
+        if d.state == ASLEEP and d0.state != ASLEEP:
+            awake = self.awake_hints(states, now)
+            if awake:
+                d = replace(d0, reasons=[*d0.reasons, f"Not asleep: {awake[0]}"][:8])
+            else:
+                last = f"{self.motion_last.astimezone().strftime('%H:%M')}" if self.motion_last else "–"
+                d = replace(d, reasons=[f"Night time, last motion inside at {last} – everybody home is asleep", *d0.reasons])
+        if self.outside and d.state == HOME:
+            hm = self.outside["since"].astimezone().strftime("%H:%M")
+            d = replace(d, reasons=[f"Somebody went out at {hm} – briefly outside", *d.reasons][:8])
+        return d
+
+    def set_geo_sides(self, geo: dict[str, dict], now: datetime) -> None:
+        """0.33: sides from the house map; learned sides only fill gaps, a contradiction becomes a question."""
+        self.geo_sides = geo
+        with self._lock:
+            m = self.detector.model or {}
+            learned = m.get("sides_learned", m.get("sides", {}))
+            m["sides_learned"] = learned
+            m["sides"], conflicts = _sides.merge(learned, geo)
+            self.detector.model = m
+        self._ask_side_conflicts(conflicts, now)
+
+    def _ask_side_conflicts(self, conflicts: list[dict], now: datetime) -> None:
+        for c in conflicts[:5]:
+            try:
+                self.inbox.ask("side_conflict", c["sensor"], c, now, priority=1)
+            except Exception:  # noqa: BLE001 – a question is a help only
+                LOG.exception("Could not ask about a side")
+
+    def restore_motion(self, now: datetime) -> None:
+        """After a restart the last inside motion is taken from the stored events (never "empty = quiet")."""
+        if self._motion_restored:
+            return
+        self._motion_restored = True
+        if self.motion_last is not None:
+            return
+        sides = (self.detector.model or {}).get("sides", {})
+        pet = self.pet_sensors() if self.pets != "none" else set()
+        for e in self.store.events_since(now - timedelta(hours=2), limit=5000):
+            eid = e["entity_id"]
+            if e.get("kind") == "on" and (self.meta.get(eid) or {}).get("category") == "motion" and eid not in pet and eid not in self.floor_groups:
+                if (sides.get(eid) or {}).get("side") not in ("outside", "transition"):
+                    self.motion_last, self.motion_last_eid = _p(e["ts"]), eid
+                    return
+
+    def awake_hints(self, states: dict[str, dict], now: datetime) -> list[str]:
+        """Reasons why somebody is awake right now – each one blocks a derived "asleep"."""
+        self.restore_motion(now)
+        out = []
+        name = lambda e: (self.meta.get(e) or {}).get("name") or e  # noqa: E731
+        hm = lambda t: t.astimezone().strftime("%H:%M")  # noqa: E731
+        if self.motion_last is not None and now - self.motion_last <= timedelta(minutes=self.AWAKE_MIN):
+            out.append(f"Motion inside at {hm(self.motion_last)} ({name(self.motion_last_eid or '?')})")
+        manual = {e: t for e, t in self.manual_on.items() if now - t <= timedelta(hours=self.MANUAL_MAX_H)}
+        for e, t in sorted(manual.items(), key=lambda kv: kv[1], reverse=True)[:1]:
+            out.append(f"{name(e)} switched on by hand at {hm(t)} and still on")
+        if manual and any(now - t <= timedelta(minutes=self.AWAKE_MIN) for t, _ in self.pet_motion):
+            out.append("Motion where pets go, together with a light switched by hand")
+        for e, m in self.meta.items():
+            if m.get("category") == "openings" and ((states.get(e) or {}).get("state") or "").lower() in ("on", "open"):
+                out.append(f"{name(e)} is open")
+                break
+        if self.outside:
+            out.append(f"Somebody went out at {hm(self.outside['since'])} through {name(self.outside['opening'])} – briefly outside")
+        return out
 
     def probabilities(self, d: Decision, states: dict[str, dict], now: datetime) -> dict:
         """Home / asleep / away in percent – from the evidence scale once it is ready, otherwise from the rules."""
@@ -498,6 +586,9 @@ class Brain:
         hind = hindsight.label(events, self.meta, prev_sides, exceptions, self.corrections_effective(now)["labels"], echo.confirmed_on(own), proofs, pet_sensors=self.pet_sensors())
         pseudo = hindsight.to_decisions(hind)
         model = blocks.learn(events, self.meta, pseudo)
+        model["sides_learned"] = model["sides"]  # 0.33: kept apart – the map's sides win
+        model["sides"], conflicts = _sides.merge(model["sides_learned"], getattr(self, "geo_sides", {}) or {})
+        self._ask_side_conflicts(conflicts, now)
         model["roles"] = blocks.with_owner_roles(model.get("roles", {}), self.store.list_objs("door_role"))  # 0.27.1
         days = max(0.0, (now - _p(events[0]["ts"])).total_seconds() / 86400) if events else 0.0
         model["doctor"] = blocks.sensor_doctor(events, self.meta, days, current, getattr(self, "outage_log", None))

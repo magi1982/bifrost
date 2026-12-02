@@ -125,6 +125,8 @@ def suggestions(  # noqa: C901
         rare_ok = cat in NEVER_OFF_FOR_LOW_USE
         if used and p and p.get("problem") in ("dead", "gaps") and not found and not (rare_ok and p.get("problem") == "dead"):
             found.append(_sug(e, "doctor_" + p["problem"], status="ignored", detail=p.get("detail", "")))
+        if used and p and p.get("problem") == "stuck" and not found:  # 0.33: a hint only – Bifrost changes nothing
+            found.append(_sug(e, "doctor_stuck", detail=p.get("detail", "")))
         if used and not found and v.get("verdict") in ("nothing", "slow"):
             if v.get("reason") == "long_hold" and cat == "motion":
                 if eid not in floor_groups:
