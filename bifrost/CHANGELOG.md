@@ -6,6 +6,9 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 
 ### Fixed
 - **Huge resize handles when zoomed.** The handles of a selected room, stair or piece of furniture and the points of an LED strip grew with the zoom of the plan editor. Now they keep their size on the screen at every zoom, like the symbols. `tools/gui_check.py` measures them too.
+- **Placing from the list.** After you drop a device on the map, the list "Not placed yet" stays open at the same place. A note says what you placed, with "Edit" and "Undo". Every row shows the full name, the area and the entity – nothing is cut off.
+- **Windows open the right way.** "Opens inwards" now always opens into the house, on every wall; before, the direction depended on how the window lay on the map. The same holds for doors and in the dashboard card. An open window keeps its frame in the wall.
+- **Colours of the map in the editor.** "More" → "Colours of the map" opens the colours right in the plan editor (before only at the bottom of House → Configuration).
 
 ## [0.35.0] – 2026-12-02
 

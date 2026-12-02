@@ -238,3 +238,21 @@ def test_handles_scale_with_the_screen():
     assert "x=\"'+(h[1]-7)+'\"" not in HTML
     gui = (ROOT / "tools" / "gui_check.py").read_text(encoding="utf-8")
     assert ".hmhandle, svg.hmsvg .hmsp" in gui
+
+
+# --- 0.35.2 · the list stays after a drop, full names; windows open into the house and keep their frame -------------
+def test_tray_keeps_its_place_and_shows_full_names():
+    assert "if(fromTray){E.lastPlaced=id;E.sel=null;" in HTML and "E.sideScroll" in HTML
+    assert 'class="pe-eid"' in HTML and "#peTray .pe-chips{display:grid" in HTML and "pe_placed_ok:" in HTML
+
+
+def test_windows_open_into_the_house_and_keep_their_frame():
+    assert "function hmInSide(m,p,rot)" in HTML and "hmDoorFlip(p,ws)" in HTML and "hmDoorFlip(p,-hmInSide(m,p,rot))" in HTML
+    shape = HTML[HTML.index("function hmWinShape(p,open)") :]
+    shape = shape[: shape.index("function hmWinPrev")]
+    assert shape.count("return frame") >= 4  # every open state keeps the frame in the wall
+    assert 'if (m.swing === "out") m = Object.assign({}, m, { n: [-m.n[0], -m.n[1]] });' in CARD
+
+
+def test_map_colours_also_in_the_editor():
+    assert '["colors","palette","mc_title","sheet3"]' in HTML and 'E.sheet==="colors"' in HTML and "mapColorCard(d,true)" in HTML

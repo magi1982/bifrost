@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.35.0";
+const CARD_VERSION = "0.35.1";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -630,6 +630,7 @@ function doorSVG(m, wa, col, pr, c) {
 }
 function paneSVG(m, wa, col, tilt, pr) {
  const P = pr.P, z0 = 0.35, z1 = 0.92; let a = m.a, b = m.b, h = "";
+ if (m.swing === "out") m = Object.assign({}, m, { n: [-m.n[0], -m.n[1]] }); /* 0.35.2: "opens outwards" turns the sash to the outside */
  /* 0.35: a window opens by its type – tilt only, sliding, double, or a side hinge (tilt and turn opens like swing) */
  if (m.op === "tilt" && wa > 0.02) tilt = true;
  if (m.op === "slide") { const sh = wa * m.len * 0.8, o = [m.n[0] * 0.08, m.n[1] * 0.08], p1 = [a[0] + m.d[0] * sh + o[0], a[1] + m.d[1] * sh + o[1]], p2 = [b[0] + m.d[0] * sh + o[0], b[1] + m.d[1] * sh + o[1]]; return `<polygon points="${pts([P(p1[0], p1[1], z0), P(p2[0], p2[1], z0), P(p2[0], p2[1], z1), P(p1[0], p1[1], z1)])}" fill="${col}" fill-opacity=".4" stroke="${col}" stroke-width="2"/>`; }

@@ -1315,6 +1315,10 @@ Installed: 0.25.4 (repo 0.26.0). Findings checked against the real data; names h
 
 **Proposed order**: 1 → 2/3/4 (sleep) → 5/6/7 (before Loxone reads Bifrost) → 8 → medium → low. Every fix with a test; a golden night with floor presence groups.
 
+### Idea (2.12., maintainer question) · Light and dark by the sun
+Today the app and the dashboard card take light or dark from Home Assistant (card option `color: auto | light | dark`). The sun (`sun.sun`) only darkens the outside at dusk and at night and lets lit windows glow – in both modes.
+Proposal: a new choice "by the sun" for the card and the app map – light while the sun is up, dark from sunset; at dusk a soft change. Open question: also the whole app, or only the maps? Waits for "mach es".
+
 ### Version 0.35 · Windows like doors, wardrobes, 3D stairs round a corner, colours of the map, one scale for all floors (2.12., maintainer wishes) – "mach es" 2.12., built in 0.35.0
 1. **How a window opens** (like doors): sliding, swing (side and direction like a door), tilt only, tilt and turn – with the direction. Also for double doors and wider openings: width per window (exists) plus the opening type.
 2. **Windows without a sensor** that are always closed but have a blind: a window mark without an entity, only with its cover – it shows the blind position and never counts as "open". Check in the card why two windows that lie on one line in the plan sit at different heights in 3D (blind drawn lower, or the mark snapped to another wall). **Found (0.35):** the card drew the blind band up to 0.95 and its symbol 1.35 above the floor, so a window with a blind looked higher than one without. Now the blind stays inside the window frame (top 0.92) and the symbol is gone.
