@@ -71,6 +71,21 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 - Signal "house empty confirmed" and "suspicion" as entities ✅ (off by default); ⏳ wiring to the alarm system in Loxone. **Never disarm.**
 
 
+### 0.37 · Decided by the maintainer (02.12.) – yes/no list – built in 0.37.0 (with gateway status, visitors, light, projector steps)
+Answers to the open points of the full chat review:
+- **Yes – build now (0.37):**
+  1. **Visitors on the map** – an unknown or named Bluetooth device near an entrance shows as a visitor token at that entrance (live map and card); it disappears when the device is gone.
+  2. **Push for named visitors** – per named visitor a switch "push when they come" (default off); one push per visit, through the push target of Setup.
+  3. **Learned wall and ceiling damping** – calibration points teach one damping value per wall type and per ceiling (wood house!) instead of the fixed values; limits 0–20 dB, falls back to the fixed values with too few points.
+  4. **Signal map from calibration points** – the Signal tab shows the measured coverage around each point (good / weak / none) next to the estimate.
+  5. **Calibration without walking** – a motion sensor fires and only one phone is near: that moment becomes a calibration point (weak weight, only for placed sensors with a known room).
+  6. **Echo signal → suggest "Proofs"** – a signal that only follows Bifrost gets the suggestion "move to Proofs" with one tap.
+  7. **Remove the MQTT fallback** – the bridge is required for Bifrost's entities; MQTT code, option and tests go.
+- **Later (stay here):** regular visitors (postman, cleaner) by Bluetooth; calendar words in pattern names; local LLM names patterns.
+- **No:** linking a wall button to a mode.
+- **Laptop session (read only, no code):** bridge shows 0 devices; three lux sensors unavailable; list of the real sensors; light error in the 3D bathroom.
+**Tests**: visitor token appears/clears; push once per visit and only when switched on; damping fit with synthetic points (converges, clamps, falls back); signal map cells from points; motion anchor only with one phone near; echo suggestion; no MQTT import left.
+
 ### Next version · Bluetooth check – which Bluetooth entities make sense (requested 27.11.)
 Goal: with Shelly proxies, Private BLE Device, Bermuda or iBeacon a house quickly gets dozens of Bluetooth entities (one distance and one signal strength per scanner and device, trackers for TVs, watches, neighbours' phones). Bifrost recognises by itself which of them help and suggests the rest to switch off.
 

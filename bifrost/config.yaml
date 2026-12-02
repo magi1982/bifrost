@@ -1,5 +1,5 @@
 name: Bifrost
-version: "0.36.8"
+version: "0.37.0"
 slug: bifrost
 description: Local, learning presence detection – knows when your home is empty.
 url: https://github.com/magi1982/bifrost
@@ -11,8 +11,6 @@ ingress: true
 panel_icon: mdi:bridge
 panel_title: Bifrost
 homeassistant_api: true
-services:
-  - mqtt:want
 stage: experimental
 options:
   update_interval: 30

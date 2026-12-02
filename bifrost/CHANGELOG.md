@@ -2,6 +2,25 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.37.0] – 2026-12-02
+
+### Added
+- **Gateway status.** Every gateway shows whether it is used for locating: "Sends data · used" (green), "Sends data · not placed – not used" (orange), "Silent" (red) or "No Bluetooth data" (grey). You see it in the map editor (list and a dot on the map icon) and under House → Bluetooth. A gateway that is not on the map is not used, so devices near it end up in the wrong room.
+- **Visitors on the map.** A named visitor at home, or unknown people, stand as an orange token at the entrance they used (else at the front door) on the dashboard card.
+- **Push for named visitors.** People of the kind "visitor" have the switch "Push when they come" (off by default). Bifrost sends one message per visit.
+- **Learned damping.** Bifrost learns how much a ceiling and the outer wall weaken the Bluetooth signal from your calibration points and the points from motion sensors (from 8 points, 0–20 dB). House → Bluetooth → Locating shows the values.
+- **Signal map from measurements.** The Signal view shows a soft area around each calibration point and each motion point: lime = 3 or more gateways hear it, orange = 2, red = 1 or none.
+- **Echo signal as a proof.** The echo question has a third answer: "Yes – keep it as a proof". Only what a person switches counts as a proof.
+- **Projector closer or farther.** The screen has the buttons "closer" and "farther" (25 cm steps).
+
+### Changed
+- **Light looks real.** A lamp tints its whole room softly and has a bright core under it. An LED strip throws light on the floor of the room, has a soft bloom, a coloured glow and a bright core, and breathes a little.
+- **Projector beam.** The beam is cyan with thin edges and is visible on light and dark floors; the projector is a small device with a lens.
+- **Motion points stay.** The points from motion sensors (one phone near a motion sensor that fires) are kept over a restart.
+
+### Removed
+- **MQTT.** The MQTT fallback is gone: the Bifrost Bridge carries Bifrost's entities. Before the bridge answers the first time, Bifrost writes them via /api/states.
+
 ## [0.36.8] – 2026-12-02
 
 ### Fixed

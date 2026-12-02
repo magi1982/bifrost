@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.36.8";
+const CARD_VERSION = "0.37.0";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -363,7 +363,8 @@ function cleanLive(l) {
  const ble = (Array.isArray(l.ble) ? l.ble : []).slice(0, 300).filter(b => b && typeof b === "object" && Number.isFinite(b.x) && Number.isFinite(b.y)).map(b => ({
   floor: str(b.floor, 60), x: CO(b.x), y: CO(b.y), icon: str(b.icon, 30), group: own(BLE_COL, b.group) ? b.group : "unknown", name: str(b.name, 60)
  }));
- return { ts: Date.parse(str(l.ts, 40)) || 0, people, ble };
+ const visitors = (Array.isArray(l.visitors) ? l.visitors : []).slice(0, 6).filter(v => v && typeof v === "object").map(v => ({ name: str(v.name, 40), door: validEid(v.door) || "" })); /* 0.37 */
+ return { ts: Date.parse(str(l.ts, 40)) || 0, people, ble, visitors };
 }
 
 /* ================= geometry ================= */
@@ -815,7 +816,7 @@ function renderStatic(style, c, L, id) {
  h += `<defs><pattern id="${id}wood" width="${(s * 0.9).toFixed(1)}" height="${(s * 0.18).toFixed(1)}" patternUnits="userSpaceOnUse"><rect width="${(s * 0.9).toFixed(1)}" height="${(s * 0.18).toFixed(1)}" fill="${c.floor}"/><path d="M0 ${(s * 0.18).toFixed(1)}H${(s * 0.9).toFixed(1)}M${(s * 0.45).toFixed(1)} 0V${(s * 0.18).toFixed(1)}" stroke="${faint}"/></pattern><pattern id="${id}grass" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="${c.out}"/><circle cx="3" cy="4" r="1" fill="${c.lime}" fill-opacity=".14"/><circle cx="9" cy="9" r="1" fill="${c.lime}" fill-opacity=".14"/></pattern><pattern id="${id}g1" width="${(s / 2).toFixed(2)}" height="${(s / 2).toFixed(2)}" patternUnits="userSpaceOnUse"><path d="M0 0H${(s / 2).toFixed(2)}M0 0V${(s / 2).toFixed(2)}" stroke="${c.grid}" stroke-width=".6"/></pattern><pattern id="${id}g2" width="${s.toFixed(2)}" height="${s.toFixed(2)}" patternUnits="userSpaceOnUse"><path d="M0 0H${s.toFixed(2)}M0 0V${s.toFixed(2)}" stroke="${c.grid}" stroke-width="1.1"/></pattern>`;
  vis.forEach(r => { h += `<clipPath id="${id}c${r.id}">${r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}"/>`).join("")}</clipPath>`; });
  h += `<radialGradient id="${id}halo"><stop offset="0" stop-color="${c.teal}" stop-opacity=".4"/><stop offset="1" stop-color="${c.teal}" stop-opacity="0"/></radialGradient><radialGradient id="${id}pres"><stop offset="0" stop-color="${c.lime}" stop-opacity=".28"/><stop offset="1" stop-color="${c.lime}" stop-opacity="0"/></radialGradient><radialGradient id="${id}tvg"><stop offset="0" stop-color="${c.mag}" stop-opacity=".45"/><stop offset="1" stop-color="${c.mag}" stop-opacity="0"/></radialGradient>`;
- h += `<filter id="${id}sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="${c.shade}"/></filter><filter id="${id}bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>`;
+ h += `<filter id="${id}sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="${c.shade}"/></filter><filter id="${id}bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter><filter id="${id}bl2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter>`; /* 0.37: bl2 = the soft bloom of light */
  if (st.glassy) h += `<filter id="${id}blob" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="80"/></filter>`;
  h += `</defs><rect x="${vb[0] - 4 * vb[2]}" y="${vb[1] - 4 * vb[3]}" width="${9 * vb[2]}" height="${9 * vb[3]}" fill="${c.ground}"/>`;
  if (st.glassy) { const cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2, R0 = Math.max(vb[2], vb[3]) * 0.3; h += `<g filter="url(#${id}blob)" opacity="${c.mode === "dark" ? .7 : .6}"><circle cx="${(cx - vb[2] * 0.28).toFixed(0)}" cy="${(cy - vb[3] * 0.2).toFixed(0)}" r="${R0.toFixed(0)}" fill="${c.blobA}"/><circle cx="${(cx + vb[2] * 0.3).toFixed(0)}" cy="${(cy - vb[3] * 0.1).toFixed(0)}" r="${(R0 * 0.9).toFixed(0)}" fill="${c.blobB}"/><circle cx="${cx.toFixed(0)}" cy="${(cy + vb[3] * 0.3).toFixed(0)}" r="${R0.toFixed(0)}" fill="${c.blobC}"/></g>`; }
@@ -1316,8 +1317,11 @@ function renderDyn(style, c, L, id, V) {
    const b = S.on ? S.bri : 0, lcol = HEX_RE.test(S.col) && S.col !== "#ffbf66" ? S.col : c.glowc, LZ = { floor: 1.6, bedside: 0.6, pendant: Math.max(1.6, F.wh / 0.42 - 0.75), spot: F.wh / 0.42 - 0.05, ceiling: F.wh / 0.42 - 0.05 }, GR = { ceiling: 3, pendant: 2, floor: 2.5, spot: 1.2, bedside: 1 };
    const zz = (LZ[l.lamp] || 2.4) * 0.42, gp = at(l.x, l.y), fx = at(l.x, l.y, up(zz)), R0 = S.on ? 9 : 7, gr = l.gr || GR[l.lamp] || 2.5, gpw = clamp(l.gp || 1, 0.1, 2);
    if (b > 0.02) {
-    const rad = gr * (0.65 + 0.35 * b) * s, op = clamp((c.mode === "dark" ? .42 : .32) * (0.45 + 0.55 * b) * gpw, 0, 0.95), gid = id + "lg" + l.eid.replace(/[^a-z0-9_]/g, "");
-    h += `<defs><radialGradient id="${gid}"><stop offset="0" stop-color="${lcol}" stop-opacity="${op.toFixed(2)}"/><stop offset=".55" stop-color="${lcol}" stop-opacity="${(op * 0.45).toFixed(2)}"/><stop offset="1" stop-color="${lcol}" stop-opacity="0"/></radialGradient></defs>`;
+    /* 0.37 (maintainer): light fills the room – a soft tint of the whole room, a wide pool with a bright core under the lamp */
+    const rad = gr * (0.8 + 0.45 * b) * s, op = clamp((c.mode === "dark" ? .5 : .38) * (0.45 + 0.55 * b) * gpw, 0, 0.95), gid = id + "lg" + l.eid.replace(/[^a-z0-9_]/g, "");
+    h += `<defs><radialGradient id="${gid}"><stop offset="0" stop-color="#ffffff" stop-opacity="${(op * 0.55).toFixed(2)}"/><stop offset=".12" stop-color="${lcol}" stop-opacity="${op.toFixed(2)}"/><stop offset=".45" stop-color="${lcol}" stop-opacity="${(op * 0.5).toFixed(2)}"/><stop offset=".75" stop-color="${lcol}" stop-opacity="${(op * 0.18).toFixed(2)}"/><stop offset="1" stop-color="${lcol}" stop-opacity="0"/></radialGradient></defs>`;
+    const amb = clamp((c.mode === "dark" ? .16 : .1) * b * gpw, 0, 0.3);
+    h += `<g clip-path="url(#${id}c${r.id})">${r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}" fill="${lcol}" fill-opacity="${amb.toFixed(3)}"/>`).join("")}</g>`;
     h += `<g clip-path="url(#${id}c${r.id})"><ellipse cx="${gp[0].toFixed(1)}" cy="${gp[1].toFixed(1)}" rx="${rad.toFixed(0)}" ry="${(rad * sq).toFixed(0)}" fill="url(#${gid})"/></g>`;
     /* a spot throws a cone, a pendant lights the table under it */
     if (pr.iso && l.lamp === "spot") h += `<polygon points="${pts([fx, at(l.x - gr * 0.5, l.y + gr * 0.5), at(l.x + gr * 0.5, l.y - gr * 0.5)])}" fill="${lcol}" fill-opacity="${(op * 0.35).toFixed(2)}" filter="url(#${id}bl)"/>`;
@@ -1468,9 +1472,12 @@ function renderDyn(style, c, L, id, V) {
    const L1 = u.link && VD.links ? VD.links[u.link] : null, on = !!(L1 && (L1.on || L1.playing)); if (!on) return;
    const bk = furnBack(F, u.r), WH = F.wh / 0.42, scs = furnShapes("screen", u.r, bk, WH, u), sc = scs[0], pp = furnProj(u.r, scs.side, u.throw || 3), zt = pr.iso ? Math.min(2.3, WH - 0.15) * 0.42 : 0, zb = pr.iso ? 0.8 * 0.42 : 0;
    const horiz = sc.w >= sc.h, e1 = horiz ? [sc.x, sc.y + sc.h / 2] : [sc.x + sc.w / 2, sc.y], e2 = horiz ? [sc.x + sc.w, sc.y + sc.h / 2] : [sc.x + sc.w / 2, sc.y + sc.h], o = P(pp[0], pp[1], pr.iso ? (WH - 0.32) * 0.42 : 0), fl = (0.22 + 0.06 * Math.sin(t * 2.6)).toFixed(2);
-   h += `<polygon points="${pts([o, P(e1[0], e1[1], zt), P(e2[0], e2[1], zt), P(e2[0], e2[1], zb), P(e1[0], e1[1], zb)])}" fill="${pr.iso ? "#ffffff" : c.cyan}" fill-opacity="${pr.iso ? fl : (fl * 0.9).toFixed(2)}" stroke="none"/>`;
+   /* 0.37: the beam is cyan with thin edges – visible on light and dark floors; it ends at the projector */
+   const cn = [P(e1[0], e1[1], zt), P(e2[0], e2[1], zt), P(e2[0], e2[1], zb), P(e1[0], e1[1], zb)];
+   h += `<polygon points="${pts([o, ...cn])}" fill="${c.cyan}" fill-opacity="${(fl * 1.4).toFixed(2)}" stroke="none"/>`;
+   cn.forEach(q => { h += line(o, q, `stroke="${c.cyan}" stroke-width="1" stroke-opacity=".7"`); });
    h += `<polygon points="${pts([P(e1[0], e1[1], zb), P(e2[0], e2[1], zb), P(e2[0], e2[1], zt), P(e1[0], e1[1], zt)])}" fill="${c.cyan}" fill-opacity=".55" stroke="#ffffff" stroke-width="1.5"/>`;
-   h += `<circle cx="${o[0].toFixed(1)}" cy="${o[1].toFixed(1)}" r="${(4 * ICS).toFixed(1)}" fill="#ffffff"/>`;
+   h += `<rect x="${(o[0] - 7 * ICS).toFixed(1)}" y="${(o[1] - 4 * ICS).toFixed(1)}" width="${(14 * ICS).toFixed(1)}" height="${(8 * ICS).toFixed(1)}" rx="${(2 * ICS).toFixed(1)}" fill="#1b2030" stroke="${c.cyan}" stroke-width="1.2"/><circle cx="${o[0].toFixed(1)}" cy="${o[1].toFixed(1)}" r="${(2.4 * ICS).toFixed(1)}" fill="#ffffff"/>`;
    if (u.link) hit(o, 14, "ent", { eid: u.link, rid: roomAtF(F, pp[0], pp[1]) });
    return;
   }
@@ -1515,7 +1522,10 @@ function renderDyn(style, c, L, id, V) {
    const le = R.lights.find(x => x.on); if (le) hit(p, 14, "ent", { eid: le.eid, rid: r.id });
   }
  });
- if (VD.visit || (VD.ring && F.marks.some(m => m.front && VD.marks && VD.marks[m.id] && VD.marks[m.id].st !== "closed"))) { const fm = F.marks.find(m => m.front); if (fm) { const p = at(fm.x - fm.n[0] * 1.8, fm.y - fm.n[1] * 1.8, up(0.5)); h += disc(p[0], p[1], 13, c.orange, "person"); lab(p, 13, tx("visitor"), c.orange, { left: right(p) }); } }
+ /* 0.37 (maintainer): visitors – a named visitor at home or unknown people – stand at the entrance they used (else the front door) */
+ const vlist = (V.live && V.live.visitors) || [];
+ vlist.forEach((v, i) => { const dm = F.marks.find(m => v.door && m.eid === v.door) || F.marks.find(m => m.front); if (!dm) return; const n = dm.n || [0, 1], off = 1.8 + i * 0.9, p = at(dm.x - n[0] * off, dm.y - n[1] * off, up(0.5)); h += disc(p[0], p[1], 13, c.orange, "person"); lab(p, 13, v.name || tx("visitor"), c.orange, { left: right(p) }); });
+ if (!vlist.length && (VD.visit || (VD.ring && F.marks.some(m => m.front && VD.marks && VD.marks[m.id] && VD.marks[m.id].st !== "closed")))) { const fm = F.marks.find(m => m.front); if (fm) { const p = at(fm.x - fm.n[0] * 1.8, fm.y - fm.n[1] * 1.8, up(0.5)); h += disc(p[0], p[1], 13, c.orange, "person"); lab(p, 13, tx("visitor"), c.orange, { left: right(p) }); } }
  if (VD.air && VD.air.size) vis.forEach(r => { if (!VD.air.has(lc(r.area))) return; const b = r.big, p = at(b[0] + b[2] - 0.5, b[1] + 0.5, up(0.9)); h += disc(p[0], p[1], 11, c.orange, "alert"); lab(p, 11, tx("air"), c.orange, { left: right(p) }); hit(p, 14, "room", r); });
  if (VD.ring) F.marks.forEach(m => { if (!m.front) return; const sw = Math.sin(t * 9) * 18, p = at(m.x - m.n[0] * 0.8, m.y - m.n[1] * 0.8, up(1)); h += `<g transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) rotate(${sw.toFixed(1)})">${disc(0, 0, 13, c.yellow, "bell")}</g>`; lab(p, 13, tx("ring"), c.yellow, { left: right(p) }); });
  /* 0.28: LED strips */
@@ -1524,8 +1534,17 @@ function renderDyn(style, c, L, id, V) {
   const zz = tq.level === "floor" ? 0.03 : tq.level === "wall" ? 0.5 : 1.0, ps = tq.pts.map(q => at(q[0], q[1], up(zz))), d = ps.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join("");
   const on = !!(S && S.on), col = S && HEX_RE.test(S.col) ? S.col : "#ffbf66", b = S ? S.bri : 0;
   if (tq.spots) { ps.forEach(q => { if (on) h += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${((tq.lamp === "spot" ? 0.55 : 1.2) * s * (tq.gr ? tq.gr / (tq.lamp === "spot" ? 1.2 : 2.5) : 1)).toFixed(1)}" fill="${col}" fill-opacity="${((0.3 + 0.35 * b) * clamp(tq.gp || 1, 0.1, 2)).toFixed(2)}" filter="url(#${id}bl)"/>`; h += disc(q[0], q[1], tq.lamp === "spot" ? 7 : 9, on ? (S && S.rgb ? col : "#f0a63a") : off, "bulb", on ? "" : ` opacity=".8"`); }); /* 0.36.1: a spot is a small lamp disc like the other lamps, no dark ring */ hit(ps[0], 12, "ent", { eid: tq.id, rid }); return; }
-  if (on) h += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${(10 * ICS).toFixed(1)}" stroke-opacity="${(0.35 + 0.4 * b).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" filter="url(#${id}bl)"/>`;
+  if (on) {
+   /* 0.37 (maintainer): an LED strip like the real thing – light falls on the floor (or the wall) of the room, a soft bloom,
+      a coloured glow and a bright core; it breathes a little */
+   const gp2 = clamp(tq.gp || 1, 0.1, 2), br = 0.94 + 0.06 * Math.sin(t * 1.3 + tq.pts.length), wash = tq.pts.map(q => at(q[0], q[1], up(0.01))), dw = wash.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join("");
+   const clip = rid ? ` clip-path="url(#${id}c${rid})"` : "";
+   h += `<g${clip}><path d="${dw}" fill="none" stroke="${col}" stroke-width="${((tq.level === "floor" ? 1.2 : 1.8) * s * gp2).toFixed(1)}" stroke-opacity="${((c.mode === "dark" ? 0.22 : 0.16) * (0.4 + 0.6 * b) * br).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" filter="url(#${id}bl2)"/></g>`;
+   h += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${(22 * ICS).toFixed(1)}" stroke-opacity="${((0.18 + 0.22 * b) * br).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" filter="url(#${id}bl2)"/>`;
+   h += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${(9 * ICS).toFixed(1)}" stroke-opacity="${((0.4 + 0.4 * b) * br).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" filter="url(#${id}bl)"/>`;
+  }
   h += `<path d="${d}" fill="none" stroke="${on ? col : off}" stroke-width="${((on ? 3.2 : 2.2) * ICS).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"${on ? "" : ` stroke-dasharray="${(5 * ICS).toFixed(1)} ${(4 * ICS).toFixed(1)}"`}/>`;
+  if (on) h += `<path d="${d}" fill="none" stroke="#ffffff" stroke-opacity="${(0.45 + 0.4 * b).toFixed(2)}" stroke-width="${(1.2 * ICS).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const mid = ps[Math.floor((ps.length - 1) / 2)]; hit(mid, 12, "ent", { eid: tq.id, rid });
  });
  h += protectSVG(c, pr, t, id, V);
@@ -2340,7 +2359,7 @@ class BifrostFloorCard extends HTMLElement {
   if (!this._ok()) return;
   const k = this._k;
   this._with(() => {
-   const L = k.layers, V = this._view(), pr = proj(k.style, L), mb = this.$("#mapbox");
+   const L = k.layers, V = Object.assign(this._view(), { live: this._k.live }) /* 0.37: visitors */, pr = proj(k.style, L), mb = this.$("#mapbox");
    const now = performance.now(), due = force || now - this._lastChip > 500;
    if (due) this._renderRail();
    const vw = this._layout(pr);
@@ -2566,7 +2585,7 @@ class BifrostFloorCard extends HTMLElement {
  }
  _closePop() { const p = this.$ && this.shadowRoot && this.$("#pop"); if (p) p.hidden = true; }
  _popHTML(hit) {
-  const k = this._k, F = k.F, st = (this._hass && this._hass.states) || {}, now = Date.now(), V = this._view(), D = V.D;
+  const k = this._k, F = k.F, st = (this._hass && this._hass.states) || {}, now = Date.now(), V = Object.assign(this._view(), { live: this._k.live }) /* 0.37: visitors */, D = V.D;
   const roomName = rid => { const r = rid && F.byId[rid]; return r ? r.name : tx("roomUnknown"); };
   const rows = a => a.filter(Boolean).map(s => `<small>${esc(s)}</small>`).join("");
   if (hit.kind === "person") {

@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import logging
 import re
+import time
 from datetime import UTC, datetime, timedelta
 
 from . import __version__
@@ -38,6 +39,24 @@ def _light_look(st: dict) -> dict:
         "rgb": col,
         "group": isinstance(members, list) and bool(members),
     }
+
+
+def _gw_state(srcs: list[str], sources: dict, placed: set[str], now: float) -> dict:
+    """0.37: "used" (sends data and placed), "unplaced" (sends data, not on a map – not used), "silent" (quiet for
+    10 min), "none" (no Bluetooth data from it)."""
+    if not srcs:
+        return {"state": "none"}
+    last = max((float((sources.get(s) or {}).get("last") or 0) for s in srcs), default=0.0)
+    rate = sum(float((sources.get(s) or {}).get("rate") or 0) for s in srcs)
+    ago = round(now - last) if last else None
+    on_map = any(s in placed for s in srcs)
+    if ago is None:
+        st = "none"
+    elif ago > 600:
+        st = "silent"
+    else:
+        st = "used" if on_map else "unplaced"
+    return {"state": st, "ago": ago, "rate": round(rate, 1), "placed": on_map}
 
 
 class HouseMixin:
@@ -239,7 +258,19 @@ class HouseMixin:
         # with ESP32 firmware). Without any Bluetooth data yet, every candidate stays a possible gateway.
         any_src = bool(self.ble.tracker.sources)
         scanners = [{**c, "alias": alias.get(c["id"], []), "heard": bool(alias.get(c["id"])) or not any_src} for c in scanners]
-        extra = [{"id": f"ble:{s}", "name": v.get("name") or s, "model": "Bluetooth", "area": None, "heard": True} for s, v in sorted(self.ble.tracker.sources.items()) if s not in owner]
+        extra = [
+            {"id": f"ble:{s}", "name": v.get("name") or s, "model": "Bluetooth", "area": None, "heard": True, "alias": [f"ble:{s}"]}
+            for s, v in sorted(self.ble.tracker.sources.items())
+            if s not in owner
+        ]
+        # 0.37 (maintainer): per gateway – does it send data, is it placed, so is it used for locating?
+        try:
+            placed = set(self.ble.scanner_positions(self._maps(), list(self.scanners)))
+        except Exception:  # noqa: BLE001 – the status is a hint only
+            placed = set()
+        now_s = time.time()
+        for c in scanners + extra:
+            c["gw"] = _gw_state([a[4:] for a in c.get("alias") or [] if a.startswith("ble:")], self.ble.tracker.sources, placed, now_s)
         # 0.25.4: fixed devices to place – HA name and HA room first, sorted by room
         ble = [
             {

@@ -95,8 +95,8 @@ actions:
 ### Note
 Entities created by an app through the REST API disappear after a Home Assistant restart until Bifrost publishes them again (within one update interval).
 
-### Entities via MQTT (0.12)
-With the **Mosquitto broker** installed, Bifrost publishes its entities via MQTT Discovery under the device **Bifrost** (nothing to configure). Without a broker it falls back to `/api/states`.
+### Bifrost's entities
+The **Bifrost Bridge** (HACS) carries Bifrost's entities under the device **Bifrost**. Before the bridge answers the first time, Bifrost writes them via `/api/states`. Since 0.37 there is no MQTT fallback.
 - `binary_sensor.bifrost_empty_confirmed` is never left on by accident: it is written *off* on start, stop and errors; on a crash every Bifrost entity becomes *unavailable*. For an alarm system: arm only while it is **on** (unavailable counts as not empty). In the fallback mode also check the attribute `valid_until`.
 - **After the update to 0.12 – check in HA:** Settings → Devices → *Bifrost* shows all entities; old Bifrost states are removed automatically, leftovers are listed in Setup → *Bifrost entities* with a remove button; dashboards that used old entities may need the entity picked again.
 
@@ -109,6 +109,13 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 5. Open **Settings → Devices & services → Add integration → Bifrost Bridge**.
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
+
+### New in 0.37
+- Gateways show whether they are used for locating (green used, orange not placed, red silent, grey no data).
+- Visitors stand at the entrance on the dashboard card; a named visitor can send a push when they come.
+- Bifrost learns the damping of ceilings and walls from 8 calibration points; the Signal view shows the measured coverage.
+- Lamps and LED strips light their room; the projector beam is visible; the projector moves closer or farther.
+- MQTT is gone: install the Bifrost Bridge for Bifrost's entities.
 
 ### New in 0.36.8
 - Map editor: gateways and Bluetooth devices in two groups, filtered to this floor; "Show all" shows every floor.
@@ -413,8 +420,8 @@ Bifrost lernt nur aus dem, was im Nachhinein sicher ist – nie aus der eigenen 
 - iPhones im Heimnetz eine **feste WLAN-Adresse** geben (Einstellungen → WLAN → (i) → Private WLAN-Adresse: Fest).
 - Roboter, Haustiere und Aussensensoren im Setup ausschalten, falls Bifrost sie nicht selbst erkennt.
 
-### Entitäten über MQTT (0.12)
-Mit dem **Mosquitto broker** veröffentlicht Bifrost seine Entitäten über MQTT Discovery unter dem Gerät **Bifrost** (nichts einzustellen). Ohne Broker schreibt es wie bisher über `/api/states`.
+### Bifrosts Entitäten
+Die **Bifrost Bridge** (HACS) trägt Bifrosts Entitäten unter dem Gerät **Bifrost**. Bevor die Bridge zum ersten Mal antwortet, schreibt Bifrost sie über `/api/states`. Seit 0.37 gibt es keinen MQTT-Rückfall mehr.
 - `binary_sensor.bifrost_empty_confirmed` bleibt nie versehentlich an: beim Start, Stopp und bei Fehlern wird es *aus* geschrieben; bei einem Absturz werden alle Bifrost-Entitäten *nicht verfügbar*. Für eine Alarmanlage: nur scharf schalten, solange es **an** ist (nicht verfügbar zählt als nicht leer). Im Rückfall-Modus zusätzlich das Attribut `valid_until` prüfen.
 - **Nach dem Update auf 0.12 – in HA prüfen:** Einstellungen → Geräte → *Bifrost* zeigt alle Entitäten; alte Bifrost-Zustände entfernt Bifrost selbst, Reste stehen im Setup unter *Bifrost-Entitäten* mit „Entfernen“; Dashboards mit alten Entitäten brauchen evtl. eine neue Auswahl.
 
@@ -427,6 +434,13 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.37
+- Gateways zeigen, ob die Ortung sie nutzt (grün genutzt, orange nicht platziert, rot still, grau keine Daten).
+- Besuch steht auf der Dashboard-Karte am Eingang; ein benannter Besuch kann beim Kommen einen Push senden.
+- Bifrost lernt die Dämpfung von Decken und Wänden ab 8 Messpunkten; die Signal-Ansicht zeigt die gemessene Abdeckung.
+- Lampen und LED-Streifen beleuchten ihren Raum; der Lichtkegel des Beamers ist sichtbar; der Beamer geht näher oder weiter weg.
+- MQTT ist weg: Installiere die Bifrost Bridge für Bifrosts Entitäten.
 
 ### Neu in 0.36.8
 - Karten-Editor: Gateways und Bluetooth-Geräte in zwei Gruppen, gefiltert auf dieses Stockwerk; „Alle zeigen“ zeigt alle Stockwerke.

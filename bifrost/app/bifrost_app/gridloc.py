@@ -30,6 +30,8 @@ DEVICE_Z, GATEWAY_Z = 1.0, 1.5  # m above the floor
 FIT_MIN = 0.25  # an anchor helps a device only when this much of its own probability lies in the coverage
 AMBIG = 1.5  # two anchors that fit about equally: the hint is dropped
 METHODS = ("auto", "classic", "grid")
+LOSS_MAX = 20.0  # 0.37: learned wall / ceiling damping stays in 0–20 dB
+FIT_POINTS = 8  # at least this many calibration points before Bifrost learns the damping
 
 
 def _t_log(r: float) -> float:
@@ -54,9 +56,13 @@ class Grid:
         garden: float = GARDEN_M,
         build: str = "wood",
         offsets: dict[str, float] | None = None,
+        loss: dict | None = None,
     ) -> None:
         self.maps, self.levels = maps, levels
-        self.loss = BUILD.get(build, BUILD["wood"])
+        self.loss = dict(BUILD.get(build, BUILD["wood"]))
+        for key in ("ceiling", "wall"):  # 0.37: learned from the calibration points
+            if loss and isinstance(loss.get(key), (int, float)):
+                self.loss[key] = max(0.0, min(LOSS_MAX, float(loss[key])))
         self.order = [f for _, f in sorted(((h3.elevation(m, levels.get(f)), f) for f, m in maps.items()), key=lambda t: t[0])]
         self.fidx = {f: i for i, f in enumerate(self.order)}
         cell = max(0.5, min(2.0, float(cell)))
@@ -319,10 +325,13 @@ class Locator:
             settings.get("cell"),
             settings.get("garden"),
             settings.get("build"),
+            repr(settings.get("loss")),
         )
         if sig != self.sig:
             self.sig, self.state, self.cov = sig, {}, {}
-            self.grid = Grid(maps, levels, scanners, settings.get("cell", CELL_M), settings.get("garden", GARDEN_M), settings.get("build", "wood"), offsets) if maps and scanners else None
+            self.grid = None
+            if maps and scanners:
+                self.grid = Grid(maps, levels, scanners, settings.get("cell", CELL_M), settings.get("garden", GARDEN_M), settings.get("build", "wood"), offsets, settings.get("loss"))
         if self.grid is not None:
             self.grid.offsets = offsets or {}
         return self.grid
@@ -467,6 +476,50 @@ def evaluate(grid: Grid, samples: list[dict], scanners: dict[str, dict], classic
         errs = [e for _, e in v if e is not None]
         out[name] = {"n": len(v), "floor_hit": round(sum(h for h, _ in v) / len(v), 2) if v else None, "error_m": round(statistics.median(errs), 2) if errs else None}
     return out
+
+
+def fit_loss(grid: Grid, samples: list[dict]) -> dict | None:
+    """0.37 (maintainer): learn the damping of a ceiling and of the outer wall from the calibration points (and the weak
+    points from motion sensors). Each heard gateway gives one residual against the free-space model; a small grid search
+    finds the two values with the least squared error. Too few points, or no point that sees through a ceiling or a
+    wall: that value stays the fixed one of the build type."""
+    rows = []
+    for smp in samples:
+        f = smp.get("floor")
+        if f not in grid.fidx or not smp.get("vec"):
+            continue
+        cand = [k for k in range(len(grid.cf)) if grid.cf[k] == f]
+        if not cand:
+            continue
+        k = min(cand, key=lambda i: (grid.cx[i] - smp["x"]) ** 2 + (grid.cy[i] - smp["y"]) ** 2)
+        w = float(smp.get("w") or 1.0)
+        for src, rssi in smp["vec"].items():
+            g = grid.gw.get(src)
+            if g is None or not isinstance(rssi, (int, float)):
+                continue
+            gx, gy, gz, gf, gin = g
+            d = math.sqrt((grid.hx[k] - gx) ** 2 + (grid.hy[k] - gy) ** 2 + (grid.hz[k] - gz) ** 2)
+            base = A0 - 10 * N0 * math.log10(max(d, 0.5)) + grid.offsets.get(src, 0.0)
+            rows.append((float(rssi) - base, abs(grid.fidx[grid.cf[k]] - gf), 1 if grid.out[k] == gin else 0, w))
+    if len({(r[1], r[2]) for r in rows}) < 2 or sum(1 for s in samples if s.get("vec")) < FIT_POINTS:
+        return None
+    n_ceil, n_wall = sum(1 for r in rows if r[1]), sum(1 for r in rows if r[2])
+
+    def err(ce: float, wa: float) -> float:
+        # a common shift (the device's own transmit power) is taken out: only the differences count
+        res = [(r[0] + ce * r[1] + wa * r[2], r[3]) for r in rows]
+        mean = sum(v * w for v, w in res) / sum(w for _, w in res)
+        return sum(w * (v - mean) ** 2 for v, w in res)
+
+    steps = [x * 1.0 for x in range(int(LOSS_MAX) + 1)]
+    best = min(((err(ce, wa), ce, wa) for ce in steps for wa in steps), key=lambda t: t[0])
+    n = max(1, len(rows))
+    out = {"n": sum(1 for s in samples if s.get("vec")), "error_before": round(err(grid.loss["ceiling"], grid.loss["wall"]) / n, 1), "error_after": round(best[0] / n, 1)}
+    if n_ceil >= 3:
+        out["ceiling"] = best[1]
+    if n_wall >= 3:
+        out["wall"] = best[2]
+    return out if ("ceiling" in out or "wall" in out) else None
 
 
 def better(ev: dict) -> bool:

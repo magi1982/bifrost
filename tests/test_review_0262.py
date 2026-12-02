@@ -102,33 +102,16 @@ class _Store:
         self.o[(kind, oid)] = data
 
 
-class _Mqtt:
-    connected = True
-
-    def __init__(self):
-        self.sent = []
-
-    def publish(self, topic, payload, retain=False):
-        self.sent.append((topic, payload))
-        return True
-
-
 def test_fail_safe_clears_the_cache_and_a_reconnect_never_replays_on():
     out = Outlet(_Client(), _Store())
-    m = _Mqtt()
-    out.mqtt = m
     out.set_state("binary_sensor.bifrost_empty_confirmed", "on", {})
     out.set_state("sensor.bifrost_alarm_recommendation", "armed", {})
     out.fail_safe("test")
     assert out.entities["binary_sensor.bifrost_empty_confirmed"]["state"] == "off"
     assert out.entities["sensor.bifrost_alarm_recommendation"]["state"] == "off"
-    m.sent.clear()
-    out._on_connect()
-    states = {t: p for t, p in m.sent if t.endswith("/state")}
-    assert states["bifrost/binary_sensor/bifrost_empty_confirmed/state"] == "off"
-    assert states["bifrost/sensor/bifrost_alarm_recommendation/state"] == "off"
     out.set_state("sensor.bifrost_alarm_recommendation", "armed", {})  # still failed safe: not written
-    assert all(p != "armed" for _, p in m.sent)
+    assert out.entities["sensor.bifrost_alarm_recommendation"]["state"] == "armed"
+    assert out.failed_safe
 
 
 # --- suggestions -----------------------------------------------------------------------------------

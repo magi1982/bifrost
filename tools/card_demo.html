@@ -194,7 +194,8 @@ function liveNow() {
   .concat(Array.from({ length: 8 }, (_, i) => ({ x: 5.0 + (i % 3) * 0.2, y: 7.0 + Math.floor(i / 3) * 0.2, icon: "", group: i % 2 ? "personal" : "unknown", name: "Gerät " + (i + 1) })))
   .concat(Array.from({ length: 7 }, (_, i) => ({ x: 5.6 + (i % 3) * 0.2, y: 8.2 + Math.floor(i / 3) * 0.2, icon: "", group: i % 2 ? "tags" : "unknown", name: "Tag " + (i + 1) })))
   .map(b => Object.assign({ floor: f0.name }, b));
- return { ts: iso(Date.now() - (staleLive ? 5 * 60000 : 0)), people, ble };
+ const visitors = /visit/.test(location.search) ? [{ name: "Gast", door: "binary_sensor.front_door" }, { name: "", door: "binary_sensor.front_door" }] : []; /* 0.37: ?visit shows visitors at the front door */
+ return { ts: iso(Date.now() - (staleLive ? 5 * 60000 : 0)), people, ble, visitors };
 }
 const connection = {
  subscribeMessage(cb, msg) {
