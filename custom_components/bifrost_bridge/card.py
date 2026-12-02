@@ -265,6 +265,18 @@ def _glow(d: dict, out: dict) -> None:
         out["glow_p"] = round(_f(d["glow_p"], 10, 200))
 
 
+_WEATHER = {
+    "weather": ("weather",),
+    "lux": ("sensor",),
+    "radiation": ("sensor",),
+    "pv": ("sensor",),
+    "rain": ("sensor", "binary_sensor"),
+    "hail": ("sensor", "binary_sensor"),
+    "wind": ("sensor",),
+    "temp": ("sensor",),
+}
+
+
 def _colors(c: object) -> dict | None:
     if not isinstance(c, dict):
         return None
@@ -286,6 +298,11 @@ def clean_map(m: object) -> dict:
     cols = _colors(m.get("colors"))
     if cols:
         out["colors"] = cols
+    w = m.get("weather")  # 0.36.4: weather and outdoor light entities, as the app checks them
+    if isinstance(w, dict):
+        ok = {k: v for k, v in w.items() if k in _WEATHER and isinstance(v, str) and _ENTITY.match(v) and v.split(".")[0] in _WEATHER[k]}
+        if ok:
+            out["weather"] = ok
     return out
 
 

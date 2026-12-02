@@ -170,6 +170,8 @@ class HouseMixin:
             "placeable": self._placeable(all_ents),
             "covers": self._covers(),  # 0.27.2: blinds to link to a window
             "map_colors": self.map_colors(),  # 0.35
+            "weather_cfg": self.weather_cfg(),  # 0.36.4
+            "weather_opts": self._weather_opts(all_ents),
             "ble": [r for r in self._ble_rows if r["pos"] and not r["hidden"]],
             "ble_check": self.ble.check([r for r in self._ble_rows if not r["hidden"]]),  # 0.25.4
             "ble_moves": self.ble.moves,
@@ -340,6 +342,44 @@ class HouseMixin:
         except Exception:  # noqa: BLE001
             LOG.exception("Sides from the map failed")
         return {"floor": floor, "rooms": len(m["rooms"]), "devices": len(m["devices"]), "version": v}
+
+    def weather_cfg(self) -> dict:
+        """0.36.4: the owner's weather and outdoor light entities."""
+        return self.store.get_obj("weather_cfg", "all") or {}
+
+    def set_weather_cfg(self, body: object) -> dict:
+        cfg = _housemap.validate_weather(body)
+        self.store.put_obj("weather_cfg", "all", cfg)
+        return cfg
+
+    def _weather_opts(self, ents: dict) -> dict:
+        """0.36.4: candidates per weather key – by domain, device class and unit."""
+        out: dict[str, list] = {k: [] for k in _housemap.WEATHER_KEYS}
+        for eid, e in sorted(ents.items()):
+            if e.info.disabled:
+                continue
+            dom, dc, unit = eid.split(".", 1)[0], (e.info.device_class or "").lower(), (e.info.unit or "").strip()
+            row = {"id": eid, "name": e.info.name or eid, "area": e.info.area, "unit": unit[:12]}
+            low = f"{eid} {e.info.name or ''}".lower()
+            if dom == "weather":
+                out["weather"].append(row)
+            if dom != "sensor" and dom != "binary_sensor":
+                continue
+            if dom == "sensor" and (dc == "illuminance" or unit == "lx"):
+                out["lux"].append(row)
+            if dom == "sensor" and (dc == "irradiance" or unit in ("W/m²", "W/m2")):
+                out["radiation"].append(row)
+            if dom == "sensor" and (dc == "power" or unit in ("W", "kW")) and any(w in low for w in ("pv", "solar", "photovolt", "wechselrichter", "inverter")):
+                out["pv"].append(row)
+            if dc == "precipitation" or dc == "precipitation_intensity" or unit in ("mm", "mm/h") or any(w in low for w in ("rain", "regen", "niederschlag")):
+                out["rain"].append(row)
+            if "hail" in low or "hagel" in low:
+                out["hail"].append(row)
+            if dom == "sensor" and (dc == "wind_speed" or unit in ("km/h", "m/s")):
+                out["wind"].append(row)
+            if dom == "sensor" and dc == "temperature" and any(w in low for w in ("aussen", "außen", "outdoor", "outside", "garten", "garden", "wetter", "weather")):
+                out["temp"].append(row)
+        return {k: v[:80] for k, v in out.items()}
 
     def map_colors(self) -> dict:
         """0.35: the owner's map colours (light and dark); empty = the neon defaults."""

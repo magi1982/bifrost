@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.36.4";
+const CARD_VERSION = "0.36.5";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -207,11 +207,15 @@ const icoSVG = (n, col) => own(GL, n) ? `<svg viewBox="0 0 24 24" aria-hidden="t
 /* 0.36.4: does a pump, filter or heater run? Also Vistapool: a select or status sensor ("running", "filtering", "heating" …) or a power sensor above 5 W */
 function wetOn(x) { if (!x) return false; const st = String(x.state || "").toLowerCase(), v = parseFloat(st); if (Number.isFinite(v)) return v > 5; return ["on", "running", "run", "filtering", "filtration", "heating", "heat", "active", "true"].includes(st); }
 /* 0.36.4: daylight 0 … 1 from the sun's elevation and the weather (fog, clouds, rain and snow make it darker) */
-function daylight(hass) {
- const st = hass && hass.states ? hass.states : {}, sun = st["sun.sun"], el = sun && sun.attributes && typeof sun.attributes.elevation === "number" ? sun.attributes.elevation : (sun && sun.state === "below_horizon" ? -10 : 20);
- const base = Math.max(0, Math.min(1, (el + 4) / 12)), wk = Object.keys(st).find(e => e.startsWith("weather.")), ws = wk ? String(st[wk].state || "").toLowerCase() : "";
+function daylight(hass, wc) {
+ const st = hass && hass.states ? hass.states : {}, nv = e => { const x = e && st[e], v = x ? parseFloat(x.state) : NaN; return Number.isFinite(v) ? v : null; };
+ wc = wc || {}; const lux = nv(wc.lux), rad = nv(wc.radiation), pv = nv(wc.pv);
+ if (lux != null) return Math.max(0, Math.min(1, Math.log10(Math.max(0, lux) + 1) / 4)); /* measured first: 100 lx = 0.5 */
+ if (rad != null) return Math.max(0, Math.min(1, Math.log10(Math.max(0, rad) + 1) / Math.log10(401)));
+ const sun = st["sun.sun"], el = sun && sun.attributes && typeof sun.attributes.elevation === "number" ? sun.attributes.elevation : (sun && sun.state === "below_horizon" ? -10 : 20);
+ const base = Math.max(0, Math.min(1, (el + 4) / 12)), wk = wc.weather || Object.keys(st).find(e => e.startsWith("weather.")), ws = wk ? String(st[wk].state || "").toLowerCase() : "";
  const f = /fog|mist|haze/.test(ws) ? 0.6 : /snow|hail/.test(ws) ? 0.8 : /rain|pour|lightning/.test(ws) ? 0.72 : /cloudy|overcast/.test(ws) ? 0.85 : 1;
- return base * f;
+ const d = base * f; return pv != null && pv > 20 && d < 0.5 ? 0.5 : d; /* the panels produce: it is day */
 }
 const ICO = {
  fs: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
@@ -550,8 +554,12 @@ function deriveAll(k, getS, now) {
  const sun = getS("sun.sun"), sa = sun && sun.attributes ? sun.attributes : {};
  D.night = !!sun && (sun.state === "below_horizon" || (typeof sa.elevation === "number" && sa.elevation < -2));
  D.dusk = !!sun && typeof sa.elevation === "number" && sa.elevation < 6 && !D.night;
- const wx = (k.extraEnts || []).find(e => e.startsWith("weather.")), ws = wx ? lc((getS(wx) || {}).state) : "";
+ const wc0 = k.wcfg || {}, wx = wc0.weather || (k.extraEnts || []).find(e => e.startsWith("weather.")), ws = wx ? lc((getS(wx) || {}).state) : "";
  D.weather = /snow/.test(ws) ? "snow" : /rain|pour|lightning/.test(ws) ? "rain" : /fog|mist|haze/.test(ws) ? "fog" : ""; /* 0.36.4: fog */
+ /* 0.36.4: a real rain or hail sensor wins over the forecast – below 0.5 °C outside it snows */
+ const wet = e => { const x = e ? getS(e) : null; if (!x) return null; const v = parseFloat(x.state); return Number.isFinite(v) ? v > 0 : lc(x.state) === "on"; };
+ const rn = wet(wc0.rain), hl = wet(wc0.hail), tp = wc0.temp ? parseFloat((getS(wc0.temp) || {}).state) : NaN;
+ if (rn === true || hl === true) D.weather = Number.isFinite(tp) && tp < 0.5 ? "snow" : "rain"; else if (rn === false && D.weather !== "fog") D.weather = "";
  D.asleep = lc((getS("sensor.bifrost_home_status") || {}).state) === "asleep";
  const fa = getS("sensor.bifrost_fresh_air"), rooms = fa && fa.attributes && Array.isArray(fa.attributes.rooms) ? fa.attributes.rooms : [];
  D.air = new Set(rooms.map(r => lc(r && r.area)).filter(Boolean));
@@ -1911,6 +1919,8 @@ class BifrostFloorCard extends HTMLElement {
   try {
    const curName = k.F ? k.F.name : null;
    k.floors = m.floors.map(buildFloor); k.mapv++; k.pc = {}; k.colors = m.colors || null;
+   /* 0.36.4: the owner's weather and outdoor light entities (Bifrost → House → Weather) */
+   k.wcfg = {}; if (m.weather && typeof m.weather === "object") ["weather", "lux", "radiation", "pv", "rain", "hail", "wind", "temp"].forEach(n => { const e = validEid(m.weather[n]); if (e) k.wcfg[n] = e; });
    const def = k.floors.find(f => f.level === 0 && !f.outOnly && m.floors[f.fi].level === 0) || k.floors[0] || null;
    const hadDef = !!this._defFloorName; this._defFloorName = def ? def.name : null;
    const want = curName || this._yaml.floor;
@@ -1972,7 +1982,7 @@ class BifrostFloorCard extends HTMLElement {
   const st0 = (this._hass && this._hass.states) || {};
   k.extraEnts = Object.keys(st0).filter(e => e.startsWith("weather.")).slice(0, 1).concat(Object.keys(st0).filter(e => /^(event|binary_sensor)\..*(klingel|doorbell)/.test(e)).slice(0, 6));
   k.waterEnts = Object.keys(st0).filter(e => /^sensor\..*(pool|jacuzzi|whirl|spa_|hot.?tub)/.test(e) && st0[e] && st0[e].attributes && st0[e].attributes.device_class === "temperature").slice(0, 4);
-  ["sun.sun", "sensor.bifrost_home_status", "sensor.bifrost_fresh_air", "binary_sensor.bifrost_visit", "sensor.bifrost_alarm_recommendation", ...k.extraEnts, ...k.waterEnts].forEach(e => s.add(e));
+  ["sun.sun", "sensor.bifrost_home_status", "sensor.bifrost_fresh_air", "binary_sensor.bifrost_visit", "sensor.bifrost_alarm_recommendation", ...k.extraEnts, ...k.waterEnts, ...Object.values(k.wcfg || {})].forEach(e => s.add(e)); /* 0.36.4: weather entities */
   if (k.protEid) s.add(k.protEid);
   this._tracked = [...s]; this._trackRefs = null;
   return this._tracked;
@@ -2272,7 +2282,7 @@ class BifrostFloorCard extends HTMLElement {
   this._startLoop();
  }
  _mode() { const k = this._k; if (k.color === "light" || k.color === "dark") return k.color;
-  if (k.color === "daytime") return daylight(this._hass) < 0.45 ? "dark" : "light"; /* 0.36.4: by the sun and the weather */ const h = this._hass; if (h && h.themes && typeof h.themes.darkMode === "boolean") return h.themes.darkMode ? "dark" : "light"; return window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
+  if (k.color === "daytime") return daylight(this._hass, k.wcfg) < 0.45 ? "dark" : "light"; /* 0.36.4: by the sun and the weather */ const h = this._hass; if (h && h.themes && typeof h.themes.darkMode === "boolean") return h.themes.darkMode ? "dark" : "light"; return window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
  _setFloor(fi) {
   const k = this._k; if (!k.floors[fi] || (k.F && k.F.fi === fi)) return;
   const up = k.F && k.floors[fi].level > k.F.level; this._flushZoom(); k.F = k.floors[fi]; this._closePop(); this._lastRail = ""; this._full();
