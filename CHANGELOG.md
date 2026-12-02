@@ -2,6 +2,15 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.36.8] – 2026-12-02
+
+### Fixed
+- **Gateways and Bluetooth devices per floor.** The map editor lists "Gateways (Bluetooth proxies)" and "Bluetooth devices" as two groups. Each group shows the ones of this floor; "Show all" adds the other floors and the ones without an area.
+- **No false gateways.** An ESP or Shelly device that sends no Bluetooth data (e.g. a clock with ESP32 firmware) is no longer offered as a gateway. Without any Bluetooth data yet, every candidate stays.
+- **Turn a full circle.** "Turn" moves furniture by 90° each time; four turns make a full circle. Before, a sofa or a screen only switched between two positions. The projector now stands in front of its screen on the dashboard card.
+- **Day band times.** The band "Last 24 hours" shows a time only for a real change. Repeated points of the same state and states shorter than 10 minutes get no time of their own. Before, hundreds of points at the start hid every later change.
+- **Map colours: see what you change.** A bigger map stays next to the list (on a phone above it). Every colour sits in its own frame; the colour you point at or change lights up; the rest fades. The hex field follows the colour picker.
+
 ## [0.36.7] – 2026-12-02
 
 ### Fixed

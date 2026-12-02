@@ -181,7 +181,7 @@ def test_proxies_and_bluetooth_devices_look_and_list_apart():
     assert 'if(kind==="gw")inner=\'<circle r="16" class="hmgwring"/>\'+inner;' in HTML
     assert 'inner:biDisc(br.icon||"bt")' in HTML and 'return o.kind==="scanner"&&Math.hypot' in HTML
     assert '(P.ble||[]).map(function(x){return {id:x.id,name:x.name,area:x.area,category:"ble",thing:"ble"};})' in HTML
-    assert 'pe_g_ble:"Bluetooth-Geräte (fest)"' in HTML and 'pe_g_ble:"Bluetooth devices (fixed)"' in HTML
+    assert 'pe_g_ble:"Bluetooth-Geräte"' in HTML and 'pe_g_ble:"Bluetooth devices"' in HTML
     svc = (ROOT / "bifrost" / "app" / "bifrost_app" / "svc_house.py").read_text(encoding="utf-8")
     assert '"icon": r.get("icon") or "bt",  # 0.36.4' in svc
     # the card: never the Bluetooth logo for a device, the ring for a proxy
@@ -267,7 +267,7 @@ def test_card_daytime_mode_motion_glow_window_frame():
     assert "/fog|mist|haze/" in CARD  # fog: darker and a haze
     assert "no green room edge" in CARD and 'r.outl.forEach(g => { h += line(at(g[0], g[1]), at(g[2], g[3]), `stroke="${c.motionc}"' not in CARD
     assert "the frame in the wall stays" in CARD and "the frame stays in the wall" in CARD
-    assert "function mcPreview(o,s0,cur)" in HTML  # map colours: a small map shows what changes
+    assert "function mcPreview(o,s0,cur,key)" in HTML  # map colours: a small map shows what changes
 
 
 def test_people_do_not_push_labels_and_doors_without_sensor_are_passages():
@@ -355,3 +355,52 @@ def test_measure_converts_the_plan_to_real_metres():
     # 0.36.7: measuring width or length converts the whole plan (before only the floor in the house was stretched)
     assert "E._scalePlan(horiz?f:sx0,horiz?sy0:f)" in HTML and "E._scalePlan=function(sx,sy)" in HTML
     assert 'pe_meas_done:"Umgerechnet: {a} m → {b} m.' in HTML and "base*L/cur" not in HTML
+
+
+def test_only_heard_devices_are_gateways(tmp_path):
+    # 0.36.8: an ESP or Shelly device that sends no Bluetooth data is no gateway (e.g. a clock with ESP32 firmware)
+    from demo import build, demo_bluetooth
+
+    svc = build(str(tmp_path / "b.db"))
+    demo_bluetooth(svc)
+    gws = {c["name"]: c["heard"] for c in svc.live_view()["placeable"]["scanners"]}
+    assert gws["Shelly Plus 2PM Living"] is True and gws["Shelly 1 Bath"] is False
+    svc.ble.tracker.sources.clear()  # no Bluetooth data yet: every candidate stays a possible gateway
+    assert all(c["heard"] for c in svc.live_view()["placeable"]["scanners"])
+    assert "filter(function(x){return x.heard!==false;})" in HTML
+
+
+def test_gateways_and_bluetooth_devices_per_floor():
+    # 0.36.8: two groups, each filtered to this floor, with a button for all floors
+    assert 'var PE_BTG=["gateway","ble"];' in HTML and "data-pebtall" in HTML
+    assert 'pe_g_gateway:"Gateways (Bluetooth-Proxys)"' in HTML and 'pe_bt_all:"Alle zeigen ({n})"' in HTML
+    assert 'pe_bt_all:"Show all ({n})"' in HTML and 'pe_bt_floor:"Only this floor"' in HTML
+
+
+def test_furniture_turns_a_full_circle():
+    # 0.36.8: each turn is 90°; the back side moves on, so four turns make a full circle
+    _, m = housemap.validate_map(body([{"kind": "sofa", "r": [1, 1, 2, 0.9], "back": 2}]), FLOORS)
+    assert m["furniture"][0]["back"] == 2
+    with pytest.raises(ValueError):
+        housemap.validate_map(body([{"kind": "sofa", "r": [1, 1, 2, 0.9], "back": 4}]), FLOORS)
+    item = {"kind": "sofa"}
+    card._furn_extra({"back": 3}, item)
+    assert item["back"] == 3
+    rule = "if (ex && [0, 1, 2, 3].indexOf(ex.back) >= 0) b = ex.back;"
+    assert rule in HTML and rule in CARD and " out.side = b;" in HTML and " out.side = b;" in CARD
+    assert "f.back=(((pr0&&pr0.side!=null?pr0.side:0))+1)%4" in HTML and "f.turn=((f.turn||0)+1)%4" in HTML
+    assert "furnProj(u.r, scs.side, u.throw || 3)" in CARD  # the projector stands in front of the screen
+
+
+def test_day_band_shows_only_real_changes():
+    # 0.36.8: the same state twice is one segment; a state shorter than 10 min gets no time of its own
+    assert "if(L&&L[2]===p.state)L[1]=t1;else segs.push([t0,t1,p.state]);" in HTML
+    assert "s[1]-s[0]<6e5" in HTML and "it.x<last.x+last.w+4" in HTML
+
+
+def test_map_colours_show_what_you_edit():
+    # 0.36.8: a bigger map next to the list; the colour you edit lights up, the hex field follows the picker
+    assert "function mcPreview(o,s0,cur,key)" in HTML and 'G("pergola",' in HTML and "data-mcrow" in HTML
+    assert ".mc-pv.mc-hl g.hit{opacity:1!important}" in HTML and 'mc_editing:"du änderst: {k}"' in HTML
+    assert "top:calc(var(--abh,0px) + 8px)" in HTML and "if(hx)hx.value=String(v).toLowerCase();" in HTML
+    assert "border:1px solid var(--div);background:color-mix(in srgb,var(--text) 3%,transparent)}.mc-row.on{" in HTML  # always framed
