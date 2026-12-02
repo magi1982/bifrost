@@ -88,10 +88,22 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 ### Idea · One harmonised design (requested 02.12.) – maintainer chose **B HA clear** (02.12.)
 Three variants delivered as HTML (each light, dark and automatic = follows Home Assistant): **A Neon glass** (glass cards, soft neon glow, round buttons – closest to the house map), **B HA clear** (flat, calm, like Home Assistant; neon only for data), **C Cockpit** (dense, thin lines, monospace numbers, coloured card edge – for wall tablets).
 Common rules for all: 5 font sizes only (28 · 20 · 16 · 14 · 12), one button set (one filled main button per card, danger in red), switches, sliders, segmented choices and chips in one style, status = dot + word.
-Page proposals: Home → hero card with ring + 3 small cards; Today → timeline + 4 numbers; Map → view menu, room sheet; Map edit → the 5 steps of 0.39; People → tiles + sheet; Receivers → summary + bar chart per receiver; Measuring points → progress rings; Devices nearby → groups, 5-bar signal; Safety → one question per card; Sensors → "Bifrost suggests" inbox, grouped by room, strength bar + switch, details in a sheet; Settings → iOS-like rows; Experts → numbers, then charts (hit rate per day, "are the percentages right?" dots on the diagonal), then tables. Routines (patterns) keep their content, only the new look.
+Page proposals: Home → hero card with ring + 3 small cards; Today → timeline + 4 numbers; Map → view menu, room sheet; Map edit → the 5 steps of 0.41; People → tiles + sheet; Receivers → summary + bar chart per receiver; Measuring points → progress rings; Devices nearby → groups, 5-bar signal; Safety → one question per card; Sensors → "Bifrost suggests" inbox, grouped by room, strength bar + switch, details in a sheet; Settings → iOS-like rows; Experts → numbers, then charts (hit rate per day, "are the percentages right?" dots on the diagonal), then tables. Routines (patterns) keep their content, only the new look.
 Chart colours checked with the colour validator: light #2f8f00 · #7429d1 · #0094b3 · #d86400, dark #2fb00a · #b44dff · #00a0bb · #f07510 (the bright neon stays for glow, not for chart fills).
 
-### 0.40 · Map editor in the order of the work (maintainer 02.12.) – to discuss before building
+### 0.40 · Map presets and a clearer menu (maintainer 02.12.) – to discuss before building
+**Map presets** (app map and dashboard card, light and dark; one choice sets all map colour keys, each colour can still be changed):
+1. **Neon (today)** – the current look and the owner's own colours stay unchanged.
+2. **Light** – thick white walls with a soft shadow, a strong floor colour per room, devices as white pins with a coloured symbol. Fewer distractions than today.
+3. **Grey** – floors, furniture and walls light grey (not beige); only devices, lamps, people and states keep their colours. Dark mode: dark grey.
+Exception to the neon rule in CLAUDE.md, wished by the maintainer: preset 3 is grey on purpose; the controls stay neon.
+**Menu**: areas in a side rail with icons (computer/tablet) or a bottom bar with Home · Map · People · Safety · More (phone); pages as tabs with a blue line (HA style); a page title plus the question the area answers; Settings and Experts below a line; counters on the area and on the tab.
+**Limits**: no new map functions; links (#area/page) stay the same.
+**Open questions**: which preset is the default for new users (proposed: Light)? Map editor steps (old 0.40) move to 0.41?
+**Tests**: presets set all keys light and dark; card and app use the same preset; menu in light/dark/390 px (gui_check); old links still work.
+Mockup: presets.html (02.12.).
+
+### 0.41 · Map editor in the order of the work (maintainer 02.12.) – to discuss before building
 The maintainer: first sizes and rooms, then one thing after the other; put all floors on top of each other right at the start.
 Steps (the same order as tabs, free to jump back):
 1. **Floors & sizes** – all floors at once: outer size per floor (measure one wall), floor height, plan picture per floor; **stack the floors** (stairs over stairs, see-through) before any room is drawn.
