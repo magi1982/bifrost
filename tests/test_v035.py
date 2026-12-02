@@ -116,15 +116,15 @@ def test_map_colours_are_validated():
     assert "colors" not in cardfeed.map_payload([], None, datetime(2026, 12, 2, tzinfo=UTC), {"light": {}, "dark": {}})
     clean = card.accept({"map": {"floors": [], "colors": {"light": {"walls": "#123456", "evil": "#000000"}, "dark": {"glow": "url(x)"}}}})["map"]
     assert clean["colors"] == {"light": {"walls": "#123456"}, "dark": {}}
-    assert "function mapColorCard(d,inSheet)" in HTML and 'api("api/map/colors",c)' in HTML
+    assert "function mapColorCard(d,inSheet)" in HTML and 'api("api/map/colors",{preset:M.preset,own:M.own})' in HTML  # 0.40: preset + own colours
 
 
 def test_map_colours_are_stored(tmp_path):
     from demo import build
 
     svc = build(str(tmp_path / "c.db"))
-    assert svc.map_colors() == {"light": {}, "dark": {}}
-    svc.set_map_colors({"light": {"stairs": "#b44dff"}, "dark": {}})
+    assert svc.map_colors()["preset"] == "white"  # 0.40: a new house starts with the "white" preset
+    svc.set_map_colors({"preset": "neon", "light": {"stairs": "#b44dff"}, "dark": {}})
     assert svc.map_colors()["light"]["stairs"] == "#b44dff"
     assert svc.card_map()["colors"]["light"]["stairs"] == "#b44dff"
 

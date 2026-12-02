@@ -2,6 +2,27 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.40.0] – 2026-12-02
+
+### Added
+- **Three map presets: Neon, Light and Grey.** One choice sets every map colour, light and dark. Neon is the look from before, with all layers.
+- **Light:** white walls with a soft shadow. Every room has one pastel colour; furniture and stairs in the room use a deeper tone of it. Devices are white pins with a coloured symbol.
+- **Grey:** house, walls and furniture in light grey (dark grey in dark mode). Only devices, lamps, people and states keep their colours.
+- **Real doors and windows in Light and Grey:** the wall is cut; a door has a wood leaf on its hinge with a thin swing line; a window has a white frame and light-blue glass. In 3D they stand on the low walls. Open doors and windows take the state colour.
+- **Day and night (all looks):** in the evening every room without light gets dark, walls and furniture too. A room with light stays bright and warm; the lamp light adds up and shines out of the windows.
+- **Light and Grey show only the important things:** no Bluetooth devices, receivers, grid, location cloud, values under names, blinds, weather or room chips; small room names; in 3D low, thick walls so you see into every room.
+- **The presets work everywhere:** the app map, the app 3D view and every dashboard card style, also the 3D "Model" style. Light and Grey draw thick, solid walls and no neon glow.
+- **Own colours per preset.** Each preset keeps its own changes. The button "Default for …" sets the colours of this preset back.
+- **Shadow: Off, Soft or Strong (Map → Colours).** Soft shadows like a model house: along the walls inside the rooms, under furniture and under the house. Each preset has its own shadow (Neon: Off, Light and Grey: Soft). It works in the app map, the 3D view and every card style.
+
+### Changed
+- **Clearer menu.** Computer and tablet: a side rail with icons; Settings and Experts below a line. Phone: a bottom bar with Home · Map · People · Safety · More. Pages are tabs with a blue line. Every page shows its title and the question it answers.
+- New users start with the Light preset. Own colours from before 0.40 stay on Neon.
+
+### Fixed
+- Map → Edit now shows the saved preset at once, also after a reload.
+- Map → Colours: a click on a preset tile no longer stops with a script error.
+
 ## [0.39.0] – 2026-12-02
 
 ### Changed

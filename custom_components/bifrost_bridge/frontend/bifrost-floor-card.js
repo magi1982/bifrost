@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.39.0";
+const CARD_VERSION = "0.40.0";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -256,7 +256,7 @@ const tok = (style, mode) => {
  /* 0.35: the owner's colours; tokens of their own so the neon palette stays for everything else */
  c.door = c.shut; c.win = c.shut; c.furn = c.teal; c.stair = c.violet; c.perg = c.violet; c.glowc = "#ffbf66"; c.motionc = c.lime; c.peoplec = c.teal;
  const o = (X && X.colors && X.colors[mode]) || {}, iso = STYLES[style].proj !== "flat";
- if (o.walls) { c.wallHi = o.walls; c.wall = iso ? o.walls + "33" : o.walls; }
+ if (o.walls) { c.wallHi = o.walls; c.wall = iso && !pf().solid ? o.walls + "33" : o.walls; } /* 0.40: solid walls stay opaque in 3D */
  if (o.floors) c.floor = o.floors;
  if (o.outside) c.out = o.outside;
  if (o.doors) c.door = o.doors;
@@ -269,6 +269,26 @@ const tok = (style, mode) => {
  if (o.pergola) c.perg = o.pergola; /* 0.36.6 */
  return c;
 };
+/* 0.40: map presets (Bifrost app → Map → Colours) – the same three looks as the app, in every style incl. 3D "Model" */
+const PRESET_FLAGS = { neon: { tint: false, glow: true, solid: false, simple: false }, white: { tint: true, glow: false, solid: true, simple: true }, grey: { tint: false, glow: false, solid: true, simple: true } };
+const pf = () => PRESET_FLAGS[(X && X.colors && X.colors.preset) || "neon"] || PRESET_FLAGS.neon;
+/* 0.40: soft shadows like a model house (Bifrost app → Map → Colours): 0 = off, 1 = soft, 1.7 = strong */
+const SHADOW_K = { off: 0, soft: 1, strong: 1.7 };
+const shK = () => SHADOW_K[(X && X.colors && X.colors.shadow) || "off"] || 0;
+/* 0.40: "simple" looks (Light, Grey) – calm like a picture book: no technical layers, no weather, no values;
+   everything in a room takes the room colour (Light) or one grey (Grey); devices are white pins */
+const SIMPLE_OFF = { chips: false, covers: false, devices: false, unknownBle: false, gateways: false, grid: false, areaLines: false, climate: false, roomValues: false, waterValues: false, lampPct: false, energy: false };
+const lay = L => pf().simple ? Object.assign({}, L, SIMPLE_OFF) : L;
+const floorTint = (c, col) => mixHex(c.mode === "dark" ? "#1e222a" : "#ffffff", col, c.mode === "dark" ? .34 : .26);
+/* the colour of things in a room: Light = a deeper tone of the room colour, Grey = one grey */
+function roomTone(c, F, x, y) {
+ if (!pf().tint) return c.furn;
+ const rid = roomAtF(F, x, y), r = rid && F.byId[rid]; if (!r || !c[r.col]) return c.furn;
+ return mixHex(floorTint(c, c[r.col]), c[r.col], c.mode === "dark" ? .4 : .3);
+}
+/* the colour of a room name: Light = a dark tone of the room colour, Grey and Neon = the text colour */
+const nameTone = (c, r) => pf().tint && !r.out && c[r.col] ? mixHex(c[r.col], c.mode === "dark" ? "#ffffff" : "#000000", c.mode === "dark" ? .45 : .35) : c.text;
+let RC = null; /* room tone of the piece of furniture that is drawn now (simple looks only) */
 const ROOM_COLS = ["violet", "orange", "cyan", "blue", "lime", "teal", "mag", "yellow"];
 const BLE_COL = { personal: "violet", entertainment: "mag", tags: "cyan", sensors: "lime", household: "orange", health: "red", mobility: "yellow" };
 const ALARM_DC = { smoke: "fire", moisture: "water", gas: "gas", carbon_monoxide: "gas", tamper: "burglar" };
@@ -354,6 +374,8 @@ function cleanMap(m) {
  /* 0.35: the owner's map colours (Bifrost app → House map → Colours), light and dark */
  const cols = { light: {}, dark: {} }, cm = m.colors && typeof m.colors === "object" ? m.colors : {};
  ["light", "dark"].forEach(sc => { const o = cm[sc] && typeof cm[sc] === "object" ? cm[sc] : {}; COLOR_KEYS.forEach(k0 => { if (typeof o[k0] === "string" && HEX_RE.test(o[k0])) cols[sc][k0] = o[k0]; }); });
+ cols.preset = PRESET_FLAGS[cm.preset] ? cm.preset : "neon"; /* 0.40 */
+ cols.shadow = own(SHADOW_K, cm.shadow) ? cm.shadow : "off";
  return { protection: validEid(m.protection), floors, ts: Date.parse(str(m.ts, 40)) || 0, colors: cols };
 }
 function cleanLive(l) {
@@ -636,7 +658,10 @@ function placeLabels() {
  }
  return out;
 }
-const disc = (x, y, r, f, g, extra) => { r *= ICS; occAdd([x - r, y - r, 2 * r, 2 * r]); return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"${extra || ""}><circle r="${r.toFixed(1)}" fill="${f}"/>${g ? glyph(g, r * 1.25) : ""}</g>`; };
+const disc = (x, y, r, f, g, extra) => { r *= ICS; occAdd([x - r, y - r, 2 * r, 2 * r]);
+ if (pf().simple) { /* 0.40: a white pin with the symbol in its colour; grey while off */ const gc = /^#(c9cedb|2a2f45)$/i.test(f) ? "#8b91a1" : f;
+  return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"${(extra || "").replace(/opacity="[.0-9]+"/, "")}><circle r="${(r + 1.5).toFixed(1)}" cy="1.2" fill="#000" fill-opacity=".16"/><circle r="${(r + 1).toFixed(1)}" fill="#ffffff"/>${g ? glyph(g, r * 1.3, gc) : ""}</g>`; }
+ return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"${extra || ""}><circle r="${r.toFixed(1)}" fill="${f}"/>${g ? glyph(g, r * 1.25) : ""}</g>`; };
 const T = (x, y, s, o) => { o = o || {}; return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="${o.f || FONT}" font-size="${((o.s || 12) * ICS).toFixed(1)}" font-weight="${o.w || 600}" fill="${o.c}"${o.a ? ` text-anchor="${o.a}"` : ""}>${esc(s)}</text>`; };
 const tempCol = (v, c) => v < 18 ? c.blue : v < 20.5 ? c.cyan : v < 22.5 ? c.lime : v < 24 ? c.orange : c.red;
 const quad = (P, q, z) => [P(q[0], q[1], z), P(q[0] + q[2], q[1], z), P(q[0] + q[2], q[1] + q[3], z), P(q[0], q[1] + q[3], z)];
@@ -690,6 +715,58 @@ function doorSVG(m, wa, col, pr, c) {
  if (m.k === "double") return h + leaf(a, d, L0 / 2) + leaf(b, [-d[0], -d[1]], L0 / 2);
  return h + (m.hinge === "r" ? leaf(b, [-d[0], -d[1]], L0) : leaf(a, d, L0));
 }
+/* 0.40: real doors and windows for the simple looks – the opening is cut into the wall, a frame sits in it;
+   a door leaf (wood tone) turns on its hinge with a thin swing line, a window has a white frame and light-blue glass.
+   In 3D the walls are low, so the door leaf and the window sash stand on the wall height. Open = the state colour. */
+const WOOD = { light: "#c9a27a", dark: "#8a6a4c" };
+function doorReal(m, wa, col, pr, c, t) {
+ const P = pr.P, iso = pr.iso, a = m.a, b = m.b, d = m.d, L0 = m.len, F = X.F, z = iso ? F.wh * 0.42 : 0, dk = c.mode === "dark";
+ const nn = m.swing === "out" ? [-m.n[0], -m.n[1]] : m.n, wood = mixHex(WOOD[dk ? "dark" : "light"], col, Math.min(1, wa) * 0.55), edge = mixHex(wood, "#000000", .3);
+ const fr = mixHex(c.wallHi || "#ffffff", "#000000", dk ? .25 : .1), floorC = dk ? "#2a2f38" : "#e9ecef";
+ let h = "";
+ /* the opening: the wall is cut, a threshold lies in it */
+ if (!iso) { h += line(P(a[0], a[1]), P(b[0], b[1]), `stroke="${floorC}" stroke-width="10" stroke-linecap="butt"`) + line(P(a[0], a[1]), P(b[0], b[1]), `stroke="${fr}" stroke-width="2"`); }
+ const leaf = (hg, dir, len) => {
+  const th = wa * 1.45, tip = [hg[0] + (Math.cos(th) * dir[0] + Math.sin(th) * nn[0]) * len, hg[1] + (Math.cos(th) * dir[1] + Math.sin(th) * nn[1]) * len];
+  if (iso) {
+   const hz = Math.max(z, 0.35), thk = 0.05, nrm = [-(tip[1] - hg[1]) / len * thk, (tip[0] - hg[0]) / len * thk];
+   const A = hg, B = tip, A2 = [A[0] + nrm[0], A[1] + nrm[1]], B2 = [B[0] + nrm[0], B[1] + nrm[1]];
+   return `<polygon points="${pts([P(A[0], A[1], 0), P(B[0], B[1], 0), P(B[0], B[1], hz), P(A[0], A[1], hz)])}" fill="${wood}" stroke="${edge}" stroke-width=".8"/>` +
+    `<polygon points="${pts([P(A[0], A[1], hz), P(B[0], B[1], hz), P(B2[0], B2[1], hz), P(A2[0], A2[1], hz)])}" fill="${mixHex(wood, "#ffffff", .3)}" stroke="${edge}" stroke-width=".6"/>`;
+  }
+  let s0 = "";
+  if (wa > 0.05) { const arc = []; for (let k = 0; k <= 10; k++) arc.push(P(...tipAt(hg, dir, len, k / 10 * th, nn))); s0 += `<polyline points="${pts(arc)}" fill="none" stroke="${mixHex(col, c.sec, .4)}" stroke-opacity=".55" stroke-width="1.2" stroke-dasharray="3 3"/>`; }
+  return s0 + line(P(hg[0], hg[1]), P(tip[0], tip[1]), `stroke="${edge}" stroke-width="5" stroke-linecap="butt"`) + line(P(hg[0], hg[1]), P(tip[0], tip[1]), `stroke="${wood}" stroke-width="3.4" stroke-linecap="butt"`);
+ };
+ if (m.k === "slide") {
+  const sh = wa * L0 * 0.85, o = [m.n[0] * 0.08, m.n[1] * 0.08], p1 = [a[0] + d[0] * sh + o[0], a[1] + d[1] * sh + o[1]], p2 = [b[0] + d[0] * sh + o[0], b[1] + d[1] * sh + o[1]];
+  if (iso) return h + `<polygon points="${pts([P(p1[0], p1[1], 0), P(p2[0], p2[1], 0), P(p2[0], p2[1], Math.max(z, .35)), P(p1[0], p1[1], Math.max(z, .35))])}" fill="${c.cyan}" fill-opacity=".35" stroke="${fr}" stroke-width="2.5"/>`;
+  return h + line(P(...p1), P(...p2), `stroke="${fr}" stroke-width="4.5"`) + line(P(...p1), P(...p2), `stroke="${mixHex(c.cyan, col, wa * .6)}" stroke-width="1.6"`);
+ }
+ if (m.k === "double") return h + leaf(a, d, L0 / 2) + leaf(b, [-d[0], -d[1]], L0 / 2);
+ return h + (m.hinge === "r" ? leaf(b, [-d[0], -d[1]], L0) : leaf(a, d, L0));
+}
+function tipAt(hg, dir, len, th, nn) { return [hg[0] + (Math.cos(th) * dir[0] + Math.sin(th) * nn[0]) * len, hg[1] + (Math.cos(th) * dir[1] + Math.sin(th) * nn[1]) * len]; }
+function windowReal(m, wa, col, tilt, pr, c) {
+ const P = pr.P, iso = pr.iso, a = m.a, b = m.b, F = X.F, dk = c.mode === "dark", fr = dk ? "#d9dee6" : "#ffffff", edge = dk ? "#5b6472" : "#9aa3b0", glass = mixHex(c.win || c.cyan, col, Math.min(1, wa) * .7);
+ const lit = X.nite && m.room && X.nite.lit.has(m.room), g2 = lit ? "#ffd38a" : glass;
+ if (!iso) {
+  /* top view: frame across the wall thickness, two glass lines in it */
+  const A = P(a[0], a[1]), B = P(b[0], b[1]);
+  let h = line(A, B, `stroke="${edge}" stroke-width="10.5" stroke-linecap="butt"`) + line(A, B, `stroke="${fr}" stroke-width="8.5" stroke-linecap="butt"`) + line(A, B, `stroke="${g2}" stroke-width="2.6"`);
+  if (wa > 0.02) {
+   const nn = m.swing === "out" ? [-m.n[0], -m.n[1]] : m.n, th = (tilt ? 0.25 : 1.1) * wa, len = m.op === "double" ? m.len / 2 : m.len;
+   const sash = (hg, dir) => { const tip = tipAt(hg, dir, len, th, nn); return line(P(hg[0], hg[1]), P(tip[0], tip[1]), `stroke="${edge}" stroke-width="3.6"`) + line(P(hg[0], hg[1]), P(tip[0], tip[1]), `stroke="${col}" stroke-width="2"`); };
+   h += m.op === "double" ? sash(a, m.d) + sash(b, [-m.d[0], -m.d[1]]) : m.hinge === "r" ? sash(b, [-m.d[0], -m.d[1]]) : sash(a, m.d);
+  }
+  return h;
+ }
+ /* 3D: a window frame on top of the low wall (glass between two white frame bars); open = the sash turns in */
+ const z0 = F.wh * 0.42, z1 = z0 + (m.tall ? 0.42 : 0.3), q = (p0, p1, za, zb) => pts([P(p0[0], p0[1], za), P(p1[0], p1[1], za), P(p1[0], p1[1], zb), P(p0[0], p0[1], zb)]);
+ let h = `<polygon points="${q(a, b, z0, z1)}" fill="${g2}" fill-opacity="${lit ? .85 : .45}" stroke="${fr}" stroke-width="2.4" stroke-linejoin="round"/>` + line(P(a[0], a[1], z1), P(b[0], b[1], z1), `stroke="${edge}" stroke-width=".8"`);
+ if (wa > 0.02) { const nn = m.swing === "out" ? [-m.n[0], -m.n[1]] : m.n, th = (tilt ? 0.3 : 1.1) * wa, tip = tipAt(a, m.d, m.len, th, nn); h += `<polygon points="${q(a, tip, z0, z1)}" fill="${col}" fill-opacity=".35" stroke="${col}" stroke-width="1.6"/>`; }
+ return h;
+}
 function paneSVG(m, wa, col, tilt, pr, fc) {
  const P = pr.P, z0 = m.tall ? 0.02 : 0.35, z1 = 0.92; let a = m.a, b = m.b, h = "";
  /* 0.36.4: the frame in the wall stays, open or closed – the sash moves, the frame never */
@@ -729,17 +806,18 @@ function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
     if (pr.iso) { const zt = 0.84; [A, B].forEach(p0 => { h += line(P(p0[0], p0[1], 0), P(p0[0], p0[1], zt), `stroke="${fe}" stroke-width="3" stroke-linecap="round"`); }); h += line(P(A[0], A[1], zt), P(B[0], B[1], zt), `stroke="${fe}" stroke-width="3" stroke-linecap="round"`); }
     else { const nx = -(b[1] - a[1]), ny = b[0] - a[0], nl = Math.hypot(nx, ny) || 1, j = 5 / nl; [a, b].forEach(p0 => { h += line([p0[0] - nx * j, p0[1] - ny * j], [p0[0] + nx * j, p0[1] + ny * j], `stroke="${fe}" stroke-width="3" stroke-linecap="round"`); }); }
    } else if (isDoor) {
-    h += doorSVG(m, wa, col, pr, c);
+    h += pf().simple && m.k !== "gate" ? doorReal(m, wa, col, pr, c, t) : doorSVG(m, wa, col, pr, c);
     const lk = m.room ? RD(V, m.room).lock : null;
     if (m.front && lk) { const o = ic(-0.75); h += disc(o[0] - 12 * ICS, o[1], 11, col, "door") + disc(o[0] + 12 * ICS, o[1], 10, lk.locked ? c.shut : c.orange, lk.locked ? "lock" : "unlock"); hit(o, 22, "mark", m); }
     else if (wa > 0.5 || m.k === "gate") { const o = ic(0.65); h += disc(o[0], o[1], 10, col, m.k === "gate" ? "car" : "door"); hit(o, 14, "mark", m); }
-   } else if (pr.iso) { h += paneSVG(m, wa, col, tilt, pr, { glass: c.cyan, edge: mixHex(c.shut, "#000000", 0.35) }); if (wa > 0.5) { const o = ic(0, 1.4); h += disc(o[0], o[1], 11, col, "window"); hit(o, 14, "mark", m); } }
+   } else if (pf().simple) { h += windowReal(m, wa, col, tilt, pr, c); if (wa > 0.5) { const o = ic(0.5, pr.iso ? 0.6 : 0); h += disc(o[0], o[1], 10, col, "window"); hit(o, 14, "mark", m); } }
+   else if (pr.iso) { h += paneSVG(m, wa, col, tilt, pr, { glass: c.cyan, edge: mixHex(c.shut, "#000000", 0.35) }); if (wa > 0.5) { const o = ic(0, 1.4); h += disc(o[0], o[1], 11, col, "window"); hit(o, 14, "mark", m); } }
    else {
     const a = at(A[0], A[1]), b = at(B[0], B[1]);
     h += line(a, b, `stroke="${gap}" stroke-width="9" stroke-linecap="round"`) + line(a, b, `stroke="${col}" stroke-width="8" stroke-linecap="round"`);
     if (wa > 0.02) {
      const sp = tilt ? 9 : 26;
-     if (STYLES[X.style].glow && c.mode === "dark") h += line(a, b, `stroke="${col}" stroke-width="18" opacity="${(wa * (0.25 + 0.15 * Math.sin(t * 3))).toFixed(2)}" filter="url(#${id}bl)"`);
+     if (STYLES[X.style].glow && pf().glow && c.mode === "dark") h += line(a, b, `stroke="${col}" stroke-width="18" opacity="${(wa * (0.25 + 0.15 * Math.sin(t * 3))).toFixed(2)}" filter="url(#${id}bl)"`);
      h += line(a, b, `stroke="${gap}" stroke-width="8.5" stroke-dasharray="12 14" stroke-dashoffset="${(-(t * sp) % 26).toFixed(1)}" opacity="${wa.toFixed(2)}"`);
      /* 0.36.4: the frame stays in the wall – two jambs and the glass line */
      const nx = -(b[1] - a[1]), ny = b[0] - a[0], nl = Math.hypot(nx, ny) || 1, j = 6 / nl;
@@ -773,15 +851,15 @@ function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
 /* ================= protection and alarms ================= */
 function protectSVG(c, pr, t, id, V) {
  const F = X.F, PROT = V.D ? V.D.prot : 0; if (!PROT || !F.inside.length) return "";
- const P = pr.P, z = pr.iso ? F.wh : 0, col = PROT === 2 ? c.red : c.violet; let h = "";
+ const sm = pf().simple, P = pr.P, z = pr.iso ? F.wh * (sm ? 0.42 : 1) : 0, col = PROT === 2 ? c.red : c.violet; let h = ""; /* 0.40: calm shell on the low walls in the simple looks */
  if (PROT === 2) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c.ground}" fill-opacity=".3"/>`; }));
  const glow = PROT === 2 ? (0.42 + 0.2 * Math.sin(t * 1.1)) : 0.3;
  const hb = F.inside.flatMap(r => r.rects.flatMap(q => quad(P, q, 0))), xs = hb.map(p => p[0]), ys = hb.map(p => p[1]);
  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, rx = (Math.max(...xs) - Math.min(...xs)) * 0.95, ry = (Math.max(...ys) - Math.min(...ys)) * 0.95, ga = PROT === 2 ? (0.3 + 0.12 * Math.sin(t * 1.1)) : 0.24;
- h = `<defs><radialGradient id="${id}pg"><stop offset="0" stop-color="${col}" stop-opacity="${(ga * 0.35).toFixed(2)}"/><stop offset=".55" stop-color="${col}" stop-opacity="${ga.toFixed(2)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient></defs><ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx.toFixed(0)}" ry="${ry.toFixed(0)}" fill="url(#${id}pg)"/>` + h;
- F.ext.forEach(g => { h += line(P(g[0], g[1], z), P(g[2], g[3], z), `stroke="${col}" stroke-width="${PROT === 2 ? 24 : 14}" stroke-opacity="${glow.toFixed(2)}" filter="url(#${id}bl)" stroke-linecap="round"`); });
+ h = `<defs><radialGradient id="${id}pg"><stop offset="0" stop-color="${col}" stop-opacity="${(ga * 0.35).toFixed(2)}"/><stop offset=".55" stop-color="${col}" stop-opacity="${(sm && PROT !== 2 ? ga * 0.35 : ga).toFixed(2)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient></defs><ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx.toFixed(0)}" ry="${ry.toFixed(0)}" fill="url(#${id}pg)"/>` + h;
+ if (!sm || PROT === 2) F.ext.forEach(g => { h += line(P(g[0], g[1], z), P(g[2], g[3], z), `stroke="${col}" stroke-width="${PROT === 2 ? 24 : 14}" stroke-opacity="${glow.toFixed(2)}" filter="url(#${id}bl)" stroke-linecap="round"`); });
  F.ext.forEach(g => { const a = P(g[0], g[1], z), b = P(g[2], g[3], z); h += PROT === 2 ? line(a, b, `stroke="${col}" stroke-width="4.5" stroke-linecap="round"`) : line(a, b, `stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 10" stroke-dashoffset="${(-(t * 4) % 11).toFixed(1)}"`); });
- if (PROT === 1) F.marks.forEach(m => { const p = P(m.x, m.y, pr.iso ? 1.2 : 0); h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(5 * ICS).toFixed(1)}" fill="${col}" stroke="${c.ground}" stroke-width="1.5"/>`; });
+ if (PROT === 1) F.marks.forEach(m => { const p = P(m.x, m.y, pr.iso ? (sm ? z : 1.2) : 0); h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(5 * ICS).toFixed(1)}" fill="${col}" stroke="${c.ground}" stroke-width="1.5"/>`; });
  if (PROT === 2) F.rooms.forEach(r => { const M = RD(V, r.id).motion; if (!M) return; const q = posOf(F, M.eids, autoPos.pir(r.big)), p = P(q[0], q[1], pr.iso ? 1.1 : 0); h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(16 * ICS).toFixed(1)}" fill="none" stroke="${col}" stroke-width="2.5"/>`; });
  const bb = F.inside.flatMap(r => r.rects.flatMap(q => quad(P, q, z))), x = Math.min(...bb.map(p => p[0])), y = Math.min(...bb.map(p => p[1]));
  h += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(17 * ICS + 6 + 3 * Math.sin(t * 0.9)).toFixed(1)}" fill="none" stroke="${col}" stroke-opacity=".5" stroke-width="2"/>` + disc(x, y, 17, col, PROT === 2 ? "shieldLock" : "moon");
@@ -813,12 +891,19 @@ function alarmSVG(c, pr, t, V) {
 
 /* ================= static layer ================= */
 function renderStatic(style, c, L, id) {
+ L = lay(L);
  const F = X.F, st = STYLES[style], pr = proj(style, L), P = pr.P, s = pr.s, vb = pr.vb; let h = "";
  const vis = F.rooms.filter(r => !r.out || L.outdoor), outs = vis.filter(r => r.out).sort((a, b) => F.area(b) - F.area(a)), faint = c.mode === "dark" ? "rgba(255,255,255,.035)" : "rgba(0,0,0,.045)";
  h += `<defs><pattern id="${id}wood" width="${(s * 0.9).toFixed(1)}" height="${(s * 0.18).toFixed(1)}" patternUnits="userSpaceOnUse"><rect width="${(s * 0.9).toFixed(1)}" height="${(s * 0.18).toFixed(1)}" fill="${c.floor}"/><path d="M0 ${(s * 0.18).toFixed(1)}H${(s * 0.9).toFixed(1)}M${(s * 0.45).toFixed(1)} 0V${(s * 0.18).toFixed(1)}" stroke="${faint}"/></pattern><pattern id="${id}grass" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="${c.out}"/><circle cx="3" cy="4" r="1" fill="${c.lime}" fill-opacity=".14"/><circle cx="9" cy="9" r="1" fill="${c.lime}" fill-opacity=".14"/></pattern><pattern id="${id}g1" width="${(s / 2).toFixed(2)}" height="${(s / 2).toFixed(2)}" patternUnits="userSpaceOnUse"><path d="M0 0H${(s / 2).toFixed(2)}M0 0V${(s / 2).toFixed(2)}" stroke="${c.grid}" stroke-width=".6"/></pattern><pattern id="${id}g2" width="${s.toFixed(2)}" height="${s.toFixed(2)}" patternUnits="userSpaceOnUse"><path d="M0 0H${s.toFixed(2)}M0 0V${s.toFixed(2)}" stroke="${c.grid}" stroke-width="1.1"/></pattern>`;
  vis.forEach(r => { h += `<clipPath id="${id}c${r.id}">${r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}"/>`).join("")}</clipPath>`; });
  h += `<radialGradient id="${id}halo"><stop offset="0" stop-color="${c.teal}" stop-opacity=".4"/><stop offset="1" stop-color="${c.teal}" stop-opacity="0"/></radialGradient><radialGradient id="${id}pres"><stop offset="0" stop-color="${c.lime}" stop-opacity=".28"/><stop offset="1" stop-color="${c.lime}" stop-opacity="0"/></radialGradient><radialGradient id="${id}tvg"><stop offset="0" stop-color="${c.mag}" stop-opacity=".45"/><stop offset="1" stop-color="${c.mag}" stop-opacity="0"/></radialGradient>`;
  h += `<filter id="${id}sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="${c.shade}"/></filter><filter id="${id}bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter><filter id="${id}bl2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter>`; /* 0.37: bl2 = the soft bloom of light */
+ const sk = shK(), shc = c.mode === "dark" ? "#000000" : "#26303f";
+ if (sk) { /* 0.40: shadows – along the walls inside (ao), the house on the ground (hs), under furniture (fs) */
+  h += `<filter id="${id}ao" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${(s * 0.2).toFixed(1)}"/></filter><filter id="${id}hs" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${(s * 0.3).toFixed(1)}"/></filter>`;
+  h += `<filter id="${id}fs" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="${(s * 0.05).toFixed(1)}" dy="${(s * 0.1).toFixed(1)}" stdDeviation="${(s * 0.08).toFixed(1)}" flood-color="${shc}" flood-opacity="${Math.min(.9, (c.mode === "dark" ? .55 : .32) * sk).toFixed(2)}"/></filter>`;
+  h += `<clipPath id="${id}inA">${F.inside.map(r => r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}"/>`).join("")).join("")}</clipPath>`;
+ }
  if (st.glassy) h += `<filter id="${id}blob" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="80"/></filter>`;
  h += `</defs><rect x="${vb[0] - 4 * vb[2]}" y="${vb[1] - 4 * vb[3]}" width="${9 * vb[2]}" height="${9 * vb[3]}" fill="${c.ground}"/>`;
  if (st.glassy) { const cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2, R0 = Math.max(vb[2], vb[3]) * 0.3; h += `<g filter="url(#${id}blob)" opacity="${c.mode === "dark" ? .7 : .6}"><circle cx="${(cx - vb[2] * 0.28).toFixed(0)}" cy="${(cy - vb[3] * 0.2).toFixed(0)}" r="${R0.toFixed(0)}" fill="${c.blobA}"/><circle cx="${(cx + vb[2] * 0.3).toFixed(0)}" cy="${(cy - vb[3] * 0.1).toFixed(0)}" r="${(R0 * 0.9).toFixed(0)}" fill="${c.blobB}"/><circle cx="${cx.toFixed(0)}" cy="${(cy + vb[3] * 0.3).toFixed(0)}" r="${R0.toFixed(0)}" fill="${c.blobC}"/></g>`; }
@@ -828,20 +913,24 @@ function renderStatic(style, c, L, id) {
    if (cs.length) { const lb = cs.reduce((a, p) => p[1] > a[1] ? p : a, [0, -1e9]); h += T(lb[0], lb[1] + 20, tx("below", { f: bf.name }), { a: "middle", s: 12, c: c.sec }); } }
  }
  outs.forEach(r => {
-  r.rects.forEach(q => { if (st.glassy) h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c.ground}" fill-opacity=".55"/>`; h += `<polygon points="${pts(quad(P, q, 0))}" fill="${pr.iso ? c.out : `url(#${id}grass)`}"/>`; });
-  r.outl.forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${c[r.col]}" stroke-opacity=".6" stroke-width="2" stroke-dasharray="8 6"`); });
+  r.rects.forEach(q => { if (st.glassy) h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c.ground}" fill-opacity=".55"/>`; h += `<polygon points="${pts(quad(P, q, 0))}" fill="${pr.iso || pf().simple ? c.out : `url(#${id}grass)`}"/>`; });
+  if (!pf().simple) r.outl.forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${c[r.col]}" stroke-opacity=".6" stroke-width="2" stroke-dasharray="8 6"`); });
  });
- F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c.floor}"${pr.iso ? ` filter="url(#${id}sh)"` : ""}/>`; }));
- if (!pr.iso && st.mat) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="url(#${id}wood)"/>`; }));
- F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c[r.col]}" fill-opacity="${c.tint}"/>`; }));
+ if (sk) { h += `<g filter="url(#${id}hs)" opacity="${Math.min(.9, (c.mode === "dark" ? .55 : .26) * sk).toFixed(2)}" transform="translate(${(s * 0.15).toFixed(1)} ${(s * 0.3).toFixed(1)})">`; F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${shc}"/>`; })); h += "</g>"; }
+ F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${pf().tint ? floorTint(c, c[r.col]) : c.floor}"${pr.iso ? ` filter="url(#${id}sh)"` : ""}/>`; }));
+ if (!pr.iso && st.mat && !pf().simple) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="url(#${id}wood)"/>`; }));
+ if (!pf().simple) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c[r.col]}" fill-opacity="${c.tint}"/>`; }));
  if (!pr.iso && L.grid) { const bb = F.bb, q = quad(P, [bb[0], bb[1], bb[2] - bb[0], bb[3] - bb[1]], 0), x0 = Math.min(...q.map(p => p[0])), y0 = Math.min(...q.map(p => p[1])), x1 = Math.max(...q.map(p => p[0])), y1 = Math.max(...q.map(p => p[1])); h += `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="url(#${id}g1)"/><rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="url(#${id}g2)"/>`; }
- F.stairs.forEach((q, qi) => { h += stairSVG(q, F.sinfo[qi] || {}, pr, c, F); });
+ if (sk) { h += `<g clip-path="url(#${id}inA)"><g filter="url(#${id}ao)" opacity="${Math.min(.9, (c.mode === "dark" ? .55 : .3) * sk).toFixed(2)}">`; F.roomSegs.concat(F.iw, F.ext).forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${shc}" stroke-width="${(s * 0.5).toFixed(1)}" stroke-linecap="round"`); }); h += "</g></g>"; }
+ F.stairs.forEach((q, qi) => { h += stairSVG(q, F.sinfo[qi] || {}, pr, pf().tint ? Object.assign({}, c, { stair: roomTone(c, F, q[0] + q[2] / 2, q[1] + q[3] / 2) }) : c, F); });
  if (!pr.iso) {
   if (st.glassy) { F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.glassline}" stroke-width="2.5" stroke-linecap="round"`); }); F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wallHi}" stroke-opacity=".95" stroke-width="5" stroke-linecap="square"`); }); }
   else {
-   if (st.glow && c.mode === "dark") F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="none" stroke="${c[r.col]}" stroke-opacity=".2"/>`; }));
-   F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="4" stroke-linecap="square"`); });
-   F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="7.5" stroke-linecap="square"`); });
+   if (st.glow && pf().glow && c.mode === "dark") F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="none" stroke="${c[r.col]}" stroke-opacity=".2"/>`; }));
+   const sm = pf().simple, wi = sm ? 5.5 : 4, we = sm ? 10 : 7.5;
+   if (sm) { const shc = c.mode === "dark" ? "#000000" : "#5a6474"; F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1] + 0.03), P(g[2], g[3] + 0.03), `stroke="${shc}" stroke-opacity=".22" stroke-width="${wi + 3}" stroke-linecap="square"`); }); F.ext.forEach(g => { h += line(P(g[0], g[1] + 0.04), P(g[2], g[3] + 0.04), `stroke="${shc}" stroke-opacity=".25" stroke-width="${we + 4}" stroke-linecap="square"`); }); }
+   F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="${wi}" stroke-linecap="square"`); });
+   F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="${we}" stroke-linecap="square"`); });
   }
  }
  /* 0.28: furniture – real heights in metres, the walls are 2.5 m (1.05 units) */
@@ -854,14 +943,16 @@ function renderStatic(style, c, L, id) {
   F.furn.filter(u => ok(u.r, u.kind)).forEach(u => {
    const q = u.r;
    if (WET[u.kind]) return;
-   if (pr.iso) { const st = h.length; drawFurn(u, q); const svg = h.slice(st); h = h.slice(0, st); const cp = P(q[0] + q[2] / 2, q[1] + q[3] / 2, 0); fiso.push({ k: cp[1], svg, r: q }); return; }
-   drawFurn(u, q);
+   if (pr.iso) { const st = h.length; drawFurn(u, q); const svg = sk ? `<g filter="url(#${id}fs)">${h.slice(st)}</g>` : h.slice(st); h = h.slice(0, st); const cp = P(q[0] + q[2] / 2, q[1] + q[3] / 2, 0); fiso.push({ k: cp[1], svg, r: q }); return; }
+   if (sk) h += `<g filter="url(#${id}fs)">`; drawFurn(u, q); if (sk) h += "</g>";
   });
   function drawFurn(u, q) { /* 0.31: pool, jacuzzi and car are drawn live (water moves, the car comes and goes); 0.36: the pergola too */
+   RC = pf().simple ? roomTone(c, F, q[0] + q[2] / 2, q[1] + q[3] / 2) : null;
    if (u.kind === "sofa_corner") { /* 0.36: an L – two blocks (or the L outline flat) */
-    if (!pr.iso) { h += `<polygon points="${pts(sofaLc(q, u.turn, u.depth).map(p => P(p[0], p[1], 0)))}" fill="${c.furn}" fill-opacity="${c.mode === "dark" ? .16 : .13}" stroke="${c.furn}" stroke-opacity=".55" stroke-width="1.3" stroke-linejoin="round"/>`; return; }
-    sofaArms(q, u.turn, u.depth).forEach(a => { h += boxSVG(P, a, 0.8 * 0.42, c); }); return; }
+    if (!pr.iso) { h += `<polygon points="${pts(sofaLc(q, u.turn, u.depth).map(p => P(p[0], p[1], 0)))}" fill="${RC || c.furn}" fill-opacity="${RC ? .95 : c.mode === "dark" ? .16 : .13}" stroke="${RC || c.furn}" stroke-opacity=".55" stroke-width="1.3" stroke-linejoin="round"/>`; return; }
+    sofaArms(q, u.turn, u.depth).forEach(a => { h += boxSVG(P, a, 0.8 * 0.42, c, RC, RC ? .95 : 0); }); return; }
    h += furnSVG(F, u, pr, c); /* 0.36.1: furniture looks like furniture (flat and 3D) */
+   RC = null;
   }
   void h0;
  }
@@ -1057,6 +1148,7 @@ function furnBack(F, q) {
 }
 function furnTone(c, tone) {
  const dk = c.mode === "dark";
+ if (RC) { const w = dk ? "#ffffff" : "#ffffff"; return { base: [RC, 1], soft: [mixHex(RC, w, .3), 1], light: [mixHex(RC, w, .62), 1], water: [mixHex(RC, w, .45), 1], dark: [mixHex(RC, "#000000", .3), 1], metal: [mixHex(RC, "#000000", .12), 1] }[tone] || [RC, 1]; } /* 0.40: one tone per room */
  return { base: [c.furn, dk ? .3 : .24], soft: [mixHex(c.furn, "#ffffff", .35), dk ? .45 : .4], light: [dk ? "#dfe6f5" : "#ffffff", dk ? .55 : .9], water: [c.cyan, .5], dark: [dk ? "#0a0e1a" : "#2c3346", dk ? .75 : .6], metal: [c.grey, .7] }[tone] || [c.furn, .3];
 }
 /* one piece of furniture: flat (top view) or 3D (blocks, the top details on the blocks) */
@@ -1097,7 +1189,7 @@ function sofaArms(q, turn, depth) {
 function boxSVG(P, q, z, c, col, op) {
  const cl = col || c.furn, base = corners(q); let h = "";
  [0, 1, 2, 3].map(i => { const a = base[i], b = base[(i + 1) % 4]; return [P(a[0], a[1], 0), P(b[0], b[1], 0), P(b[0], b[1], z), P(a[0], a[1], z)]; }).sort((A, B) => (A[0][1] + A[1][1]) - (B[0][1] + B[1][1])).forEach(fc => { h += `<polygon points="${pts(fc)}" fill="${cl}" fill-opacity="${op || (c.mode === "dark" ? .3 : .26)}" stroke="${cl}" stroke-opacity=".5" stroke-width="1"/>`; });
- return h + `<polygon points="${pts(quad(P, q, z))}" fill="${cl}" fill-opacity="${c.mode === "dark" ? .2 : .16}" stroke="${cl}" stroke-opacity=".7" stroke-width="1.2"/>`;
+ return h + `<polygon points="${pts(quad(P, q, z))}" fill="${op && col ? mixHex(cl, "#ffffff", .25) : cl}" fill-opacity="${op && col ? 1 : c.mode === "dark" ? .2 : .16}" stroke="${cl}" stroke-opacity=".7" stroke-width="1.2"/>`;
 }
 /* 0.36: a pergola – posts, a louvred roof (open, tilted or closed by its cover) and a blind per side down to its position */
 function pergolaSVG(u, pr, c, D, hit, rid) {
@@ -1193,13 +1285,13 @@ function roomNames(c, pr, vis, V, L) {
   const q = quad(P, r.big, 0), xs = q.map(p => p[0]), ys = q.map(p => p[1]), e = (r.out ? 6 : 10) * px + (r.out ? 0 : 4);
   let x0 = Math.min(...xs) + e, x1 = Math.max(...xs) - e, y0 = Math.min(...ys) + e, y1 = Math.max(...ys) - e;
   if (X.vis) { const v = X.vis, g = 4 * px; x0 = Math.max(x0, v[0] + g); y0 = Math.max(y0, v[1] + g); x1 = Math.min(x1, v[0] + v[2] - g); y1 = Math.min(y1, v[1] + v[3] - g); }
-  const W = x1 - x0, H = y1 - y0, minF = 10 * px, maxF = (r.out ? 20 : 28) * px;
+  const W = x1 - x0, H = y1 - y0, minF = 10 * px, maxF = (pf().simple ? (r.out ? 13 : 14) : (r.out ? 20 : 28)) * px;
   if (W < minF * 2 || H < minF * 1.2) return;
   const lays = [[r.name]], two = split2(r.name); if (two) lays.push(two);
   const opts = lays.map(lines => { const lw = Math.max(...lines.map(l => tw1(l, W8))); return { lines, lw, fs: Math.min(maxF, W * 0.94 / lw, H / (lines.length * 1.15)) }; });
   if (opts[1] && opts[1].fs < opts[0].fs * 1.25) opts.pop(); else if (opts[1]) opts.reverse();
   if (dry) { got.push(Math.max(...opts.map(o => o.fs))); return; }
-  const col = c.text, op = dark ? ".42" : ".48";
+  const col = nameTone(c, r), op = pf().simple ? ".85" : dark ? ".42" : ".48";
   for (const o of opts) for (const fs of sizes(Math.min(o.fs, cap), minF)) {
    const bw = o.lw * fs, bh = o.lines.length * fs * 1.12, ax = Math.max(0, W - bw), ay = Math.max(0, H - bh), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
    for (const [fx, fy] of [[0, 0], [0, -0.5], [0, 0.5], [-0.5, 0], [0.5, 0], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
@@ -1216,13 +1308,13 @@ function roomNames(c, pr, vis, V, L) {
   if (u[0] < 0) u = [-u[0], -u[1]];
   if (u[0] * d[1] - u[1] * d[0] < 0) d = [-d[0], -d[1]];
   const W = (long1 ? b[2] * l1 : b[3] * l2) * 0.86, H = (long1 ? b[3] * l2 : b[2] * l1) * 0.8, lw = tw1(r.name, W8), minF = 9 * px;
-  const fs0 = Math.min(18 * px, W / lw, H / 1.2);
+  const fs0 = Math.min((pf().simple ? 12 : 18) * px, W / lw, H / 1.2);
   if (dry) { got.push(fs0); return; }
   for (const fs of sizes(Math.min(fs0, cap), minF)) {
    const ax = Math.max(0, W - lw * fs) / 2, ay = Math.max(0, H - fs * 1.12) / 2;
    for (const [fx, fy] of [[0, 0], [0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, 1]]) {
     const p = [o[0] + u[0] * fx * ax + d[0] * fy * ay, o[1] + u[1] * fx * ax + d[1] * fy * ay];
-    if (put(p, u, d, [r.name], lw, fs, 6)) { res.g += svg(p, u, d, [r.name], fs, c.text, dark ? ".42" : ".48") + vline(r, p, u, d, fs * 0.56, fs); return; }
+    if (put(p, u, d, [r.name], lw, fs, 6)) { res.g += svg(p, u, d, [r.name], fs, nameTone(c, r), pf().simple ? ".85" : dark ? ".42" : ".48") + vline(r, p, u, d, fs * 0.56, fs); return; }
    }
   }
  };
@@ -1266,7 +1358,7 @@ function roomNames(c, pr, vis, V, L) {
    }
   }
  };
- const order = vis.slice().sort((a, b) => (a.out - b.out) || (F.area(b) - F.area(a))), run = r => { if (!pr.iso) flat(r); else if (r.out) ground(r); else wall(r); };
+ const order = vis.slice().sort((a, b) => (a.out - b.out) || (F.area(b) - F.area(a))), run = r => { if (!pr.iso) flat(r); else if (r.out || pf().simple) ground(r); else wall(r); }; /* 0.40: low walls – names lie on the floor */
  dry = true; order.forEach(run); dry = false;
  const fits = got.filter(v => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
  if (fits.length) cap = fits[Math.floor(fits.length / 2)];
@@ -1275,6 +1367,21 @@ function roomNames(c, pr, vis, V, L) {
 }
 
 /* ================= dynamic layer ================= */
+/* 0.40: a low, thick wall – two faces and a white top, so the rooms stay in view */
+function lowWall(g, P, F, c) {
+ const ext = F.ext.includes(g), th = ext ? 0.2 : 0.12, z = F.wh * 0.42, L0 = Math.hypot(g[2] - g[0], g[3] - g[1]) || 1, n = [-(g[3] - g[1]) / L0 * th / 2, (g[2] - g[0]) / L0 * th / 2];
+ const A = [g[0] + n[0], g[1] + n[1]], B = [g[2] + n[0], g[3] + n[1]], C = [g[2] - n[0], g[3] - n[1]], D = [g[0] - n[0], g[1] - n[1]];
+ const top = c.wallHi || "#ffffff", side = mixHex(top, "#000000", c.mode === "dark" ? .35 : .13), side2 = mixHex(top, "#000000", c.mode === "dark" ? .45 : .2);
+ const face = (p0, p1, col) => `<polygon points="${pts([P(p0[0], p0[1], 0), P(p1[0], p1[1], 0), P(p1[0], p1[1], z), P(p0[0], p0[1], z)])}" fill="${col}"/>`;
+ const fs = [[A, B, side], [D, C, side], [A, D, side2], [B, C, side2]].map(f => ({ f, k: P((f[0][0] + f[1][0]) / 2, (f[0][1] + f[1][1]) / 2, 0)[1] })).sort((p, q) => p.k - q.k);
+ return fs.map(o => face(o.f[0], o.f[1], o.f[2])).join("") + `<polygon points="${pts([A, B, C, D].map(p => P(p[0], p[1], z)))}" fill="${top}" stroke="${side}" stroke-width=".6"/>`;
+}
+/* 0.40: is a light on in this room (a placed lamp or any light of the room)? */
+function roomLit(V, F, rid) {
+ const R = RD(V, rid); if (R.lightOn) return true;
+ const lamps = V.D && V.D.lamps; if (!lamps) return false;
+ return F.lamps.some(l => F.lampRoom.get(l.eid) === rid && lamps[l.eid] && lamps[l.eid].on) || F.strips.some(t => F.lampRoom.get(t.id) === rid && lamps[t.id] && lamps[t.id].on);
+}
 function robotPos(r, t) {
  const b = r.big, ln = []; let dr = true;
  for (let ly = b[1] + 0.35; ly <= b[1] + b[3] - 0.3 && ln.length < 80; ly += 0.45) { ln.push(dr ? [b[0] + 0.3, ly] : [b[0] + b[2] - 0.3, ly]); ln.push(dr ? [b[0] + b[2] - 0.3, ly] : [b[0] + 0.3, ly]); dr = !dr; }
@@ -1286,22 +1393,29 @@ function robotPos(r, t) {
  return r.c;
 }
 function renderDyn(style, c, L, id, V) {
+ L = lay(L);
  const F = X.F, st = STYLES[style], pr = proj(style, L), P = pr.P, s = pr.s, t = V.t, vb = pr.vb, now = V.now; let h = "";
  const vis = F.rooms.filter(r => !r.out || L.outdoor), visSet = new Set(vis.map(r => r.id)), shown = rid => visSet.has(rid), at = (x, y, z) => P(x, y, z || 0), sq = pr.iso ? 0.58 : 1, up = z => pr.iso ? z : 0;
  const off = c.mode === "dark" ? "#2a2f45" : "#c9cedb", bg = c.mode === "dark" ? "#0b0d17" : "#ffffff", vv = (id === "m" && X.vis) || vb, right = p => p[0] > vv[0] + vv[2] / 2;
- X.occ = id === "m" && X.seed ? X.seed.slice() : []; X.labs = []; X.wallGlow = []; X.noName = []; X.mgDef = 0; let topL = "";
+ X.occ = id === "m" && X.seed ? X.seed.slice() : []; X.nite = null; X.labs = []; X.wallGlow = []; X.noName = []; X.mgDef = 0; let topL = "";
  const nSeed = X.occ.length;
  const hit = (p, r, kind, ref) => { if (id === "m" && X.hits.length < 600) X.hits.push({ x: p[0], y: p[1], r: Math.max(r, 12) * ICS, kind, ref }); };
  const inView = (x, y) => { const r = roomAtF(F, x, y); return r && shown(r); };
  if (L.climate) vis.forEach(r => { const tv = RD(V, r.id).temp; if (!tv) return; r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${tempCol(tv.v, c)}" fill-opacity=".09"/>`; }); });
  /* 0.29: blinds darken their room in daylight */
- const VD = V.D || {}; waterFx.V = VD; /* 0.36.4 */
+ const VD = pf().simple ? Object.assign({}, V.D || {}, { weather: null }) : (V.D || {}); waterFx.V = VD; /* 0.36.4; 0.40: no weather in the simple looks */
  if (!VD.night) { const cm = coverMap(F, V); vis.forEach(r => { const ps = []; F.marks.forEach(m => { if (m.room === r.id && cm.map.has(m.id)) ps.push(cm.map.get(m.id).pos); }); if (!ps.length) return; const closed = 1 - ps.reduce((a, v) => a + v, 0) / ps.length / 100; if (closed < 0.15) return; r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="#0b1020" fill-opacity="${(0.32 * closed).toFixed(2)}"/>`; }); }); }
  /* 0.29: night (or dusk) – everything outside the house gets dark, lit windows throw a soft light outside */
  if ((VD.night || VD.dusk) && L.dayNight) { /* 0.36.1: day and night can be switched off */
   const dark = VD.night ? 0.42 : 0.18, big = [vb[0] - vb[2], vb[1] - vb[3], vb[2] * 3, vb[3] * 3];
   h += `<defs><mask id="${id}nm"><rect x="${big[0]}" y="${big[1]}" width="${big[2]}" height="${big[3]}" fill="#fff"/>${F.inside.map(r => r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}" fill="#000"/>`).join("")).join("")}</mask></defs><rect x="${big[0]}" y="${big[1]}" width="${big[2]}" height="${big[3]}" fill="#020412" fill-opacity="${dark}" mask="url(#${id}nm)"/>`;
-  F.marks.forEach(m => { if (m.k !== "window" || !m.room || !shown(m.room)) return; const R0 = RD(V, m.room); if (!R0.lightOn) return; const o = at(m.x - m.n[0] * 0.9, m.y - m.n[1] * 0.9), col = HEX_RE.test(R0.col) ? R0.col : "#ffbf66", rad = Math.max(1.2, m.len) * s * 0.75; h += `<ellipse cx="${o[0].toFixed(1)}" cy="${o[1].toFixed(1)}" rx="${rad.toFixed(0)}" ry="${(rad * sq * 0.8).toFixed(0)}" fill="${col}" fill-opacity="${(0.28 * R0.bri + 0.12).toFixed(2)}" filter="url(#${id}bl)"/>`; });
+  /* 0.40 (maintainer): at night a room without light is dark; a room with light stays bright and warm */
+  const nk = VD.night ? 1 : 0.45; X.nite = { k: nk, lit: new Set() };
+  vis.forEach(r => { if (!r.out && roomLit(V, F, r.id)) X.nite.lit.add(r.id); });
+  h += `<defs><filter id="${id}nd" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${(1 - 0.68 * nk).toFixed(2)} 0 0 0 0 0 ${(1 - 0.66 * nk).toFixed(2)} 0 0 0 0 0 ${(1 - 0.55 * nk).toFixed(2)} 0 0 0 0 0 1 0"/></filter><filter id="${id}nw" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0 0 ${(1 - 0.06 * nk).toFixed(2)} 0 0 0 0 0 ${(1 - 0.18 * nk).toFixed(2)} 0 0 0 0 0 1 0"/></filter></defs>`;
+  F.inside.forEach(r => { if (!shown(r.id)) return; const lit = X.nite.lit.has(r.id);
+   h += r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}" fill="${lit ? "#ffb85c" : "#060a1c"}" fill-opacity="${(lit ? 0.07 * nk : 0.7 * nk).toFixed(2)}" pointer-events="none"/>`).join(""); });
+  F.marks.forEach(m => { if (m.k !== "window" || !m.room || !shown(m.room)) return; const R0 = RD(V, m.room); if (!R0.lightOn && !X.nite.lit.has(m.room)) return; const o = at(m.x - m.n[0] * 0.9, m.y - m.n[1] * 0.9), col = HEX_RE.test(R0.col) ? R0.col : "#ffbf66", rad = Math.max(1.2, m.len) * s * (pf().simple ? 0.5 : 0.75), so = pf().simple ? 0.55 : 1; h += `<ellipse cx="${o[0].toFixed(1)}" cy="${o[1].toFixed(1)}" rx="${rad.toFixed(0)}" ry="${(rad * sq * 0.8).toFixed(0)}" fill="${col}" fill-opacity="${((0.28 * (R0.bri || 0.8) + 0.12) * so).toFixed(2)}" filter="url(#${id}bl)"/>`; });
  }
  /* 0.29: rain or snow outside */
  if (VD.weather === "fog") { /* 0.36.4: a soft haze over the outside, gently moving */
@@ -1328,9 +1442,9 @@ function renderDyn(style, c, L, id, V) {
     /* 0.37 (maintainer): light fills the room – a soft tint of the whole room, a wide pool with a bright core under the lamp */
     const rad = gr * (0.8 + 0.45 * b) * s, op = clamp((c.mode === "dark" ? .5 : .38) * (0.45 + 0.55 * b) * gpw, 0, 0.95), gid = id + "lg" + l.eid.replace(/[^a-z0-9_]/g, "");
     h += `<defs><radialGradient id="${gid}"><stop offset="0" stop-color="#ffffff" stop-opacity="${(op * 0.55).toFixed(2)}"/><stop offset=".12" stop-color="${lcol}" stop-opacity="${op.toFixed(2)}"/><stop offset=".45" stop-color="${lcol}" stop-opacity="${(op * 0.5).toFixed(2)}"/><stop offset=".75" stop-color="${lcol}" stop-opacity="${(op * 0.18).toFixed(2)}"/><stop offset="1" stop-color="${lcol}" stop-opacity="0"/></radialGradient></defs>`;
-    const amb = clamp((c.mode === "dark" ? .16 : .1) * b * gpw, 0, 0.3);
+    const amb = clamp((c.mode === "dark" ? .16 : .1) * b * gpw * (X.nite ? 1 + X.nite.k : 1), 0, 0.4); /* 0.40: light fills the room more at night */
     h += `<g clip-path="url(#${id}c${r.id})">${r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}" fill="${lcol}" fill-opacity="${amb.toFixed(3)}"/>`).join("")}</g>`;
-    h += `<g clip-path="url(#${id}c${r.id})"><ellipse cx="${gp[0].toFixed(1)}" cy="${gp[1].toFixed(1)}" rx="${rad.toFixed(0)}" ry="${(rad * sq).toFixed(0)}" fill="url(#${gid})"/></g>`;
+    h += `<g clip-path="url(#${id}c${r.id})"${X.nite ? ` style="mix-blend-mode:screen" opacity="${Math.min(1, 0.75 + 0.5 * X.nite.k).toFixed(2)}"` : ""}><ellipse cx="${gp[0].toFixed(1)}" cy="${gp[1].toFixed(1)}" rx="${rad.toFixed(0)}" ry="${(rad * sq).toFixed(0)}" fill="url(#${gid})"/></g>`;
     /* a spot throws a cone, a pendant lights the table under it */
     if (pr.iso && l.lamp === "spot") h += `<polygon points="${pts([fx, at(l.x - gr * 0.5, l.y + gr * 0.5), at(l.x + gr * 0.5, l.y - gr * 0.5)])}" fill="${lcol}" fill-opacity="${(op * 0.35).toFixed(2)}" filter="url(#${id}bl)"/>`;
     if (pr.iso) X.wallGlow.push({ x: l.x, y: l.y, rid: r.id, rad: gr, col: lcol, a: op * 0.8 });
@@ -1385,9 +1499,9 @@ function renderDyn(style, c, L, id, V) {
   if (age < 120) { const a = Math.max(0.12, 1 - age / 120), fl = at(q[0], q[1], 0), R0 = Math.min(90, 26 + Math.min(r.big[2], r.big[3]) * 9);
    if (!X.mgDef) { X.mgDef = 1; h += `<defs><radialGradient id="${id}mg"><stop offset="0" stop-color="${c.motionc}" stop-opacity=".55"/><stop offset=".55" stop-color="${c.motionc}" stop-opacity=".18"/><stop offset="1" stop-color="${c.motionc}" stop-opacity="0"/></radialGradient></defs>`; }
    h += `<ellipse cx="${fl[0].toFixed(1)}" cy="${fl[1].toFixed(1)}" rx="${R0.toFixed(1)}" ry="${(R0 * sq).toFixed(1)}" fill="url(#${id}mg)" opacity="${(a * (on ? 1 : 0.8)).toFixed(2)}" clip-path="url(#${id}c${r.id})"/>`; }
-  if (on) [0, 0.5].forEach(o0 => { const a = (t * 0.8 + o0) % 1; h += `<ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${(12 + a * 48).toFixed(1)}" ry="${((12 + a * 48) * sq).toFixed(1)}" fill="none" stroke="${c.motionc}" stroke-width="2.5" opacity="${(0.8 * (1 - a)).toFixed(2)}" clip-path="url(#${id}c${r.id})"/>`; });
+  if (on && !pf().simple) [0, 0.5].forEach(o0 => { const a = (t * 0.8 + o0) % 1; h += `<ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${(12 + a * 48).toFixed(1)}" ry="${((12 + a * 48) * sq).toFixed(1)}" fill="none" stroke="${c.motionc}" stroke-width="2.5" opacity="${(0.8 * (1 - a)).toFixed(2)}" clip-path="url(#${id}c${r.id})"/>`; });
   h += disc(p[0], p[1], 11, on ? c.motionc : off, "motion"); hit(p, 14, "ent", { eid: M.eids[0], rid: r.id });
-  if (age < 120) lab(p, 11, agoTxt(age), c.motionc, { left: right(p) });
+  if (age < 120 && !pf().simple) lab(p, 11, agoTxt(age), c.motionc, { left: right(p) });
  });
  const covers = coverMap(F, V);
  const ops = openingsSVG(c, L, pr, t, id, bg, V, covers, hit); if (!pr.iso) h += ops;
@@ -1442,10 +1556,14 @@ function renderDyn(style, c, L, id, V) {
                       : (toX ? r[0] + r[2] <= g[0] + e : r[0] >= g[0] - e) && Math.min(g[1], g[3]) < r[1] + r[3] && Math.max(g[1], g[3]) > r[1];
     if (front) at0 = i; });
    if (at0 < 0) last.push(f); else { if (!before.has(at0)) before.set(at0, []); before.get(at0).push(f); } });
-  segs.forEach(({ g }, si) => { (before.get(si) || []).sort((p, q) => p.k - q.k).forEach(f => { h += f.svg; });
+  const nf = f => { if (!X.nite) return f.svg; const rid = roomAtF(F, f.r[0] + f.r[2] / 2, f.r[1] + f.r[3] / 2); return `<g filter="url(#${id}${X.nite.lit.has(rid) ? "nw" : "nd"})">${f.svg}</g>`; };
+  if (X.nite) h += `<g filter="url(#${id}nd)">`; let wOpen = !!X.nite;
+  segs.forEach(({ g }, si) => { if (wOpen) { h += "</g>"; wOpen = false; } (before.get(si) || []).sort((p, q) => p.k - q.k).forEach(f => { h += nf(f); }); if (X.nite) { h += `<g filter="url(#${id}nd)">`; wOpen = true; }
+   if (pf().simple) { h += lowWall(g, P, F, c); return; }
    const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0), bt = P(g[2], g[3], F.wh), atp = P(g[0], g[1], F.wh); h += `<polygon points="${pts([a, b, bt, atp])}" fill="${c.wall}"/><polygon points="${pts([a, b, bt, atp])}" fill="url(#${id}wg)"/>` + line(atp, bt, `stroke="${c.wallHi}" stroke-width="1.6" stroke-linecap="round"`);
    [[g[0], g[1], a, atp], [g[2], g[3], b, bt]].forEach(([x0, y0, p0, p1]) => { if ((ends.get(x0.toFixed(2) + "," + y0.toFixed(2)) || 0) < 2) h += line(p0, p1, `stroke="${c.wallHi}" stroke-width="1.2" stroke-opacity=".85" stroke-linecap="round"`); }); });
-  last.sort((p, q) => p.k - q.k).forEach(f => { h += f.svg; }); /* 0.36.6: furniture no wall covers */
+  if (wOpen) { h += "</g>"; wOpen = false; }
+  last.sort((p, q) => p.k - q.k).forEach(f => { h += nf(f); }); /* 0.36.6: furniture no wall covers */
   /* 0.35: a lit lamp also lights the nearby far walls of its room (their inside faces the viewer) */
   X.wallGlow.slice(0, 40).forEach(gl => {
    const r = F.byId[gl.rid]; if (!r) return; if (!r.ws) r.ws = outline(r.rects, F.open);
@@ -1579,7 +1697,7 @@ function renderDyn(style, c, L, id, V) {
    const b = at(w.x, w.y), hd = pr.iso ? at(w.x, w.y, 1.05) : b;
    if (pr.iso) g0 += `<ellipse cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" rx="14" ry="6.5" fill="${c.shade}"/>` + line(b, [hd[0], hd[1] + 16], `stroke="${c.peoplec}" stroke-width="3"`);
    const tr = w.trail || []; for (let i = 1; i < tr.length; i++) g0 += line(at(tr[i - 1][0], tr[i - 1][1]), at(tr[i][0], tr[i][1]), `stroke="${c.peoplec}" stroke-width="${(1 + i / 6).toFixed(1)}" stroke-linecap="round" opacity="${(i / tr.length * 0.4).toFixed(2)}"`);
-   if (st.glow) g0 += `<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="${(38 * ICS).toFixed(1)}" fill="url(#${id}halo)"/>`;
+   if (st.glow && pf().glow) g0 += `<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="${(38 * ICS).toFixed(1)}" fill="url(#${id}halo)"/>`;
    const dg = w.dev === "watch" ? "watch" : w.dev === "tablet" ? "tablet" : "phone", lw = clamp(w.name.length * 6.8 + 16, 36, 140);
    g0 += disc(hd[0], hd[1], 17, c.peoplec, "person") + `<g transform="translate(${(hd[0] + 14 * ICS).toFixed(1)},${(hd[1] - 13 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><circle r="9" fill="${bg}" stroke="${c.peoplec}" stroke-width="1.5"/>${glyph(dg, 12, c.peoplec)}</g>`;
    g0 += `<g transform="translate(${hd[0].toFixed(1)},${(hd[1] + 31 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><rect x="${(-lw / 2).toFixed(1)}" y="-10" width="${lw.toFixed(1)}" height="19" rx="9.5" fill="${c.glass}" stroke="${c.glassline}"/><text x="0" y="3.5" font-family="${FONT}" font-size="11.5" font-weight="700" fill="${c.text}" text-anchor="middle">${esc(w.name)}</text></g>`;
@@ -1611,7 +1729,7 @@ function renderDyn(style, c, L, id, V) {
    X.icoB = icon boxes (map units) of the last drawn frame: chips do not cover icons.
    Returns the HTML and the chip boxes in pixels. Chips that leave the visible area are not shown. */
 function chipsHTML(style, c, L, cw, ch, V, keep, vw) {
- const F = X.F, pr = proj(style, L); if (!L.chips || !cw || !ch) return { html: "", boxes: [] };
+ L = lay(L); const F = X.F, pr = proj(style, L); if (!L.chips || !cw || !ch) return { html: "", boxes: [] };
  const k = vw.k, toPx = p => [(p[0] - vw.vx) * k, (p[1] - vw.vy) * k];
  const icons = (X.icoB || []).map(b => [(b[0] - vw.vx) * k, (b[1] - vw.vy) * k, b[2] * k, b[3] * k]);
  const vis = F.rooms.filter(r => !r.out || L.outdoor), placed = keep.map(b => b.slice()), nKeep = placed.length, out = [];

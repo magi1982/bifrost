@@ -416,13 +416,14 @@ class HouseMixin:
         return {k: v[:80] for k, v in out.items()}
 
     def map_colors(self) -> dict:
-        """0.35: the owner's map colours (light and dark); empty = the neon defaults."""
-        return self.store.get_obj("map_colors", "all") or {"light": {}, "dark": {}}
+        """0.40: the map preset, the owner's own colours per preset and the colours to draw (light and dark)."""
+        st = _housemap.color_settings(self.store.get_obj("map_colors", "all"))
+        return {**_housemap.effective_colors(st), "own": st["own"], "own_shadow": st["shadow"], "presets": _housemap.PRESETS}
 
     def set_map_colors(self, body: object) -> dict:
-        cols = _housemap.validate_colors(body)
-        self.store.put_obj("map_colors", "all", cols)
-        return cols
+        st = _housemap.validate_color_settings(body, self.store.get_obj("map_colors", "all"))
+        self.store.put_obj("map_colors", "all", st)
+        return self.map_colors()
 
     def _map_roles(self, m: dict) -> None:
         """0.35: a door role chosen in the map editor is the owner's answer (like the door question)."""

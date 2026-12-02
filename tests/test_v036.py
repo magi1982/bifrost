@@ -267,7 +267,7 @@ def test_card_daytime_mode_motion_glow_window_frame():
     assert "/fog|mist|haze/" in CARD  # fog: darker and a haze
     assert "no green room edge" in CARD and 'r.outl.forEach(g => { h += line(at(g[0], g[1]), at(g[2], g[3]), `stroke="${c.motionc}"' not in CARD
     assert "the frame in the wall stays" in CARD and "the frame stays in the wall" in CARD
-    assert "function mcPreview(o,s0,cur,key)" in HTML  # map colours: a small map shows what changes
+    assert "function mcPreview(o,s0,cur,key" in HTML  # map colours: a small map shows what changes
 
 
 def test_people_do_not_push_labels_and_doors_without_sensor_are_passages():
@@ -400,7 +400,7 @@ def test_day_band_shows_only_real_changes():
 
 def test_map_colours_show_what_you_edit():
     # 0.36.8: a bigger map next to the list; the colour you edit lights up, the hex field follows the picker
-    assert "function mcPreview(o,s0,cur,key)" in HTML and 'G("pergola",' in HTML and "data-mcrow" in HTML
+    assert "function mcPreview(o,s0,cur,key" in HTML and 'G("pergola",' in HTML and "data-mcrow" in HTML
     assert ".mc-pv.mc-hl g.hit{opacity:1!important}" in HTML and 'mc_editing:"du änderst: {k}"' in HTML
-    assert "top:calc(var(--abh,0px) + 8px)" in HTML and "if(hx)hx.value=String(v).toLowerCase();" in HTML
+    assert "top:calc(var(--abh,0px) + 8px)" in HTML and "if(hx)hx.value=v;" in HTML  # 0.40: v is lower case already
     assert "border:1px solid var(--div);background:color-mix(in srgb,var(--text) 3%,transparent)}.mc-row.on{" in HTML  # always framed

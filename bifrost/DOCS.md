@@ -110,6 +110,14 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. Locating → Receivers shows the state and a *Check again* button.
 
+### New in 0.40
+- Map → Edit → Colours of the map: choose a look – Neon, Light or Grey. It applies to the map, the 3D view and the dashboard card.
+- Light and Grey are calm: they show only rooms, people, lamps, doors, windows and warnings. Use Neon to see every layer.
+- Day and night: in the evening, rooms without light are dark. Rooms with light shine warm.
+- Shadow: choose Off, Soft or Strong under Map → Colours. The shadows lie along the walls, under furniture and under the house.
+- Change single colours of a look. "Default for …" sets this look back.
+- New menu: a side rail on the computer, a bottom bar with "More" on the phone.
+
 ### New in 0.39
 - One calm design like Home Assistant: flat cards, one set of buttons and switches, 5 font sizes. Neon colours show data only.
 - Home: a ring shows how sure Bifrost is. Three small cards show people home, last activity and the alarm recommendation.
@@ -448,6 +456,14 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Ortung → Empfänger zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.40
+- Karte → Bearbeiten → Farben der Karte: Wähle einen Look – Neon, Hell oder Grau. Er gilt für die Karte, die 3D-Ansicht und die Dashboard-Karte.
+- Hell und Grau sind ruhig: Sie zeigen nur Räume, Personen, Lampen, Türen, Fenster und Warnungen. Wähle Neon für alle Ebenen.
+- Tag und Nacht: Am Abend sind Räume ohne Licht dunkel. Räume mit Licht leuchten warm.
+- Schatten: Wähle unter Karte → Farben „Aus“, „Weich“ oder „Stark“. Die Schatten liegen an den Wänden, unter Möbeln und unter dem Haus.
+- Ändere einzelne Farben eines Looks. „Standard für …“ setzt diesen Look zurück.
+- Neues Menü: eine Leiste links am Computer, unten eine Leiste mit „Mehr“ am Handy.
 
 ### Neu in 0.39
 - Ein ruhiges Design wie Home Assistant: flache Karten, ein Satz Knöpfe und Schalter, 5 Schriftgrössen. Neonfarben zeigen nur Daten.

@@ -20,10 +20,13 @@ If a rule must change, change it here first (and say so in the changelog).
 
 - Neon palette `--n-*` (cyan, magenta, lime, violet, orange, blue, teal, yellow, red); glow only in dark mode; saturated, not pastel, in light mode.
 - Map colour keys (owner can change each, light and dark): walls, floors, doors, windows, outside, furniture, stairs, glow, motion, people, pergola.
+- **Map presets (0.40):** Neon (built-in neon palette, glow in dark mode), Light (white solid walls, each room floor tinted in its colour, no glow), Grey (light grey surfaces, no glow). Grey is an exception to the neon rule, wished by the maintainer: surfaces grey, controls, lamps, people and states keep their colours. Light and Grey are "simple": no technical layers (Bluetooth devices, receivers, grid, location cloud, values, blinds, weather, room chips), white pins with a coloured symbol, small room names, low thick walls in 3D, real doors (wood leaf, swing line) and windows (white frame, light-blue glass); in Light everything in a room uses a deeper tone of the room colour. Every preset works in the app map, the app 3D view and every card style (also "Model"). Each preset keeps its own colours and has a "Default" button. One source: `housemap.PRESETS`; the card reads the flags tint / glow / solid.
 - Fixed meanings: people teal · motion lime · lamps yellow/warm · water cyan · blinds and stairs violet · doors orange ·
   open red · tilted orange · gateways (Bluetooth proxies) blue with a dashed radio ring · Bluetooth devices: group colour
   (personal violet, entertainment magenta, tags cyan, sensors lime, household orange, health red, mobility yellow), unknown white.
 - Window frames: white frame with a dark edge, light-blue glass – the frame stays when the window opens.
+- Night (day/night on, every look): rooms without light are dark (walls and furniture too); lit rooms stay warm, lamp light adds up ("screen") and shines out of the windows.
+- Shadow (0.40, per preset: Off / Soft / Strong; Neon Off, Light and Grey Soft): a soft inner shadow along the walls, a drop shadow under furniture and under the house. Shadows are dark and neutral (never coloured); dark mode uses black with more opacity. No hard edges.
 
 ## 3. Sizes – dashboard card (px at zoom 100 %, all scale with the zoom factor `ICS`)
 
@@ -77,7 +80,7 @@ The map keeps its neon glow in dark mode.
 
 ## 5. Interaction rules
 
-- **Menu (0.38):** 7 areas that each answer one question, plus "Experts" at the end (no global expert switch). At most 2 levels: area → page. Technical numbers (dB, weights, raw entities) live under Experts; a simple page links there with "Details". Words come from GLOSSARY.md only.
+- **Menu (0.38)** (layout 0.40): 7 areas that each answer one question, plus "Experts" at the end (no global expert switch). At most 2 levels: area → page. ≥ 700 px: side rail with icons, Settings and Experts below a line. < 700 px: bottom bar Home · Map · People · Safety · More (sheet). Pages are tabs with a blue line; every page shows its title and question. Technical numbers (dB, weights, raw entities) live under Experts; a simple page links there with "Details". Words come from GLOSSARY.md only.
 
 - Long choice lists (> 8 entries) open with a search field at the top that filters at once (`comboAll`).
 - Choices for a value start with "automatic" and "none" where both make sense.
