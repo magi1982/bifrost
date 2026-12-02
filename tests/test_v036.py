@@ -137,7 +137,7 @@ def test_furniture_shapes_light_idle_day_night_and_colours():
             assert kind in src
     assert "h += furnSVG(F, u, pr, c);" in CARD and "function furnDetailSvg(m,f,k)" in HTML
     # light on, nobody there: the room outline, the hint inside the room
-    assert 'stroke-dasharray="7 5"' in CARD and 'tx("lightIdle"), c.yellow, { left: right(p), within:' in CARD
+    assert 'stroke-dasharray="7 5"' in CARD and 'tx("lightIdle"), c.alert, { left: right(p), within:' in CARD
     # day and night can be switched off
     assert '["dayNight", "moon", "violet", true]' in CARD and "L.dayNight" in CARD
     assert 'l_dayNight: "Tag und Nacht"' in CARD and 'l_dayNight: "Day and night"' in CARD

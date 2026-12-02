@@ -485,8 +485,8 @@ _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 # tint = each room floor in its own colour and everything in the room in a deeper tone of it (Light),
 # glow = neon glow in dark mode, solid = opaque walls, simple = a calm map (no technical layers, no values,
 # no weather, white pins, low thick walls in 3D). "neon" is today's look with no colours of its own.
-_PRESET_COMMON_L = {"windows": "#4fb6e3", "glow": "#ffbf66", "motion": "#1fae2c", "people": "#00a38c"}
-_PRESET_COMMON_D = {"windows": "#5cc8f0", "glow": "#ffbf66", "motion": "#39ff14", "people": "#00f5d4"}
+_PRESET_COMMON_L = {"windows": "#4fb6e3", "glow": "#ffbf66", "motion": "#3aa300", "people": "#00a88a"}  # 0.42: state colours
+_PRESET_COMMON_D = {"windows": "#5cc8f0", "glow": "#ffbf66", "motion": "#a6ff3b", "people": "#1de9b6"}
 PRESETS = {
     "neon": {"tint": False, "glow": True, "solid": False, "simple": False, "shadow": "off", "light": {}, "dark": {}},
     "white": {

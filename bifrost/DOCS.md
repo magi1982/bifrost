@@ -110,6 +110,12 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. Locating → Receivers shows the state and a *Check again* button.
 
+### New in 0.42
+- The map uses 6 colours. Each colour has one meaning: teal = people, green = motion, orange = open, amber = light on, blue = radio and locating, magenta = attention.
+- Everything calm is grey: furniture, stairs, closed doors and sensors without an event.
+- Receivers and Bluetooth devices on the map are blue. The symbol shows the kind of device. Lists keep the group colour.
+- All map symbols use one line style. The app, the card and the lists show the same symbols.
+
 ### New in 0.40
 - Map → Edit → Colours of the map: choose a look – Neon, Light or Grey. It applies to the map, the 3D view and the dashboard card.
 - Light and Grey are calm: they show only rooms, people, lamps, doors, windows and warnings. Use Neon to see every layer.
@@ -456,6 +462,12 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Ortung → Empfänger zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.42
+- Die Karte nutzt 6 Farben. Jede Farbe hat eine Bedeutung: Türkis = Personen, Grün = Bewegung, Orange = offen, Bernstein = Licht an, Blau = Funk und Ortung, Magenta = Achtung.
+- Alles Ruhige ist grau: Möbel, Treppen, geschlossene Türen und Sensoren ohne Ereignis.
+- Empfänger und Bluetooth-Geräte sind auf der Karte blau. Das Symbol zeigt die Art des Geräts. Listen behalten die Gruppenfarbe.
+- Alle Kartensymbole haben einen Linienstil. App, Karte und Listen zeigen dieselben Symbole.
 
 ### Neu in 0.40
 - Karte → Bearbeiten → Farben der Karte: Wähle einen Look – Neon, Hell oder Grau. Er gilt für die Karte, die 3D-Ansicht und die Dashboard-Karte.

@@ -115,7 +115,7 @@ Steps (the same order as tabs, free to jump back):
 Inspector on the right, context menu with 6 entries, mini toolbar at the selection – as in the HTML concept.
 Open question: show steps 1–3 as a one-time wizard for a new house and as tabs afterwards?
 
-### 0.42–0.46 · New map design: colours, icons, house styles, floor switch (maintainer 02.12.) – to discuss before building
+### 0.42–0.46 · New map design: colours, icons, house styles, floor switch (maintainer 02.12.) – step 0.42 built in 0.42.0 (colours, line symbol set, CLAUDE.md, design file); 0.43–0.46 open
 Source: the design file `bifrost-kartendesign-final.html` (example data only; goes to `docs/design/kartendesign-final.html` in step 0.42) and the prompt "neues Kartendesign".
 Wish of the maintainer: closer to what the map already does today, and split into **colours**, **icons** and **house (map styles)**, plus the floor switch.
 

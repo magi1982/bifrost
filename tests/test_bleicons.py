@@ -72,4 +72,4 @@ def test_rows_carry_symbol_and_names():
 
 def test_map_has_the_name_switch_and_family_keeps_teal():
     assert 'data-binm="' in HTML and "bf_names" in HTML
-    assert 'fam?"--n-teal":b[0]' in HTML  # a family device keeps the teal disc, with the symbol of its device
+    assert 'c=fam?"--people":' in HTML  # 0.42: a family device has the people disc, with the symbol of its device
