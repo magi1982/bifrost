@@ -132,7 +132,7 @@ def test_single_walls_inside_rooms():
 def test_furniture_shapes_light_idle_day_night_and_colours():
     # one furniture description for the card and the app editor
     for src in (CARD, HTML):
-        assert "function furnShapes(kind, r, back, wallH)" in src
+        assert "function furnShapes(kind, r, back, wallH, ex)" in src
         for kind in ('kind === "sofa"', 'kind === "bed"', 'kind === "kitchen"', 'kind === "bath"', 'kind === "wc"'):
             assert kind in src
     assert "h += furnSVG(F, u, pr, c);" in CARD and "function furnDetailSvg(m,f,k)" in HTML
@@ -174,3 +174,120 @@ def test_magnet_on_the_see_through_floor_and_finer_grid():
     assert "hmUntrn(m,P[0],P[1])" in HTML and "hmMagnet(m,drag.r,true,drag.dir)" in HTML
     assert '[[0.01,"1 cm"],[0.05,"5 cm"],[0.1,"10 cm"]' in HTML
     assert "peSeeRow(d,F,fl,E)+hmStepRow(E)" in HTML
+
+
+def test_proxies_and_bluetooth_devices_look_and_list_apart():
+    # 0.36.4: a proxy has a radio ring, a placed Bluetooth device its own symbol in its group colour
+    assert 'if(kind==="gw")inner=\'<circle r="16" class="hmgwring"/>\'+inner;' in HTML
+    assert 'inner:biDisc(br.icon||"bt")' in HTML and 'return o.kind==="scanner"&&Math.hypot' in HTML
+    assert '(P.ble||[]).map(function(x){return {id:x.id,name:x.name,area:x.area,category:"ble",thing:"ble"};})' in HTML
+    assert 'pe_g_ble:"Bluetooth-Geräte (fest)"' in HTML and 'pe_g_ble:"Bluetooth devices (fixed)"' in HTML
+    svc = (ROOT / "bifrost" / "app" / "bifrost_app" / "svc_house.py").read_text(encoding="utf-8")
+    assert '"icon": r.get("icon") or "bt",  # 0.36.4' in svc
+    # the card: never the Bluetooth logo for a device, the ring for a proxy
+    assert 'g0 += disc(p[0], p[1], 9, c.lime, "bt")' not in CARD and "a proxy has a radio ring" in CARD
+
+
+def test_calibration_lists_only_placed_proxies():
+    # 0.36.4: during calibration only Bluetooth proxies placed on a map are shown and counted
+    from bifrost_app import blehub
+
+    class _Store:
+        def get_value(self, *_a, **_k):
+            return None
+
+        def set_value(self, *_a, **_k):
+            return None
+
+    hub = blehub.BleHub.__new__(blehub.BleHub)
+    hub.cands = []
+    hub.samples = []
+    hub.labels = lambda _c: {"AA:AA:AA:AA:AA:01": {"name": "Proxy Office"}, "AA:AA:AA:AA:AA:02": {"name": "Relay"}}
+
+    class _Cal:
+        def status(self):
+            return {"running": True, "live": {"AA:AA:AA:AA:AA:01": -61.0, "AA:AA:AA:AA:AA:02": -70.0}}
+
+        def finish(self):
+            return None
+
+    hub.cal = _Cal()
+    s = hub.cal_poll({"AA:AA:AA:AA:AA:01"})
+    assert s["live"] == {"Proxy Office": -61.0}
+    assert hub.cal_poll(None)["live"] == {"Proxy Office": -61.0, "Relay": -70.0}
+
+
+def test_no_phone_person():
+    # 0.36.4: "has no smartphone" – kept on save, and the person counts as set up
+    from bifrost_app import people
+
+    p = people.validate({"name": "Kid", "no_phone": True})
+    assert p.no_phone is True
+    keep = people.validate({"name": "Kid"}, existing=p)
+    assert keep.no_phone is True
+    assert people.validate({"name": "Kid", "no_phone": False}, existing=p).no_phone is False
+    assert 'id="pf_nophone"' in HTML and 'no_phone:"Hat kein Smartphone"' in HTML and 'no_phone:"Has no smartphone"' in HTML
+    brain = (ROOT / "bifrost" / "app" / "bifrost_app" / "brain.py").read_text(encoding="utf-8")
+    assert "if p.sources or p.no_phone" in brain
+
+
+def test_band_shows_time_of_every_change():
+    assert "function layBandTimes()" in HTML and 'class="btimes"' in HTML
+    assert "var r=n-1-k,top=r*RH+6;" in HTML  # close changes form a stair, each with its line – no text overlaps
+
+
+def test_pool_and_jacuzzi_heating_cover_and_screen():
+    # 0.36.4: heating and cover of pool and jacuzzi, a projection screen with its projector – app and bridge alike
+    furn = [
+        {"kind": "pool", "r": [1, 1, 6, 3], "link": "binary_sensor.filter", "heat": "switch.pool_heat", "cover": "cover.pool_cover"},
+        {"kind": "jacuzzi", "r": [8, 1, 2, 2], "heat": "climate.spa"},
+        {"kind": "screen", "r": [1, 6, 2.4, 0.2], "link": "media_player.beamer", "throw": 3.5},
+    ]
+    _, m = housemap.validate_map(body([]) | {"furniture": furn}, FLOORS)
+    pool, spa, scr = m["furniture"]
+    assert pool["heat"] == "switch.pool_heat" and pool["cover"] == "cover.pool_cover" and pool["link"] == "binary_sensor.filter"
+    assert spa["heat"] == "climate.spa" and scr["throw"] == 3.5 and scr["link"] == "media_player.beamer"
+    for bad in ({"kind": "pool", "r": [1, 1, 6, 3], "heat": "light.x"}, {"kind": "pool", "r": [1, 1, 6, 3], "cover": "sensor.x"}, {"kind": "screen", "r": [1, 6, 2.4, 0.2], "throw": 20}):
+        with pytest.raises(ValueError):
+            housemap.validate_map(body([]) | {"furniture": [bad]}, FLOORS)
+    out = []
+    for fu in furn:
+        item = {"kind": fu["kind"]}
+        card._furn_extra(fu, item)
+        out.append(item)
+    assert out[0]["heat"] == "switch.pool_heat" and out[0]["cover"] == "cover.pool_cover" and out[2]["throw"] == 3.5
+    for src in (CARD, HTML):
+        assert 'kind === "screen"' in src and "function furnProj(r, b, thr)" in src
+    assert "function waterFx(u, q, z, P, run, t, c)" in CARD and "a few air bubbles" in CARD and "jets in the long wall" in CARD
+    assert 'data-pewater="' in HTML and 'id="peThrow"' in HTML and "screen:[2.4,0.2]" in HTML
+
+
+def test_card_daytime_mode_motion_glow_window_frame():
+    assert '["daytime", "cDaytime"]' in CARD and "function daylight(hass)" in CARD and '"auto", "light", "dark", "daytime"' in CARD
+    assert "/fog|mist|haze/" in CARD  # fog: darker and a haze
+    assert "no green room edge" in CARD and 'r.outl.forEach(g => { h += line(at(g[0], g[1]), at(g[2], g[3]), `stroke="${c.motionc}"' not in CARD
+    assert "the frame in the wall stays" in CARD and "the frame stays in the wall" in CARD
+    assert "function mcPreview(o,s0,cur)" in HTML  # map colours: a small map shows what changes
+
+
+def test_people_do_not_push_labels_and_doors_without_sensor_are_passages():
+    assert "people walk through the house – they never push room names" in CARD and "X.occ.length = Math.min(X.occ.length, occN)" in CARD
+    assert '["doorPass", "door", "blue", true]' in CARD and 'l_doorPass: "Türen ohne Sensor als Durchgang"' in CARD and 'l_doorPass: "Doors without a sensor as a passage"' in CARD
+    assert 'isDoor && !m.eid && L.doorPass && m.k !== "gate"' in CARD
+
+
+def test_daylight_for_the_app_and_vistapool_entities():
+    from bifrost_app.service import daylight
+
+    sun = {"sun.sun": {"state": "above_horizon", "attributes": {"elevation": 30}}}
+    assert daylight({}) is None and daylight(sun) == 1.0
+    assert daylight(sun | {"weather.home": {"state": "fog"}}) == 0.6
+    assert daylight({"sun.sun": {"state": "below_horizon", "attributes": {"elevation": -12}}}) == 0.0
+    # the app: a fourth design "time of day" that asks the server for the daylight
+    assert 'var modes=["auto","light","dark","daytime"]' in HTML and "window.BF_DAY<0.45" in HTML and 'theme_daytime:"Tageszeit"' in HTML
+    # Vistapool: a select or a status / power sensor may be the pump or the heater
+    _, m = housemap.validate_map(body([]) | {"furniture": [{"kind": "pool", "r": [1, 1, 6, 3], "link": "select.vistapool_filtration", "heat": "sensor.vistapool_heating"}]}, FLOORS)
+    assert m["furniture"][0]["link"] == "select.vistapool_filtration" and m["furniture"][0]["heat"] == "sensor.vistapool_heating"
+    assert "function wetOn(x)" in CARD and "return v > 5;" in CARD
+    svc = (ROOT / "bifrost" / "app" / "bifrost_app" / "svc_house.py").read_text(encoding="utf-8")
+    assert "def _water_ents(self, ents: dict)" in svc and "vistapool" in svc

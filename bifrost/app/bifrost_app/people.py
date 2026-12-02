@@ -99,6 +99,8 @@ class Person:
     name: str
     kind: str = "household"
     may_be_alone: bool = True
+    # 0.36.4: the owner says this person has no smartphone (a child) – no source is expected, so no warning
+    no_phone: bool = False
     trackers: list[str] = field(default_factory=list)
     calendars: list[str] = field(default_factory=list)
     tags: list[str] = field(default_factory=list)
@@ -156,6 +158,7 @@ def validate(body: dict, existing: Person | None = None) -> Person:
         name=name,
         kind=kind,
         may_be_alone=bool(body.get("may_be_alone", True)),
+        no_phone=bool(body["no_phone"]) if isinstance(body.get("no_phone"), bool) else bool(existing.no_phone if existing else False),
         trackers=_entities(body.get("trackers"), ("device_tracker.", "person.", "binary_sensor.", "sensor."), "trackers"),
         calendars=_entities(body.get("calendars"), ("calendar.",), "calendars"),
         tags=_entities(body.get("tags"), ("device_tracker.", "binary_sensor.", "sensor."), "tags"),

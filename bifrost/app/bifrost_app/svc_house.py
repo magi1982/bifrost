@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import logging
+import re
 from datetime import UTC, datetime, timedelta
 
 from . import __version__
@@ -236,7 +237,14 @@ class HouseMixin:
         extra = [{"id": f"ble:{s}", "name": v.get("name") or s, "model": "Bluetooth", "area": None} for s, v in sorted(self.ble.tracker.sources.items()) if s not in owner]
         # 0.25.4: fixed devices to place – HA name and HA room first, sorted by room
         ble = [
-            {"id": f"ble:{r['address']}", "name": r["label"] + ("≈" if r["guess"] else ""), "model": r["short"], "area": r.get("ha_area") or r["room"], "ha": bool(r.get("ha_area"))}
+            {
+                "id": f"ble:{r['address']}",
+                "name": r["label"] + ("≈" if r["guess"] else ""),
+                "model": r["short"],
+                "area": r.get("ha_area") or r["room"],
+                "ha": bool(r.get("ha_area")),
+                "icon": r.get("icon") or "bt",  # 0.36.4: its own symbol on the map
+            }
             for r in self._ble_rows
             if r["fixed"]
         ]
@@ -249,7 +257,21 @@ class HouseMixin:
             "things": self._things(ents)[:300],
             "openings": self._openings(ents)[:300],
             "values": self._value_sensors(ents)[:400],
+            "water": self._water_ents(ents)[:300],  # 0.36.4: pump, filter, heating and cover of pool and jacuzzi (e.g. Vistapool)
         }
+
+    _WATER_RX = re.compile(r"pool|jacuzzi|whirl|spa\b|hot.?tub|vistapool|filt|pump|heiz|heat|abdeck|cover|deckel", re.IGNORECASE)
+    _WATER_DOMS = ("switch", "binary_sensor", "input_boolean", "fan", "select", "sensor", "climate", "water_heater", "cover")
+
+    def _water_ents(self, ents: dict) -> list[dict]:
+        """0.36.4: entities that look like pool or jacuzzi technique – by id, name or integration (Vistapool …)."""
+        out = []
+        for eid, e in sorted(ents.items()):
+            if e.info.disabled or eid.split(".", 1)[0] not in self._WATER_DOMS:
+                continue
+            if self._WATER_RX.search(f"{eid} {e.info.name or ''} {e.info.integration or ''}"):
+                out.append({"id": eid, "name": e.info.name or eid, "area": e.info.area})
+        return out
 
     def _value_sensors(self, ents: dict) -> list[dict]:
         """0.35.1: sensors with a number and a unit (temperature, humidity, CO2, redox …) – the owner picks the values

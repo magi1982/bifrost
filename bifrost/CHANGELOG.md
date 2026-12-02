@@ -2,6 +2,28 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.36.4] – 2026-12-02
+
+### Changed
+- **Bluetooth proxies and Bluetooth devices look different.** A proxy (receiver, e.g. a Shelly or an ESPHome Atom) keeps the blue Bluetooth logo and gets a dashed radio ring. A placed Bluetooth device shows its own symbol in its group colour (TV, tag, sensor …) and its name – in the app editor and on the dashboard card.
+- **Only proxies are grouped.** The badge "2×" counts proxies at one place; Bluetooth devices never join it.
+- **"Not placed yet" lists them apart.** "Bluetooth proxies (receivers)" and "Bluetooth devices (fixed)" are two groups, so you choose each kind on its own.
+- **Lighter stairs in 3D.** Steps are light and solid; see-through faces no longer stack up to a dark violet block.
+- **Pool and jacuzzi come alive.** New fields "Heating" and "Cover" next to "Filter / pump". While the filter runs, the pool shows water flowing from its jets and the jacuzzi a few air bubbles drifting with the current. Heating on: a heater glows red in the water. The cover lies over the water as far as it is closed (with slats). The pump may now be a switch, binary sensor, input boolean or fan (e.g. from Vistapool).
+- **Screen + projector.** One element: the screen hangs at the wall (any size), the projector at the ceiling a chosen distance in front of it. While its entity is on or playing, a cone of light shines on the glowing screen.
+- **Open windows keep their frame.** A white frame with blue glass stays in the wall while the sash opens (3D and flat).
+- **Motion without a green room edge.** A soft green glow around the sensor fades within two minutes; waves show while it sees motion.
+- **Card mode "Time of day".** Next to Auto, Light and Dark: the card turns light or dark by the sun and the weather – fog, clouds, rain and snow make it darker; fog also lays a soft haze over the map.
+- **Map colours: a preview.** A small map in the chosen colours shows what changes; with "light and dark together" both modes stand side by side, the one being edited is marked.
+- **Times in "Last 24 hours" with a line each.** Close changes form a stair (earlier lower, later higher), so the order stays readable and no line crosses a text.
+- **People walk without pushing.** Moving people no longer push room names or other labels aside – they simply walk through the 3D house.
+- **Doors without a sensor are passages.** On the card a door without a door contact shows as an opening (frame only, no leaf). The switch "Doors without a sensor as a passage" (Content, on by default) turns it off.
+- **Vistapool and other pool technique.** Filter / pump and heating may also be a select or a sensor (status like "running", "filtering", "heating", or a power above 5 W). The pickers list every entity that looks like pool technique (pool, jacuzzi, Vistapool, filter, pump, heating, cover) first.
+- **App design "Time of day".** The design button of the app (Auto, Light, Dark) has a fourth choice: light or dark by the sun and the weather of Home Assistant, like the dashboard card. The choice is remembered.
+- **"Has no smartphone" for a person.** A child without a phone, for example: Bifrost then expects no source, shows "no smartphone" instead of the warning "no source", and the setup counts the person as done.
+- **Calibration shows only proxies.** The live list and the counts while calibrating show only Bluetooth proxies placed on a map, one row per proxy.
+- **No "Baseline per signal" card.** Bifrost still uses the baseline in the background for patterns; the card said little and is gone.
+
 ## [0.36.3] – 2026-12-02
 
 ### Changed

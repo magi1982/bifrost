@@ -638,7 +638,8 @@ class BleHub:
         dev = dev.upper()
         return dev if bt.ADDR.match(dev) and dev in self.tracker.devices else None
 
-    def cal_poll(self) -> dict:
+    def cal_poll(self, placed: set[str] | None = None) -> dict:
+        """0.36.4: with `placed`, the live list shows only Bluetooth proxies placed on a map (one row per proxy)."""
         s = self.cal.status()
         done = self.cal.finish()
         if done:
@@ -649,8 +650,21 @@ class BleHub:
             s = {"running": False, "last": done}
         names = {src: v["name"] for src, v in self.labels(self.cands).items()}
         if s.get("live"):
-            s["live"] = {names.get(k, k): v for k, v in s["live"].items()}
+            live: dict[str, float] = {}
+            for k, v in s["live"].items():
+                if placed is not None and k not in placed:
+                    continue  # not a placed proxy (a phone relay, an unplaced receiver …) – it cannot help calibrate
+                n = names.get(k, k)
+                live[n] = max(v, live.get(n, -999.0))
+            s["live"] = live
+        if placed is not None and isinstance(s.get("last"), dict):
+            s["last"] = {**s["last"], "scanners": sum(1 for k in s["last"].get("vec", {}) if k in placed)}
         return s
+
+    @staticmethod
+    def _placed_count(sample: dict, placed: set[str]) -> int:
+        """0.36.4: proxies of a sample that are placed on a map – the others cannot help calibrate."""
+        return sum(1 for k in sample.get("vec", {}) if k in placed) if placed else sample["scanners"]
 
     def cal_delete(self, index: object) -> dict:
         if index == "all":
@@ -663,7 +677,8 @@ class BleHub:
         return {"samples": len(self.samples)}
 
     def cal_view(self, maps: dict[str, dict], states: dict[str, dict]) -> dict:
-        status = self.cal_poll()  # first: a finished measurement becomes a sample before the list is built
+        placed = set(self.scanner_positions(maps, self.cands))
+        status = self.cal_poll(placed)  # first: a finished measurement becomes a sample before the list is built
         irk = self.irk_addresses(states)
         devices = [{"id": i["entity_id"], "name": i["name"], "irk": True} for i in irk.values()]
         devices += [{"id": d.address, "name": f"{d.label} ({d.address[-5:]})", "irk": False} for d in self.tracker.present() if not d.rotating][:40]
@@ -671,7 +686,7 @@ class BleHub:
             "devices": devices,
             "device": self.cal_device,
             "points": {f: bt.proposals(m) for f, m in maps.items()},
-            "samples": [{"i": i, "floor": s["floor"], "x": s["x"], "y": s["y"], "quality": s["quality"], "scanners": s["scanners"]} for i, s in enumerate(self.samples)],
+            "samples": [{"i": i, "floor": s["floor"], "x": s["x"], "y": s["y"], "quality": s["quality"], "scanners": self._placed_count(s, placed)} for i, s in enumerate(self.samples)],
             "accuracy": bt.accuracy(self.samples),
             "status": status,
         }

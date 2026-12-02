@@ -110,6 +110,18 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. House → Bluetooth shows the state and a *Check again* button.
 
+### New in 0.36.4
+- Bluetooth proxy: blue Bluetooth logo with a dashed ring. Bluetooth device: its own symbol in its group colour.
+- "Not placed yet": proxies and Bluetooth devices are two groups. Only proxies are grouped on the map.
+- Last 24 hours: the time of every change with its line below the band.
+- Pool and jacuzzi: filter (jets, bubbles), heating (red heater), cover. Screen + projector as one element.
+- Card: mode "Time of day" (sun and weather). Open windows keep their frame. Motion as a soft glow.
+- Map colours: a small preview map.
+- Card: doors without a sensor show as a passage (switch "Doors without a sensor as a passage"). People never push labels.
+- App design "Time of day": light or dark by sun and weather. Pool pump and heating may be a Vistapool select or sensor.
+- People: "Has no smartphone" – no warning for a person without a phone.
+- Calibration shows only placed Bluetooth proxies.
+
 ### New in 0.36.3
 - Show the floor below or above: its walls and stairs are magnets for room edges.
 - Grid 1 cm and 5 cm; the grid choice also shows for a selected room.
@@ -398,6 +410,18 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Haus → Bluetooth zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.36.4
+- Bluetooth-Proxy: blaues Bluetooth-Logo mit gestricheltem Ring. Bluetooth-Gerät: eigenes Symbol in seiner Gruppenfarbe.
+- „Noch nicht platziert“: Proxys und Bluetooth-Geräte sind zwei Gruppen. Auf der Karte werden nur Proxys gruppiert.
+- Letzte 24 Stunden: Die Zeit jedes Wechsels steht mit Linie unter dem Balken.
+- Pool und Jacuzzi: Filter (Düsen, Luftblasen), Heizung (roter Heizstab), Abdeckung. Leinwand + Beamer als ein Element.
+- Karte: Modus „Tageszeit“ (Sonne und Wetter). Offene Fenster behalten ihren Rahmen. Bewegung als weicher Schein.
+- Kartenfarben: eine kleine Vorschau-Karte.
+- Karte: Türen ohne Sensor erscheinen als Durchgang (Schalter „Türen ohne Sensor als Durchgang“). Personen schieben keine Texte weg.
+- App-Design „Tageszeit“: hell oder dunkel nach Sonne und Wetter. Pumpe und Heizung von Pool und Jacuzzi dürfen eine Vistapool-Auswahl oder ein Sensor sein.
+- Personen: „Hat kein Smartphone“ – keine Warnung für eine Person ohne Handy.
+- Einmessen zeigt nur platzierte Bluetooth-Proxys.
 
 ### Neu in 0.36.3
 - Blende den Stock darunter oder darüber ein: Seine Wände und Treppen ziehen Raumkanten an (Magnet).

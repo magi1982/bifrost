@@ -593,7 +593,7 @@ class Brain:
         days = max(0.0, (now - _p(events[0]["ts"])).total_seconds() / 86400) if events else 0.0
         model["doctor"] = blocks.sensor_doctor(events, self.meta, days, current, getattr(self, "outage_log", None))
         persons = self.people.all()
-        model["capability"] = blocks.capability(model, len(persons), sum(1 for p in persons if p.sources))
+        model["capability"] = blocks.capability(model, len(persons), sum(1 for p in persons if p.sources or p.no_phone))  # 0.36.4: no phone = nothing missing
         with self._lock:
             self.detector.model = model
         self.store.put_obj("model", "house", model)
