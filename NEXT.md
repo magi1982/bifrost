@@ -71,6 +71,12 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 - Signal "house empty confirmed" and "suspicion" as entities ✅ (off by default); ⏳ wiring to the alarm system in Loxone. **Never disarm.**
 
 
+### Idea · One harmonised design (requested 02.12.) – waiting for the maintainer's choice
+Three variants delivered as HTML (each light, dark and automatic = follows Home Assistant): **A Neon glass** (glass cards, soft neon glow, round buttons – closest to the house map), **B HA clear** (flat, calm, like Home Assistant; neon only for data), **C Cockpit** (dense, thin lines, monospace numbers, coloured card edge – for wall tablets).
+Common rules for all: 5 font sizes only (28 · 20 · 16 · 14 · 12), one button set (one filled main button per card, danger in red), switches, sliders, segmented choices and chips in one style, status = dot + word.
+Page proposals: Home → hero card with ring + 3 small cards; Today → timeline + 4 numbers; Map → view menu, room sheet; Map edit → the 5 steps of 0.39; People → tiles + sheet; Receivers → summary + bar chart per receiver; Measuring points → progress rings; Devices nearby → groups, 5-bar signal; Safety → one question per card; Sensors → "Bifrost suggests" inbox, grouped by room, strength bar + switch, details in a sheet; Settings → iOS-like rows; Experts → numbers, then charts (hit rate per day, "are the percentages right?" dots on the diagonal), then tables. Routines (patterns) keep their content, only the new look.
+Chart colours checked with the colour validator: light #2f8f00 · #7429d1 · #0094b3 · #d86400, dark #2fb00a · #b44dff · #00a0bb · #f07510 (the bright neon stays for glow, not for chart fills).
+
 ### 0.39 · Map editor in the order of the work (maintainer 02.12.) – to discuss before building
 The maintainer: first sizes and rooms, then one thing after the other; put all floors on top of each other right at the start.
 Steps (the same order as tabs, free to jump back):
