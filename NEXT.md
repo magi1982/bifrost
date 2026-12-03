@@ -71,6 +71,16 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 - Signal "house empty confirmed" and "suspicion" as entities ✅ (off by default); ⏳ wiring to the alarm system in Loxone. **Never disarm.**
 
 
+### 0.53 · Glowing devices like the design round (maintainer 03.12.: "die leuchten und kino und so sind auch gut kannst du auch machen und push") – design source `docs/design/geraete-licht-1.html`
+**Scope** (card 3D and 2D; gradients only; a device glows only while it is on):
+- **TV = TB:** the screen lights up in cyan, with a soft glow on the wall behind and on the floor in front.
+- **Projector = BD:** the screen shows a picture in colours (magenta, violet, cyan, orange); the beam and the floor in front take these colours.
+- **Screens = MB:** new furniture "monitor" (on a desk) and "wall display": a blue screen, a glow on the desk, the wall and the floor.
+- **Warmth and water = HB:** new furniture "fireplace" (orange opening that flickers, warm glow in front) and "aquarium" (lit tank, cool glow); a running jacuzzi has a cool glow around it.
+**Entities/UI:** editor step "Furnish" gets the 4 new pieces; each takes an on entity (switch, power sensor above 5 W, media player, light or heating climate).
+**Limits:** the picture on the projector screen is a colour gradient, not the real picture. A face that looks away from the viewer shows its top edge only.
+**Tests:** model (app + bridge) accepts the kinds and links; same shapes in app and card; glow per design pick.
+
 ### 0.52 · Light like the design round 5 (maintainer 03.12.: "ok passt mach das") – design source `docs/design/licht-vorschlaege-5.html`
 **Scope** (card 3D and 2D, all map styles; gradients only, no blur filter; light stays inside its room):
 - **Spot = SK:** wider cone (floor radius about 0.8 m), soft pool, no bright dot; a wide spill (about 2.8 m) in the spot colour.

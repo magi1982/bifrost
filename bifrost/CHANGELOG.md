@@ -2,6 +2,17 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.53.0] – 2026-12-03
+
+### Glowing devices on the map (design round "Glowing devices")
+- **TV:** while it is on, the screen lights up in cyan. The wall behind and the floor in front glow softly. The blurred green spot is gone.
+- **Projector:** the screen shows a picture in colours. The beam and the floor in front take these colours.
+- **New furniture "Monitor" and "Wall display":** a blue screen that glows on the desk, the wall and the floor.
+- **New furniture "Fireplace":** the opening glows orange and flickers. The floor in front gets warm light.
+- **New furniture "Aquarium":** the tank glows, with a cool light around it.
+- **Jacuzzi:** while the pump runs, a cool glow lies around the water.
+- Each new piece takes an on entity: a switch, a power sensor (above 5 W), a media player, a light or a heating climate.
+
 ## [0.52.0] – 2026-12-03
 
 ### Light on the map like design round 5
