@@ -70,8 +70,8 @@ def test_ways_are_gone():
         s = (APP / f).read_text(encoding="utf-8")
         assert "self.ble.moves" not in s and "ble_moves" not in s, f
     assert "self.moves" not in (APP / "blehub.py").read_text(encoding="utf-8")
-    assert 'if(A[0]==="people")A[2]=[["people","people"]];' in HTML  # the sub-page "Ways" is gone
-    assert 'LEGACY_SUB["people/moves"]=["people","people"];' in HTML  # old links still land on People
+    assert '["people","--n-teal",[["people","people"]]],' in HTML  # the sub-page "Ways" is gone
+    assert '"people/moves":["people","people"]' in HTML  # old links still land on People
 
 
 def test_ble_rows_carry_library_group():
@@ -111,3 +111,15 @@ def test_design_rules_and_pre_push_check():
     assert "## 6. Design principles" in design
     claude = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
     assert "DESIGN.md` §6" in claude
+
+
+def test_version_048_and_changelog():
+    from bifrost_app import __version__
+
+    root = APP.parent.parent.parent
+    assert __version__ == "0.48.0"
+    log = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "## [0.48.0] – 2026-12-03" in log
+    assert log == (root / "bifrost" / "CHANGELOG.md").read_text(encoding="utf-8")
+    docs = (root / "bifrost" / "DOCS.md").read_text(encoding="utf-8")
+    assert "### New in 0.48" in docs and "### Neu in 0.48" in docs

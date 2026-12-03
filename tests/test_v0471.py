@@ -115,11 +115,11 @@ def test_design_and_card_doc():
 def test_version_and_changelog():
     from bifrost_app import __version__
 
-    assert __version__ == "0.47.1"
-    assert 'const CARD_VERSION = "0.47.1"' in CARD
-    assert 'version: "0.47.1"' in (ROOT / "bifrost" / "config.yaml").read_text(encoding="utf-8")
-    assert json.loads((CC / "manifest.json").read_text(encoding="utf-8"))["version"] == "0.47.1"
-    assert 'VERSION = "0.47.1"' in (CC / "const.py").read_text(encoding="utf-8")
+    v = __version__  # 0.48: the version moves on; all places carry the same number
+    assert f'const CARD_VERSION = "{v}"' in CARD
+    assert f'version: "{v}"' in (ROOT / "bifrost" / "config.yaml").read_text(encoding="utf-8")
+    assert json.loads((CC / "manifest.json").read_text(encoding="utf-8"))["version"] == v
+    assert f'VERSION = "{v}"' in (CC / "const.py").read_text(encoding="utf-8")
     log = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [0.47.1] – 2026-12-03" in log
     assert log == (ROOT / "bifrost" / "CHANGELOG.md").read_text(encoding="utf-8")

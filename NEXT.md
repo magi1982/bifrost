@@ -91,7 +91,7 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 
 **Tests (demo data):** registry event → exactly one snapshot, status New, not in the subscription · Activate → in, Off → out, data stays · disabled in HA → never read, Setup text · Suggested → in (setting off → not) · origin app/automation/device/timer as before (compressed `c` string and object) · no full scan from registry events and no `/api/states` in `evaluate()` · nightly sync finds missed entities · rebuilding the subscription loses no event.
 
-### 0.48 · Big clean-up: clear app, 3 card styles, new map builder, true sleep (maintainer 03.12.; "so mach das mal" = mach es) – in work
+### 0.48 · Big clean-up: clear app, 3 card styles, new map builder, true sleep (maintainer 03.12.; "so mach das mal" = mach es) – built in 0.48.0
 Built as one version in 4 work packages. Every UI part follows DESIGN.md §6 (the look of the card settings).
 
 **A · Dashboard card**

@@ -2,6 +2,86 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.48.0] – 2026-12-03
+
+### Changed
+- Dashboard card: there are now 3 styles: Standard, Clay model and Diorama. Each style opens in 3D.
+- Dashboard card: a 2D / 3D switch is at the top of the card. The style stays when you switch.
+- Dashboard card: walls are one solid block. Corners and joints have no seams, steps or double caps.
+- Dashboard card: walls, doors, windows, furniture, stairs and symbol stands are drawn in the correct depth order.
+- Dashboard card: furniture no longer disappears when you change the view, the style or the floor.
+- Dashboard card: the floor maps are next to the house: higher floors top left, lower floors bottom left. They are 3D in 3D and 2D in 2D.
+- Dashboard card: the Content tab has clear groups with a short description. The symbol of each row has its state colour.
+- Dashboard card: all settings texts are in German or English. The card uses the language of the app; YAML `language:` wins.
+- Dashboard card: lights look more real in 3D. A spot is a narrow cone with a bright pool on the floor. A ceiling lamp fills the room with soft light.
+- Dashboard card: an LED strip lights a band along its line. A floor strip also lights the floor, the foot of the wall and the foot of near furniture.
+- Dashboard card: an RGB lamp shows its real colour in the cone, the pool and the symbol.
+- Dashboard card: the card draws less. It uses gradients instead of big blur filters. It draws 24 frames per second only while something moves, else 8. It stops when it is not on the screen.
+- Old card configs with removed styles (signal, glass, modell, stockwerke, rueckblick) load without an error. They show the style Standard.
+- Dashboard card (3D): the alarm line follows the top of the outer walls. It is thin with a soft glow. It no longer crosses walls or the pergola.
+- Dashboard card (3D): a room with light and nobody in it shows a tint and a dashed line on its floor, inside the walls.
+- Dashboard card (3D): room names lie on free floor, after walls and furniture. If there is no free floor, the name is on a small plate. Walls and furniture never cut a name.
+- Dashboard card: a lit room is clearly lit. A warm light covers the floor, brighter near the lamp. The inner faces of its walls catch the light.
+- Dashboard card: spots, ceiling lamps and floor LED strips are brighter. A floor strip also lights the lower edge of near walls and furniture.
+- Dashboard card (3D): the stands of people are in the depth order. A wall in front covers them.
+- Dashboard card: the floor maps sit 24 px left of the house. They never cover it.
+- **The 3 percentages as one chart**: one bar with awake at home, asleep and away, a bracket "Somebody there" over the first two, values with labels below.
+- **24 h bar**: arrows above the bar show who left or came and which door was used – also people without a phone. A line below gives the count.
+- **Safety → Events**: "New" is the default. Rated or explained events go to the "Archive".
+- **Patterns**: no "Learn now" button. Bifrost always learns; without patterns it says so.
+- **Pets**: one switch yes or no. With yes, every motion sensor follows with its own switch. The kind of pet is gone (an old setting means "yes").
+- **Banner:** The Bifrost banner now goes over the full width at the top. The menu is below it.
+- **Design rules:** `DESIGN.md` §6 holds the design principles of the card settings. Every UI change is checked against it before a push.
+- **Gateway:** The app says "Gateway" for every device that reports Bluetooth, for example a Shelly, an ESPHome proxy or an Awtrix display.
+- **Gateways page:** One row per gateway with a symbol, "Sends data" ✓/✗ and "Used" ✓/✗. A green check shows a gateway that is ok. The list shows the same gateways as the map editor.
+- **Gateway chart:** The chart has a title, axis words, a unit and a "How to read" line.
+- **Devices nearby:** Devices are in the groups of the Bluetooth library. Filter chips, a search field and short rows make the list easier to read.
+- **People:** One clear list. Tap a person to see the sources and the buttons.
+- **Ways removed:** The sub-page "Ways" and its code are gone. Old links open People.
+- **Experts:** "Our day" is now an Experts page. The calendar has its own Experts page.
+- **Accuracy:** Each release check has a plain sentence, for example what "0 detected departures" and "0 wrong empty" mean. The day chart and the calibration chart have axis words and a "How to read" line.
+- **Fine locating:** The page shows what it is, how good it is now, what you can do and what Bifrost learns by itself. Expert values are in a closed section.
+- **Settings → Sensors:** Sensors are in groups that you can open and close. A search field and filter chips help. Details of a sensor open with one tap. Less-used filters are behind "More filters".
+- **Settings → Notifications:** Clean layout. A switch for each kind of push: security, unusual patterns, windows left open, doorbell, visitors, Bluetooth while away, new sensors and source outage. Bifrost stores the switches and sends no push of a kind that is off. A test push is always sent.
+- Map editor: the five steps are now big cards at the top. Each card shows its number, title and one short line.
+- Map editor: the title "Edit map" is on the left, not in the middle.
+- Map editor: step "Devices" has one tool per kind: Gateways, Lights, Sensors, Media, Climate & blinds, Other.
+- Map editor: the list on the right shows only the chosen kind, with the tabs "Not placed" and "Placed".
+- Map editor: every scanner that reports Bluetooth counts as a gateway. This includes an Awtrix display.
+- Map editor: step "Furnish" holds furniture only. Lamps are in the kind "Lights".
+- Map editor: walls have a real thickness. The outer wall is 30 cm, a wall between rooms is 14 cm.
+- Map editor: an open wall piece cuts the wall line. You see each passage at once.
+- Map editor: room names sit in the top-left corner of the room. They no longer cover devices.
+- Map editor: "Map colours" opens over the full width. The text says that the colours set the app map and the dashboard card.
+- Map editor: on a phone (390 px) the map shows above the list. Nothing is cut off on the right.
+
+### Added
+- Dashboard card: wall height "¾" (between half and high). YAML: `walls: three_quarter`.
+- Dashboard card: setting "Doors and windows": "Cut out" (a gap in the wall) or "In the wall" (the wall stays whole). YAML: `openings: cut | shown`.
+- Dashboard card: setting "Symbols" in Look. Select Automatic, Chip, Glass bubble, Drop, Clay pin or Cube. YAML: `icon_style:`.
+- Dashboard card: YAML `view: 3d | 2d`.
+- A spot symbol for spots (lamps and LED strips with spots), in the card and in the app.
+- Map editor: "Place (n)" for gateways, door and window sensors, and blinds of the chosen kind.
+- Map editor: a search field per kind.
+
+### Removed
+- Dashboard card: the styles Signal, Glass & Aurora, Model, Floors and Replay. Their code is gone.
+- Dashboard card: the replay (time line, history, events list) with all its code.
+- Dashboard card: the Floors tab in the settings.
+- **Guest mode** with its switch, its API and `binary_sensor.bifrost_guest_mode` (removed from Home Assistant once). Guest helpers of your own in HA still work as a "someone home" mode.
+- **House type** (wood / solid). Damping starts with one start value and is learned per house; the transmit strength per device and the offset per gateway are learned too.
+- Map editor: the menu "More". Suggestion is in step "Rooms". Versions are in the top bar. 3D, see-through, names, grid, magnet, mouse wheel and colours are in "View".
+- Map editor: the button that hid the side pane.
+
+### Fixed
+- **Asleep at night**: a whole night could stay "home" (24 h bar all green). "Asleep" needed p(home) × p(sleep) ≥ 70 %, so a learned p(home) under 82 % never gave "asleep". Now the share of the people at home who sleep counts (≥ 70 %), and "asleep" is as sure as "somebody is there".
+- **Awake hints at night**: an open window no longer keeps the house awake. A door keeps it awake only for 30 min after it opened. A light switched on by hand keeps it awake for 45 min (was 2 h).
+- **Presence zones**: motion sensors that usually stay on for 10 min or more (presence blocks, whole floors) are found by themselves. They show "somebody is home", but they never wake the night.
+- **People, not devices**: "People at home" counts persons. Three phones or sensors of one person are one person. A device without a person is shown apart.
+- **Hero**: the ring and the line "Somebody there" show the same number.
+- **Sensor suggestions**: a window that stays shut (room air system) is no sensor problem while other windows open now and then. A busy motion sensor (for example 69× instead of 12× a day) is no sensor problem. Only a sensor that flaps (on for seconds) or fires more than 500× a day is one.
+- No English left in the German list of Bifrost entities (window entry, zones, places, patterns).
+
 ## [0.47.1] – 2026-12-03
 
 ### Fixed

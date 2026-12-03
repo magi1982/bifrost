@@ -480,7 +480,7 @@ table.dtt{border-collapse:collapse;font-size:14px;width:100%}table.dtt th{text-a
 
 /* 0.25.5 / 0.27: tablet width, live grid, full screen, editor grid, door type, floor position, open walls */
 body.hmfs-on{overflow:hidden}
-@media(min-width:700px){body.hwide main,body.hwide .bar-top,body.hwide .tabs,body.hwide .subtabs{max-width:1600px}}
+@media(min-width:700px){body.hwide main,body.hwide .tabs,body.hwide .subtabs{max-width:1600px}}
 .hmopts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 2px}
 .hmgrid.live line{stroke:var(--n-blue);opacity:.22}.hmgrid.live line.mn{opacity:.1}
 .hmgrid line.fn{opacity:.12}
@@ -4030,16 +4030,16 @@ Object.assign(TX.en,{nav_home:"Home",nav_map:"Map",nav_people:"People",nav_loc:"
 /* 0.38 (maintainer): 7 areas that each answer one question, plus Experts at the end. [area, colour, [[sub, view]]] */
 var NAV=[["home","--n-cyan",[["now","status"],["happening","house"]]],
   ["map","--n-violet",[["live","house"],["config","house"]]],
-  ["people","--n-teal",[["people","people"],["moves","people"]]],
+  ["people","--n-teal",[["people","people"]]],
   ["loc","--n-blue",[["rx","house"],["signal","house"],["near","house"]]],
-  ["recog","--n-lime",[["everyday","recog"],["routines","recog"]]],
+  ["recog","--n-lime",[["routines","recog"]]],
   ["safety","--n-red",[["incidents","dev"],["questions","questions"],["alarm","setup"]]],
   ["setup","--sec",[["sens","setup"],["msg","setup"],["house","setup"],["tips","setup"],["bak","setup"]]],
-  ["xp","--n-orange",[["balance","balance"],["learn","status"],["detect","recog"],["locfine","house"],["raw","setup"]]]];
+  ["xp","--n-orange",[["balance","balance"],["learn","status"],["everyday","recog"],["cal","recog"],["detect","recog"],["locfine","house"],["raw","setup"]]]];
 /* old links and bookmarks (before 0.38) still land on the right page */
 var LEGACY={dev:["safety","incidents"],questions:["safety","questions"],balance:["xp","balance"],status:["home","now"],house:["map","live"]};
 var LEGACY_SUB={"status/heimdall":["home","now"],"status/bifrost":["xp","learn"],"house/config":["map","config"],"house/signal":["loc","signal"],"house/ble":["loc","rx"],"house/happening":["home","happening"],
-  "recog/detectors":["xp","detect"],"safety/balance":["xp","balance"],"setup/signals":["setup","sens"],"setup/entities":["xp","raw"],"setup/notify":["setup","msg"],"setup/suggest":["setup","tips"],"setup/general":["setup","bak"]};
+  "recog/detectors":["xp","detect"],"safety/balance":["xp","balance"],"setup/signals":["setup","sens"],"setup/entities":["xp","raw"],"setup/notify":["setup","msg"],"setup/suggest":["setup","tips"],"setup/general":["setup","bak"],"people/moves":["people","people"],"recog/everyday":["xp","everyday"]};
 var NAVLAST={};try{NAVLAST=JSON.parse(localStorage.getItem("bifrost.nav")||"{}")||{};}catch(e){NAVLAST={};}
 S.nav=S.nav||"home";S.sub=S.sub||"now";
 Object.assign(TX.de,{sc_title:"Trefferquote der letzten 24 Stunden",sc_hint:"Bifrost vergleicht, was es gesagt hat, mit dem, was im Rückblick sicher ist. Jede Änderung an Bifrost muss diese Zahl halten oder verbessern.",sc_wait:"Die Trefferquote kommt nach der nächsten Lernrunde (alle 6 Stunden).",sc_pct:"{p} % richtig",sc_end:"letzte volle Stunde",sc_right:"Richtig",sc_wrong_empty:"Falsch leer",sc_wrong_home:"Falsch daheim",sc_unclear:"Unklar",sc_no_truth:"Wahrheit unbekannt",oen_score_24h:"Richtig in den letzten 24 h",oen_alarm_recommendation:"Empfehlung für die Alarmanlage"});
@@ -4639,9 +4639,7 @@ Object.assign(TX.de,{pe_title:"Karte bearbeiten",pe_sd_floors:"Grundriss und Gr�
 Object.assign(TX.en,{pe_title:"Edit the map",pe_sd_floors:"Floor plan and size",pe_sd_rooms:"Draw the rooms",pe_sd_openings:"Doors, windows, passages",pe_sd_devices:"Gateways, lights, sensors",pe_sd_furnish:"Put in furniture",pe_sh_openings:"Put doors and windows on the walls. “Open wall” makes a passage without a door. Then put the stairs.",pe_sh_devices:"Pick a kind below. Then drag a device from the list on the right onto the map.",pe_sh_furnish:"Put furniture into the rooms. Lamps and LED strips are in step 4 under “Lights”.",pe_t_suggest:"Suggestion",pe_k_gateway:"Gateways",pe_k_light:"Lights",pe_k_sensor:"Sensors",pe_k_media:"Media",pe_k_climate:"Climate & blinds",pe_k_other:"Other",pe_kh_gateway:"Every device that reports Bluetooth: Shelly, ESP32 or a display like Awtrix. Place them first, because locating needs their place.",pe_kh_light:"Lamps, spots and LED strips. Their light shines on the map and on the dashboard card.",pe_kh_sensor:"Motion sensors, door and window contacts and access. They show where something happens in the house.",pe_kh_media:"TVs, speakers and projectors.",pe_kh_climate:"Heating, air conditioning, blinds and switches.",pe_kh_other:"Fixed Bluetooth devices and everything without a kind. You can also place a device one by one.",pe_auto_gateway:"Put all gateways into their room",pe_auto_sensor:"Put all contacts on their door or window",pe_auto_climate:"Put all blinds on their window",pe_auto_hint:"Bifrost only places what has an area. You can move everything afterwards.",pe_auto_btn:"Place ({n})",pe_tab_todo:"Not placed · {n}",pe_tab_placed:"Placed · {n}",pe_search_kind:"Search this list",pe_todo_none_k:"Everything of this kind is placed.",pe_placed_none:"Nothing of this kind is on this floor yet.",pe_manual_hint:"Pick a device. Then tap the map.",pe_v_show:"Show",pe_v_draw:"Draw",pe_colors_both:"These colours apply to the map in the app and to the dashboard card in Home Assistant.",pe_colors_open:"Edit the colours",pe_colors_close:"Close the colours",hm_how_walls:"Tap a wall between two rooms. It becomes a passage (dashed). Tap again to close it."});
 ICON.chev='<path d="M6 9l6 6 6-6"/>';ICON.search='<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>';
 /* menu: "Ways" is gone; "Our everyday" and the calendar are Expert pages */
-(function(){NAV.forEach(function(A){if(A[0]==="people")A[2]=[["people","people"]];if(A[0]==="recog")A[2]=[["routines","recog"]];
-  if(A[0]==="xp")A[2]=[["balance","balance"],["learn","status"],["everyday","recog"],["cal","recog"],["detect","recog"],["locfine","house"],["raw","setup"]];});
-  LEGACY_SUB["people/moves"]=["people","people"];LEGACY_SUB["recog/everyday"]=["xp","everyday"];})();
+
 /* small building blocks (DESIGN.md §6) */
 function u48Sect(s){return '<div class="sect">'+esc(s)+'</div>';}
 function u48Seg(opts,cur,attr,label){return '<div class="mseg" role="group"'+(label?' aria-label="'+esc(label)+'"':"")+'>'+opts.map(function(o){return '<button type="button" '+attr+'="'+esc(o[0])+'" aria-pressed="'+(o[0]===cur)+'">'+esc(o[1])+'</button>';}).join("")+'</div>';}
