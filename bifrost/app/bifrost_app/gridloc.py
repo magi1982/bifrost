@@ -16,7 +16,7 @@ import statistics
 from collections import deque
 
 from . import house3d as h3
-from .housemap import open_pairs
+from .housemap import floor_open_of, in_floor_open, open_pairs
 
 MIN_RSSI = -100.0
 CELL_M = 1.0
@@ -87,6 +87,8 @@ class Grid:
             if isinstance(k, str) and len(k) <= 120 and isinstance(v, (int, float)) and v == v:
                 self.pairs[k] = max(0.0, min(LOSS_MAX, float(v)))
         self.order = [f for _, f in sorted(((h3.elevation(m, levels.get(f)), f) for f, m in maps.items()), key=lambda t: t[0])]
+        # 0.51: floor openings – no floor in an open space (gallery); a stair hole is the way between the floors
+        self.holes = floor_open_of([{"name": f, "level": levels.get(f), "map": m} for f, m in maps.items()])
         self.fidx = {f: i for i, f in enumerate(self.order)}
         cell = max(0.5, min(2.0, float(cell)))
         while True:
@@ -131,6 +133,8 @@ class Grid:
                         if (i, j) in seen or not (q[0] <= x <= q[0] + q[2] and q[1] <= y <= q[1] + q[3]):
                             continue
                         seen.add((i, j))
+                        if area not in self._outside_names(m) and in_floor_open([o for o in self.holes.get(f, []) if o["kind"] == "open"], x, y):
+                            continue  # 0.51: an open space has no floor – nobody stands there
                         rn = h3.room_of(m, x, y) or area
                         self._add(f, x, y, rn, rn in self._outside_names(m))
             ib = h3._inside_box(m)
@@ -150,7 +154,8 @@ class Grid:
                         self._add(f, x, y, side, True)
         for k in range(len(self.cf)):
             m = self.maps[self.cf[k]]
-            self.stair.append(any(q[0] <= self.cx[k] <= q[0] + q[2] and q[1] <= self.cy[k] <= q[1] + q[3] for q in h3.linked_stairs(m)))
+            hole = not self.out[k] and in_floor_open([o for o in self.holes.get(self.cf[k], []) if o["kind"] == "stair"], self.cx[k], self.cy[k])
+            self.stair.append(hole or any(q[0] <= self.cx[k] <= q[0] + q[2] and q[1] <= self.cy[k] <= q[1] + q[3] for q in h3.linked_stairs(m)))
 
     def _add(self, f: str, x: float, y: float, room: str, out: bool) -> None:
         m = self.maps[f]
@@ -421,7 +426,7 @@ class Locator:
 
     def ensure(self, maps: dict[str, dict], levels: dict[str, int | None], scanners: dict[str, dict], settings: dict, offsets: dict[str, float]) -> Grid | None:
         sig = (
-            repr(sorted((f, m.get("rooms"), m.get("stairs"), m.get("stair_info"), m.get("align"), m.get("elevation_m"), m.get("marks")) for f, m in maps.items())),
+            repr(sorted((f, m.get("rooms"), m.get("stairs"), m.get("stair_info"), m.get("align"), m.get("elevation_m"), m.get("marks"), m.get("floor_open")) for f, m in maps.items())),
             repr(sorted(scanners.items())),
             settings.get("cell"),
             settings.get("garden"),

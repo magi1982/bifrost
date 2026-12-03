@@ -37,6 +37,8 @@ STAIR_W = (0.5, 4.0)
 HINGES, SWINGS = ("left", "right"), ("in", "out")
 TURNS = (0, 90, 180, 270)
 MAX_OPEN = 200  # open wall pieces per floor
+MAX_FLOOR_OPEN = 20  # 0.51: floor openings per floor (stair hole, gallery, open space)
+FLOOR_OPEN_KINDS = ("stair", "open")
 ALIGN_MAX = 80.0
 NO_ALIGN = {"turn": 0, "dx": 0.0, "dy": 0.0}
 ELEVATION = (-20.0, 60.0)  # 0.32: floor above the reference in metres
@@ -250,7 +252,144 @@ def validate_map(body: object, floor_areas: dict[str, list[str]]) -> tuple[str, 
     for key, lim in (("elevation_m", ELEVATION), ("height_m", HEIGHT)):  # 0.32: one 3D house
         if body.get(key) is not None:
             out[key] = _num(body.get(key), *lim, key.split("_")[0])
+    if body.get("floor_open") is not None:  # 0.51: stored (also an empty list) = the owner's choice; missing = automatic
+        out["floor_open"] = validate_floor_open(body.get("floor_open"), w, h)
     return floor, out
+
+
+def validate_floor_open(items: object, w: float, h: float) -> list[dict]:
+    """0.51: floor openings – a stair hole or an open space (gallery) without a floor: [{rect: [x, y, w, h], kind}]."""
+    if not isinstance(items, list) or len(items) > MAX_FLOOR_OPEN:
+        raise ValueError(f"floor openings: at most {MAX_FLOOR_OPEN}")
+    out = []
+    for it in items:
+        if not isinstance(it, dict):
+            raise ValueError("floor opening: object expected")
+        kind = it.get("kind", "open")
+        if kind not in FLOOR_OPEN_KINDS:
+            raise ValueError("floor opening: stair or open")
+        q = _rect(it.get("rect"), w, h)
+        if q[2] < 0.3 or q[3] < 0.3:
+            raise ValueError("floor opening: at least 0.3 m")
+        out.append({"rect": q, "kind": kind})
+    return out
+
+
+# --- 0.51: floor openings from the stairs -----------------------------------------------------------
+def _bb(m: dict) -> tuple[float, float, float, float]:
+    """The box of all rooms of a floor (same rule as the app and the card: hmBB)."""
+    rs = [q for r in m.get("rooms") or [] for q in r.get("rects") or []]
+    if not rs:
+        return 0.0, 0.0, float(m.get("w") or 1), float(m.get("h") or 1)
+    return min(q[0] for q in rs), min(q[1] for q in rs), max(q[0] + q[2] for q in rs), max(q[1] + q[3] for q in rs)
+
+
+def _scales(al: dict) -> tuple[float, float]:
+    s = al.get("scale") or 1
+    return float(al.get("scale_x") or s), float(al.get("scale_y") or s)
+
+
+def to_frame(m: dict, x: float, y: float) -> tuple[float, float]:
+    """A point of a floor in the house frame (hmTrn in the app)."""
+    al = m.get("align") or NO_ALIGN
+    x0, y0, x1, y1 = _bb(m)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    sx, sy = _scales(al)
+    px, py = (x - cx) * sx, (y - cy) * sy
+    for _ in range((int(al.get("turn") or 0) // 90) % 4):
+        px, py = -py, px
+    return px + cx + float(al.get("dx") or 0), py + cy + float(al.get("dy") or 0)
+
+
+def from_frame(m: dict, fx: float, fy: float) -> tuple[float, float]:
+    """A point of the house frame in the coordinates of a floor (hmUntrn in the app)."""
+    al = m.get("align") or NO_ALIGN
+    x0, y0, x1, y1 = _bb(m)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    sx, sy = _scales(al)
+    px, py = fx - cx - float(al.get("dx") or 0), fy - cy - float(al.get("dy") or 0)
+    for _ in range((int(al.get("turn") or 0) // 90) % 4):
+        px, py = py, -px
+    return px / sx + cx, py / sy + cy
+
+
+def _overlap(a: list[float], b: list[float]) -> float:
+    """Share of the smaller rectangle that the other one covers."""
+    ix = max(0.0, min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]))
+    iy = max(0.0, min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]))
+    small = min(a[2] * a[3], b[2] * b[3]) or 1.0
+    return ix * iy / small
+
+
+def auto_floor_open(floors: list[dict]) -> dict[str, list[dict]]:  # noqa: C901
+    """0.51: the stair hole of each floor, found from the stairs.
+
+    floors: [{name, level, map}]. A stair that goes up (dir up, or `to` = a higher floor) cuts a hole into the floor
+    above at the same place of the house frame. A stair drawn on the upper floor that goes down is itself the hole.
+    """
+    by_name = {f["name"]: f for f in floors if isinstance(f.get("map"), dict) and isinstance(f.get("name"), str)}
+    levels = sorted((f["level"], f["name"]) for f in by_name.values() if isinstance(f.get("level"), int) and not isinstance(f.get("level"), bool))
+    out: dict[str, list[dict]] = {n: [] for n in by_name}
+
+    def above(name: str) -> str | None:
+        lv = by_name[name].get("level")
+        if not isinstance(lv, int):
+            return None
+        higher = [n for lvl, n in levels if lvl > lv]
+        return higher[0] if higher else None
+
+    def add(name: str, rect: list[float]) -> None:
+        m = by_name[name]["map"]
+        w, h = float(m.get("w") or DEFAULT_W), float(m.get("h") or DEFAULT_H)
+        x0, y0 = max(0.0, rect[0]), max(0.0, rect[1])
+        x1, y1 = min(w, rect[0] + rect[2]), min(h, rect[1] + rect[3])
+        if x1 - x0 < 0.3 or y1 - y0 < 0.3:
+            return
+        q = [round(x0, 2), round(y0, 2), round(x1 - x0, 2), round(y1 - y0, 2)]
+        if len(out[name]) >= MAX_FLOOR_OPEN or any(_overlap(q, o["rect"]) > 0.5 for o in out[name]):
+            return
+        out[name].append({"rect": q, "kind": "stair", "auto": True})
+
+    for name, f in by_name.items():
+        m = f["map"]
+        info = m.get("stair_info") or []
+        for i, q in enumerate(m.get("stairs") or []):
+            it = info[i] if i < len(info) and isinstance(info[i], dict) else {}
+            to = it.get("to") if it.get("to") in by_name and it.get("to") != name else None
+            lv = f.get("level")
+            if to:
+                lv_to = by_name[to].get("level")
+                if isinstance(lv_to, int) and isinstance(lv, int) and lv_to < lv:
+                    add(name, list(q))  # a stair down to a lower floor: the hole is on this floor
+                    continue
+                target = to
+            elif it.get("dir") == "down":
+                add(name, list(q))  # drawn on the upper floor: the stair itself is the hole
+                continue
+            else:
+                target = above(name)
+            if not target:
+                continue
+            tm = by_name[target]["map"]
+            pts = [from_frame(tm, *to_frame(m, px, py)) for px, py in ((q[0], q[1]), (q[0] + q[2], q[1] + q[3]))]
+            xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+            add(target, [min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)])
+    return out
+
+
+def floor_open_of(floors: list[dict]) -> dict[str, list[dict]]:
+    """0.51: the floor openings to draw and to use – the stored list of a floor, else the automatic stair holes."""
+    auto = auto_floor_open(floors)
+    out = {}
+    for f in floors:
+        m = f.get("map") or {}
+        out[f["name"]] = [dict(o) for o in m["floor_open"]] if isinstance(m.get("floor_open"), list) else auto.get(f["name"], [])
+    return out
+
+
+def in_floor_open(opens: list[dict], x: float, y: float) -> bool:
+    """0.51: a point in a floor opening (no floor there – on the stairs)."""
+    return any(o["rect"][0] <= x <= o["rect"][0] + o["rect"][2] and o["rect"][1] <= y <= o["rect"][1] + o["rect"][3] for o in opens)
 
 
 _COVER = re.compile(r"^cover\.[a-z0-9_]{1,120}$")
@@ -902,7 +1041,9 @@ def from_cells(cells: dict[str, str], cols: int = 36, rows: int = 24) -> dict:
 
 
 def room_at(m: dict, x: float, y: float) -> str | None:
-    """The area a point lies in (stairs and outside → None)."""
+    """The area a point lies in (outside and a floor opening → None; 0.51: a sensor over a stair hole is on the stairs)."""
+    if isinstance(m.get("floor_open"), list) and in_floor_open(m["floor_open"], x, y):
+        return None
     for r in m.get("rooms", []):
         if r.get("outside"):
             continue
@@ -968,6 +1109,8 @@ def clean(m: dict, areas: list[str]) -> dict:
         out["walls"] = m["walls"]
     if isinstance(m.get("stair_info"), list):  # 0.35
         out["stair_info"] = m["stair_info"][: len(out["stairs"])]
+    if isinstance(m.get("floor_open"), list):  # 0.51: the owner's floor openings (missing = automatic)
+        out["floor_open"] = m["floor_open"]
     out["open"] = clean_open(out) if out["open"] else []
     return out
 

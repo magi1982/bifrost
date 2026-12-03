@@ -445,10 +445,12 @@ function cleanFloor(f) {
   const path = (Array.isArray(i.path) ? i.path : []).slice(0, 6).filter(q => Array.isArray(q) && q.length >= 2).map(q => [CO(q[0]), CO(q[1])]);
   return { dir: i.dir === "down" ? "down" : "up", link: i.link === true, path: path.length >= 2 ? path : null, w: num(i.w, 0.5, 4, 1) };
  });
+ /* 0.51: floor openings – a stair hole or an open space (no floor there) */
+ const fopen = (Array.isArray(f.floor_open) ? f.floor_open : []).slice(0, 20).filter(o => o && typeof o === "object" && ["stair", "open"].includes(o.kind) && Array.isArray(o.rect) && o.rect.length >= 4).map(o => ({ kind: o.kind, rect: [CO(o.rect[0]), CO(o.rect[1]), SZ(o.rect[2]), SZ(o.rect[3])] }));
  const iwalls = (Array.isArray(f.walls) ? f.walls : []).slice(0, 120).filter(g => Array.isArray(g) && g.length >= 4).map(g => [CO(g[0]), CO(g[1]), CO(g[2]), CO(g[3])]); /* 0.36.1 */
  const open = (Array.isArray(f.open) ? f.open : []).slice(0, 200).filter(g => Array.isArray(g) && g.length >= 4).map(g => [CO(g[0]), CO(g[1]), CO(g[2]), CO(g[3])]);
  if (!rooms.length) return null;
- return { name: str(f.name, 60) || "?", level: Number.isInteger(f.level) ? clamp(f.level, -20, 50) : null, rooms, stairs, marks, devices, open, strips, furniture, hide, align: { turn, dx: num(al.dx, -100, 200, 0), dy: num(al.dy, -100, 200, 0), sx: num(al.scale_x, 0.5, 2, num(al.scale, 0.5, 2, 1)), sy: num(al.scale_y, 0.5, 2, num(al.scale, 0.5, 2, 1)) }, outside_only: f.outside_only === true, iwalls, sinfo, height: num(f.height_m, 1.8, 8, 2.5) };
+ return { name: str(f.name, 60) || "?", level: Number.isInteger(f.level) ? clamp(f.level, -20, 50) : null, rooms, stairs, fopen, marks, devices, open, strips, furniture, hide, align: { turn, dx: num(al.dx, -100, 200, 0), dy: num(al.dy, -100, 200, 0), sx: num(al.scale_x, 0.5, 2, num(al.scale, 0.5, 2, 1)), sy: num(al.scale_y, 0.5, 2, num(al.scale, 0.5, 2, 1)) }, outside_only: f.outside_only === true, iwalls, sinfo, height: num(f.height_m, 1.8, 8, 2.5) };
 }
 const COLOR_KEYS = ["walls", "floors", "doors", "windows", "outside", "furniture", "stairs", "glow", "motion", "people", "pergola"];
 function cleanMap(m) {
@@ -532,7 +534,7 @@ function buildFloor(fd, fi) {
   r.c = [r.big[0] + r.big[2] / 2, r.big[1] + r.big[3] / 2];
   return r;
  });
- const f = { fi, name: fd.name, short: shortName(fd.name), level: fd.level == null ? 0 : fd.level, outOnly: !!fd.outside_only, align: fd.align, rooms, stairs: fd.stairs, open: fd.open, sinfo: fd.sinfo || [] };
+ const f = { fi, name: fd.name, short: shortName(fd.name), level: fd.level == null ? 0 : fd.level, outOnly: !!fd.outside_only, align: fd.align, rooms, stairs: fd.stairs, fopen: fd.fopen || [], open: fd.open, sinfo: fd.sinfo || [] };
  /* 0.35: the real wall height of this floor (the drawing uses 0.42 units per metre, 2.5 m = 1.05) */
  f.wh = clamp(fd.height || 2.5, 1.8, 8) * 0.42;
  f.iw = fd.iwalls || []; /* 0.36.1: single wall pieces inside rooms */
@@ -1079,9 +1081,11 @@ function renderStatic(style, c, L, id) {
  F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${pf().tint ? floorTint(c, c[r.col]) : c.floor}"${pr.iso ? ` filter="url(#${id}sh)"` : ""}/>`; }));
  if (!pr.iso && st.mat && !pf().simple) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="url(#${id}wood)"/>`; }));
  if (!pf().simple) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c[r.col]}" fill-opacity="${c.tint}"/>`; }));
+ F.fopen.forEach(o => { h += floorOpenSVG(F, o, pr, c); }); /* 0.51: the hole lies on the plate – the floor is cut there */
  if (!pr.iso && L.grid) { const bb = F.bb, q = quad(P, [bb[0], bb[1], bb[2] - bb[0], bb[3] - bb[1]], 0), x0 = Math.min(...q.map(p => p[0])), y0 = Math.min(...q.map(p => p[1])), x1 = Math.max(...q.map(p => p[0])), y1 = Math.max(...q.map(p => p[1])); h += `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="url(#${id}g1)"/><rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="url(#${id}g2)"/>`; }
  if (sk) { h += `<g clip-path="url(#${id}inA)"><g filter="url(#${id}ao)" opacity="${Math.min(.9, (c.mode === "dark" ? .55 : .3) * sk).toFixed(2)}">`; F.roomSegs.concat(F.iw, F.ext).forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${shc}" stroke-width="${(s * 0.5).toFixed(1)}" stroke-linecap="round"`); }); h += "</g></g>"; }
- X.furnIso = X.furnIso || {}; const fiso = X.furnIso[id + "|" + F.fi] = []; /* 0.48: one list per drawing (map, each style card); 3D stairs and furniture go into the depth order with the walls */
+ X.furnIso = X.furnIso || {}; const fiso = X.furnIso[id + "|" + F.fi] = [];
+ if (pr.iso) F.fopen.forEach(o => { floorOpenRail(F, o).forEach(g => { fiso.push(railSVG(g, pr, c)); }); }); /* 0.51: the low railing goes into the depth order with the walls */ /* 0.48: one list per drawing (map, each style card); 3D stairs and furniture go into the depth order with the walls */
  F.stairs.forEach((q, qi) => { const sv = stairSVG(q, F.sinfo[qi] || {}, pr, pf().tint ? Object.assign({}, c, { stair: roomTone(c, F, q[0] + q[2] / 2, q[1] + q[3] / 2) }) : c, F); if (pr.iso) fiso.push({ k: 0, svg: sv, r: q }); else h += sv; });
  if (!pr.iso) {
   {
@@ -1126,6 +1130,35 @@ function stairPathOf(q, si) {
  if (si.path && si.path.length >= 2) return { pts: si.path, w: si.w || 1 };
  const hz = q[2] >= q[3];
  return { pts: hz ? [[q[0], q[1] + q[3] / 2], [q[0] + q[2], q[1] + q[3] / 2]] : [[q[0] + q[2] / 2, q[1]], [q[0] + q[2] / 2, q[1] + q[3]]], w: hz ? q[3] : q[2] };
+}
+/* 0.51: a floor opening – stair hole or open space. Flat: calm grey, steps, arrow down. 3D: a pit (the far cut edges of the
+   slab go down), steps that go down in a stair hole; a low railing (0.9 m) on the edges that are not a wall (floorOpenRail). */
+function floorOpenSVG(F, o, pr, c) {
+ const P = pr.P, q = o.rect, col = c.calm, pit = quad(P, q, 0), lng = q[2] >= q[3], len = lng ? q[2] : q[3], n = clamp(Math.round(len / 0.27), 3, 16);
+ let h = `<g class="fopen ${o.kind}"><polygon points="${pts(pit)}" fill="${c.ground}"/>`;
+ if (pr.iso) {
+  const D = F.wh * 0.7, cy = P(q[0] + q[2] / 2, q[1] + q[3] / 2, 0)[1], C4 = [[q[0], q[1]], [q[0] + q[2], q[1]], [q[0] + q[2], q[1] + q[3]], [q[0], q[1] + q[3]]];
+  [[0, 1], [1, 2], [2, 3], [3, 0]].forEach(e => { const a = C4[e[0]], b = C4[e[1]]; if (P((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0)[1] >= cy) return;
+   h += `<polygon points="${pts([P(a[0], a[1], 0), P(b[0], b[1], 0), P(b[0], b[1], -D), P(a[0], a[1], -D)])}" fill="${col}" fill-opacity=".22"/>`; });
+  if (o.kind === "stair") for (let j = n - 1; j >= 0; j--) { const t0 = j / n, t1 = (j + 1) / n, z = -D * (j + 1) / n, sq = lng ? [q[0] + q[2] * t0, q[1], q[2] / n, q[3]] : [q[0], q[1] + q[3] * t0, q[2], q[3] / n]; void t1;
+   h += `<polygon points="${pts(quad(P, sq, z))}" fill="${c.stair || col}" fill-opacity=".55" stroke="${col}" stroke-opacity=".6" stroke-width="1"/>`; }
+  return h + `<polygon points="${pts(pit)}" fill="none" stroke="${col}" stroke-opacity=".85" stroke-width="1.4"/></g>`;
+ }
+ h += `<polygon points="${pts(pit)}" fill="${col}" fill-opacity=".14" stroke="${col}" stroke-opacity=".8" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+ if (o.kind === "stair") for (let j = 1; j < n; j++) { const f = j / n; h += lng ? line(P(q[0] + q[2] * f, q[1] + 0.08, 0), P(q[0] + q[2] * f, q[1] + q[3] - 0.08, 0), `stroke="${col}" stroke-opacity=".6" stroke-width="1.1"`) : line(P(q[0] + 0.08, q[1] + q[3] * f, 0), P(q[0] + q[2] - 0.08, q[1] + q[3] * f, 0), `stroke="${col}" stroke-opacity=".6" stroke-width="1.1"`); }
+ const m0 = P(q[0] + q[2] / 2, q[1] + q[3] / 2, 0), a = clamp(Math.min(q[2], q[3]) * pr.s * 0.28, 6, 18);
+ return h + `<path d="M${m0[0].toFixed(1)} ${(m0[1] - a).toFixed(1)}V${(m0[1] + a).toFixed(1)}M${(m0[0] - a * 0.55).toFixed(1)} ${(m0[1] + a * 0.45).toFixed(1)}L${m0[0].toFixed(1)} ${(m0[1] + a).toFixed(1)}L${(m0[0] + a * 0.55).toFixed(1)} ${(m0[1] + a * 0.45).toFixed(1)}" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+}
+/* 0.51: the open edges of a floor opening – not on a wall; a stair hole stays open at its short ends (the way up) */
+function floorOpenRail(F, o) {
+ const q = o.rect, lng = q[2] >= q[3], E4 = [[q[0], q[1], q[0] + q[2], q[1]], [q[0] + q[2], q[1], q[0] + q[2], q[1] + q[3]], [q[0], q[1] + q[3], q[0] + q[2], q[1] + q[3]], [q[0], q[1], q[0], q[1] + q[3]]];
+ return E4.filter((g, i) => { if (o.kind === "stair" && (i % 2 === 0) !== lng) return false; const mx = (g[0] + g[2]) / 2, my = (g[1] + g[3]) / 2;
+  return !F.inside.some(r => r.rects.some(w => g[0] === g[2] ? (Math.abs(mx - w[0]) < 0.1 || Math.abs(mx - w[0] - w[2]) < 0.1) && my >= w[1] && my <= w[1] + w[3] : (Math.abs(my - w[1]) < 0.1 || Math.abs(my - w[1] - w[3]) < 0.1) && mx >= w[0] && mx <= w[0] + w[2])); });
+}
+function railSVG(g, pr, c) {
+ const P = pr.P, Z = 0.9 * 0.42, col = c.calm, a = P(g[0], g[1], 0), b = P(g[2], g[3], 0), a2 = P(g[0], g[1], Z), b2 = P(g[2], g[3], Z);
+ const svg = `<g class="frail"><polygon points="${pts([a, b, b2, a2])}" fill="${col}" fill-opacity=".14"/>${line(a2, b2, `stroke="${col}" stroke-width="2" stroke-linecap="round"`)}${line(a, a2, `stroke="${col}" stroke-width="1.4"`)}${line(b, b2, `stroke="${col}" stroke-width="1.4"`)}</g>`;
+ return { k: (a[1] + b[1]) / 2, svg, r: g[1] === g[3] ? [Math.min(g[0], g[2]), g[1] - 0.02, Math.abs(g[2] - g[0]), 0.04] : [g[0] - 0.02, Math.min(g[1], g[3]), 0.04, Math.abs(g[3] - g[1])] };
 }
 function stairSVG(q, si, pr, c, F) {
  const P = pr.P, col = c.stair, sp = stairPathOf(q, si), Pt = sp.pts, w2 = sp.w / 2; let h = `<polygon points="${pts(quad(P, q, 0))}" fill="${col}" fill-opacity=".08" stroke="${col}" stroke-opacity=".45" stroke-width="1.2" stroke-dasharray="4 4"/>`;
@@ -1941,6 +1974,7 @@ function renderDyn(style, c, L, id, V) {
    const nb = WS.order.filter(it => it.t === "w").map(it => polyBlock(hullOf(corners(it.r).flatMap(q => [P(q[0], q[1], 0), P(q[0], q[1], it.z)]))));
    F.furn.forEach(u => { const fh = FURN_H[u.kind]; if (!fh || fh < 0.3) return; nb.push(polyBlock(hullOf(corners(u.r).flatMap(q => [P(q[0], q[1], 0), P(q[0], q[1], fh * 0.42)])))); });
    F.stairs.forEach(q0 => { nb.push(polyBlock(hullOf(corners(q0).flatMap(q => [P(q[0], q[1], 0), P(q[0], q[1], F.wh * 0.5)])))); });
+   F.fopen.forEach(o => { nb.push(polyBlock(hullOf(corners(o.rect).flatMap(q => [P(q[0], q[1], 0), P(q[0], q[1], 0.9 * 0.42)])))); }); /* 0.51: no room name in a floor opening */
    X.nmBlock = nb;
   }
   /* 0.48: the alarm shell follows the top of the outer walls, in the depth order – a thin line with a soft glow */
