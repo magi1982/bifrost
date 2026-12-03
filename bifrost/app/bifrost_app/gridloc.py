@@ -350,6 +350,14 @@ class Grid:
             if self.out[k]:
                 outm[self.room[k]] = outm.get(self.room[k], 0.0) + v
         side = max(outm, key=outm.get) if outm and sum(outm.values()) > GARDEN_SURE else None  # garden: the side by its whole probability
+        # 0.51 (why here?): the best (floor, room) places by their whole probability, and the best room per floor
+        places: dict[tuple[str, str], float] = {}
+        for k, v in enumerate(p):
+            places[(self.cf[k], self.room[k])] = places.get((self.cf[k], self.room[k]), 0.0) + v
+        ranked = sorted(places.items(), key=lambda kv: -kv[1])
+        best_room: dict[str, str] = {}
+        for (f, r), _v in ranked:
+            best_room.setdefault(f, r)
         top = max(p)
         cloud: dict[str, list] = {}
         for k in sorted(range(len(p)), key=lambda i: -p[i])[:90]:
@@ -372,6 +380,8 @@ class Grid:
             "pair": [rk[0][0], rk[1][0]] if unsure else None,
             "cloud": cloud,
             "cell": round(self.cell, 2),
+            "cands": [[f, r, round(v, 2)] for (f, r), v in ranked[:3] if v >= 0.03],
+            "floor_room": best_room,
         }
 
     def oneshot(self, vec: dict[str, float], live: set[str] | None = None, txoff: float = 0.0) -> dict | None:
@@ -495,6 +505,7 @@ class Locator:
                 "missed": missed[:5],
                 "anchor": used[k].get("name") if k in used else None,
                 "txoff": round(it.get("txoff", 0.0), 1),
+                "vote": {f: round(v, 2) for f, v in g.vote(it["vec"]).items()},  # 0.51: the floors of the 3 strongest gateways
             }
             out[k] = res
             if heard:

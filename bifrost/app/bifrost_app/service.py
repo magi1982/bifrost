@@ -1595,6 +1595,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             "household_calendars": [names.get(e, e) for e in self.brain.people.household_calendars()],
             "shared_access": self.brain.people.shared_access(),
             "timing": {k: v for k, v in self.brain.timing.items() if not k.startswith("_")},
+            "located": sorted({r["person"] for r in (self._ble_rows or []) if r.get("whyhere")}),  # 0.51: "Why here?" button
         }
 
     def sources_view(self) -> dict:

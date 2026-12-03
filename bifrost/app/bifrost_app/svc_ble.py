@@ -215,6 +215,15 @@ class BleMixin:
             cands = list(self.scanners)
         return self.ble.view(self._ble_rows, self.ble.scanner_positions(self._maps(), cands), candidates=cands)
 
+    def why_view(self, person: str) -> dict:
+        """0.51 (Part H): "Why here?" for one located person – display only, changes nothing."""
+        if not isinstance(person, str) or not person or len(person) > 80:
+            raise ValueError("invalid person")
+        for r in self._ble_rows or []:
+            if r.get("person") == person and r.get("whyhere"):
+                return r["whyhere"]
+        raise KeyError(person)
+
     def set_ble_reference(self, body: object) -> dict:
         if not isinstance(body, dict):
             raise ValueError("invalid body")
