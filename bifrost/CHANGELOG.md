@@ -22,6 +22,10 @@ All notable changes to Bifrost are documented here. The format follows [Keep a C
 - Setting "Time of the nightly sync" (default 03:30).
 - Setup → Sensors: the filter chip "New (n)".
 
+### Fixed
+- A silent gateway shows 0 per minute in the chart after 2 min of silence. Before, it kept its last value.
+- "Fine locating" no longer says "damping fixed by house type". It says "still at the start value".
+
 ## [0.48.0] – 2026-12-03
 
 ### Changed
