@@ -71,6 +71,51 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 - Signal "house empty confirmed" and "suspicion" as entities ✅ (off by default); ⏳ wiring to the alarm system in Loxone. **Never disarm.**
 
 
+### 0.48 · Big clean-up: clear app, 3 card styles, new map builder, true sleep (maintainer 03.12.; "so mach das mal" = mach es) – in work
+Built as one version in 4 work packages. Every UI part follows DESIGN.md §6 (the look of the card settings).
+
+**A · Dashboard card**
+- Exactly 3 styles: **Standard** (today's model), **Clay model**, **Diorama**. Each opens in 3D; a 2D/3D switch sits at the top of the card. The other styles and their code go.
+- **Replay goes**, with all its code (card, feed, tests).
+- Walls: flat · half · ¾ · high. New option "Doors and windows": **cut** (gap in the wall, like Clay) or **shown** (drawn in the wall). Both work in every style.
+- Card settings: tab "Floors" goes (the floor switch is on the map). Tab "Content" in German or English like HA, in clear groups with a short description per switch, the same look as "Look".
+- Floor switch: no previews at the card edge; one small mini map per other floor (3D in 3D, 2D in 2D) near the top-left and bottom-left corner of the house.
+- Performance: draw less (cache static layers, no blur filters on big areas, redraw only on change).
+
+**B · Status, people count, sleep, clean-up in the logic**
+- Analyse "nobody asleep last night" and "24 h only green"; fix the cause. Leaving people (doors) must show in the day bar.
+- "Home" on the hero and the value below must be the same number.
+- People count: several sensors of one person count as one person.
+- The 3 percentages as a clearer graphic.
+- **Guest mode goes**, with all its code and the entity.
+- Patterns: no "Learn now" button; Bifrost always learns. Without patterns: a hint "Bifrost learns – this takes some days".
+- Safety → Events: default filter "New"; an "Archive" button for handled events.
+- Suggestions: no "sensor problem" for windows that open seldom (room air system) while some window opens now and then; no "sensor problem" for a motion sensor that is only busier than usual.
+- Pets: one switch "Pets yes/no"; with yes the motion sensors follow with a switch each. The kind of pet goes.
+- House type (wood / solid) goes: the damping per gateway and device is learned.
+- No mixed German and English anywhere (also entity names like "window entry while asleep").
+
+**C · App shell and pages**
+- Banner over the full width (logo, version, design, info); the menu starts below it.
+- DESIGN.md §6: the design principles of the card settings for the whole app; check every change against it before a push.
+- "Empfänger" / "receiver" is "Gateway" everywhere (gateway = every device that reports Bluetooth, also displays like Awtrix).
+- People area: clearer design; "Ways" goes (no value for the owner).
+- Gateways: charts with a title, axis words and a sentence what they mean; overview with one row per gateway: icon, "delivers data" ✓/✗, "is used" ✓/✗; every gateway that the map editor knows is in it.
+- Nearby devices: grouped with the Bluetooth library (kind, symbol, known/unknown, family), search, clear lists.
+- "Our everyday" moves to Experts. Calendar gets its own Experts page.
+- Settings → Sensors: grouped, searchable, short. Settings → Notifications: switches for push on unusual patterns and other Bifrost analyses.
+- Experts: explain "0 departures found" and "0 wrong empty"; the calibration chart gets axis words and a "how to read" line; "Fine locating" gets a clear structure (what, why, what to do).
+
+**D · Map builder**
+- Steps big and clear at the top; "More" goes (its parts move to "View" and the step that needs them).
+- Step "Devices" becomes kinds: Gateways, Lights, Media, Sensors, Doors and windows…; the right list shows only that kind.
+- Step "Furnish" = furniture only (lamps are in "Lights"); every tool does something.
+- Rooms and walls are clearly visible (solid wall lines, room fill); a wall opening is a door or a passage with a clear tool.
+- "Map colours" explains that it sets the app map and the dashboard card.
+- Page title not in the middle; the right pane is never cut off.
+
+Tests: per package; full suite, ruff, bandit, gui_check (light, dark, 390 px). Open questions: none – defaults chosen and listed in the changelog.
+
 ### 0.39 · Design "HA clear" for the whole app (chosen 02.12.) – built in 0.39.0
 **Scope**
 - Design tokens in one place (CSS variables): card radius 12 px, flat cards with a thin line and a light shadow, HA blue (#03a9f4) for main buttons and selected items; neon colours only for data (states, people, lamps, charts, map).
