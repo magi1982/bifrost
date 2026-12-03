@@ -71,6 +71,18 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 - Signal "house empty confirmed" and "suspicion" as entities ✅ (off by default); ⏳ wiring to the alarm system in Loxone. **Never disarm.**
 
 
+### 0.52 · Light like the design round 5 (maintainer 03.12.: "ok passt mach das") – design source `docs/design/licht-vorschlaege-5.html`
+**Scope** (card 3D and 2D, all map styles; gradients only, no blur filter; light stays inside its room):
+- **Spot = SK:** wider cone (floor radius about 0.8 m), soft pool, no bright dot; a wide spill (about 2.8 m) in the spot colour.
+- **Ceiling lamp = CF:** a large light bell from the ceiling to the floor (floor radius about 2.2 m), clipped to the room box; a larger warm pool on the floor.
+- **LED strip = LI:** no straight band. A soft glow on the floor along the strip and at the foot of the furniture; the room takes a little of the LED colour.
+- **Ceiling strip = WD:** the strip at the ceiling edge lights the walls from above; the room takes some of its colour.
+- **Floor lamp = FF / FE:** a larger pool on the floor (about 3.2 m) and some light on the near wall. New lamp kind **"globe"** (floor lamp with a globe) next to "floor" (with a shade).
+**Entities/UI:** no new entity. Editor: lamp kind "Globe floor lamp / Kugel-Stehleuchte". Card setting: none (the old look is gone).
+**Limits:** one colour per strip (HA gives one colour); the RGB gradient of the mockup stays a mockup.
+**Tests:** model accepts "globe" (app + bridge), card version, card renders each lamp kind without errors (light/dark, 390 px).
+**Next (design round):** TV, projector and other glowing things – `docs/design/geraete-licht-1.html`.
+
 ### 0.51 · "Last 24 hours" with names, visible zones, card fixes (maintainer 03.12.) – chosen: proposals 1 + 2, all 5 parts ("Alle 5 bauen" 03.12.) + part F floor openings + part G gateways + part H "Why here?"; name "Zone", flags and lanes together
 Mockup: `docs/design/verlauf-24h-vorschlaege.html` (5 proposals, example data). The maintainer likes 1 (lanes per person) and 2 (flags with names).
 

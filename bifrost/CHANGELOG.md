@@ -2,6 +2,20 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.52.0] – 2026-12-03
+
+### Light on the map like design round 5
+- **Spot:** a wide, soft cone. The floor gets a soft pool and a wide spill in the spot colour. The bright white dot is gone.
+- **Ceiling lamp:** a large light bell from the ceiling to the floor. The bell stays inside its room.
+- **LED strip:** no straight band. A soft glow lights the floor along the strip and the foot of the furniture. The room takes a little of the LED colour.
+- **Ceiling strip:** the walls glow from above. The room takes some of the strip colour.
+- **Floor lamp:** a larger pool on the floor and more light on the near wall.
+- **New lamp kind "Globe floor lamp":** a floor lamp with a bright globe. Choose it in the map editor under "Kind of lamp".
+
+### Design
+- New design round "Glowing devices": TV, projector, screens, fireplace, aquarium and jacuzzi (`docs/design/geraete-licht-1.html`).
+- Light mockups: ids come from a counter, not from `Math.random` (CodeQL).
+
 ## [0.51.0] – 2026-12-03
 
 ### Last 24 hours (Status)

@@ -110,6 +110,10 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. Locating → Receivers shows the state and a *Check again* button.
 
+### New in 0.52
+- **Light on the map:** spots have a wide, soft cone. Ceiling lamps have a large light bell. LED strips give a soft glow instead of a straight band. A lit strip tints its room a little.
+- **Globe floor lamp:** a new kind of lamp. Choose it in the map editor under "Kind of lamp".
+
 ### New in 0.51
 - **Last 24 hours (Status):** bigger chart. Flags show who came or went, with time and name. One lane per person. Every change shows its time. Names are only for the display.
 - **Zones:** outside areas are now called "Zone". They are clearly visible on the map, in the editor and on the card.
@@ -552,6 +556,10 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Ortung → Empfänger zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.52
+- **Licht auf der Karte:** Spots haben einen breiten, weichen Kegel. Deckenleuchten haben eine grosse Lichtglocke. LED-Streifen geben einen weichen Schein statt eines geraden Bands. Ein leuchtender Streifen färbt seinen Raum leicht.
+- **Kugel-Stehlampe:** eine neue Art von Lampe. Wähle sie im Karten-Editor unter „Art der Lampe“.
 
 ### Neu in 0.51
 - **Letzte 24 Stunden (Status):** grösseres Diagramm. Fahnen zeigen, wer kam oder ging, mit Uhrzeit und Name. Eine Spur pro Person. Jeder Wechsel zeigt seine Uhrzeit. Die Namen sind nur für die Anzeige.
