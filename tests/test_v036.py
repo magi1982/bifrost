@@ -317,7 +317,7 @@ def test_weather_and_outdoor_light_settings():
 
 def test_editor_keeps_scroll_and_furniture_sorted_with_walls():
     # 0.36.6: the page keeps its place in the map editor; "Back to the list" returns there; the button sits in the menu
-    assert "var _render5=render;" in HTML and "window.scrollTo(0,y)" in HTML
+    assert "if(was&&V4.medit&&Math.abs(window.scrollY-y)>2)window.scrollTo(0,y);" in HTML  # 0.50: one step with _render4
     assert "pageY:V4.armY!=null?V4.armY:window.scrollY" in HTML and "window.scrollTo({top:b0.pageY" in HTML
     assert "'<div class=\"pe-detail has-sel\">'+(E.backTray?" in HTML
     # 3D: a piece of furniture is drawn just before the first wall in front of it

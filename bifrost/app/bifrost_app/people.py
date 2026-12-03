@@ -518,3 +518,25 @@ def ledger(persons: list[Person], states: dict[str, str | None], strengths: dict
         "unclear": [r["name"] for r in rows if r["state"] == UNCLEAR],
         "home": [r["name"] for r in rows if r["state"] == HOME],
     }
+
+
+# 0.50 (8): an estimate for people without a device – display only, never used by the decision or the guard
+EST_HOME, EST_AWAY = "probably_home", "probably_away"
+EST_MOTION_MIN = 30  # inside motion this fresh says "somebody moves in the house"
+EST_HOME_P, EST_AWAY_P = 0.6, 0.3  # the house estimate (doors, motion, learned routine) must be clear
+
+
+def estimate_no_device(led: dict, p_home: float | None, motion_age_min: float | None) -> dict:
+    """Add `estimate` + `estimate_reason` to every row without a device. The state stays "no_device"."""
+    for r in led.get("people", []):
+        if r.get("state") != NO_DEVICE or r.get("kind") != "household":
+            continue  # a visitor comes and goes on their own – house motion says nothing about them
+        est, why = None, None
+        if motion_age_min is not None and 0 <= motion_age_min <= EST_MOTION_MIN:
+            est, why = EST_HOME, "motion"
+        elif p_home is not None and p_home >= EST_HOME_P:
+            est, why = EST_HOME, "house_home"
+        elif p_home is not None and p_home <= EST_AWAY_P:
+            est, why = EST_AWAY, "house_away"
+        r["estimate"], r["estimate_reason"] = est, why
+    return led
