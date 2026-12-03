@@ -71,7 +71,7 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 - Signal "house empty confirmed" and "suspicion" as entities ✅ (off by default); ⏳ wiring to the alarm system in Loxone. **Never disarm.**
 
 
-### 0.51 · "Last 24 hours" with names, visible zones, card fixes (maintainer 03.12.) – chosen: proposals 1 + 2, all 5 parts ("Alle 5 bauen" 03.12.); name "Zone", flags and lanes together
+### 0.51 · "Last 24 hours" with names, visible zones, card fixes (maintainer 03.12.) – chosen: proposals 1 + 2, all 5 parts ("Alle 5 bauen" 03.12.) + part F floor openings; name "Zone", flags and lanes together
 Mockup: `docs/design/verlauf-24h-vorschlaege.html` (5 proposals, example data). The maintainer likes 1 (lanes per person) and 2 (flags with names).
 
 **Scope**
@@ -124,6 +124,15 @@ Mockup: `docs/design/verlauf-24h-vorschlaege.html` (5 proposals, example data). 
 - New: they go to the largest free corner of the card, outside the ground of all zones, never on the house or a zone. Size 1.5 × today (at least 64 px wide).
 - On a narrow card (< 500 px), they move to a row above the map, as today.
 - Tests: the minimap box never overlaps the ground box of the floor; size at least 64 px.
+
+**Part F · Floor openings: stair hole, gallery, open space (maintainer 03.12.: "Automatisch + Werkzeug", in 0.51)**
+- Today the upper floor has a closed floor over the stairs.
+- **Automatic:** stairs on a lower floor with `to` = upper floor cut a **stair hole** into the upper floor at the same place (floors are aligned). Shown as a suggestion; the owner can move, resize or delete it.
+- **Tool "Floor opening"** in editor step 3 (doors, windows, stairs): draw a rectangle without a floor – for a gallery or an open space ("Luftraum") over the living room. Model field `openings_floor` per floor: list of rectangles, each with `kind` stair | open, validated like rooms (inside the floor, max count).
+- **Map 2D:** the opening shows the floor below in a calm grey with the stair steps and an arrow ↓; no state colour.
+- **Card and app 3D:** a real hole in the floor plate with a low railing on its open edges; the stairs below are visible through it. All 3 styles.
+- **Locating:** the opening is not floor area of the upper floor (no room cell). Motion in it counts as "on the stairs" (the way between floors).
+- Tests: automatic hole from linked stairs (aligned position), validation (inside, count), no room cells in the opening, card draws the hole in every style.
 
 **Open questions**
 - Lanes only for people of the household; visitors keep their flags (default, can change later).
