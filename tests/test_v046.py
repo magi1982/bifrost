@@ -161,7 +161,7 @@ def test_pins_use_the_rule_at_every_device_in_3d():
         "[sp, ps] = pin3(q[0], q[1]);",  # music
         "const [p, ps] = pin3(g.x, g.y);",  # receivers
         ": pin3(d.x, d.y);",  # Bluetooth devices
-        "const [hd, ps] = pin3(w.x, w.y, 0, true);",  # people
+        "const [hd, ps] = pplPin.get(w) || pin3(w.x, w.y, 0, true);",  # people
     ):
         assert snip in CARD, snip
     assert 'h += topL; topL = ""; h += pinL; pinL = "";' in CARD  # pins after the walls
