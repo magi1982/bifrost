@@ -71,6 +71,58 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 - Signal "house empty confirmed" and "suspicion" as entities ✅ (off by default); ⏳ wiring to the alarm system in Loxone. **Never disarm.**
 
 
+### 0.50 · Proposals after the full review (maintainer 03.12.) – waiting for the maintainer's choice
+Review of 0.49.0: demo on port 8786 (every page, light, dark, 390 px, `gui_check` clean), card demo in the 3 styles, API sizes, `backtest.py` on the demo database, code of the core modules. Effort S/M/L, value high/med/low.
+
+**Bugs found**
+- B1 **Fixed in the review:** a gateway that went silent kept its last "messages per minute" in the chart (`blehub.py:756`, the rate is only updated by the next advert). Now 0 after 2 min of silence. Test: `tests/test_v050_review.py`.
+- B2 **Fixed in the review:** Experts → Fine locating still said "damping fixed by build type" (text key `loc_loss_fixed`); the house type is gone since 0.48. Now "still at the start value".
+- B3 `fmtNum` exists twice in `index.html` (lines ~3306 and ~4529). The second one wins everywhere, so whole numbers show as "12,0" in older views. Keep one rule (no ",0" for whole numbers). S · med.
+- B4 The gateway chart shows "–" for every gateway during the first 1–2 min after a start, with no hint (`bluetooth.py:316`, the rate needs one full minute window). Show "measuring …" instead. S · low.
+- B5 The 24 h bar draws every history entry, also entries after "now" (the demo writes history into the future; a wrong clock can do it too). Clip to the last 24 h. S · low.
+- B6 Daily text still uses the word "Signal" ("Schalte ein Signal ein …" in Settings → Sensors) although GLOSSARY.md forbids it. S · low.
+
+**Design and GUI**
+1. **Map → Live: one "View" menu like the card.** Today 3 rows of chips (short/full name, 2D/3D, shadow × 4, glow, grid, floors side by side, full screen). Same menu as the card settings (DESIGN.md §6). M · high.
+2. **Map → Edit start page: small floor previews.** Today each floor is drawn full size (2,600 px page in the demo); an "Edit map" button per floor. Show previews in a grid, one tap opens the editor. S · med.
+3. **Line symbols instead of emoji** in Settings → Sensors (🚶 🚪 👆 📱) and other lists. The rule "one line symbol set" (DESIGN.md §2) is broken there. S · med.
+4. **Safety check without a wall of red.** While somebody is home, 6 of 7 rows are red "!" – correct, but alarming. Grey "not needed now" while home; red only when Bifrost is about to say "empty". S · high.
+5. **Accuracy card "100 % right" over 50 min.** With 23 h "truth unknown" the big number says little. Show the covered hours first ("judged: 50 min of 24 h") and the number only from 6 h on. S · med.
+6. **Banner at 390 px:** "Design: Automatisch" breaks into 2 lines. Use an icon button with a menu. S · low.
+7. **Switch rows with a "Nein" link** next to the switch (Bifrost suggests) – two controls for one choice. Keep the switch only. S · low.
+8. **People without a device** ("Kind A · Kein Gerät") show no state at all. Show "probably home / probably away" from doors, motion and their routine, with a grey "estimate" mark. M · high.
+
+**Performance**
+9. **gzip + ETag for `index.html`** (903 KB, sent in full on every open through Ingress; no compression). About 180 KB with gzip, 0 KB when unchanged. S · high.
+10. **Card idle at 0 frames.** The card draws 8 full frames per second when nothing moves (`bifrost-floor-card.js:2676`, 10–15 ms each in 3D). Draw the still house once into a cached layer; animate only glow/pulse with CSS; 0 frames when calm. M · high (wall tablets, battery).
+11. **`/api/live` is 94 KB** and is loaded again after every editor action. Send only the changed floor or a diff; keep static map parts in a versioned cache. M · med.
+12. **`index.html` has 8 chained `render` wrappers** (`_render … _render48`) and 417 re-assigned functions. Merge them into one render per page and delete dead code (old Glass/replay texts, old people page). Faster first paint, fewer bugs like B3. L · med.
+
+**Patterns**
+13. **Sleep with a minimum length and the learned window.** "Asleep" should need 20 min in a row and lie in the learned sleep window (± 2 h); short naps on the sofa stay "home". Avoids stripes in the 24 h bar. S · high.
+14. **Weekday vs weekend vs holiday patterns.** Routines are learned per hour of week; the calendar words ("Ferien") are not used as a switch between pattern sets yet. Use a holiday set when a calendar word says so. M · high.
+15. **"Expected return" per person** in the app (the entity exists): "Person A usually back at 17:40 ± 20 min". With a push when somebody is very late and the house is still armed. S · med.
+16. **Patterns page: one sentence per routine** instead of step chains with sensor names ("Motion living → Motion hallway → …"). The steps go into "Details". S · med.
+17. **Learn from the alarm system:** each manual arm/disarm (with "switched by") is a free label for "empty / home". Use it in hindsight with high weight. M · high.
+
+**Gateways**
+18. **Gateway health per day:** uptime, gaps and restarts per gateway as a small 7-day strip; a push when a gateway is silent for more than 30 min (setting). S · high.
+19. **Gateway placement check:** two gateways that always hear the same devices with the same strength are probably in one place – suggest to move one; uses the minimap score. M · med.
+20. **Shelly scanner settings check:** read active/passive scan and interval from the Shelly entities when present and warn about passive mode (fewer adverts). S · med.
+
+**Positioning**
+21. **Learn damping per wall and per floor pair**, not one value for "ceiling" and "outer wall" (`gridloc.py:27`). In a wooden house the ceiling damping is small and differs by place. Use the motion-sensor points that already exist. M · high.
+22. **Night anchor:** a phone that lies still from 23:00 to 06:00 is in a known bedroom (after one confirmation). Each night gives free calibration points. S · high.
+23. **Floor decision first, room second.** Decide the floor with a separate vote (strongest gateways per floor, stairs as the only path), then the room. Fewer jumps between floors. M · high.
+24. **Show the uncertainty on the map:** a person pin gets a small ring that grows with the uncertainty; "?" when two rooms are almost equal. S · med.
+25. **Phone as iBeacon:** guide to enable the HA Companion app's BLE transmitter (fixed TX power) – far better than random phone adverts; detect it automatically. S · high.
+
+**Other**
+26. **Data traffic card with a week chart** (0.49 shows only the current values) and a warning when events per minute rise suddenly (a chatty sensor). S · med.
+27. **Entities only in states (YAML without unique_id)** are not found by the nightly sync (gap noted in 0.49). Read the full state list once per week at night, only to find such entities. S · low.
+28. **Backup of the map and settings** as one download, and restore – today versions exist per floor only. S · med.
+29. **Demo data cleanup:** the demo writes history into the future and uses English room names; use German/English per language and stop at "now". S · low.
+
 ### 0.49 · Read only what Bifrost needs (maintainer 03.12., measured in the real HA: ~3,400 entities, ~340 used, ~58 GB through the Supervisor proxy) – built in 0.49.0
 **Found in the code (03.12.):**
 - `evaluate()` reads **all states** (`GET /api/states`, ~3,400 entities with attributes) every `update_interval` (30 s). This is the largest part of the traffic.

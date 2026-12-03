@@ -753,7 +753,7 @@ class BleHub:
                 "placed": s in scanners,
                 "offset": off.get(s),
                 "ago": round(now - v["last"]) if v.get("last") else None,  # seconds since it last heard anything
-                "rate": v.get("rate"),
+                "rate": v.get("rate") if now - v.get("last", 0) < 120 else 0,  # 0.50 review: a silent gateway does not keep its old rate
             }
             for s, v in sorted(self.tracker.sources.items())
         ]
