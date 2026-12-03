@@ -36,6 +36,7 @@ def test_asleep_when_the_learned_scale_is_less_sure_somebody_is_home():
 def _brain(tmp_path, meta=None):
     b = Brain(Store(str(tmp_path / "b.db")), {})
     b.meta = meta or {}
+    b.started_at = datetime.now(UTC) - timedelta(days=1)  # 0.50: the app runs for a while – the quiet hold counts from the start
     return b
 
 
@@ -147,7 +148,7 @@ def test_learning_has_no_button_and_says_it_learns():
 
 
 def test_house_type_is_gone_and_damping_starts_neutral():
-    assert not hasattr(gridloc, "BUILD") and set(gridloc.LOSS_START) == {"ceiling", "wall"}
+    assert not hasattr(gridloc, "BUILD") and set(gridloc.LOSS_START) == {"ceiling", "wall", "inner"}
     assert "loc_build" not in HTML and "data-locb" not in HTML and "loc_loss_learned" in HTML
 
 

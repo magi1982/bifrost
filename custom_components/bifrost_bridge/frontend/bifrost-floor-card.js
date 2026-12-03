@@ -7,7 +7,8 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.49.0";
+const IDLE_MS = 5000, PROBE_DT = 0.53; /* 0.50: calm map – no frames; check every 5 s */
+const CARD_VERSION = "0.50.0";
 const STALE_MS = 2 * 60 * 1000;      /* live dots older than this are faded */
 
 /* ================= texts (every UI string lives here) ================= */
@@ -466,7 +467,7 @@ function cleanLive(l) {
  if (!l || typeof l !== "object") return null;
  const people = (Array.isArray(l.people) ? l.people : []).slice(0, 30).filter(p => p && typeof p === "object").map(p => {
   const hasXY = typeof p.x === "number" && typeof p.y === "number" && Number.isFinite(p.x) && Number.isFinite(p.y);
-  return { name: str(p.name, 40) || "?", floor: str(p.floor, 60), area: str(p.area, 80), x: hasXY ? CO(p.x) : null, y: hasXY ? CO(p.y) : null, dev: str(p.dev, 20), place: str(p.place, 12) };
+  return { name: str(p.name, 40) || "?", floor: str(p.floor, 60), area: str(p.area, 80), x: hasXY ? CO(p.x) : null, y: hasXY ? CO(p.y) : null, dev: str(p.dev, 20), place: str(p.place, 12), err: Number.isFinite(p.err) ? clamp(p.err, 0.3, 8) : null, unsure: p.unsure === true }; /* 0.50: uncertainty ring */
  });
  const ble = (Array.isArray(l.ble) ? l.ble : []).slice(0, 300).filter(b => b && typeof b === "object" && Number.isFinite(b.x) && Number.isFinite(b.y)).map(b => ({
   floor: str(b.floor, 60), x: CO(b.x), y: CO(b.y), icon: str(b.icon, 30), group: own(BLE_COL, b.group) ? b.group : "unknown", name: str(b.name, 60)
@@ -2145,13 +2146,14 @@ function renderDyn(style, c, L, id, V) {
   V.ppl.forEach(w => {
    if (!inView(w.x, w.y) && !(w.rid && shown(w.rid))) return;
    const [hd, ps] = pplPin.get(w) || pin3(w.x, w.y, 0, true); /* 0.46: pin rule; 0.48: the stand is in the depth order */
-   g0 += ps;
+   g0 += uRing(w, at, c) + ps; /* 0.50: the ring grows with the uncertainty (on the floor, under the pin) */
    const tr = w.trail || []; for (let i = 1; i < tr.length; i++) g0 += line(at(tr[i - 1][0], tr[i - 1][1]), at(tr[i][0], tr[i][1]), `stroke="${c.peoplec}" stroke-width="${(1 + i / 6).toFixed(1)}" stroke-linecap="round" opacity="${(i / tr.length * 0.4).toFixed(2)}"`);
    if (X.style === "aurora") g0 += cloudRings(hd, c, sq); /* 0.47.1: Signal – the radio cloud as contour lines */
    else if (st.glow && glowOn()) g0 += `<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="${(38 * ICS).toFixed(1)}" fill="url(#${id}halo)"/>`;
    const dg = w.dev === "watch" ? "watch" : w.dev === "tablet" ? "tablet" : "phone", lw = clamp(w.name.length * 6.8 + 16, 36, 140);
    g0 += disc(hd[0], hd[1], 17, c.peoplec, "person") + `<g transform="translate(${(hd[0] + 14 * ICS).toFixed(1)},${(hd[1] - 13 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><circle r="9" fill="${bg}" stroke="${c.peoplec}" stroke-width="1.5"/>${glyph(dg, 12, c.peoplec)}</g>`;
    g0 += `<g transform="translate(${hd[0].toFixed(1)},${(hd[1] + 31 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><rect x="${(-lw / 2).toFixed(1)}" y="-10" width="${lw.toFixed(1)}" height="19" rx="9.5" fill="${c.glass}" stroke="${c.glassline}"/><text x="0" y="3.5" font-family="${FONT}" font-size="11.5" font-weight="700" fill="${c.text}" text-anchor="middle">${esc(w.name)}</text></g>`;
+   if (w.unsure) g0 += `<g class="uq" transform="translate(${(hd[0] - 14 * ICS).toFixed(1)},${(hd[1] - 13 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><circle r="8.5" fill="${bg}" stroke="${c.peoplec}" stroke-width="1.5"/><text y="4" font-family="${FONT}" font-size="11.5" font-weight="800" fill="${c.peoplec}" text-anchor="middle">?</text></g>`; /* 0.50: two rooms almost equal */
    hit(hd, 20, "person", w);
   });
   if (X.occ) X.occ.length = Math.min(X.occ.length, occN);
@@ -2234,6 +2236,14 @@ function frameOf(fs, pad, iso) {
  const x0 = Math.min(...pp.map(p => p[0])), y0 = Math.min(...pp.map(p => p[1])), x1 = Math.max(...pp.map(p => p[0])), y1 = Math.max(...pp.map(p => p[1]));
  return [x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad + (iso ? 0.6 : 0)];
 }
+/* 0.50: uncertainty of a person as a dashed ring on the floor (radius = error in metres, people colour) */
+function uRing(w, at, c) {
+ if (!(w.err > 0)) return "";
+ let pts = "";
+ for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2, q = at(w.x + Math.cos(a) * w.err, w.y + Math.sin(a) * w.err, 0); pts += `${q[0].toFixed(1)},${q[1].toFixed(1)} `; }
+ return `<polygon class="uring" points="${pts.trim()}" fill="${c.peoplec}" fill-opacity="${c.mode === "dark" ? .1 : .08}" stroke="${c.peoplec}" stroke-width="1.4" stroke-dasharray="4 3" stroke-opacity=".75"${c.mode === "dark" ? ` style="filter:drop-shadow(0 0 3px ${c.peoplec})"` : ""}/>`;
+}
+
 function miniFloor(f, fr, cur, c, ghostF, ppl, iso) {
  const sw = fr[2] / 110, D = X.D, th = iso ? 0.45 : 0; let h = "";
  const poly = (g, q, dy) => pts(corners(q).map(cp => { const p = miniPt(g, cp[0], cp[1], iso); return [p[0], p[1] + (dy || 0)]; }));
@@ -2560,7 +2570,7 @@ class BifrostFloorCard extends HTMLElement {
   if (!msg || typeof msg !== "object") return;
   const before = this._status; let mapChanged = false;
   if (own(msg, "map")) { const m = cleanMap(msg.map); if (m || !this._map) { this._setMap(m); mapChanged = true; } }
-  if (own(msg, "live")) { this._setLive(cleanLive(msg.live)); this._dirty = true; if (this._reduced) this._step(10); }
+  if (own(msg, "live")) { this._setLive(cleanLive(msg.live)); this._dirty = true; this._wake(); if (this._reduced) this._step(10); }
   this._status = this._map ? "ok" : "wait";
   if (mapChanged || before !== this._status) this._render();
   else if (this._reduced || !this._raf) this._frame(true);
@@ -2603,7 +2613,7 @@ class BifrostFloorCard extends HTMLElement {
    } else if (p.x == null) fl = null;
    const o = k.pp.get(key) || { name: p.name, trail: [], x: null, y: null, tt: 0 };
    const fi = fl ? fl.fi : -1;
-   o.dev = p.dev; o.place = p.place; o.tx = x; o.ty = y;
+   o.dev = p.dev; o.place = p.place; o.tx = x; o.ty = y; o.err = p.err; o.unsure = p.unsure;
    if (o.x == null || o.fi !== fi || x == null) { o.x = x; o.y = y; o.trail = []; }
    o.fi = fi;
    o.rid = rid;
@@ -2652,13 +2662,13 @@ class BifrostFloorCard extends HTMLElement {
  _derive() {
   const h = this._hass, k = this._k; if (!h || !k.floors.length) return;
   const st = h.states || {};
-  k.D = deriveAll(k, eid => st[eid], Date.now()); this._dirty = true;
+  k.D = deriveAll(k, eid => st[eid], Date.now()); this._dirty = true; this._wake();
   if (this._reduced) this._step(10);
  }
  /* ---------- views ---------- */
  _peopleOf(fi) {
   const k = this._k, F = k.floors[fi], out = [];
-  for (const o of k.pp.values()) { if (o.fi !== fi || o.x == null) continue; out.push({ name: o.name, dev: o.dev, x: o.x, y: o.y, rid: (F && roomAtF(F, o.x, o.y)) || o.rid, trail: o.trail, moving: o.moving, fi }); }
+  for (const o of k.pp.values()) { if (o.fi !== fi || o.x == null) continue; out.push({ name: o.name, dev: o.dev, x: o.x, y: o.y, rid: (F && roomAtF(F, o.x, o.y)) || o.rid, trail: o.trail, moving: o.moving, fi, err: o.err, unsure: o.unsure }); }
   return out;
  }
  _stale() { const l = this._k.live; return !!(l && l.ts && Date.now() - l.ts > STALE_MS); }
@@ -2669,6 +2679,7 @@ class BifrostFloorCard extends HTMLElement {
  /* ---------- animation ---------- */
  _startLoop() {
   if (this._raf || this._reduced || !this.isConnected || document.hidden || !this._k.F || this._inView === false) return;
+  if (this._idleT) { clearTimeout(this._idleT); this._idleT = null; }
   this._lastT = performance.now(); this._lastFrameT = 0;
   const tick = now => {
    this._raf = 0;
@@ -2677,13 +2688,26 @@ class BifrostFloorCard extends HTMLElement {
    const gap = this._moving || this._dirty ? 1000 / 24 - 2 : 125;
    if (now - this._lastFrameT >= gap) {
     const dt = Math.min(0.2, (now - (this._lastFrameT || now)) / 1000); this._lastFrameT = now;
-    this._moving = this._step(dt); this._dirty = false; this._frame(false);
+    this._moving = this._step(dt); this._dirty = false; this._probe = !this._moving; this._frame(false);
+    /* 0.50: nothing moves and no effect depends on the time – stop drawing until a state changes */
+    if (!this._moving && this._static) { this._idle(); return; }
    }
    this._raf = requestAnimationFrame(tick);
   };
   this._raf = requestAnimationFrame(tick);
  }
- _stopLoop() { if (this._raf) cancelAnimationFrame(this._raf); this._raf = 0; }
+ _stopLoop() { if (this._raf) cancelAnimationFrame(this._raf); this._raf = 0; if (this._idleT) { clearTimeout(this._idleT); this._idleT = null; } }
+ /* 0.50: a calm map draws no frames. A slow check every 5 s keeps texts like "5 min ago" and timed fades right. */
+ _idle() {
+  if (this._idleT) clearTimeout(this._idleT);
+  this._idleT = setTimeout(() => {
+   this._idleT = null;
+   if (!this.isConnected || this._raf) return;
+   this._probe = true; this._frame(false);
+   if (this._static) this._idle(); else this._startLoop();
+  }, IDLE_MS);
+ }
+ _wake() { this._static = false; if (!this._raf) this._startLoop(); }
  _step(dt) {
   const k = this._k, inst = this._reduced || dt >= 5, fa = inst ? 1 : Math.min(1, dt * 2.2), fl = inst ? 1 : Math.min(1, dt * 2.4), D = k.D;
   if (!D) return false;
@@ -2925,7 +2949,12 @@ class BifrostFloorCard extends HTMLElement {
     X.seed = toMap(this._keepPx || []);
     const dyn = noGlow(renderDyn(k.style, k.C, L, "m", V));
     if (dyn !== this._lastDyn) { this.$("#gD").innerHTML = dyn; this._lastDyn = dyn; } /* 0.48: no DOM work when nothing changed */
+    if (this._probe) { /* 0.50: draw once more a little later in time – the same picture means no effect is animated */
+     this._probe = false; const hs = k.hits; k.hits = [];
+     this._static = noGlow(renderDyn(k.style, k.C, L, "m", Object.assign({}, V, { t: V.t + PROBE_DT }))) === dyn; k.hits = hs;
+    }
    } finally { ICS = 1; X.seed = null; X.vis = null; X.small = true; X.occ = null; X.labs = null; X.pxk = null; X.nmDue = false; }
+   if (force && !this._raf && !this._reduced) this._wake(); /* 0.50: zoom, pan, resize: check the time effects again */
    if (due) {
     this._headChips(V);
     if (!this.$("#sheet").hidden && this._sheetTab === "look" && now - this._lastPrev > 1000) { this._lastPrev = now; this._renderPreviews(); }

@@ -7,6 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "tests"))
 os.environ["BIFROST_DEV"] = "1"
+os.environ.setdefault("BIFROST_DEMO_LANG", "de")  # 0.50: German room names in the German demo; BIFROST_DEMO_LANG=en for English
 
 import threading  # noqa: E402
 import time  # noqa: E402
@@ -38,6 +39,19 @@ if __name__ == "__main__":
             ]
         },
     )
+
+    # 0.50: example week for the gateway strips and the traffic chart (demo only, made-up values)
+    _t = time.time()
+    for _src, _pct in zip(sorted(svc.ble.tracker.sources), ([100, 99, 100, 97, 100, 100, 99], [100, 92, 64, 100, 99, 100, 100], [98, 100, 100, 100, 81, 100, 100]), strict=False):
+        for _i, _p in enumerate(_pct):
+            _day = datetime.fromtimestamp(_t - (6 - _i) * 86400, UTC).strftime("%Y-%m-%d")
+            svc.ble.health.days.setdefault(_src, {})[_day] = {"up": 86400.0, "seen": 864.0 * _p, "gaps": 0 if _p >= 99 else 3, "long": 0 if _p >= 99 else 2400}
+    _h0 = int(_t - _t % 3600) - 168 * 3600
+    svc.thist.hours = [[_h0 + _i * 3600, 900 + 600 * ((_i % 24) in range(7, 23)) + (5200 if _i == 160 else 0), 300 + 200 * ((_i % 24) in range(7, 23))] for _i in range(168)]
+    _gw = sorted(svc.ble.tracker.sources)
+    if len(_gw) >= 2:
+        svc.ble.health.pairs[f"{_gw[0]}|{_gw[1]}"] = {"n": 40, "close": 38, "last": round(_t)}
+    svc.thist.chatty = [{"entity_id": "sensor.example_power", "per_min": 14.0, "usual": 1.2, "at": round(_t)}]
 
     def feed():
         n = 0

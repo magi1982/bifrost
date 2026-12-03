@@ -28,6 +28,7 @@ from . import normal as _normal
 from . import outages as _outages
 from . import people as _people
 from . import ratings as _ratings
+from . import returns as _returns
 from . import sides as _sides
 from . import special as _special
 from . import transitions as _transitions
@@ -44,12 +45,14 @@ from .optimize import blockers as opt_blockers
 from .optimize import suggestions as opt_suggestions
 from .optimize import timer_modes as opt_timers
 from .outlet import Outlet
+from .people import AWAY as AWAY_P
 from .people import HOME as HOME_P
 from .people import person_sleep_switches
 from .people import public as person_public
 from .preprocess import DuplicateDetector, Edge, EdgeFilter
 from .routines import outcomes_from_decisions
 from .store import Store
+from .svc_backup import BackupMixin
 from .svc_ble import BleMixin
 from .svc_blefresh import BleFreshMixin
 from .svc_bridge import LinkMixin
@@ -110,7 +113,7 @@ DEV_PUSH_KINDS = ("unexplained", "contradiction", "rare", "expected_missing")
 DEV_PUSH_MAX = 5  # pushes for strange moments per day
 # 0.48: push topics the owner can switch off one by one (Settings → Notifications); all on by default.
 # "patterns" = unusual moments (the old "dev_push" switch), the others group the pushes below.
-PUSH_TOPICS = ("security", "patterns", "windows", "doorbell", "visitors", "bluetooth", "signals", "sources")
+PUSH_TOPICS = ("security", "patterns", "windows", "doorbell", "visitors", "bluetooth", "signals", "sources", "gateways")
 RETRY_S = 10  # seconds between tries while Home Assistant does not answer
 
 
@@ -191,7 +194,7 @@ def _age_days(iso: object, now: datetime) -> float:
         return 1e9
 
 
-class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixin, LinkMixin, TrafficMixin):
+class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixin, LinkMixin, TrafficMixin, BackupMixin):
     def __init__(self, client: HAClient, store: Store, options: dict) -> None:
         self.client, self.store, self.options = client, store, options
         self.settings = Settings(
@@ -902,6 +905,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         """Add calendar hints to the reasons (context only – never changes the state)."""
         if self.options.get("learn_calendars", True):
             active = [str((st.get("attributes") or {}).get("message", "")) for eid, st in states.items() if eid.startswith("calendar.") and st.get("state") == "on"]
+            self.brain.cal_active = active[:20]  # 0.50: for the day type (workday / weekend / holiday); kept in memory only
             d.reasons.extend(calwords.hints(active, self.brain.words))
 
     def calendars_view(self) -> dict:
@@ -1551,6 +1555,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         names = self._names()
         irks = self.brain.people.irks()
         stats = self.store.get_obj("stats", "access_users") or {}
+        today = self.brain.day_type(datetime.now(UTC))
         out = []
         for p in self.brain.people.all():
             vis = self.brain.visibility(p)
@@ -1562,6 +1567,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 "calendar_names": [_pretty(names.get(e, e)) for e in p.calendars],
                 "irks": [k["label"] for k in irks if k.get("owner") == p.id],
                 "unlocks": stats.get(p.id, 0),
+                "back": _returns.view(self.brain.returns, p.name, today),  # 0.50: usual return today
             })  # fmt: skip
         return {
             "people": out,
@@ -2273,6 +2279,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         return self.hotwater_view()
 
     def on_state_changed(self, entity_id: str, state: str | None, ts: datetime, origin: str = "device", attrs: dict | None = None) -> None:
+        self.note_traffic(entity_id)  # 0.50: week chart and chatty sensors
         try:
             self._hw_feed(entity_id, state, ts)  # 0.32: also sensors Bifrost does not use as signals
         except Exception:  # noqa: BLE001 – a help only
@@ -2365,6 +2372,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 en = f"{who or 'The visitor'} has been in the house since {hhmm} – still there?"
             self.send_notification(de if self.language == "de" else en, topic="visitors")
         self._visitor_push()
+        self._late_push(now)
         if self.visit.since is not None and d.state in (AWAY, UNKNOWN):
             since = self.visit.since.astimezone().strftime("%H:%M")
             who = f" ({self.visit.who})" if self.visit.who else ""
@@ -2385,6 +2393,31 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         for p in self.brain.people.all():
             if p.id in home and p.id not in before and p.kind == "visitor" and p.push_arrive:
                 self.send_notification(f"{p.name} ist angekommen." if self.language == "de" else f"{p.name} has arrived.", topic="visitors")
+
+    def _late_push(self, now: datetime) -> None:
+        """0.50: a person is much later than usual – one push per person and day (topic "patterns").
+        Only a help: it never changes the decision."""
+        led = (self.extra or {}).get("ledger") or {}
+        since = getattr(self, "_away_since", None)
+        if since is None:
+            since = self._away_since = {}
+        model = getattr(self.brain, "returns", None) or {}
+        today = self.brain.day_type(now)
+        for r in led.get("people", []):
+            pid, name = r.get("id"), r.get("name") or ""
+            if r.get("kind") == "visitor" or r.get("state") != AWAY_P:
+                since.pop(pid, None)
+                continue
+            since.setdefault(pid, now)  # after a start: from now on (a late return is then not seen this day)
+            entry = _returns.usual(model, name, today)
+            over = _returns.late_by(entry, since[pid], now)
+            if over is None:
+                continue
+            key = f"{pid}:{now.astimezone().date().isoformat()}"
+            if self.store.get_obj("late_push", key):
+                continue
+            if self.send_notification(_returns.push_text(name, entry, over, self.language), topic="patterns"):
+                self.store.put_obj("late_push", key, {"at": now.isoformat()})
 
     def _air_tick(self, states: dict, d: Decision, now: datetime) -> None:
         """0.29: rooms that need fresh air (CO₂ / eCO₂ ≥ 1000 ppm) and windows left open when the house turns away or asleep."""
@@ -2521,8 +2554,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 # 0.49: a full sync at start, each night (setting, default 03:30) and with "Scan now" –
                 # registry events in between change only their entry (svc_traffic)
                 if self._scan_requested.is_set() or not self.snap.entities or self.sync_due():
+                    self._sweep_ok = self.sync_due() and self._last_sync is not None  # 0.50: the weekly full read only at night
                     self._scan_requested.clear()
                     self.scan()
+                    self._sweep_ok = False
                     self._mark_synced()
                     self.store.prune()
                 if not stream_started:
@@ -2534,6 +2569,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                     self.want.touch()  # the map, people and settings can name new entities to read
                 self.out.tick()  # 0.27.4: entities the bridge could not take yet are sent again
                 self.evaluate()
+                self.traffic_tick()  # 0.50: traffic per hour for the week chart
                 now = datetime.now(UTC)
                 try:
                     self.window_tick(now)

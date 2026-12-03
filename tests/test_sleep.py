@@ -35,6 +35,7 @@ def _night(tmp_path, motion_at=None):
     b = Brain(Store(str(tmp_path / "b.db")), {})
     now = _local(2)
     b.motion_last = motion_at(now) if motion_at else None
+    b.started_at = now - timedelta(hours=3)  # 0.50: the app runs for a while – the quiet hold counts from the start
     states = {"device_tracker.phone_a": {"state": "home"}}
     d, _ = b.tick(Decision(HOME, 92, ["Phone A is home"], 100, ["Phone A"], now), states, now)
     return d

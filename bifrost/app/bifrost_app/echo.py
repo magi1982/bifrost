@@ -92,3 +92,8 @@ def armed_by_bifrost(t: datetime, confirmed: list[datetime], events: list[dict])
     if not i or t - confirmed[i - 1] > WINDOW:
         return False
     return not any(e.get("kind") == "access" and timedelta(0) <= t - _t(e["ts"]) <= PERSON_BEFORE for e in events)
+
+
+def by_person(t: datetime, events: list[dict]) -> bool:
+    """0.50: an access event (code, NFC, key) just before t – a person did it, not an automation."""
+    return any(e.get("kind") == "access" and timedelta(0) <= t - _t(e["ts"]) <= PERSON_BEFORE for e in events)

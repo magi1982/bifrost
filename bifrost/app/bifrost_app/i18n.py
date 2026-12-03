@@ -53,7 +53,7 @@ DE: dict[str, str] = {
     "Changed": "Verändert",
     "never": "nie",
     # --- status tab ---
-    "🕶️ Shadow mode – Bifrost only observes and learns. Nothing is triggered.": "🕶️ Schattenmodus – Bifrost beobachtet und lernt nur. Es wird nichts ausgelöst.",
+    "Shadow mode – Bifrost only observes and learns. Nothing is triggered.": "Schattenmodus – Bifrost beobachtet und lernt nur. Es wird nichts ausgelöst.",
     "Waiting for the first decision…": "Warte auf die erste Entscheidung …",
     "Updated {}": "Aktualisiert {}",
     "confidence": "Sicherheit",

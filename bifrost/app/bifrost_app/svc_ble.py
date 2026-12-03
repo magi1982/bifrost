@@ -59,6 +59,10 @@ class BleMixin:
                     )
             self._ble_zones = []
             return
+        for name in self.ble.health_tick():  # 0.50: a gateway silent for more than 30 minutes – one push per gap
+            de = f"Gateway {name} hört seit über 30 Minuten nichts mehr. Prüfe Strom und WLAN."
+            en = f"Gateway {name} has heard nothing for more than 30 minutes. Check power and Wi-Fi."
+            self.send_notification(de if self.language == "de" else en, topic="gateways")
         maps = self._maps()
         with self._lock:
             cands = list(self.scanners)
@@ -215,6 +219,10 @@ class BleMixin:
         if not isinstance(body, dict):
             raise ValueError("invalid body")
         return self.ble.set_reference(body)
+
+    def ble_night(self, body: object) -> dict:
+        """0.50: answer a night spot proposal (Yes / No) or forget a spot."""
+        return self.ble.night_answer(body)
 
     def set_bluetooth(self, body: object) -> dict:
         if not isinstance(body, dict):

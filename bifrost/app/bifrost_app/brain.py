@@ -19,13 +19,13 @@ from collections import deque
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from . import alarm, balance, baseline, blocks, calwords, corrections, echo, evidence, guard, hindsight, house, scorecard, sensorcheck, special, timing, value
+from . import alarm, balance, baseline, blocks, calwords, corrections, echo, evidence, guard, hindsight, house, returns, scorecard, sensorcheck, special, timing, value
 from . import routines as rt
 from . import sides as _sides
 from .classifier import is_sleep_text
 from .engine import ASLEEP, AWAY, HOME, LEAVING, PROBABLY_AWAY, UNKNOWN, Decision, parse_time
 from .floorplan import validate_floorplan
-from .people import WEAK, PeopleStore, ledger, source_strength, visibility
+from .people import WEAK, PeopleStore, estimate_no_device, ledger, source_strength, visibility
 from .questions import Inbox, qid
 from .routines import outcomes_from_decisions
 
@@ -36,12 +36,25 @@ GOAL_OF = {"departure": "leaving", "arrival": "arriving", "bedtime": "sleep"}
 
 
 def _sleep_window(bedtimes: list[datetime]) -> dict:
-    """Usual bedtime (median of the learned ones, local time) to 8 hours later; default 22:30–06:30."""
+    """Usual bedtime (median of the learned ones, local time) to 8 hours later; default 22:30–06:30.
+    0.50: a learned window says so (``learned``) – only a learned window gets the margin for late nights."""
     if len(bedtimes) < 3:
         return {"from": 22 * 60 + 30, "to": 6 * 60 + 30}
     mins = sorted((t.astimezone().hour * 60 + t.astimezone().minute + 720) % 1440 for t in bedtimes)  # noon-centred
     med = (mins[len(mins) // 2] - 720) % 1440
-    return {"from": med, "to": (med + 480) % 1440}
+    return {"from": med, "to": (med + 480) % 1440, "learned": True}
+
+
+SLEEP_EARLY_MIN = 60  # 0.50: "asleep" may start this long before the learned bedtime (not 2 h: evening TV without motion)
+SLEEP_LATE_MIN = 120  # 0.50: … and may hold this long after the learned wake-up (late nights, long weekends)
+
+
+def in_sleep_window(sw: dict, minute: int) -> bool:
+    """0.50: is this minute of the day inside the sleep window (with the margin of a learned window)?"""
+    a, b = sw["from"], sw["to"]
+    if sw.get("learned"):
+        a, b = (a - SLEEP_EARLY_MIN) % 1440, (b + SLEEP_LATE_MIN) % 1440
+    return (a <= minute or minute < b) if a > b else a <= minute < b
 
 
 def _p(v) -> datetime:  # noqa: ANN001
@@ -67,6 +80,10 @@ class Brain:
         self.auto_zones: frozenset = frozenset((store.get_obj("model", "auto_zones") or {}).get("ids", []))  # 0.48
         self._motion_restored = False  # 0.33: after a restart the last inside motion comes from the stored events
         self.unassigned_home: list[str] = []  # 0.48: devices at home that belong to no person
+        self._sleep_cand: datetime | None = None  # 0.50: since when a derived "asleep" waits for its hold time
+        self._derived_asleep = False  # 0.50: the last decision was a derived "asleep"
+        self._awake_last: datetime | None = None  # 0.50: the last time an awake hint kept the house awake
+        self.cal_active: list[str] = []  # 0.50: titles of the calendar entries running now (set by the service, never stored)
         self.manual_on: dict[str, datetime] = {}  # 0.33: lights/devices a person switched on that are still on (set by the service)
         self.outside: dict | None = None  # 0.33: somebody went out from inside and is not back yet (set by the service)
         self.pet_motion: deque = deque(maxlen=50)  # 0.33: motion at sensors pets reach (counts only with a manual action)
@@ -89,6 +106,7 @@ class Brain:
         self.routines: list[dict] = r["items"] if r else []
         self.words = store.get_obj("model", "calwords") or {"words": {}, "spans": {}}
         self.timing = store.get_obj("model", "timing") or {}
+        self.returns = (store.get_obj("model", "returns") or {}).get("people", {})  # 0.50: usual return per person
         self.evidence = store.get_obj("model", "evidence") or {}
         self.hind = store.get_obj("model", "hindsight") or {}
         self._last_pred: datetime | None = None
@@ -275,6 +293,8 @@ class Brain:
                 row["visibility"] = vis.get(row["id"])
             can_dir = any(e.get("direction") for e in self.detector.model.get("entrances", []))
             prob = self.probabilities(d, states, now)
+            mage = (now - self.motion_last).total_seconds() / 60 if self.motion_last else None
+            estimate_no_device(led, prob.get("p_home"), mage)  # 0.50 (8): display only, the guard reads "state"
             d = self._apply_evidence(d, prob)
             d = self.sleep_or_awake(d, prob, states, now)
             d = self._apply_certainty(d, prob)
@@ -328,9 +348,7 @@ class Brain:
                     return 0.95
         sw = self.hind.get("sleep") or {"from": 22 * 60 + 30, "to": 6 * 60 + 30}
         local = now.astimezone()
-        m = local.hour * 60 + local.minute
-        inside = (sw["from"] <= m or m < sw["to"]) if sw["from"] > sw["to"] else sw["from"] <= m < sw["to"]
-        if not inside:
+        if not in_sleep_window(sw, local.hour * 60 + local.minute):
             return 0.05
         self.restore_motion(now)
         quiet = self.motion_last is None or now - self.motion_last > timedelta(minutes=30)
@@ -338,19 +356,39 @@ class Brain:
 
     # --- 0.33: awake hints – somebody is up, the house is not asleep ----------------------------------
     AWAKE_MIN = 30
+    SLEEP_HOLD_MIN = 20  # 0.50: a derived "asleep" must hold this long before Bifrost names it (no stripes in the 24 h bar)
     MANUAL_MAX_MIN = 45  # 0.48 (was 2 h): a light switched on by hand keeps the house awake for at most this long
     ZONE_HOLD_MIN = 10  # 0.48: a motion sensor that usually stays on this long is a presence zone, not a step
 
     def sleep_or_awake(self, d: Decision, prob: dict, states: dict[str, dict], now: datetime) -> Decision:
-        """0.33: the derived "asleep" – unless somebody is awake (real case: light on, motion 4 min ago, out on the terrace)."""
+        """0.33: the derived "asleep" – unless somebody is awake (real case: light on, motion 4 min ago, out on the terrace).
+        0.50: a derived "asleep" must hold SLEEP_HOLD_MIN before it is named; once named, it stays until a wake-up."""
         d0, d = d, self._derive_sleep(d, prob)
         if d.state == ASLEEP and d0.state != ASLEEP:
             awake = self.awake_hints(states, now)
             if awake:
                 d = replace(d0, reasons=[*d0.reasons, f"Not asleep: {awake[0]}"][:8])
+                self._sleep_cand, self._awake_last = None, now
             else:
-                last = f"{self.motion_last.astimezone().strftime('%H:%M')}" if self.motion_last else "–"
-                d = replace(d, reasons=[f"Night time, last motion inside at {last} – everybody home is asleep", *d0.reasons])
+                if self._sleep_cand is None:
+                    self._sleep_cand = now
+                # the hold counts from the last sign of somebody awake: motion inside or an awake hint (also after a
+                # restart – motion_last is restored); nothing seen since the start: from the start
+                hold = timedelta(minutes=self.SLEEP_HOLD_MIN)
+                seen = [t for t in (self.motion_last, self._awake_last) if t is not None]
+                since = min(self._sleep_cand, max(seen) if seen else self.started_at)
+                held = now - since >= hold
+                if self._derived_asleep or held:
+                    last = f"{self.motion_last.astimezone().strftime('%H:%M')}" if self.motion_last else "–"
+                    d = replace(d, reasons=[f"Night time, last motion inside at {last} – everybody home is asleep", *d0.reasons])
+                    self._derived_asleep = True
+                else:
+                    left = max(1, self.SLEEP_HOLD_MIN - int((now - since).total_seconds() // 60))
+                    d = replace(d0, reasons=[*d0.reasons, f"Quiet at night – asleep in {left} min if it stays quiet"][:8])
+        else:
+            self._sleep_cand = None
+        if d.state != ASLEEP or d0.state == ASLEEP:
+            self._derived_asleep = d.state == ASLEEP and d0.state != ASLEEP
         if self.outside and d.state == HOME:
             hm = self.outside["since"].astimezone().strftime("%H:%M")
             d = replace(d, reasons=[f"Somebody went out at {hm} – briefly outside", *d.reasons][:8])
@@ -525,7 +563,10 @@ class Brain:
     def _in_progress(self, now: datetime) -> list[dict]:
         recent = [(_p(e["ts"]), tok) for e in self.store.events_since(now - rt.WINDOW, limit=3000) if (tok := rt.token_of(e))]
         out = []
+        today = self.day_type(now)
         for p in self.routines:
+            if not rt.applies_today(p, today):
+                continue  # 0.50: a workday habit does not run on a day off
             pr = rt.progress(p, recent, now)
             if 0.5 <= pr < 1:
                 out.append({"id": p["id"], "goal": p["goal"], "progress": round(pr, 2), "who": p.get("who")})
@@ -534,10 +575,11 @@ class Brain:
     def _expected_missing(self, now: datetime) -> None:
         lt = now.astimezone()
         wd = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")[lt.weekday()]
+        today = self.day_type(now)
         for p in self.routines:
             c = p.get("conditions", {})
-            if wd not in c.get("weekdays", []):
-                continue
+            if wd not in c.get("weekdays", []) or not rt.applies_today(p, today):
+                continue  # 0.50: on a day off the workday habits are not missing
             to = c.get("time", {}).get("to")
             if not to:
                 continue
@@ -551,6 +593,10 @@ class Brain:
             happened = any(GOAL_OF.get(p["goal"]) and x for x in self._outcomes_between(start, end, p["goal"]))
             if not happened:
                 self.inbox.deviation("expected_missing", p["id"], {"routine": p["id"], "goal": p["goal"], "window": c.get("time")}, now)
+
+    def day_type(self, now: datetime) -> str:
+        """0.50: workday, weekend or holiday (a learned holiday word in a calendar entry that runs now)."""
+        return calwords.day_type(now, self.cal_active, self.words or {})
 
     def _outcomes_between(self, a: datetime, b: datetime, goal: str) -> list:
         dec = self.store.decisions_since(a - timedelta(hours=1))
@@ -609,11 +655,13 @@ class Brain:
         if robot:
             events = [e for e in events if (e["entity_id"], str(e["ts"])) not in robot]
         proofs = special.proof_events(events, {p["entity_id"]: p for p in self.store.list_objs("proof")})
-        proofs += alarm.proof_spans(events, self.store.get_obj("model", "alarm_cfg"))  # 0.26: switched by a person only
+        alarm_proofs = alarm.proof_spans(events, self.store.get_obj("model", "alarm_cfg"))  # 0.26: switched by a person only
+        proofs += alarm_proofs
         # 0.8: the truth comes from hindsight facts and the owner – never from the live decision
         prev_sides = (self.detector.model or {}).get("sides", {})
         exceptions = {x["sensor"] for x in self.inbox.exceptions()}
         hind = hindsight.label(events, self.meta, prev_sides, exceptions, self.corrections_effective(now)["labels"], echo.confirmed_on(own), proofs, pet_sensors=self.pet_sensors())
+        hind["stats"]["alarm_labels"] = hind["stats"].get("alarm_labels", 0) + len(alarm_proofs)  # 0.50: learning labels only
         pseudo = hindsight.to_decisions(hind)
         model = blocks.learn(events, self.meta, pseudo)
         model["sides_learned"] = model["sides"]  # 0.33: kept apart – the map's sides win
@@ -729,7 +777,8 @@ class Brain:
                 return lab is None or lab == need.get(goal, lab)  # unknown truth: do not punish the plan
 
             cands: list[dict] = []
-            self.routines = rt.stabilise(rt.mine(events, outs, spans, tok_owner, possible, cands), self.routines, now)
+            holidays = calwords.holiday_days(spans, self.words or {})  # 0.50: days off get their own habits
+            self.routines = rt.stabilise(rt.mine(events, outs, spans, tok_owner, possible, cands, holidays), self.routines, now)
             self.store.put_obj("model", "routines", {"items": self.routines})
             self.store.put_obj("model", "routine_candidates", {"items": cands[:20]})  # "almost there" (27.11.)
 
@@ -738,9 +787,14 @@ class Brain:
             self.timing["_durations"] = timing.durations(decisions, _p)
             self.store.put_obj("model", "timing", self.timing)
 
+        def learn_returns() -> None:  # 0.50: usual return per person and kind of day
+            self.returns = returns.learn(timelines, calwords.holiday_days(spans, self.words or {}), now)
+            self.store.put_obj("model", "returns", {"people": self.returns})
+
         step("calendar_words", learn_words)
         step("routines", learn_routines)
         step("timing", learn_timing)
+        step("returns", learn_returns)
         step("suggestions", lambda: self._suggest(model, duplicates, now))
         step("inbox", lambda: self.inbox.expire(now))
         self.learn_steps = steps
@@ -1018,6 +1072,7 @@ class Brain:
             items[r["id"]] = {
                 "id": r["id"], "type": "routine", "goal": GOAL_OF.get(r["goal"], r["goal"]), "title": r["goal"], "who": ", ".join(r.get("who") or ["family"]),
                 "seen": r["seen"], "precision": r["precision"], "status": "active", "conditions": r.get("conditions"), "steps": steps, "companions": comps,
+                "sentence": rt.sentence(r, [x.get("label") or (x.get("items") or [{}])[0].get("label") for x in steps if x["t"] in ("step", "and", "or")]),
             }  # fmt: skip
         sigs = sorted(((v.get("total", 0), k) for k, v in (self.baseline.get("signals") or {}).items()), reverse=True)[:16]
         heat = {k: baseline.heat(self.baseline, k) for _, k in sigs}

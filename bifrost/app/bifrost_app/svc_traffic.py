@@ -24,6 +24,7 @@ from .categories import STATUS_INCLUDED, STATUS_SUGGESTED
 from .ha_client import HAError
 from .statecache import StateCache, WantSet
 from .svc_const import REGISTRY_WAIT_S
+from .traffichist import TrafficHistory
 
 LOG = logging.getLogger(__name__)
 
@@ -37,6 +38,7 @@ REF_KINDS = ("person", "map", "layout", "door_role", "proof")
 REF_VALUES = ("household_calendars", "shared_access")
 REG_PARTS = {"device_registry_updated": "devices", "area_registry_updated": "areas", "floor_registry_updated": "floors"}
 TRAFFIC_DEFAULTS = {"read_suggested": True, "full_sync_time": "03:30"}
+SWEEP_DAYS = 7  # 0.50: one full read per week finds entities that exist only in the states (YAML without unique_id)
 
 
 def _own(eid: str) -> bool:
@@ -89,6 +91,9 @@ class TrafficMixin:
         raw = self.store.get_obj("entities", "snap") or {}
         self._snap_states: dict[str, dict] = {k: _expand(k, v) for k, v in (raw.get("s") or {}).items() if isinstance(v, dict)}
         self._last_sync: datetime | None = None
+        self._sweep_ok = False  # 0.50: only the nightly sync may do the weekly full read
+        self.thist = TrafficHistory(self.store.get_obj("traffic", "hist"))
+        self._thist_saved = time.monotonic()
         try:
             v = self.store.get_value("last_full_sync")
             self._last_sync = datetime.fromisoformat(v) if v else None
@@ -158,6 +163,7 @@ class TrafficMixin:
         active = {k for k in ok if ents[k].status == STATUS_INCLUDED}
         suggested = {k for k in ok if ents[k].status == STATUS_SUGGESTED} if rs else set()
         ref = self._referenced_ids() | {k for k in ok if k.split(".", 1)[0] in SMALL_DOMAINS}
+        ref |= {k for k in ok if k.startswith("sensor.") and k.endswith("_ble_transmitter")}  # 0.50: phone as iBeacon
         if (self._hw_cfg or {}).get("out"):
             ref |= set(self._bath_sensors())  # 0.32: showers – bathroom humidity, also when it is no signal
         ref &= ok
@@ -214,11 +220,14 @@ class TrafficMixin:
             # the first start with 0.49: no snapshot yet – read every state once to know every entity
             LOG.info("No snapshot of the entities yet – reading all states once")
             self._full_reads += 1
+            self._mark_sweep()
             return {s["entity_id"]: s for s in self.client.get_states()}
         states = self._all_states()
         prev = {e["entity_id"] for e in (self._reg or {}).get("entities") or [] if e.get("entity_id")}
         if reg_ids and prev:  # entities gone from the registry leave the snapshot (state-only entities stay)
             states = {k: v for k, v in states.items() if k in reg_ids or k not in prev}
+        if self._sweep_ok and self.sweep_due():
+            states = self._sweep(states, reg_ids)
         off = {e["entity_id"] for e in reg.get("entities") or [] if e.get("disabled_by")}
         missing = sorted(k for k in reg_ids - set(states) - off if not _own(k))
         for eid in missing[:SINGLE_READS_MAX]:
@@ -226,6 +235,53 @@ class TrafficMixin:
             if st:
                 states[eid] = st
         return states
+
+    # --- 0.50: weekly read for entities without a registry entry ------------------------------
+    def _last_sweep(self) -> datetime | None:
+        try:
+            v = self.store.get_value("last_states_sweep")
+            return datetime.fromisoformat(v) if v else None
+        except ValueError:
+            return None
+
+    def _mark_sweep(self, now: datetime | None = None) -> None:
+        self.store.set_value("last_states_sweep", (now or datetime.now(UTC)).isoformat())
+
+    def sweep_due(self, now: datetime | None = None) -> bool:
+        last = self._last_sweep()
+        return last is None or (now or datetime.now(UTC)) - last >= timedelta(days=SWEEP_DAYS)
+
+    def _sweep(self, states: dict[str, dict], reg_ids: set[str]) -> dict[str, dict]:
+        """Read every state once: add entities that have no registry entry (shown as New), drop the gone ones."""
+        try:
+            full = {s["entity_id"]: s for s in self.client.get_states() if isinstance(s, dict) and s.get("entity_id")}
+        except HAError as err:
+            LOG.warning("Weekly read of all states failed: %s", err)
+            return states
+        self._full_reads += 1
+        self._mark_sweep()
+        out = {k: v for k, v in states.items() if k in reg_ids or k in full}
+        added = 0
+        for k, v in full.items():
+            if k not in out and k not in reg_ids and not _own(k) and EID_RE.match(k):
+                out[k] = v
+                added += 1
+        self._sweep_added = added
+        LOG.info("Weekly read of all states: %d entities without a registry entry added", added)
+        return out
+
+    # --- 0.50: traffic over a week ---------------------------------------------------------------
+    def note_traffic(self, eid: str) -> None:
+        self.thist.note(eid)
+
+    def traffic_tick(self) -> None:
+        """Close finished hours (with the bytes of the meter) and save the week once an hour."""
+        meter = getattr(self.client, "meter", None)
+        total = sum(v[1] for v in meter.total.values()) if meter is not None else None
+        self.thist.roll(total_bytes=total)
+        if time.monotonic() - self._thist_saved >= 3600:
+            self._thist_saved = time.monotonic()
+            self.store.put_obj("traffic", "hist", self.thist.data())
 
     # --- registry events -------------------------------------------------------------------------
     def registry_event(self, event_type: str, data: dict | None = None) -> None:
@@ -365,5 +421,8 @@ class TrafficMixin:
             "registry_updates": self._registry_updates,
             "last_full_sync": self._last_sync.isoformat() if self._last_sync else None,
             "next_full_sync": self._next_sync().isoformat(),
+            "last_sweep": (ls.isoformat() if (ls := self._last_sweep()) else None),  # 0.50: weekly full read
+            "sweep_added": getattr(self, "_sweep_added", None),
+            "week": self.thist.view(),  # 0.50: events and kB per hour, chatty sensors, sudden rise
             **cfg,
         }

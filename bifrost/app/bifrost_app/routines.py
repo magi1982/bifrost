@@ -127,7 +127,7 @@ def _circ_window(times: list[datetime]) -> dict:
 CLUSTER_GAP = 120  # minutes between two groups of the same goal (e.g. work in the morning, shopping at noon)
 
 
-def cluster_times(times: list[datetime], goal: str = "") -> list[tuple[str, list[datetime]]]:
+def cluster_times(times: list[datetime], goal: str = "", holidays: set | None = None) -> list[tuple[str, list[datetime]]]:
     """Split the moments of one goal into groups of similar days and times, so each habit gets its own plan.
 
     Working days and weekends are separated when both have enough cases; within them times of day that are
@@ -141,10 +141,16 @@ def cluster_times(times: list[datetime], goal: str = "") -> list[tuple[str, list
         return (lt.hour * 60 + lt.minute + shift) % 1440
 
     parts: list[tuple[str, list[datetime]]] = []
-    wd = [t for t in times if t.astimezone().weekday() < 5]
-    we = [t for t in times if t.astimezone().weekday() >= 5]
+    # 0.50: days off (a holiday word in the calendar) are their own group – they never blur the workday habits
+    hol = [t for t in times if holidays and t.astimezone().date() in holidays]
+    rest = [t for t in times if not (holidays and t.astimezone().date() in holidays)]
+    wd = [t for t in rest if t.astimezone().weekday() < 5]
+    we = [t for t in rest if t.astimezone().weekday() >= 5]
     split_days = len(wd) >= MIN_SEEN and len(we) >= MIN_SEEN
-    for name, group in (("weekday", wd), ("weekend", we)) if split_days else (("all", list(times)),):
+    sets = [("weekday", wd), ("weekend", we)] if split_days else [("all", rest)]
+    if len(hol) >= MIN_SEEN:
+        sets.append(("holiday", hol))
+    for name, group in sets:
         ordered = sorted(group, key=minute)
         cur: list[datetime] = []
         for t in ordered:
@@ -160,9 +166,21 @@ def cluster_times(times: list[datetime], goal: str = "") -> list[tuple[str, list
             mid = sorted(minute(t) for t in ts)[len(ts) // 2]
             mid = (mid - shift) % 1440
             out.append((f"{name}@{mid // 60:02d}", sorted(ts)))
-    if not out and len(times) >= MIN_SEEN:
-        out = [("all", sorted(times))]
+    if not out and len(rest) >= MIN_SEEN:
+        out = [("all", sorted(rest))]
     return out
+
+
+DAY_TYPE_OF = {"weekday": "workday", "weekend": "weekend", "holiday": "holiday", "all": "all"}
+
+
+def applies_today(plan: dict, today: str) -> bool:
+    """0.50: a plan learned for workdays, weekends or days off applies only on that kind of day ("all": always).
+    Plans from before 0.50 have no day type and keep their weekdays."""
+    dt = (plan.get("conditions") or {}).get("day_type") or "all"
+    if dt == "all":
+        return True
+    return dt == today
 
 
 def mine(
@@ -172,6 +190,7 @@ def mine(
     owners: dict[str, str] | None = None,
     possible=None,  # noqa: ANN001
     candidates: list[dict] | None = None,
+    holidays: set | None = None,
 ) -> list[dict]:
     """Build routine plans. owners: token → person name (for the 'who' of a plan).
 
@@ -194,7 +213,7 @@ def mine(
     by_goal: dict[str, list[datetime]] = defaultdict(list)
     for goal, t in outcomes:
         by_goal[goal].append(t)
-    groups = [(goal, key, ts) for goal, all_times in by_goal.items() for key, ts in cluster_times(all_times, goal)]
+    groups = [(goal, key, ts) for goal, all_times in by_goal.items() for key, ts in cluster_times(all_times, goal, holidays)]
     for goal, ckey, times in groups:
         if len(times) < MIN_SEEN:
             continue
@@ -278,7 +297,9 @@ def mine(
             wd[t.astimezone().weekday()] += 1
         weeks = max(1.0, span_days / 7)
         days = [WEEKDAYS[d] for d in range(7) if wd[d] / weeks >= 0.5]
-        conds = {"weekdays": days, "time": _circ_window(times)}
+        conds = {"weekdays": days, "time": _circ_window(times), "day_type": DAY_TYPE_OF.get(ckey.split("@")[0], "all")}
+        if conds["day_type"] == "holiday":
+            conds["weekdays"] = list(WEEKDAYS)  # days off can be any day of the week
         cal = []
         for word, spans in calendar_words.items():
             hits = sum(1 for t in times if any(a <= t <= b for a, b in spans))
@@ -360,11 +381,23 @@ def hygiene(plans: list[dict]) -> list[dict]:
     kept: list[dict] = []
     for p in plans:
         ts = set(p["tokens"])
-        twin = next((k for k in kept if k["goal"] == p["goal"] and len(ts & set(k["tokens"])) / max(1, len(ts | set(k["tokens"]))) >= 0.8), None)
+        hol = (p.get("conditions") or {}).get("day_type") == "holiday"
+        twin = next(
+            (
+                k
+                for k in kept
+                if k["goal"] == p["goal"]
+                and ((k.get("conditions") or {}).get("day_type") == "holiday") == hol  # 0.50: a holiday habit keeps its own times
+                and len(ts & set(k["tokens"])) / max(1, len(ts | set(k["tokens"]))) >= 0.8
+            ),
+            None,
+        )
         if twin is not None:
             # the same habit on other days (e.g. weekend) – one plan, with the days of both
             days = set(twin.get("conditions", {}).get("weekdays", [])) | set(p.get("conditions", {}).get("weekdays", []))
             twin.setdefault("conditions", {})["weekdays"] = [d for d in WEEKDAYS if d in days]
+            if (twin["conditions"].get("day_type") or "all") != (p.get("conditions", {}).get("day_type") or "all"):
+                twin["conditions"]["day_type"] = "all"  # 0.50: the same habit on two kinds of day – it applies to both
             continue
         if sum(1 for k in kept if k["goal"] == p["goal"]) >= MAX_PER_GOAL:
             continue
@@ -384,8 +417,13 @@ def stabilise(new: list[dict], old: list[dict], now: datetime | None = None) -> 
     """
     used: set[str] = set()
     stamp = (now or datetime.now().astimezone()).isoformat()
-    for p in new:
-        cands = [(_overlap(p["tokens"], o.get("tokens", [])), o) for o in old if o.get("goal") == p["goal"] and o.get("id") not in used]
+
+    def dt(x: dict) -> str | None:
+        return (x.get("conditions") or {}).get("day_type")
+
+    # 0.50: holiday habits come last and keep an id only from a holiday habit – a workday plan keeps its id
+    for p in sorted(new, key=lambda x: dt(x) == "holiday"):
+        cands = [(_overlap(p["tokens"], o.get("tokens", [])), o) for o in old if o.get("goal") == p["goal"] and o.get("id") not in used and (dt(o) == dt(p) or (dt(o) is None and dt(p) != "holiday"))]
         best = max(cands, key=lambda x: x[0], default=(0.0, None))
         if best[1] is not None and best[0] >= 0.8:
             p["id"] = best[1]["id"]
@@ -408,3 +446,44 @@ def progress(plan: dict, recent: list[tuple[datetime, str]], now: datetime) -> f
         if idx < len(core) and tok in core[idx]["tokens"]:
             idx += 1
     return idx / len(core)
+
+
+_WD_DE = {"mon": "Mo", "tue": "Di", "wed": "Mi", "thu": "Do", "fri": "Fr", "sat": "Sa", "sun": "So"}
+_WD_EN = {"mon": "Mon", "tue": "Tue", "wed": "Wed", "thu": "Thu", "fri": "Fri", "sat": "Sat", "sun": "Sun"}
+_VERB = {  # goal → (German singular, German plural, English singular, English plural); "{w}" = who
+    "departure": ("verlässt {w} das Haus", "verlassen {w} das Haus", "{w} leaves the house", "{w} leave the house"),
+    "arrival": ("kommt {w} nach Hause", "kommen {w} nach Hause", "{w} comes home", "{w} come home"),
+    "bedtime": ("geht {w} schlafen", "gehen {w} schlafen", "{w} goes to bed", "{w} go to bed"),
+}
+
+
+def sentence(plan: dict, step_labels: list[str]) -> dict:
+    """0.50: one plain sentence per routine (German and English) instead of a chain of sensor names.
+    step_labels: the names of the core steps in their order (the details keep the full chain)."""
+    c = plan.get("conditions") or {}
+    dt, wds = c.get("day_type") or "all", list(c.get("weekdays") or [])
+    if dt == "workday" or wds == ["mon", "tue", "wed", "thu", "fri"]:
+        when_de, when_en = "Werktags", "On workdays"
+    elif dt == "weekend" or wds == ["sat", "sun"]:
+        when_de, when_en = "Am Wochenende", "At the weekend"
+    elif dt == "holiday":
+        when_de, when_en = "An freien Tagen", "On days off"
+    elif len(wds) == 7 or not wds:
+        when_de, when_en = "Täglich", "Every day"
+    else:
+        when_de = "Am " + ", ".join(_WD_DE[d] for d in wds if d in _WD_DE)
+        when_en = "On " + ", ".join(_WD_EN[d] for d in wds if d in _WD_EN)
+    who = [w for w in (plan.get("who") or []) if w and w != "family"]
+    if who:
+        w_de, w_en, plural = " und ".join(who[:3]), " and ".join(who[:3]), len(who) > 1
+    else:
+        w_de, w_en, plural = "jemand", "somebody", False
+    v = _VERB.get(plan.get("goal", ""), ("passiert {w} etwas", "passiert {w} etwas", "{w} does it", "{w} do it"))
+    at = (c.get("time") or {}).get("typical")
+    de = f"{when_de} {v[1 if plural else 0].format(w=w_de)}" + (f" gegen {at}" if at else "")
+    en = when_en + (f" at about {at}" if at else "") + f", {v[3 if plural else 2].format(w=w_en)}"
+    labels = [x for x in step_labels if x][:3]
+    if labels:
+        de += " – meist nach: " + ", dann ".join(labels)
+        en += " – usually after: " + ", then ".join(labels)
+    return {"de": de + ".", "en": en + "."}

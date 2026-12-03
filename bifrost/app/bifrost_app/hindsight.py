@@ -40,6 +40,9 @@ MAX_WEAK = 2  # isolated motions an empty stretch may contain (animals, robots) 
 DENIED = ("denied", "ignore")
 
 
+ALARM_HOME = {"armed_home": timedelta(hours=12), "armed_night": timedelta(hours=12), "disarmed": timedelta(minutes=30)}  # 0.50
+
+
 def _t(v) -> datetime:  # noqa: ANN001
     return v if isinstance(v, datetime) else datetime.fromisoformat(str(v))
 
@@ -189,6 +192,7 @@ def label(  # noqa: C901
         segments.append({"start": burst_start, "end": prev, "label": HOME, "strength": STRONG, "why": "activity"})
 
     # alarm panel armed away: certain
+    alarm_labels = 0
     for i, e in enumerate(ev):
         if str(e["entity_id"]).startswith("alarm_control_panel.") and e.get("state") == "armed_away":
             if confirmed and _echo.armed_by_bifrost(e["_t"], confirmed, ev):
@@ -196,6 +200,21 @@ def label(  # noqa: C901
             end = next((x["_t"] for x in ev[i + 1 :] if x["entity_id"] == e["entity_id"]), None)
             if end:
                 segments = _override(segments, e["_t"], end, EMPTY, STRONG, "alarm_armed_away")
+                alarm_labels += 1
+    # 0.50: alarm panel switched by a person (code/NFC just before) – somebody is home: shell until the next change, disarmed 30 min
+    for i, e in enumerate(ev):
+        st = e.get("state")
+        if not str(e["entity_id"]).startswith("alarm_control_panel.") or st not in ALARM_HOME:
+            continue
+        if not _echo.by_person(e["_t"], ev):
+            continue  # an automation (maybe on Bifrost's own signal) proves nothing
+        nxt = next((x["_t"] for x in ev[i + 1 :] if x["entity_id"] == e["entity_id"]), None)
+        a, b = e["_t"], min(e["_t"] + ALARM_HOME[st], nxt) if nxt else e["_t"] + ALARM_HOME[st]
+        if not any(s["start"] < b and s["end"] > a for s in segments):
+            segments.append({"start": a, "end": b, "label": HOME, "strength": STRONG, "why": "alarm_" + st})  # a gap: now known
+        else:
+            segments = _override(segments, a, b, HOME, STRONG, "alarm_" + st)
+        alarm_labels += 1
     # proofs set up by the owner (0.24): certain while they are in their proving state (echoes were removed before)
     last_t = ev[-1]["_t"] if ev else None
     for start, end, _eid, means in proofs or []:
@@ -216,6 +235,7 @@ def label(  # noqa: C901
             seg.update(label=actual, strength=STRONG if lab.get("_w", 1.0) >= 0.5 else MEDIUM, why="owner")
 
     stats = {k + "_h": round(sum((s["end"] - s["start"]).total_seconds() for s in segments if s["label"] == v) / 3600, 1) for k, v in (("home", HOME), ("empty", EMPTY), ("unclear", UNCLEAR))}
+    stats["alarm_labels"] = alarm_labels  # 0.50: how often the alarm panel taught Bifrost (hindsight only, never live)
     return {"segments": segments, "disturbances": disturbances, "departures": departures, "arrivals": arrivals, "stats": stats}
 
 

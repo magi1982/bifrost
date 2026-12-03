@@ -9,6 +9,7 @@ Security:
 
 from __future__ import annotations
 
+import gzip
 import json
 import logging
 import os
@@ -19,16 +20,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
 
+from . import httpcache
 from .categories import STATUSES, is_valid_category, is_valid_role
 
 LOG = logging.getLogger(__name__)
 INGRESS_IP = "172.30.32.2"
 STATIC = Path(__file__).parent / "static"
+PAGE = httpcache.StaticFile(STATIC / "index.html")  # 0.50: ETag + gzip, read again only when the file changes
+LIVE_DELTA = httpcache.LiveDelta()  # 0.50: /api/live?since=<version>
 MAX_BODY = 4096
 FLOORPLAN_BODY = 3_000_000  # base64 of a 2 MB picture
 LAYOUT_BODY = 32_768  # up to 864 painted cells
 MAP_BODY = 65_536  # house map 2.0: rectangles, marks and placed devices
 IMPORT_BODY = 16_000_000  # house export: maps of all floors + up to 4 plan pictures per floor (base64)
+BACKUP_BODY = 24_000_000  # 0.50: house export + settings (people, sensor status, answers)
 FLOOR_KEY_RE = re.compile(r"^[a-z0-9_]{1,40}$")
 MAX_THREADS = 16
 REQUEST_TIMEOUT = 10  # seconds per connection
@@ -79,6 +84,7 @@ VIEWS = {
     "/api/sources": "sources_view",
     "/api/people": "people_view",
     "/api/traffic": "traffic_view",
+    "/api/backup": "export_backup",  # 0.50: map + settings as one file
     "/api/house": "house_view",
     "/api/recognition": "recognition_view",
     "/api/questions": "questions_view",
@@ -132,6 +138,7 @@ ACTIONS = {
     "/api/incidents/exception": lambda svc, b: svc.incident_exception(b),
     "/api/bluetooth/bridge/check": lambda svc, b: svc.bridge_recheck(b),
     "/api/bluetooth/reference": lambda svc, b: svc.set_ble_reference(b),
+    "/api/bluetooth/night": lambda svc, b: svc.ble_night(b),  # 0.50: night anchor
     "/api/everyday": lambda svc, b: svc.set_everyday(b),
     "/api/calib/start": lambda svc, b: svc.calib_start(b),
     "/api/calib/delete": lambda svc, b: svc.calib_delete(b),
@@ -156,6 +163,7 @@ ACTIONS = {
     "/api/alarm": lambda svc, b: svc.set_alarm(b),
     "/api/outages/settings": lambda svc, b: svc.set_outage_settings(b),
     "/api/traffic": lambda svc, b: svc.set_traffic(b),
+    "/api/backup/import": lambda svc, b: svc.import_backup(b),
     "/api/sensorcheck/dismiss": lambda svc, b: svc.dismiss_sensorcheck(b),
     "/api/sensorcheck/test": lambda svc, b: svc.sensorcheck_test(b),
 }
@@ -179,15 +187,37 @@ def make_handler(service, dev: bool = False):  # noqa: ANN001
 
         def _send(self, code: HTTPStatus, obj: object, ctype: str = "application/json", cache: bool = False) -> None:
             data = obj if isinstance(obj, bytes) else json.dumps(obj, ensure_ascii=False, default=str).encode()
+            gz = None
+            # 0.50: gzip for text and JSON when the browser accepts it (the Supervisor proxy carries less)
+            if len(data) >= httpcache.GZIP_MIN and httpcache.compressible(ctype) and httpcache.accepts_gzip(self.headers.get("Accept-Encoding")):
+                gz = gzip.compress(data, httpcache.GZIP_LEVEL, mtime=0)
+            # pictures carry a version in their URL, so the browser may keep them; everything else is always fresh
+            self._reply(code, gz or data, ctype, "private, max-age=604800, immutable" if cache else "no-store", gzipped=gz is not None)
+
+        def _reply(self, code: HTTPStatus, body: bytes, ctype: str, cache_control: str, gzipped: bool = False, etag: str = "") -> None:
             self.send_response(code)
             self.send_header("Content-Type", ctype + ("; charset=utf-8" if ctype.startswith(("text", "application/json")) else ""))
-            self.send_header("Content-Length", str(len(data)))
-            # pictures carry a version in their URL, so the browser may keep them; everything else is always fresh
-            self.send_header("Cache-Control", "private, max-age=604800, immutable" if cache else "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", cache_control)
+            if httpcache.compressible(ctype):
+                self.send_header("Vary", "Accept-Encoding")
+            if gzipped:
+                self.send_header("Content-Encoding", "gzip")
+            if etag:
+                self.send_header("ETag", etag)
             for k, v in SECURITY_HEADERS.items():
                 self.send_header(k, v)
             self.end_headers()
-            self.wfile.write(data)
+            if body:
+                self.wfile.write(body)
+
+        def _send_page(self) -> None:
+            """0.50: the UI page with an ETag – the browser asks "still the same?" and gets 304 without a body."""
+            f = PAGE.get()
+            if httpcache.etag_matches(self.headers.get("If-None-Match"), f.etag):
+                return self._reply(HTTPStatus.NOT_MODIFIED, b"", "text/html", "private, no-cache", etag=f.etag)
+            use_gz = httpcache.accepts_gzip(self.headers.get("Accept-Encoding"))
+            return self._reply(HTTPStatus.OK, f.gz if use_gz else f.data, "text/html", "private, no-cache", gzipped=use_gz, etag=f.etag)
 
         def _read_body(self, limit: int = 0) -> bytes:
             """Read the request body – with Content-Length or chunked (HA Ingress streams bodies chunked)."""
@@ -226,7 +256,11 @@ def make_handler(service, dev: bool = False):  # noqa: ANN001
                 return
             route = self._route()
             if route in ("/", "/index.html"):
-                return self._send(HTTPStatus.OK, (STATIC / "index.html").read_bytes(), "text/html")
+                return self._send_page()
+            if route == "/api/live" and hasattr(service, "live_view"):  # 0.50: ?since=<version> gives only the changes
+                query = parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+                since = (query.get("since") or [""])[0][:32]
+                return self._send(HTTPStatus.OK, LIVE_DELTA.answer(service.live_view(), since or None))
             if route == "/favicon.ico":
                 self.send_response(HTTPStatus.NO_CONTENT)
                 self.end_headers()
@@ -293,6 +327,8 @@ def make_handler(service, dev: bool = False):  # noqa: ANN001
                     if route in ("/api/map", "/api/map/pin", "/api/map/suggest", "/api/map/place")
                     else IMPORT_BODY
                     if route == "/api/house/import"
+                    else BACKUP_BODY
+                    if route == "/api/backup/import"
                     else MAX_BODY
                 )
             except ValueError:
