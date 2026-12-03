@@ -128,7 +128,7 @@ Mockup: `docs/design/verlauf-24h-vorschlaege.html` (5 proposals, example data). 
 **Part F · Floor openings: stair hole, gallery, open space (maintainer 03.12.: "Automatisch + Werkzeug", in 0.51)**
 - Today the upper floor has a closed floor over the stairs.
 - **Automatic:** stairs on a lower floor with `to` = upper floor cut a **stair hole** into the upper floor at the same place (floors are aligned). Shown as a suggestion; the owner can move, resize or delete it.
-- **Tool "Floor opening"** in editor step 3 (doors, windows, stairs): draw a rectangle without a floor – for a gallery or an open space ("Luftraum") over the living room. Model field `openings_floor` per floor: list of rectangles, each with `kind` stair | open, validated like rooms (inside the floor, max count).
+- **Tool "Floor opening"** in editor step 3 (doors, windows, stairs): draw a rectangle without a floor – for a gallery or an open space ("Luftraum") over the living room. Model field `floor_open` per floor: list of rectangles, each with `kind` stair | open, validated like rooms (inside the floor, max count).
 - **Map 2D:** the opening shows the floor below in a calm grey with the stair steps and an arrow ↓; no state colour.
 - **Card and app 3D:** a real hole in the floor plate with a low railing on its open edges; the stairs below are visible through it. All 3 styles.
 - **Locating:** the opening is not floor area of the upper floor (no room cell). Motion in it counts as "on the stairs" (the way between floors).
