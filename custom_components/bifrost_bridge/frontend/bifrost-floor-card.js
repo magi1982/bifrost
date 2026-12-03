@@ -737,9 +737,19 @@ function proj(style, L) {
  const cb = [x0 - pad, y0 - top, x1 - x0 + 2 * pad, y1 - y0 + top + bot];
  const hr = []; F.inside.forEach(r => r.rects.forEach(q => corners(q).forEach(cp => hr.push(cp)))); /* 0.48: the house box (no garden) for the floor maps */
  const rp = (hr.length ? hr : raw.slice(0, nOwn)).map(p => P(p[0], p[1], 0)), hb = [Math.min(...rp.map(p => p[0])), Math.min(...rp.map(p => p[1])), Math.max(...rp.map(p => p[0])), Math.max(...rp.map(p => p[1]))];
- return X.pc[key] = { s, iso, P, rot, cb, hb, vb: [Math.round(cb[0] - 10), Math.round(cb[1] - 10), Math.round(cb[2] + 20), Math.round(cb[3] + 20)] };
+ const gp = vis.flatMap(r => r.rects.map(q => corners(q).map(cp => P(cp[0], cp[1], 0)))); /* 0.51: the ground of the floor (house and zones) – the floor maps never lie on it */
+ return X.pc[key] = { s, iso, P, rot, cb, hb, gp, vb: [Math.round(cb[0] - 10), Math.round(cb[1] - 10), Math.round(cb[2] + 20), Math.round(cb[3] + 20)] };
 }
 
+/* 0.51: does a polygon touch a box [x0, y0, x1, y1]? – a corner inside, the box corner inside, or crossing edges */
+function polyHitsBox(q, b) {
+ if (q.some(p => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3])) return true;
+ const inPoly = (x, y) => { let r = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const a = q[i], c = q[j]; if ((a[1] > y) !== (c[1] > y) && x < (c[0] - a[0]) * (y - a[1]) / (c[1] - a[1]) + a[0]) r = !r; } return r; };
+ const bc = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]; if (bc.some(p => inPoly(p[0], p[1]))) return true;
+ const cross = (p1, p2, p3, p4) => { const d = (a, c, e) => (c[0] - a[0]) * (e[1] - a[1]) - (c[1] - a[1]) * (e[0] - a[0]); return d(p1, p2, p3) * d(p1, p2, p4) < 0 && d(p3, p4, p1) * d(p3, p4, p2) < 0; };
+ for (let i = 0; i < q.length; i++) { const a = q[i], c = q[(i + 1) % q.length]; for (let k = 0; k < 4; k++) if (cross(a, c, bc[k], bc[(k + 1) % 4])) return true; }
+ return false;
+}
 /* ================= drawing helpers ================= */
 const FONT = "system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif";
 const MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
@@ -860,7 +870,7 @@ function doorReal(m, wa, col, pr, c, t) {
  const leaf = (hg, dir, len) => {
   const th = wa * 1.45, tip = [hg[0] + (Math.cos(th) * dir[0] + Math.sin(th) * nn[0]) * len, hg[1] + (Math.cos(th) * dir[1] + Math.sin(th) * nn[1]) * len];
   if (iso) {
-   const hz = Math.min(2 * 0.42, Math.max(X.mz ? X.mz(m) : z, 0.35)), thk = 0.05, /* 0.47.1: as high as the wall, at most 2 m */ nrm = [-(tip[1] - hg[1]) / len * thk, (tip[0] - hg[0]) / len * thk];
+   const hz = Math.min(2 * 0.42, Math.max(F.wh || z, 0.35)), thk = 0.05, /* 0.51: the real door height (2 m), also over a low wall */ nrm = [-(tip[1] - hg[1]) / len * thk, (tip[0] - hg[0]) / len * thk];
    const A = hg, B = tip, A2 = [A[0] + nrm[0], A[1] + nrm[1]], B2 = [B[0] + nrm[0], B[1] + nrm[1]];
    return `<polygon points="${pts([P(A[0], A[1], 0), P(B[0], B[1], 0), P(B[0], B[1], hz), P(A[0], A[1], hz)])}" fill="${wood}" stroke="${edge}" stroke-width=".8"/>` +
     `<polygon points="${pts([P(A[0], A[1], hz), P(B[0], B[1], hz), P(B2[0], B2[1], hz), P(A2[0], A2[1], hz)])}" fill="${mixHex(wood, "#ffffff", .3)}" stroke="${edge}" stroke-width=".6"/>`;
@@ -894,7 +904,7 @@ function windowReal(m, wa, col, tilt, pr, c) {
  }
  /* 3D: a window frame on top of the low wall (glass between two white frame bars); open = the sash turns in */
  /* 0.47.1: the window sits in the wall – sill, glass and lintel come with the wall pieces (markWall); here only the open sash */
- const wz = winZ(m, X.mz ? X.mz(m) : F.wh * 0.42), z0 = wz[0], z1 = wz[1], q = (p0, p1, za, zb) => pts([P(p0[0], p0[1], za), P(p1[0], p1[1], za), P(p1[0], p1[1], zb), P(p0[0], p0[1], zb)]);
+ const wz = winZ(m, F.wh || (X.mz ? X.mz(m) : 1.05)), z0 = wz[0], z1 = wz[1], q = (p0, p1, za, zb) => pts([P(p0[0], p0[1], za), P(p1[0], p1[1], za), P(p1[0], p1[1], zb), P(p0[0], p0[1], zb)]);
  let h = ""; void g2; void fr; void edge;
  if (wa > 0.02) { const nn = m.swing === "out" ? [-m.n[0], -m.n[1]] : m.n, th = (tilt ? 0.3 : 1.1) * wa, tip = tipAt(a, m.d, m.len, th, nn); h += `<polygon points="${q(a, tip, z0, z1)}" fill="${col}" fill-opacity=".35" stroke="${col}" stroke-width="1.6"/>`; }
  return h;
@@ -904,34 +914,43 @@ function winZ(m, z) { const M = 0.42, sill = m.tall ? 0 : Math.min(0.9 * M, z * 
 /* 0.47.1: the wall piece at a door or window in the 3D looks – sill + glass + lintel, or a threshold + lintel; open = orange */
 function markWall(m, g, P, F, c, z, wa, show) {
  if (!show) return lowWall(g, P, F, c, z);
+ /* 0.51 (maintainer): a low wall ("half", "¾", a front wall) never cuts a door or window – it rises to its real height */
+ const FH = Math.max(z, F.wh || z), low = z < FH - 0.01;
  const M = 0.42, th = (g.ext ? 0.2 : 0.12) / 2, n = [m.n[0] * th, m.n[1] * th], a = m.a, b = m.b, col = mixHex(c.calm, c.open, Math.min(1, wa));
  const q = (za, zb) => pts([P(a[0], a[1], za), P(b[0], b[1], za), P(b[0], b[1], zb), P(a[0], a[1], zb)]); let h = "";
  if (m.k === "window") {
-  const [s0, s1] = winZ(m, z), dk = c.mode === "dark", fr = dk ? "#d9dee6" : "#ffffff", lit = X.nite && m.room && X.nite.lit.has(m.room);
-  if (s0 > 0.01) h += lowWall(g, P, F, c, s0);
+  const [s0, s1] = winZ(m, FH), dk = c.mode === "dark", fr = dk ? "#d9dee6" : "#ffffff", lit = X.nite && m.room && X.nite.lit.has(m.room);
+  if (s0 > 0.01) h += lowWall(g, P, F, c, Math.min(s0, z));
   const gl = lit ? "#ffd38a" : mixHex(c.cyan, c.open, Math.min(1, wa) * .8);
   h += `<polygon points="${q(s0, s1)}" fill="${gl}" fill-opacity="${(lit ? .85 : .4 + .35 * Math.min(1, wa)).toFixed(2)}" stroke="${wa > 0.02 ? col : fr}" stroke-width="${wa > 0.02 ? 2.4 : 1.8}" stroke-linejoin="round"/>`;
   if (z > s1 + 0.01) h += lowWall(g, P, F, c, z, s1);
+  if (low && s1 > z) h += openFrame(a, b, P, Math.max(s0, 0), s1, wa > 0.02 ? col : fr, wa > 0.02 ? 2.4 : 1.8); /* 0.51: the frame above the low wall */
   return h;
  }
  /* door: a threshold across the wall (calm, open = orange) and a lintel above 2 m when the wall is higher */
  const A = [a[0] + n[0], a[1] + n[1]], B = [b[0] + n[0], b[1] + n[1]], C = [b[0] - n[0], b[1] - n[1]], D = [a[0] - n[0], a[1] - n[1]];
  h += `<polygon points="${pts([A, B, C, D].map(p => P(p[0], p[1], 0.01)))}" fill="${col}" fill-opacity="${wa > 0.02 ? .95 : .7}"/>`;
  if (z > 2 * M + 0.01) h += lowWall(g, P, F, c, z, 2 * M);
+ else if (low || z < 2 * M - 0.01) h += openFrame(a, b, P, 0, 2 * M, wa > 0.02 ? col : mixHex(c.calm, "#000000", c.mode === "dark" ? 0 : .15), wa > 0.02 ? 2.4 : 1.8); /* 0.51: the door frame at 2 m above a low wall */
  return h;
+}
+/* 0.51: the frame of a door or window – two posts and the top bar, from z0 to z1 */
+function openFrame(a, b, P, z0, z1, col, w) {
+ return `<polyline class="ofr" points="${pts([P(a[0], a[1], z0), P(a[0], a[1], z1), P(b[0], b[1], z1), P(b[0], b[1], z0)])}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
 }
 /* 0.48: "shown" – the wall stays whole; a window is glass in a white frame on the wall face, a door is its frame
    (the leaf comes with the openings layer). Open = orange frame, an open door shows a dark gap. */
-function markPanel(m, P, c, z, wa, show) {
+function markPanel(m, P, c, z, wa, show, fh) {
  if (!show) return "";
+ const FH = Math.max(z, fh || z); /* 0.51: real height, also above a low wall */
  const a = m.a, b = m.b, dk = c.mode === "dark", fr = dk ? "#d9dee6" : "#ffffff", opn = wa > 0.02, col = mixHex(c.calm, c.open, Math.min(1, wa));
  const q = (za, zb) => pts([P(a[0], a[1], za), P(b[0], b[1], za), P(b[0], b[1], zb), P(a[0], a[1], zb)]);
  if (m.k === "window") {
-  const [s0, s1] = winZ(m, z), top = Math.min(s1, z - 0.01); if (top <= s0 + 0.02) return "";
+  const [s0, s1] = winZ(m, FH), top = Math.min(s1, FH - 0.01); if (top <= s0 + 0.02) return "";
   const lit = X.nite && m.room && X.nite.lit.has(m.room), gl = lit ? "#ffd38a" : mixHex(c.cyan, c.open, Math.min(1, wa) * .8);
   return `<polygon points="${q(s0, top)}" fill="${gl}" fill-opacity="${(lit ? .85 : .45 + .3 * Math.min(1, wa)).toFixed(2)}" stroke="${opn ? col : fr}" stroke-width="${opn ? 2.4 : 2}" stroke-linejoin="round"/>`;
  }
- const top = Math.min(2 * 0.42, z - 0.01); if (top <= 0.02) return "";
+ const top = Math.min(2 * 0.42, FH - 0.01); if (top <= 0.02) return "";
  let h = opn ? `<polygon points="${q(0, top)}" fill="${dk ? "#0c0e14" : "#4a5263"}" fill-opacity="${(0.6 * Math.min(1, wa)).toFixed(2)}"/>` : "";
  return h + `<polyline points="${pts([P(a[0], a[1], 0), P(a[0], a[1], top), P(b[0], b[1], top), P(b[0], b[1], 0)])}" fill="none" stroke="${opn ? col : mixHex(c.calm, "#000000", dk ? 0 : .15)}" stroke-width="${opn ? 2.4 : 1.8}" stroke-linejoin="round"/>`;
 }
@@ -1949,7 +1968,7 @@ function renderDyn(style, c, L, id, V) {
   if (!WP.simple) h += `<defs><linearGradient id="${id}wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.wallHi}" stop-opacity="${c.mode === "dark" ? .22 : .16}"/><stop offset="1" stop-color="${c.wallHi}" stop-opacity="0"/></linearGradient></defs>`;
   const nf = f => { if (!X.nite) return `<g class="fu">${f.svg}</g>`; const rid = roomAtF(F, f.r[0] + f.r[2] / 2, f.r[1] + f.r[3] / 2); return `<g class="fu" filter="url(#${id}${X.nite.lit.has(rid) ? "nw" : "nd"})">${f.svg}</g>`; };
   const slots = stemSlots(WS.order, stems, pr), bySlot = new Map(); slots.forEach((sl, i) => { if (!bySlot.has(sl)) bySlot.set(sl, []); bySlot.get(sl).push(stems[i].sv); });
-  const markSVG = it => { const ms = V.D && V.D.marks[it.m.id], wa = V.wa[it.m.id] != null ? V.wa[it.m.id] : (ms && ms.st !== "closed" ? 1 : 0); return it.mf ? markPanel(it.mf, P, c, it.z, wa, L.openings) : markWall(it.m, it.g, P, F, c, it.z, wa, L.openings); };
+  const markSVG = it => { const ms = V.D && V.D.marks[it.m.id], wa = V.wa[it.m.id] != null ? V.wa[it.m.id] : (ms && ms.st !== "closed" ? 1 : 0); return it.mf ? markPanel(it.mf, P, c, it.z, wa, L.openings, F.wh) : markWall(it.m, it.g, P, F, c, it.z, wa, L.openings); };
   const fe = WP.simple ? "" : ` stroke-linejoin="round"`;
   /* 0.48: a lit lamp lights the inner face of the walls of its room – drawn with that wall, so nearer walls cover it */
   const wallLight = it => {
@@ -2311,9 +2330,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--c-cyan);outline
 .fcard[data-size="xs"] .mapbox{margin:4px 6px 8px}
 .rail{position:absolute;top:8px;left:8px;display:flex;flex-direction:column;gap:6px;z-index:3}.fbadge{position:absolute;top:8px;right:8px;z-index:3;min-width:34px;padding:4px 10px;border-radius:12px;font-weight:700;font-size:15px;text-align:center;background:var(--c-glass);border:1px solid var(--c-glassline);color:var(--c-text);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);pointer-events:none}.fbadge[hidden]{display:none}
 .rail[hidden]{display:none}
-.rail button{min-height:0;height:auto;width:92px;padding:4px 4px 5px;border-radius:12px;flex-direction:column;gap:3px;background:var(--c-glass);border:1px solid var(--c-glassline);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--c-text);font:700 11px/1.1 var(--body)}
+.rail button{min-height:0;height:auto;width:138px;padding:4px 4px 5px;border-radius:12px;flex-direction:column;gap:3px;background:var(--c-glass);border:1px solid var(--c-glassline);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--c-text);font:700 11px/1.1 var(--body)}
 .rail button[aria-pressed="true"]{border:2px solid var(--c-cyan);box-shadow:0 0 14px var(--c-cyan)}
-.rail svg{width:100%;height:auto;display:block;max-height:70px}
+.rail svg{width:100%;height:auto;display:block;max-height:105px}
 .rail .rb{display:flex;gap:4px;justify-content:center;align-items:center;flex-wrap:wrap;max-width:100%;overflow:hidden}
 .rail .rb em{font-style:normal;padding:1px 5px;border-radius:6px;font-size:10px}
 .fcard[data-size="xs"] .rail button{width:46px;padding:4px 2px}.fcard[data-size="xs"] .rail svg{display:none}.fcard[data-size="xs"] .fbadge{font-size:13px;padding:3px 8px}
@@ -3008,15 +3027,22 @@ class BifrostFloorCard extends HTMLElement {
   const H = mb.clientHeight, W = mb.clientWidth, hb = pr.hb, sx = x => (x - vw.vx) * vw.k, sy = y => (y - vw.vy) * vw.k;
   const x0 = sx(hb[0]), x1 = sx(hb[2]), y0 = sy(hb[1]), y1 = sy(hb[3]), iso = this._k.view === "3d";
   const wU = up.offsetWidth || 0, wD = dn.offsetWidth || 0, hU = up.hidden ? 0 : up.offsetHeight, hD = dn.hidden ? 0 : dn.offsetHeight;
-  /* 3D: in the empty corners of the model when they are big enough; else next to it, like in 2D */
-  /* 0.48 r2: next to the left edge of the house with a gap of 24 px; only when there is no room there, in an empty corner of the model */
+  const bot = H - 64;
+  /* 0.51 (maintainer): the floor maps go to a free corner of the card – never on the house or a zone (garden, pool) */
+  const gp = (pr.gp || []).map(q => q.map(p => [sx(p[0]), sy(p[1])])), boxes = [];
+  const free = (l, t, w, h) => { if (w <= 0 || h <= 0 || l < 4 || t < 4 || l + w > W - 4 || t + h > H - 4) return false; const b = [l - 6, t - 6, l + w + 6, t + h + 6];
+   if (boxes.some(o => !(b[2] <= o[0] || o[2] <= b[0] || b[3] <= o[1] || o[3] <= b[1]))) return false; return !gp.some(q => polyHitsBox(q, b)); };
+  const spots = (w, h) => ({ tl: [12, 12], tr: [W - w - 12, 52], bl: [12, bot - h - 4], br: [W - w - 12, H - h - 12] });
+  const pick = (w, h, order) => { if (!w || !h) return null; const sp = spots(w, h); for (const k of order) { const q = sp[k]; if (free(q[0], q[1], w, h)) { boxes.push([q[0], q[1], q[0] + w, q[1] + h]); return q; } } return null; };
+  const pU = up.hidden ? null : pick(wU, hU, ["tl", "tr", "bl", "br"]), pD = dn.hidden ? null : pick(wD, hD, ["bl", "br", "tl", "tr"]);
+  /* no free corner: next to the left edge of the house with a gap of 24 px (0.48 r2), or in an empty corner of the model */
   const room = x0 - Math.max(wU, wD) - 24 >= 8, ins = !room && iso && x1 - x0 > 3.2 * Math.max(wU, wD) && y1 - y0 > 2.2 * (hU + hD);
-  const left = w => clamp(room ? x0 - w - 24 : ins ? x0 + 4 : x0 - w - 12, 8, Math.max(8, W - w - 8)), bot = H - 64;
+  const left = w => clamp(room ? x0 - w - 24 : ins ? x0 + 4 : x0 - w - 12, 8, Math.max(8, W - w - 8));
   let tU = clamp(ins ? y0 + 4 : y0, 8, Math.max(8, bot - hU)), tD = clamp((ins ? y1 - 4 : y1) - hD, 8, Math.max(8, bot - hD));
-  if (!up.hidden && !dn.hidden && tD < tU + hU + 8) tD = Math.min(Math.max(8, bot - hD), tU + hU + 8);
+  if (!up.hidden && !dn.hidden && !pU && !pD && tD < tU + hU + 8) tD = Math.min(Math.max(8, bot - hD), tU + hU + 8);
   const set = (el, l, t) => { const L = Math.round(l) + "px", T = Math.round(t) + "px"; if (el.style.left !== L) el.style.left = L; if (el.style.top !== T) el.style.top = T; };
-  if (!up.hidden) set(up, left(wU), tU);
-  if (!dn.hidden) set(dn, left(wD), tD);
+  if (!up.hidden) set(up, pU ? pU[0] : left(wU), pU ? pU[1] : tU);
+  if (!dn.hidden) set(dn, pD ? pD[0] : left(wD), pD ? pD[1] : tD);
  }
  /* ---------- zoom and pan ---------- */
  /* index of this card among the Bifrost cards in the same dashboard part (best effort) */

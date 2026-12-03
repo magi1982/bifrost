@@ -56,8 +56,8 @@ def test_cut_walls_are_used_in_flat_and_3d():
 def test_openings_use_the_state_colours():
     mw = _fn(CARD, "function markWall(")
     assert "mixHex(c.calm, c.open, Math.min(1, wa))" in mw  # threshold: calm, open = orange
-    assert "winZ(m, z)" in mw and "lowWall(g, P, F, c, z, s1)" in mw and "lowWall(g, P, F, c, z, 2 * M)" in mw  # sill, lintel
-    assert "lowWall(g, P, F, c, s0)" in mw  # the sill
+    assert "winZ(m, FH)" in mw and "lowWall(g, P, F, c, z, s1)" in mw and "lowWall(g, P, F, c, z, 2 * M)" in mw  # sill, lintel
+    assert "lowWall(g, P, F, c, Math.min(s0, z))" in mw  # the sill (0.51: never above the wall)
     door = _fn(CARD, "function doorSVG(")
     assert "${opn ? col : c.calm}" in door  # open = orange arc, closed = calm
     assert "0.47.1: the window is a real gap in the wall" in CARD and "${opn ? col : c.calm}" in _fn(CARD, "function openingsSVG(")
