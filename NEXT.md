@@ -71,7 +71,7 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 - Signal "house empty confirmed" and "suspicion" as entities ✅ (off by default); ⏳ wiring to the alarm system in Loxone. **Never disarm.**
 
 
-### 0.51 · "Last 24 hours" with names, visible zones, card fixes (maintainer 03.12.) – chosen: proposals 1 + 2, all 5 parts ("Alle 5 bauen" 03.12.) + part F floor openings; name "Zone", flags and lanes together
+### 0.51 · "Last 24 hours" with names, visible zones, card fixes (maintainer 03.12.) – chosen: proposals 1 + 2, all 5 parts ("Alle 5 bauen" 03.12.) + part F floor openings + part G gateways; name "Zone", flags and lanes together
 Mockup: `docs/design/verlauf-24h-vorschlaege.html` (5 proposals, example data). The maintainer likes 1 (lanes per person) and 2 (flags with names).
 
 **Scope**
@@ -133,6 +133,15 @@ Mockup: `docs/design/verlauf-24h-vorschlaege.html` (5 proposals, example data). 
 - **Card and app 3D:** a real hole in the floor plate with a low railing on its open edges; the stairs below are visible through it. All 3 styles.
 - **Locating:** the opening is not floor area of the upper floor (no room cell). Motion in it counts as "on the stairs" (the way between floors).
 - Tests: automatic hole from linked stairs (aligned position), validation (inside, count), no room cells in the opening, card draws the hole in every style.
+
+**Part G · Gateway only when HA lists it as a Bluetooth scanner (maintainer 03.12.: "Awtrix is just a Bluetooth device")**
+- Cause: `housemap.scanner_candidates` takes every HA device with a Shelly/ESP maker, the Shelly or ESPHome platform, or a "bluetooth" connection. The editor drops it only when it is marked "not heard". So a display like Awtrix shows as a gateway.
+- New rule: a gateway is a device that HA lists as a Bluetooth scanner (the Bridge sends this list as `scanners` with `source` and `device_id`), or a source that forwarded adverts.
+- Every other device with Bluetooth (Awtrix, watches, tags) is a Bluetooth device: editor kind "Other", the map shows its Bluetooth symbol, never the blue gateway look.
+- Before the first Bluetooth data (new install): possible gateways show grey with "not heard yet"; they never count as gateways for locating.
+- A gateway already placed on the map that is not a scanner: it stays where it is, becomes a Bluetooth device, and the editor shows one hint.
+- Fix the 0.48 wording in GLOSSARY.md, DOCS (EN/DE) and the gateway hint text ("displays like Awtrix" goes away).
+- Tests: a device with a Bluetooth connection that is not in the scanner list is not a gateway; a Shelly in the list is; a placed non-scanner keeps its place as a Bluetooth device.
 
 **Open questions**
 - Lanes only for people of the household; visitors keep their flags (default, can change later).
