@@ -110,6 +110,14 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. Locating → Receivers shows the state and a *Check again* button.
 
+### New in 0.47
+- The live map shows one floor big. Its short name is top right.
+- The other floors are small previews on the left: higher floors at the top, lower floors at the bottom.
+- Tap a preview to change the floor. The new floor grows out of the preview.
+- Use arrow up or arrow down to change the floor while the map has the focus.
+- To see all floors at the same time, select **Floors side by side** (wide screens) or the stacked 3D view.
+- The dashboard card has the same switch on the left. With one floor there is no switch.
+
 ### New in 0.46
 - Map → Colours → **Map style** has two 3D styles: **Diorama** and **Clay model**. Editing stays 2D.
 - Diorama shows the rooms in strong room colours with white walls, real doors and windows, and furniture blocks.
@@ -491,6 +499,14 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Ortung → Empfänger zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.47
+- Die Live-Karte zeigt ein Stockwerk gross. Sein Kurzname steht oben rechts.
+- Die anderen Stockwerke sind kleine Vorschauen links: höhere oben, tiefere unten.
+- Tippe auf eine Vorschau, um das Stockwerk zu wechseln. Das neue Stockwerk wächst aus der Vorschau.
+- Pfeil hoch oder Pfeil runter wechselt das Stockwerk, wenn die Karte den Fokus hat.
+- Für alle Stockwerke zugleich wähle **Stockwerke nebeneinander** (breiter Bildschirm) oder die gestapelte 3D-Ansicht.
+- Die Dashboard-Karte hat denselben Wechsler links. Mit einem Stockwerk gibt es keinen Wechsler.
 
 ### Neu in 0.46
 - Karte → Farben → **Kartenstil** hat zwei 3D-Stile: **Diorama** und **Ton-Modell**. Bearbeiten bleibt 2D.

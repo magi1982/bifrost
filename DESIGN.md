@@ -40,6 +40,14 @@ If a rule must change, change it here first (and say so in the changelog).
 
 ## 3. Sizes – dashboard card (px at zoom 100 %, all scale with the zoom factor `ICS`)
 
+**0.47 (floor switch, every style, app + card):** the current floor big; its short name top right (bold, 15 px card / 16 px app, glass/card plate,
+13–14 px at 390 px). The other floors as previews in a column on the left: higher floors at the top, a spacer, lower floors at the bottom;
+the nearest floor next to the middle (one rule: `floorSwitchOrder` in the card = `fswOrder` in the app, outside-only floors = level −0.5).
+Preview = room outlines in grey, active rooms in their state colour, a teal people count and an orange "open" count. Width 92 px (card) /
+96 px (app); at 390 px 46/52 px with the short name only. The previews never cover the map (the map moves right). Change: 300 ms fade +
+shrink to 94 %, then 500 ms grow from the preview (`cubic-bezier(.2,.8,.2,1)`); reduced motion = 150 ms fades. Arrow up/down only with
+the focus on the map. No switch with one floor and in the stacked 3D view.
+
 **0.46 (3D):** Diorama = room colour floors (mix 58 % light / 62 % dark), white walls, furniture in the room tone, drop pins.
 Clay model = matt white model (light #f3f1ec floor, white walls; dark matt greys), colour only for states (motion, light, open), clay pins.
 Pin rule: foot on the furniture under the point (heights in `FURN_H`; pool, pergola, jacuzzi and car do not count), head at 1.55 m

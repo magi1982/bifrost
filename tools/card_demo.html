@@ -100,7 +100,7 @@ const ROUTES = {
 };
 const slug = s => s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 
-let house = "beispiel", lang = "de", dark = false, smoke = false, staleLive = false, bridge = "ok", prot = "disarmed", style = (location.search.match(/style=(signal|glass|diorama|clay|modell|stockwerke|rueckblick)/) || [0, "signal"])[1];
+let house = /house=gross/.test(location.search) ? "gross" : "beispiel", lang = "de", dark = false, smoke = false, staleLive = false, bridge = "ok", prot = "disarmed", style = (location.search.match(/style=(signal|glass|diorama|clay|modell|stockwerke|rueckblick)/) || [0, "signal"])[1];
 let MAP, areas, entities, devices, states, tick = 0;
 const iso = t => new Date(t).toISOString();
 function setState(eid, state, attrs, keepTime) {
@@ -109,7 +109,7 @@ function setState(eid, state, attrs, keepTime) {
  states = Object.assign({}, states, { [eid]: { entity_id: eid, state, attributes: Object.assign({}, old ? old.attributes : {}, attrs || {}), last_changed: changed || !keepTime ? (changed ? iso(Date.now()) : old.last_changed) : old.last_changed } });
 }
 function buildHouse() {
- const floors = HOUSES[house];
+ const floors = /floors=2/.test(location.search) ? HOUSES[house].filter(f => f.level >= 0) : HOUSES[house]; /* 0.47: ?floors=2 shows the floor switch with two floors */
  MAP = { v: 1, ts: iso(Date.now()), protection: "alarm_control_panel.demo", floors: floors.map(f => ({ name: f.name, level: f.level, w: 20, h: 20, align: f.align || { turn: 0, dx: 0, dy: 0 },
   rooms: f.rooms.map(r => Object.assign({ area: r[0], rects: r[1] }, r[3] ? { outside: true } : {})), stairs: f.stairs, marks: f.marks, devices: f.devices, open: f.open, strips: f.strips || [], furniture: f.furniture || [], hide: f.hide || [], stair_info: f.stair_info || [], height_m: f.height_m, walls: f.walls || [] })) };
  const PRESET_DEMO = {"white":{"preset":"white","light":{"walls":"#ffffff","floors":"#ffffff","outside":"#e6ebe7","furniture":"#d9dee5","doors":"#aeb5c0","stairs":"#aeb5c0","pergola":"#aeb5c0","windows":"#4fb6e3","glow":"#ffbf66","motion":"#1fae2c","people":"#00a38c"},"dark":{"walls":"#e8ecf2","floors":"#1b1f26","outside":"#161b18","furniture":"#3a4049","doors":"#7d8594","stairs":"#7d8594","pergola":"#7d8594","windows":"#5cc8f0","glow":"#ffbf66","motion":"#39ff14","people":"#00f5d4"}},"grey":{"preset":"grey","light":{"walls":"#fbfbfc","floors":"#eef0f2","outside":"#e4e6e9","furniture":"#d9dce1","doors":"#b4b9c1","stairs":"#c9cdd3","pergola":"#b4b9c1","windows":"#4fb6e3","glow":"#ffbf66","motion":"#1fae2c","people":"#00a38c"},"dark":{"walls":"#5a5f68","floors":"#26292e","outside":"#1c1e21","furniture":"#3b3f46","doors":"#6c727c","stairs":"#4a4f57","pergola":"#6c727c","windows":"#5cc8f0","glow":"#ffbf66","motion":"#39ff14","people":"#00f5d4"}}}; /* 0.40: copy of housemap.PRESETS */

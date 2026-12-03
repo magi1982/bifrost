@@ -2,6 +2,24 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.47.0] – 2026-12-03
+
+### Added
+- **Floor switch** on the live map of the app and on the dashboard card, in every map style.
+- The current floor is big in the middle. Its short name (for example EG) is top right.
+- The other floors are small previews on the left. Higher floors are at the top, lower floors at the bottom.
+- The nearest floor is next to the middle. The previews show the room outlines, people (teal) and open items (orange).
+- With many floors the previews stack and scroll. At 390 px the previews show only the short name.
+- A click on a preview fades and shrinks the map (300 ms). The new floor then grows out of its preview (500 ms).
+- With "reduce motion" in the system, the floor change is a fade only.
+- Keyboard: arrow up and arrow down change the floor while the map has the focus. Text fields are not affected.
+- The hint "maybe on another floor" now changes to that floor.
+
+### Changed
+- App: the live map shows one floor and the previews instead of all floors below each other. The option "Floors side by side" keeps the old grid.
+- Card: the floor previews moved from the right to the left. The map moves right, so the previews never cover it.
+- The stacked 3D view and time travel stay as their own views. With one floor there is no switch.
+
 ## [0.46.0] – 2026-12-03
 
 ### Added

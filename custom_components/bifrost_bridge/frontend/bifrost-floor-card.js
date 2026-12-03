@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.46.0";
+const CARD_VERSION = "0.47.0";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -25,7 +25,7 @@ const TX = {
   person1: "{n} Person", personN: "{n} Personen", light1: "{n} Licht", lightN: "{n} Lichter", openN: "{n} offen", allClosed: "Alles zu", kw: "{v} kW", stale: "Daten veraltet",
   alarmIn: "Alarm: {a} · {r}", alarmOnly: "Alarm: {a}", prot1: "Hülle geschützt", prot2: "Scharf · weg", trig: "Alarm ausgelöst",
   fire: "Feuer", water: "Wasser", gas: "Gas", burglar: "Einbruch",
-  fullscreen: "Vollbild", settings: "Karte einstellen", close: "Schliessen", floorsAria: "Stockwerke", mapLabel: "Live-Karte {f}",
+  fullscreen: "Vollbild", settings: "Karte einstellen", close: "Schliessen", floorsAria: "Stockwerke", floorGo: "Zu {f} wechseln", mapLabel: "Live-Karte {f}",
   tabLook: "Aussehen", tabLay: "Inhalt", tabFl: "Stockwerke", hStyle: "Stil", hColor: "Farbe", hRot: "Ausrichtung", hPresets: "Schnellwahl",
   cAuto: "Auto", cLight: "Hell", cDark: "Dunkel", cDaytime: "Tageszeit", rNormal: "Normal", r90: "Gedreht 90°",
   rotNote: "Gedreht hilft bei schmalen, langen Häusern im breiten Dashboard.",
@@ -76,7 +76,7 @@ const TX = {
   l_grid: "Raster", d_grid: "Linien alle 1 m und 0,5 m",
   l_chips: "Raum-Infos", d_chips: "Unter dem Raumnamen: °C, kW und Bluetooth; Hinweise für Personen, offene Fenster, TV",
   l_outdoor: "Aussenbereiche", d_outdoor: "Terrasse, Garten, Einfahrt",
-  l_floors: "Stockwerk-Leiste", d_floors: "Andere Stockwerke klein rechts, zum Antippen",
+  l_floors: "Stockwerk-Leiste", d_floors: "Andere Stockwerke klein links, oben die höheren, unten die tieferen. Tippen wechselt das Stockwerk.",
   l_areaLines: "Bereichsgrenzen", d_areaLines: "Feine Punktlinie, wo eine Wand offen ist",
   p_home: "Wohnlich", p_safe: "Sicherheit", p_all: "Alles", p_tech: "Technik"
  },
@@ -90,7 +90,7 @@ const TX = {
   person1: "{n} person", personN: "{n} people", light1: "{n} light", lightN: "{n} lights", openN: "{n} open", allClosed: "All closed", kw: "{v} kW", stale: "Data is stale",
   alarmIn: "Alarm: {a} · {r}", alarmOnly: "Alarm: {a}", prot1: "Perimeter armed", prot2: "Armed · away", trig: "Alarm triggered",
   fire: "Fire", water: "Water", gas: "Gas", burglar: "Break-in",
-  fullscreen: "Full screen", settings: "Card settings", close: "Close", floorsAria: "Floors", mapLabel: "Live map {f}",
+  fullscreen: "Full screen", settings: "Card settings", close: "Close", floorsAria: "Floors", floorGo: "Go to {f}", mapLabel: "Live map {f}",
   tabLook: "Look", tabLay: "Content", tabFl: "Floors", hStyle: "Style", hColor: "Colour", hRot: "Orientation", hPresets: "Quick choice",
   cAuto: "Auto", cLight: "Light", cDark: "Dark", cDaytime: "Time of day", rNormal: "Normal", r90: "Turned 90°",
   rotNote: "Turning helps with long, narrow houses on a wide dashboard.",
@@ -141,7 +141,7 @@ const TX = {
   l_grid: "Grid", d_grid: "Lines every 1 m and 0.5 m",
   l_chips: "Room info", d_chips: "Under the room name: °C, kW and Bluetooth; notes for people, open windows, TV",
   l_outdoor: "Outdoor areas", d_outdoor: "Terrace, garden, driveway",
-  l_floors: "Floor rail", d_floors: "Other floors small on the right, tap to switch",
+  l_floors: "Floor rail", d_floors: "Other floors small on the left, higher ones at the top, lower ones at the bottom. Tap to change the floor.",
   l_areaLines: "Area borders", d_areaLines: "Fine dotted line where a wall is open",
   p_home: "Homely", p_safe: "Security", p_all: "Everything", p_tech: "Technology"
  }
@@ -1907,6 +1907,15 @@ function chipsHTML(style, c, L, cw, ch, V, keep, vw) {
 }
 
 /* ================= floor rail and floor previews ================= */
+/* 0.47: floor switch – the other floors as small previews on the left: higher floors at the top, lower floors at the
+   bottom, the nearest floor next to the middle. Floors with only outside areas count as level -0.5. (same rule as the app) */
+function floorLevel(f) { return f.outOnly ? -0.5 : (typeof f.level === "number" ? f.level : 0); }
+function floorSwitchOrder(floors, cur) {
+ const lc0 = floorLevel(cur), rest = floors.filter(f => f !== cur).sort((a, b) => floorLevel(b) - floorLevel(a) || a.fi - b.fi);
+ return { up: rest.filter(f => floorLevel(f) > lc0), down: rest.filter(f => floorLevel(f) <= lc0) };
+}
+/* arrow up / down: the next floor above or below the current one (null at the top or bottom) */
+function floorStep(floors, cur, dir) { const o = floorSwitchOrder(floors, cur); return dir > 0 ? (o.up.length ? o.up[o.up.length - 1] : null) : (o.down.length ? o.down[0] : null); }
 function frameOf(fs, pad) {
  const pp = []; fs.forEach(f => f.rooms.forEach(r => r.rects.forEach(q => corners(q).forEach(cp => { const p = trn(f, cp[0], cp[1]); pp.push(X.rot ? [-p[1], p[0]] : p); }))));
  if (!pp.length) return [0, 0, 10, 10];
@@ -1977,14 +1986,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--c-cyan);outline
 .fcard[data-size="xs"] .fhead h3{font-size:16px}
 .fcard[data-size="xs"] .fhead{padding:10px 10px 4px 14px;gap:6px}
 .fcard[data-size="xs"] .mapbox{margin:4px 6px 8px}
-.rail{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:6px;z-index:3;max-height:calc(100% - 16px);overflow-y:auto}
+.rail{position:absolute;top:8px;left:8px;bottom:68px;display:flex;flex-direction:column;gap:6px;z-index:3;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}.rail .rsp{flex:1 1 auto;min-height:4px}.fbadge{position:absolute;top:8px;right:8px;z-index:3;min-width:34px;padding:4px 10px;border-radius:12px;font-weight:700;font-size:15px;text-align:center;background:var(--c-glass);border:1px solid var(--c-glassline);color:var(--c-text);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);pointer-events:none}.fbadge[hidden]{display:none}
 .rail[hidden]{display:none}
 .rail button{min-height:0;height:auto;width:92px;padding:4px 4px 5px;border-radius:12px;flex-direction:column;gap:3px;background:var(--c-glass);border:1px solid var(--c-glassline);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--c-text);font:700 11px/1.1 var(--body)}
 .rail button[aria-pressed="true"]{border:2px solid var(--c-cyan);box-shadow:0 0 14px var(--c-cyan)}
 .rail svg{width:100%;height:auto;display:block;max-height:70px}
 .rail .rb{display:flex;gap:4px;justify-content:center;align-items:center;flex-wrap:wrap;max-width:100%;overflow:hidden}
 .rail .rb em{font-style:normal;padding:1px 5px;border-radius:6px;font-size:10px}
-.fcard[data-size="xs"] .rail button{width:58px}
+.fcard[data-size="xs"] .rail button{width:46px;padding:4px 2px}.fcard[data-size="xs"] .rail svg{display:none}.fcard[data-size="xs"] .fbadge{font-size:13px;padding:3px 8px}
 .fcard[data-size="xs"] .rail .rb em{display:none}
 .pop{position:absolute;z-index:5;min-width:160px;max-width:min(260px,calc(100% - 16px));padding:10px 12px 11px;border-radius:14px;background:var(--c-pop);color:var(--c-text);border:1px solid var(--c-line);box-shadow:0 14px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:3px;font:500 13px/1.35 var(--body)}
 .pop[hidden]{display:none}
@@ -2512,7 +2521,7 @@ class BifrostFloorCard extends HTMLElement {
   <button type="button" class="ibtn" id="fs" aria-label="${esc(tx("fullscreen"))}" title="${esc(tx("fullscreen"))}">${ICO.fs}</button>
   <button type="button" class="ibtn" id="gear" aria-label="${esc(tx("settings"))}" title="${esc(tx("settings"))}" aria-expanded="false" aria-controls="sheet">${ICO.gear}</button></div>
  <div class="msg" id="msg" hidden><b id="msgT"></b><span id="msgS"></span></div>
- <div class="mapbox" id="mapbox"><svg class="map" id="map" role="img" xmlns="http://www.w3.org/2000/svg"><g id="gS"></g><g id="gD"></g></svg><div class="over" id="over"></div><div class="zbar" id="zbar"><button type="button" id="zout" aria-label="${esc(tx("zoomOut"))}" title="${esc(tx("zoomOut"))}">−</button><button type="button" class="zfit" id="zfit" aria-label="${esc(tx("zoomFit", { v: 100 }))}" title="${esc(tx("zoomFit", { v: 100 }))}">100 %</button><button type="button" id="zin" aria-label="${esc(tx("zoomIn"))}" title="${esc(tx("zoomIn"))}">+</button></div><div class="rail" id="rail" role="group" aria-label="${esc(tx("floorsAria"))}" hidden></div><div class="pop" id="pop" role="dialog" hidden></div></div>
+ <div class="mapbox" id="mapbox" tabindex="0" aria-keyshortcuts="ArrowUp ArrowDown"><svg class="map" id="map" role="img" xmlns="http://www.w3.org/2000/svg"><g id="gS"></g><g id="gD"></g></svg><div class="over" id="over"></div><div class="zbar" id="zbar"><button type="button" id="zout" aria-label="${esc(tx("zoomOut"))}" title="${esc(tx("zoomOut"))}">−</button><button type="button" class="zfit" id="zfit" aria-label="${esc(tx("zoomFit", { v: 100 }))}" title="${esc(tx("zoomFit", { v: 100 }))}">100 %</button><button type="button" id="zin" aria-label="${esc(tx("zoomIn"))}" title="${esc(tx("zoomIn"))}">+</button></div><div class="rail" id="rail" role="group" aria-label="${esc(tx("floorsAria"))}" hidden></div><div class="fbadge" id="fbadge" aria-hidden="true" hidden></div><div class="pop" id="pop" role="dialog" hidden></div></div>
  <div class="tline" id="tline" hidden>
   <div class="trow"><button type="button" class="tbtn" id="rplay" aria-pressed="false">${esc(tx("play"))}</button><input type="range" id="scrub" min="0" max="1000" value="1000" aria-label="${esc(tx("scrubAria"))}"><span class="lbl2" id="scrubLbl">${esc(tx("live"))}</span></div>
   <div class="ticks" id="ticks" aria-hidden="true"></div>
@@ -2569,7 +2578,8 @@ class BifrostFloorCard extends HTMLElement {
   $("#scrub").oninput = e => { k.scrub = clamp(+e.target.value, 0, 1000); k.playing = false; this._syncTline(); this._frame(true); };
   $("#rplay").onclick = () => { k.playing = !k.playing; if (k.playing && k.scrub >= 1000) k.scrub = 0; this._syncTline(); this._syncScrub(); if (this._reduced && k.playing) this._reducedPlay(); this._frame(true); };
   $("#evlist").onclick = e => { const b = e.target.closest("button[data-t]"); if (!b) return; const T = +b.dataset.t; k.scrub = clamp(1000 - (Date.now() - T) / REPLAY_MS * 1000, 0, 999); k.playing = false; this._syncTline(); this._syncScrub(); this._frame(true); };
-  $("#rail").onclick = e => { const b = e.target.closest("button[data-f]"); if (b) this._setFloor(+b.dataset.f); };
+  $("#rail").onclick = e => { const b = e.target.closest("button[data-f]"); if (b) this._setFloor(+b.dataset.f, b); };
+  $("#mapbox").addEventListener("keydown", e => this._floorKey(e));
   $("#ftabs").onclick = e => { const b = e.target.closest("button[data-f]"); if (b) this._setFloor(+b.dataset.f); };
   $("#map").addEventListener("click", e => this._tap(e));
   this._zoomEvents();
@@ -2635,11 +2645,32 @@ class BifrostFloorCard extends HTMLElement {
  }
  _mode() { const k = this._k; if (k.color === "light" || k.color === "dark") return k.color;
   if (k.color === "daytime") return daylight(this._hass, k.wcfg) < 0.45 ? "dark" : "light"; /* 0.36.4: by the sun and the weather */ const h = this._hass; if (h && h.themes && typeof h.themes.darkMode === "boolean") return h.themes.darkMode ? "dark" : "light"; return window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
- _setFloor(fi) {
-  const k = this._k; if (!k.floors[fi] || (k.F && k.F.fi === fi)) return;
-  const up = k.F && k.floors[fi].level > k.F.level; this._flushZoom(); k.F = k.floors[fi]; this._closePop(); this._lastRail = ""; this._full();
-  /* 0.29: a short flight to the next floor instead of a jump */
-  const st = this.shadowRoot && this.shadowRoot.querySelector("#mapbox"); if (st && st.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) st.animate([{ opacity: 0.2, transform: `translateY(${up ? 24 : -24}px) scale(.97)` }, { opacity: 1, transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+ _setFloor(fi, from) {
+  const k = this._k; if (!k.floors[fi] || (k.F && k.F.fi === fi) || this._fsBusy) return;
+  const mb = this.shadowRoot && this.shadowRoot.querySelector("#mapbox"), svg = this.$("#map"), red = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const go = () => { this._flushZoom(); k.F = k.floors[fi]; this._closePop(); this._lastRail = ""; this._full(); };
+  if (!svg || !svg.animate) { go(); return; }
+  /* 0.47: the map fades and shrinks a little (300 ms); the new floor grows out of its preview (500 ms, ease-out) */
+  let ox = "50%", oy = "50%";
+  if (from && mb) { const a = from.getBoundingClientRect(), m = mb.getBoundingClientRect(); ox = Math.round(a.left + a.width / 2 - m.left) + "px"; oy = Math.round(a.top + a.height / 2 - m.top) + "px"; }
+  this._fsBusy = true;
+  const out = red ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.94)" }];
+  const a1 = svg.animate(out, { duration: red ? 150 : 300, easing: "ease-in", fill: "forwards" });
+  a1.onfinish = () => {
+   go(); svg.style.transformOrigin = ox + " " + oy;
+   const inn = red ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: "scale(.18)" }, { opacity: 1, transform: "none" }];
+   const a2 = svg.animate(inn, { duration: red ? 150 : 500, easing: "cubic-bezier(.2,.8,.2,1)" });
+   a1.cancel(); this._fsBusy = false;
+   a2.onfinish = () => { svg.style.transformOrigin = ""; };
+  };
+ }
+ /* 0.47: arrow up / down change the floor while the map has the focus (never inside a text field) */
+ _floorKey(e) {
+  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+  const t0 = e.composedPath ? e.composedPath()[0] : e.target; if (t0 && /^(INPUT|SELECT|TEXTAREA)$/.test(t0.tagName || "")) return;
+  const k = this._k; if (!k.F || k.floors.length < 2 || k.style === "stack") return;
+  const f = floorStep(k.floors, k.F, e.key === "ArrowUp" ? 1 : -1); if (!f) return;
+  e.preventDefault(); this._setFloor(f.fi);
  }
  _full() {
   this._lastMode = this._mode(); /* 0.36.4: "time of day" switches light/dark when the daylight changes */
@@ -2679,7 +2710,7 @@ class BifrostFloorCard extends HTMLElement {
      this._lastChip = now;
      /* rail, zoom buttons and the replay pill stay free of chips and labels */
      const m = mb.getBoundingClientRect(), keep = [];
-     ["#rail", "#zbar"].forEach(sel => { const el = this.$(sel); if (el.hidden) return; const r = el.getBoundingClientRect(); keep.push([r.left - m.left, r.top - m.top, r.width, r.height]); });
+     ["#rail", "#zbar", "#fbadge"].forEach(sel => { const el = this.$(sel); if (el.hidden) return; const r = el.getBoundingClientRect(); keep.push([r.left - m.left, r.top - m.top, r.width, r.height]); });
      let pill = "";
      if (k.style === "replay" && k.scrub < 1000) { pill = `<div class="rpill">${esc(tx("replay"))} · ${esc(V.noRec ? tx("noRec") : this._scrubText())}</div>`; keep.push([vw.cw / 2 - 110, 4, 220, 36]); }
      /* the room info avoids the icons of the last frame; after a change of style, floor or turn, draw once to learn them */
@@ -2727,15 +2758,17 @@ class BifrostFloorCard extends HTMLElement {
  }
  _renderRail() {
   const k = this._k, el = this.$("#rail"), c = k.C;
-  const on = k.layers.floors && k.floors.length > 1;
+  const on = k.layers.floors && k.floors.length > 1 && k.style !== "stack", bd = this.$("#fbadge");
+  if (bd) { bd.hidden = !(k.floors.length > 1 && k.style !== "stack"); bd.textContent = bd.hidden ? "" : k.F.short; }
   if (!on) { el.hidden = true; if (this._lastRail !== "off") { el.innerHTML = ""; this._lastRail = "off"; } return; }
   el.hidden = false;
-  const fr = frameOf(k.floors.filter(f => !f.outOnly), 0.6);
-  const html = k.floors.slice().sort((a, b) => (b.outOnly ? -0.5 : b.level) - (a.outOnly ? -0.5 : a.level)).map(f => {
-   const cur = f === k.F, ppl = this._peopleOf(f.fi), n = ppl.filter(w => { const r = w.rid && f.byId[w.rid]; return !r || !r.out; }).length, o = f.marks.filter(m => k.D && k.D.marks[m.id] && k.D.marks[m.id].st !== "closed").length;
-   const ffr = f.outOnly ? frameOf([f], 0.6) : fr;
-   return `<button type="button" data-f="${f.fi}" aria-pressed="${cur}" aria-label="${esc(f.name)}" title="${esc(f.name)}"><svg viewBox="${ffr.map(v => v.toFixed(2)).join(" ")}" aria-hidden="true">${miniFloor(f, ffr, cur, c, null, ppl)}</svg><span class="rb">${esc(f.short)}${n ? `<em style="background:${c.teal};color:#041018">${n}</em>` : ""}${o ? `<em style="background:${c.red};color:#fff">${esc(tx("openShort", { n: o }))}</em>` : ""}</span></button>`;
-  }).join("");
+  const fr = frameOf(k.floors.filter(f => !f.outOnly), 0.6), ord = floorSwitchOrder(k.floors, k.F);
+  const btn = f => {
+   const ppl = this._peopleOf(f.fi), n = ppl.filter(w => { const r = w.rid && f.byId[w.rid]; return !r || !r.out; }).length, o = f.marks.filter(m => k.D && k.D.marks[m.id] && k.D.marks[m.id].st !== "closed").length;
+   const ffr = f.outOnly ? frameOf([f], 0.6) : fr, lb = tx("floorGo", { f: f.name });
+   return `<button type="button" data-f="${f.fi}" aria-pressed="false" aria-label="${esc(lb)}" title="${esc(lb)}"><svg viewBox="${ffr.map(v => v.toFixed(2)).join(" ")}" aria-hidden="true">${miniFloor(f, ffr, false, c, null, ppl)}</svg><span class="rb">${esc(f.short)}${n ? `<em style="background:${c.people};color:#041018">${n}</em>` : ""}${o ? `<em style="background:${c.open};color:#fff">${esc(tx("openShort", { n: o }))}</em>` : ""}</span></button>`;
+  };
+  const html = ord.up.map(btn).join("") + '<i class="rsp" aria-hidden="true"></i>' + ord.down.map(btn).join("");
   if (html !== this._lastRail) { el.innerHTML = html; this._lastRail = html; }
  }
  _scrubText() { const ago = Math.max(0, Math.round((Date.now() - this._replayT()) / 1000)); return tx("agoClock", { m: Math.floor(ago / 60), s: String(ago % 60).padStart(2, "0") }); }
@@ -2788,7 +2821,7 @@ class BifrostFloorCard extends HTMLElement {
  /* fit: the whole drawing into the map box, minus the floor rail and the zoom buttons; sets the SVG viewBox */
  _layout(pr) {
   const mb = this.$("#mapbox"), svg = this.$("#map"), card = this.$("#card"), cw = Math.max(200, mb.clientWidth || 600);
-  const railOn = !this.$("#rail").hidden, rr = railOn ? (card.dataset.size === "xs" ? 58 : 92) + 16 : 0, bb = 56, pad = 10;
+  const railOn = !this.$("#rail").hidden, rr = railOn ? (card.dataset.size === "xs" ? 46 : 92) + 16 : 0, bb = 56, pad = 10;
   const cb = pr.cb, cbw = Math.max(1, cb[2]), cbh = Math.max(1, cb[3]);
   if (document.fullscreenElement !== this) {
    const want = (cw - rr - 2 * pad) * cbh / cbw + bb + 2 * pad, maxH = Math.min(cw / 0.75, Math.max(320, (window.innerHeight || 800) * 0.85));
@@ -2797,7 +2830,7 @@ class BifrostFloorCard extends HTMLElement {
   }
   const ch = Math.max(160, mb.clientHeight || 320), aw = cw - rr, ah = ch - bb;
   const k0 = Math.max(1e-4, Math.min(Math.max(20, aw - 2 * pad) / cbw, Math.max(20, ah - 2 * pad) / cbh));
-  const Z = this._zoom(pr), kk = k0 * Z.z, A = [aw / 2, ah / 2];
+  const Z = this._zoom(pr), kk = k0 * Z.z, A = [rr + aw / 2, ah / 2]; /* 0.47: the floor rail is on the left */
   const vx = Z.cx - A[0] / kk, vy = Z.cy - A[1] / kk, vbs = [vx, vy, cw / kk, ch / kk].map(v => v.toFixed(2)).join(" ");
   if (svg.getAttribute("viewBox") !== vbs) svg.setAttribute("viewBox", vbs);
   svg.classList.toggle("zoomed", Z.z > 1.001);

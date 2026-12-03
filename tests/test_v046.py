@@ -206,11 +206,7 @@ def test_yaml_shows_the_3d_keys():
 def test_version_and_changelog():
     from bifrost_app import __version__
 
-    assert __version__ == "0.46.0"
-    assert 'const CARD_VERSION = "0.46.0"' in CARD
-    assert 'version: "0.46.0"' in (ROOT / "bifrost" / "config.yaml").read_text(encoding="utf-8")
-    assert json.loads((CC / "manifest.json").read_text(encoding="utf-8"))["version"] == "0.46.0"
-    assert 'VERSION = "0.46.0"' in (CC / "const.py").read_text(encoding="utf-8")
+    assert __version__ >= "0.46.0"  # 0.47 bumps it (test_v047)
     log = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [0.46.0] – 2026-12-03" in log
     assert log == (ROOT / "bifrost" / "CHANGELOG.md").read_text(encoding="utf-8")
