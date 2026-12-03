@@ -358,15 +358,17 @@ def test_measure_converts_the_plan_to_real_metres():
 
 
 def test_only_heard_devices_are_gateways(tmp_path):
-    # 0.36.8: an ESP or Shelly device that sends no Bluetooth data is no gateway (e.g. a clock with ESP32 firmware)
+    # 0.36.8 → 0.51: only a device in the HA scanner list (or that sent adverts) is a gateway (not a clock with ESP32 firmware)
     from demo import build, demo_bluetooth
 
     svc = build(str(tmp_path / "b.db"))
     demo_bluetooth(svc)
-    gws = {c["name"]: c["heard"] for c in svc.live_view()["placeable"]["scanners"]}
-    assert gws["Shelly Plus 2PM Living"] is True and gws["Shelly 1 Bath"] is False
-    svc.ble.tracker.sources.clear()  # no Bluetooth data yet: every candidate stays a possible gateway
-    assert all(c["heard"] for c in svc.live_view()["placeable"]["scanners"])
+    p = svc.live_view()["placeable"]
+    assert "Shelly Plus 2PM Living" in {c["name"] for c in p["scanners"]}
+    assert "Shelly 1 Bath" not in {c["name"] for c in p["scanners"]}
+    assert any(b["name"] == "Shelly 1 Bath" and b["nogw"] for b in p["ble"])
+    svc.ble.tracker.sources.clear()  # 0.51: a gateway heard once stays a gateway (gw_known)
+    assert "Shelly Plus 2PM Living" in {c["name"] for c in svc.live_view()["placeable"]["scanners"]}
     assert "filter(function(x){return x.heard!==false;})" in HTML
 
 

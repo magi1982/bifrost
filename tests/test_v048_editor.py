@@ -36,7 +36,8 @@ def test_kind_of_every_device():
     assert 'function peDkindOf(k){return k==="gateway"?"gateway":k==="light"?"light"' in HTML
     assert '["motion","opening","access","presence"].indexOf(k)>=0?"sensor"' in HTML
     assert '["climate","cover","switch"].indexOf(k)>=0?"climate":"other"' in HTML
-    # every scanner that reports Bluetooth (Awtrix, Shelly, proxy) is a gateway, and comes first so it is never doubled
+    # 0.51: P.scanners holds only HA Bluetooth scanners (Shelly, proxy) – they come first so they are never doubled;
+    # a display with Bluetooth comes in P.ble with nogw and is kind "other"
     assert 'var all=(P.scanners||[]).filter(function(x){return x.heard!==false;}).map(function(x){return {id:x.id,name:x.name,area:x.area,kind:"gateway"' in HTML
 
 

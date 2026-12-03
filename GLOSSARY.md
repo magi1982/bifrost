@@ -5,7 +5,7 @@ Alle Texte (App, DOCS, README, Changelog) nutzen diese Wörter und keine Synonym
 
 | Thing | English | Deutsch | Not / Nicht |
 |---|---|---|---|
-| Device that listens to Bluetooth (Shelly, ESP32, Bluetooth proxy, a display like Awtrix) – 0.48: every device that reports Bluetooth | gateway | Gateway | receiver / Empfänger, proxy / Proxy, scanner (only as the name of the HA or Shelly setting "Bluetooth scanner") |
+| Device that Home Assistant lists as a Bluetooth scanner (Shelly, ESP32, Bluetooth proxy) or that sends Bluetooth data to Bifrost – 0.51: a display with Bluetooth is a Bluetooth device, not a gateway | gateway | Gateway | receiver / Empfänger, proxy / Proxy, scanner (only as the name of the HA or Shelly setting "Bluetooth scanner") |
 | Motion or presence sensor | motion sensor | Bewegungsmelder (short: Melder) | detector |
 | Any Home Assistant entity Bifrost can use | sensor | Sensor | signal / Signal, input, source |
 | How well receivers hear a place | reception | Empfang | signal / Signal |
