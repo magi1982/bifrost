@@ -28,9 +28,9 @@ def test_b4_gateway_rate_shows_measuring_while_fresh():
 
 
 def test_b5_day_band_ignores_future_points():
-    band = HTML.split("function band(hist){", 1)[1].split("\nfunction ", 1)[0]
-    assert "hist=hist.filter(function(p){return Date.parse(p.ts)<=nowB;});" in band
-    assert "Math.min(nowB," in band and "if(t1<=start)return;" in band
+    band = HTML.split("function h24Segs(hist,start,now){", 1)[1].split("\nfunction ", 1)[0]  # 0.51: the new chart
+    assert "hist=hist.filter(function(p){return Date.parse(p.ts)<=now;});" in band
+    assert "Math.min(now," in band and "if(t1<=start||t1<=t0)return;" in band
 
 
 def test_b6_no_signal_word_in_sensor_texts():

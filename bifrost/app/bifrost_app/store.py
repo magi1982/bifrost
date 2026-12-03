@@ -119,11 +119,14 @@ class Store:
                 (ts.isoformat(), state, int(confidence), json.dumps(reasons, ensure_ascii=False)),
             )
 
-    def history(self, hours: int = 24) -> list[dict]:
+    def history(self, hours: int = 24, with_start: bool = False) -> list[dict]:
+        """Decisions of the last hours. with_start (0.51): also the last decision before the window, so the 24 h bar
+        starts with the state at its left edge and not with a gap."""
         since = (datetime.now(UTC) - timedelta(hours=hours)).isoformat()
         with self._lock:
             rows = self._db.execute("SELECT ts, state, confidence FROM decisions WHERE ts >= ? ORDER BY ts", (since,)).fetchall()
-        return [{"ts": r[0], "state": r[1], "confidence": r[2]} for r in rows]
+            first = self._db.execute("SELECT ts, state, confidence FROM decisions WHERE ts < ? ORDER BY ts DESC LIMIT 1", (since,)).fetchall() if with_start else []
+        return [{"ts": r[0], "state": r[1], "confidence": r[2]} for r in [*first, *rows]]
 
     def decisions_since(self, since: datetime) -> list[dict]:
         with self._lock:
