@@ -71,6 +71,68 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 - Signal "house empty confirmed" and "suspicion" as entities ✅ (off by default); ⏳ wiring to the alarm system in Loxone. **Never disarm.**
 
 
+### 0.51 · "Last 24 hours" with names, visible zones, card fixes (maintainer 03.12.) – chosen: proposals 1 + 2, all 5 parts ("Alle 5 bauen" 03.12.); name "Zone", flags and lanes together
+Mockup: `docs/design/verlauf-24h-vorschlaege.html` (5 proposals, example data). The maintainer likes 1 (lanes per person) and 2 (flags with names).
+
+**Scope**
+- Status → "Last 24 hours" becomes bigger: one house bar 54 px high with the state word inside each long part.
+- **Change times:** below the bar, the time of every change of the house state ("23:10" in the sleep colour). Close times move to a second line.
+- **Flags (proposal 2):** above the bar, one flag per coming or going: arrow, time, name. Flags never overlap: they go to the next row and stay inside the card.
+- **Lanes (proposal 1):** below the bar, one lane per person: thick = home, thin dotted = away; the arrows sit on the lane. A person without a device gets a hatched lane, marked "Estimate".
+- Combination (decided): flags above the bar and lanes below, both at the same time.
+- Every bar, flag and arrow has a tooltip: time, name, door, duration. Axis words every 3 h, "now" on the right, a "How to read" line.
+- Phone (390 px): the chart scrolls inside the card; the page never scrolls sideways.
+
+**Names (new logic)**
+- Today a name exists only when a phone or tracker changed (`moves_24h`: `who`). A Loxone door gives only the door.
+- New: `who_guess` for a door event: the person whose phone left or came within ± 5 min; else the person without a device whose routine fits ("Estimate"); else "Somebody".
+- Display only. The decision and Heimdall never use the guess.
+
+**Limits**
+- At most 200 moves in 24 h (as today). More than 3 flag rows: the oldest flags fold into "+n".
+- Colours: the chart colours `--c-home/sleep/away/leave` and `--people`; no new colours.
+
+**Part B · Outside areas become "Zones" and are clearly visible (maintainer 03.12.)**
+- Cause: the outside fill `--hm-out` (#edf6ef light, #0f1a1c dark) is almost the page colour, so terrace, pool and jacuzzi disappear on the map.
+- Name: "Aussenbereich" / "Outside area" becomes **"Zone"** / **"Zone"** everywhere (editor tool, hints, lists, card, DOCS, GLOSSARY). "Platz" (sofa, bed) keeps its name.
+- Look: a clear fill (a light hatch of a calm green-grey, light and dark mode), a 2 px dashed edge and the name as a chip like a room name. The same in the app map, the editor and the dashboard card (DESIGN.md principle 2). No state colour.
+- A zone with motion or people still shows the state colours on top (as today).
+- Decided: the word is "Zone" (HA GPS zones never show on the Bifrost map).
+- Tests: the name key exists in German and English; no "Aussenbereich" left in the UI; contrast of the fill against the page ≥ 1.3 in light and dark.
+
+**Part C · Dashboard card: settings in German (maintainer 03.12.)**
+- Seen: "Card settings", "Look", "Walls", "Doors and windows" and the chips ("lights", "1 open") are English on a German install.
+- The card picks its language like this: YAML `language:`, then the language of the Bifrost app (`lang` in the map), then Home Assistant.
+- Weak points found:
+  1. The map is sent again only when floors, colours or weather change (`svc_card.py`, key without `lang`), otherwise every 5 min. A language change reaches the card late.
+  2. On the first start the app takes the HA language. When HA does not answer, the app stays English (`_initial_language`).
+  3. An older Bridge drops `lang`.
+- Fix: `lang` goes into the change key, so a language change is sent at once. The settings panel uses the same language as the card. A test checks that every card text exists in German and English.
+- Check on the real install: Bifrost → Settings → Backup & language = German? Bridge version = 0.50?
+
+**Part D · Card 3D: doors and windows at full height with low walls (maintainer 03.12.: "cut out and in the wall")**
+- Today, with the walls "Half" or "¾", a door or window is cut at the wall height. This happens with both settings.
+- New, for both settings, a door or window always shows at its real height: a door 2.0 m, a window from its sill to its top. It rises above a low wall.
+  - "In the wall": frame, door leaf and glass at full height.
+  - "Cut out": the gap in the wall plus the frame at full height, so the opening stays readable above the low wall.
+- With "High" walls nothing changes.
+- The same in all 3 styles (Standard, Clay model, Diorama) and in the 3D view of the app.
+- Tests: the drawn height of a door or window does not depend on the wall setting (both opening settings); depth order: an opening above a low wall never covers a person pin.
+
+**Part E · Card: the floor minimaps in the free space and bigger (maintainer 03.12.)**
+- Today the minimaps (OG, UG) sit 24 px left of the house and land on the outside zones (garden).
+- New: they go to the largest free corner of the card, outside the ground of all zones, never on the house or a zone. Size 1.5 × today (at least 64 px wide).
+- On a narrow card (< 500 px), they move to a row above the map, as today.
+- Tests: the minimap box never overlaps the ground box of the floor; size at least 64 px.
+
+**Open questions**
+- Lanes only for people of the household; visitors keep their flags (default, can change later).
+
+**Tests**
+- `who_guess`: phone within ± 5 min, no phone → routine, nothing → "Somebody"; never in the decision.
+- Flag rows never overlap and stay inside the width; change times staggered.
+- gui_check: light, dark, 390 px; tooltips; German and English.
+
 ### 0.50 · Proposals after the full review (maintainer 03.12.) – chosen: all 29 + bugs B3–B6 ("mach es" 03.12.) – built in 0.50.0
 Review of 0.49.0: demo on port 8786 (every page, light, dark, 390 px, `gui_check` clean), card demo in the 3 styles, API sizes, `backtest.py` on the demo database, code of the core modules. Effort S/M/L, value high/med/low.
 
