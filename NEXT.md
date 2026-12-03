@@ -103,7 +103,7 @@ Exception to the neon rule in CLAUDE.md, wished by the maintainer: preset 3 is g
 **Tests**: presets set all keys light and dark; card and app use the same preset; menu in light/dark/390 px (gui_check); old links still work.
 Mockup: presets.html (02.12.).
 
-### 0.41 · Map editor in the order of the work (maintainer 02.12.) – to discuss before building
+### 0.41 → 0.43 · Map editor in the order of the work (maintainer 02.12.; "mach es" for 0.41–0.46 on 03.12.) – built as 0.43.0
 The maintainer: first sizes and rooms, then one thing after the other; put all floors on top of each other right at the start.
 Steps (the same order as tabs, free to jump back):
 1. **Floors & sizes** – all floors at once: outer size per floor (measure one wall), floor height, plan picture per floor; **stack the floors** (stairs over stairs, see-through) before any room is drawn.
@@ -113,7 +113,8 @@ Steps (the same order as tabs, free to jump back):
 5. **Furnish** – furniture, lamps, LED strips.
 "View" (3D, see-through, colours, grid) is not a step: a small menu on the right of the step bar.
 Inspector on the right, context menu with 6 entries, mini toolbar at the selection – as in the HTML concept.
-Open question: show steps 1–3 as a one-time wizard for a new house and as tabs afterwards?
+Decision (03.12., maintainer away – default chosen): the steps are always tabs; a house without floors starts at step 1, and each step has a "Next step" button. No separate wizard.
+**Version numbers (03.12.):** 0.42.0 is already out, so the next steps must have higher numbers (HA offers no update to a lower one): map editor = 0.43, icon designs = 0.44, 2D map styles = 0.45, 3D map styles = 0.46, floor switch = 0.47.
 
 ### 0.42–0.46 · New map design: colours, icons, house styles, floor switch (maintainer 02.12.) – step 0.42 built in 0.42.0 (colours, line symbol set, CLAUDE.md, design file); 0.43–0.46 open
 Source: the design file `bifrost-kartendesign-final.html` (example data only; goes to `docs/design/kartendesign-final.html` in step 0.42) and the prompt "neues Kartendesign".
@@ -195,10 +196,10 @@ Wish of the maintainer: closer to what the map already does today, and split int
 
 **Steps (each one testable and releasable)**
 - 0.42 Colours + line symbol set + CLAUDE.md + design file in `docs/design/`.
-- 0.43 Icon designs + setting "Icon style" + same size on screen.
-- 0.44 Map styles 2D: Signal (status line chosen per room) + Glass & Aurora; setting "Map style"; map bar: 2D/3D switch, shadow slider, "Glow".
-- 0.45 Map styles 3D: Diorama + Ton-Modell, pin rule, switches "Stand" and "Walls"; then optional 3D Glass.
-- 0.46 Floor switch for every style.
+- 0.44 (was 0.43) Icon designs + setting "Icon style" + same size on screen.
+- 0.45 (was 0.44) Map styles 2D: Signal (status line chosen per room) + Glass & Aurora; setting "Map style"; map bar: 2D/3D switch, shadow slider, "Glow".
+- 0.46 (was 0.45) Map styles 3D: Diorama + Ton-Modell, pin rule, switches "Stand" and "Walls"; then optional 3D Glass.
+- 0.47 (was 0.46) Floor switch for every style.
 
 **Proposed new text for `CLAUDE.md` (Colours + house map icons) – shown before it is changed**
 > **Colours: colour = state, shape = device.** Exactly 6 state colours from the neon palette (`--people` teal, `--motion` lime, `--open` orange, `--lightc` amber or the real RGB colour, `--radio` blue, `--alert` magenta), each with one meaning. Everything calm is grey (furniture, walls, sensors without an event, closed doors). Light mode saturated, dark mode with glow. Room colours (area colours) are not state colours.
