@@ -5,7 +5,7 @@ Alle Texte (App, DOCS, README, Changelog) nutzen diese Wörter und keine Synonym
 
 | Thing | English | Deutsch | Not / Nicht |
 |---|---|---|---|
-| Device that listens to Bluetooth (Shelly, ESP32, proxy) | receiver | Empfänger | gateway / Gateway, proxy / Proxy, scanner (only as the name of the HA or Shelly setting "Bluetooth scanner") |
+| Device that listens to Bluetooth (Shelly, ESP32, Bluetooth proxy, a display like Awtrix) – 0.48: every device that reports Bluetooth | gateway | Gateway | receiver / Empfänger, proxy / Proxy, scanner (only as the name of the HA or Shelly setting "Bluetooth scanner") |
 | Motion or presence sensor | motion sensor | Bewegungsmelder (short: Melder) | detector |
 | Any Home Assistant entity Bifrost can use | sensor | Sensor | signal / Signal, input, source |
 | How well receivers hear a place | reception | Empfang | signal / Signal |
@@ -33,7 +33,7 @@ Alle Texte (App, DOCS, README, Changelog) nutzen diese Wörter und keine Synonym
 | What Bifrost learns as normal | routines | Gewohnheiten | patterns / Muster (only in "Muster im Detail") |
 | Technical pages | Experts | Experten | advanced mode |
 
-**Menu (0.38):** Zuhause (Jetzt, Heute) · Karte (Live, Bearbeiten) · Personen (Personen, Wege) · Ortung (Empfänger, Messpunkte, Geräte in der Nähe) · Gewohnheiten (Unser Alltag, Abläufe) · Sicherheit (Ereignisse, Rückfragen, Alarmanlage) · Einstellungen (Sensoren, Mitteilungen, Haus & Haustiere, Tipps, Sichern & Sprache) · Experten (Genauigkeit, Lernen, Muster im Detail, Ortung fein, Rohdaten).
+**Menu (0.38):** Zuhause (Jetzt, Heute) · Karte (Live, Bearbeiten) · Personen (Personen, Wege) · Ortung (Gateways, Messpunkte, Geräte in der Nähe) · Gewohnheiten (Unser Alltag, Abläufe) · Sicherheit (Ereignisse, Rückfragen, Alarmanlage) · Einstellungen (Sensoren, Mitteilungen, Haus & Haustiere, Tipps, Sichern & Sprache) · Experten (Genauigkeit, Lernen, Muster im Detail, Ortung fein, Rohdaten).
 English: Home (Now, Today) · Map (Live, Edit) · People (People, Paths) · Locating (Receivers, Measuring points, Devices nearby) · Routines (Our everyday life, Sequences) · Safety (Events, Questions for you, Alarm system) · Settings (Sensors, Messages, House & pets, Tips, Backup & language) · Experts (Accuracy, Learning, Patterns in detail, Locating fine-tuning, Raw data).
 
 ## Writing rules (ASD-STE100, simplified)

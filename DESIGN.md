@@ -125,3 +125,53 @@ The map keeps its neon glow in dark mode.
 - Every object moves with the arrow keys (Shift = bigger steps); drag moves in fine steps.
 - A new feature that changes behaviour gets a setting with a short description (on or off, sensible default).
 - Every UI change: check light, dark and 390 px in the browser; no text overflow; every button works (`tools/gui_check.py`).
+
+## 6. Design principles (0.48 – the look of the card settings)
+
+The maintainer likes the "Look" tab of the card settings. Every app page uses the same building blocks.
+Check every change against this section before a push (see the checklist at the end).
+
+**Page frame**
+- The banner spans the full width: logo, "Bifrost", version, info and design. The menu starts below it (side rail ≥ 700 px, bottom bar below).
+- Page title, page tabs and content share one left edge and one width (1150 px, map pages 1600 px). Nothing is centred alone.
+- A page shows its most useful card first. Technical details (entity ids, dB, raw numbers) live only under Experts or behind "Details".
+
+**Groups**
+- A group is a card: a title (16 px) with a round icon, one line of description (12 px, at most 25 words), then the content.
+- Inside a card, a section label is small caps: 11 px, mono, bold, letter spacing 0.1 em, secondary colour (`.sect`).
+- Rows of settings or things are a list group (`.lgroup` → `.lrow`): a 30 px icon square, a title (14 px, bold) with a short
+  description (12 px) below, and the control on the right. Rows are at least 54 px high; a thin line separates them.
+- A status in a row is an icon with a word (✓ green = good, ✗ grey = no, ! magenta = needs action) – never colour alone.
+
+**Controls – one kind of control per kind of choice**
+| Choice | Control |
+|---|---|
+| on / off | switch on the right of the row |
+| 2–4 values | segmented control (`.mseg`), full width, grey track, white selected pill |
+| 5 or more values with a picture | tiles (`.tiles`) with picture, title and one line; the selected tile has a blue frame and a check |
+| more than 8 values | a select with search (`comboAll`) |
+| filter a list | chips (`.ch`) in one row above the list, with a count |
+| an action | button; one main button (`p`) per card |
+
+**Lists**
+- A long list (> 12 rows) has a search field and groups with a header (name + count). Groups start closed when there are more than 3.
+- A row shows the name, one line of meta and at most 2 pills. More goes into "Details" (opens in the row).
+- An empty list says what is missing and what to do ("No gateways yet. Place a Shelly with Bluetooth …").
+
+**Charts**
+- Every chart has a title, axis words with the unit, and one "How to read" line below (what is good, what needs action).
+- Bars and points have a tooltip. Colours follow §2 and §4; never a colour without a label or legend.
+
+**Spacing and size**
+- Spacing scale 4 · 8 · 12 · 16 · 24 px. Cards 16 px padding, 12 px gap between cards, 14 px radius for groups inside cards.
+- Text never overflows; long names end with "…" and show in full in the tooltip. At 390 px everything fits in one column.
+
+**Words**
+- German or English, never mixed (also entity names and chart labels). Words from GLOSSARY.md: "Gateway" (not receiver / Empfänger).
+
+**Checklist before every push** (tick each in the PR checklist under "Best practices")
+1. Every new or changed group is a card with title + one description line; settings are rows with the control on the right.
+2. One control kind per kind of choice (table above); no new look, no new colours.
+3. Charts: title, axis words with unit, "How to read" line, tooltips.
+4. No raw entity id or dB value outside Experts/Details; no mixed languages.
+5. Checked in the browser: light, dark, 390 px; no overflow; every button works (`tools/gui_check.py`).

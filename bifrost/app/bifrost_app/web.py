@@ -146,6 +146,7 @@ ACTIONS = {
     "/api/notify/test": lambda svc, b: svc.test_notification(),
     "/api/pets": lambda svc, b: svc.set_pets(b),
     "/api/notify/deviations": lambda svc, b: svc.set_dev_push(b.get("on")),
+    "/api/notify/topics": lambda svc, b: svc.set_push_topic(b),
     "/api/proof": lambda svc, b: svc.set_proof(b),
     "/api/pets/mark": lambda svc, b: svc.mark_pet(),
     "/api/floor_group": lambda svc, b: svc.set_floor_group(b),
