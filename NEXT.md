@@ -71,7 +71,7 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 - Signal "house empty confirmed" and "suspicion" as entities ✅ (off by default); ⏳ wiring to the alarm system in Loxone. **Never disarm.**
 
 
-### 0.51 · "Last 24 hours" with names, visible zones, card fixes (maintainer 03.12.) – chosen: proposals 1 + 2, all 5 parts ("Alle 5 bauen" 03.12.) + part F floor openings + part G gateways; name "Zone", flags and lanes together
+### 0.51 · "Last 24 hours" with names, visible zones, card fixes (maintainer 03.12.) – chosen: proposals 1 + 2, all 5 parts ("Alle 5 bauen" 03.12.) + part F floor openings + part G gateways + part H "Why here?"; name "Zone", flags and lanes together
 Mockup: `docs/design/verlauf-24h-vorschlaege.html` (5 proposals, example data). The maintainer likes 1 (lanes per person) and 2 (flags with names).
 
 **Scope**
@@ -142,6 +142,17 @@ Mockup: `docs/design/verlauf-24h-vorschlaege.html` (5 proposals, example data). 
 - A gateway already placed on the map that is not a scanner: it stays where it is, becomes a Bluetooth device, and the editor shows one hint.
 - Fix the 0.48 wording in GLOSSARY.md, DOCS (EN/DE) and the gateway hint text ("displays like Awtrix" goes away).
 - Tests: a device with a Bluetooth connection that is not in the scanner list is not a gateway; a Shelly in the list is; a placed non-scanner keeps its place as a Bluetooth device.
+
+**Part H · "Why here?" for a located person (maintainer 03.12.)**
+- Each located person (People, map popup, Locating) gets a button "Why here?" that opens a popup.
+- Content, all from data Bifrost already has (`gridloc` `why`, floor vote, room shares):
+  - result: floor and room, and the 2–3 next candidates with percent ("EG Hallway 55 % · OG Office 30 %");
+  - one row per gateway: measured strength next to the expected strength at the chosen place (as a bar, not only dB; dB in "Details");
+  - silent gateways that should hear the phone at that place;
+  - the anchor that helped (motion sensor, night spot, calibration point), the learned TX correction, the age of the data;
+  - one "What helps" line: e.g. "Make a calibration round in Office (3–4 points)" when two floors are close, "Place a gateway on this floor" when a floor has none.
+- Display only; it changes nothing in locating.
+- Tests: popup data for a person with a near tie between two floors gives the calibration tip; texts de + en; no raw address outside "Details".
 
 **Open questions**
 - Lanes only for people of the household; visitors keep their flags (default, can change later).
