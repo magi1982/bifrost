@@ -5,6 +5,8 @@ For each word that appears in at least MIN_WORD entries of the chosen calendars 
 * person_away / person_home – for people named in the title (names from the People tab)
 * day_type      – the word mostly appears in all-day / multi-day entries (holidays, trips)
 * missing       – on days with this word a routine happens much less often (e.g. "school" during holidays)
+* holiday       – 0.50: a day-type word that marks days off (multi-day entries, a routine goes missing, or a known
+                  holiday word). Its days get their own routines; on such a day the workday routines do not apply.
 
 Privacy: only single words and counters are kept, never full titles. Words from the sensitive block
 list (health, doctor …) are never learned and never shown. Names are matched, never stored as words.
@@ -17,6 +19,9 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 
 MIN_WORD = 5
+# 0.50: words that mean "days off" in any calendar, also when they appear only in short entries
+HOLIDAY_WORDS = {"ferien", "schulferien", "urlaub", "vacation", "vacances", "holiday", "holidays", "feiertag", "betriebsferien"}
+MULTI_DAY = 1.8  # 0.50: mean days per entry from which a day-type word counts as days off
 SENSITIVE = {
     "arzt", "ärztin", "doctor", "doc", "physio", "therapie", "therapy", "therapeut", "spital", "hospital", "klinik", "clinic",
     "zahnarzt", "dentist", "spritze", "injection", "medikament", "medication", "krank", "sick", "psychologe", "psychiater",
@@ -152,6 +157,7 @@ def learn(
                 eff.setdefault("person", {})[p] = {"away": round(share, 2), "means": "away" if share >= 0.8 else "home" if share <= 0.2 else "mixed"}
         if s["allday"] / s["count"] >= 0.6:
             eff["day_type"] = True
+        long_entries = len(s["days"]) / s["count"] >= MULTI_DAY
         if routine_days:
             for goal, days in routine_days.items():
                 if not days:
@@ -162,6 +168,8 @@ def learn(
                 rate_without = len(days - s["days"]) / max(1, len(all_days - s["days"]))
                 if rate_with is not None and rate_without >= 0.5 and rate_with <= 0.2 * rate_without:
                     eff.setdefault("missing", []).append(goal)
+        if eff.get("day_type") and (long_entries or eff.get("missing") or w in HOLIDAY_WORDS):
+            eff["holiday"] = True  # 0.50
         out[w] = {"count": s["count"], "calendars": sorted(s["calendars"]), "effects": eff}
     return {"words": dict(sorted(out.items(), key=lambda x: -x[1]["count"])), "spans": {w: spans[w] for w in out}}
 
@@ -182,3 +190,33 @@ def hints(active_titles: list[str], learned: dict) -> list[str]:
                 out.append(f"Calendar entry with “{w}” – usually nobody home ({round(100 * share)} %)")
                 break
     return out
+
+
+def holiday_words(learned: dict) -> set[str]:
+    """0.50: the learned words that mark days off."""
+    return {w for w, v in (learned.get("words") or {}).items() if (v.get("effects") or {}).get("holiday")}
+
+
+def holiday_days(spans: dict, learned: dict) -> set:
+    """0.50: the local dates covered by an entry with a holiday word (for the holiday routines)."""
+    out: set = set()
+    for w in holiday_words(learned):
+        for a, b in spans.get(w, []):
+            d, end = a.astimezone().date(), b.astimezone().date()
+            if b.astimezone().hour == 0 and b.astimezone().minute == 0 and end > d:
+                end = end - timedelta(days=1)  # an all-day entry ends at midnight of the next day
+            while d <= end:
+                out.add(d)
+                d += timedelta(days=1)
+    return out
+
+
+WORKDAY, WEEKEND, HOLIDAY = "workday", "weekend", "holiday"
+
+
+def day_type(now: datetime, active_titles: list[str], learned: dict) -> str:
+    """0.50: workday, weekend or holiday – holiday when an entry with a holiday word runs now (titles are not kept)."""
+    hol = holiday_words(learned)
+    if hol and any(w in hol for title in active_titles for w in words(title)):
+        return HOLIDAY
+    return WEEKEND if now.astimezone().weekday() >= 5 else WORKDAY

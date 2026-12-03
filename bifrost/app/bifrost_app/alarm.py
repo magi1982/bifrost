@@ -24,6 +24,7 @@ SHELL_SLEEP_MINUTES = 15  # "asleep" must hold this long before Bifrost recommen
 SHELL_QUIET_MINUTES = 15  # and no motion on the ground floor for this long
 BY_WINDOW = timedelta(seconds=90)  # "switched by" may arrive shortly before or after the state change
 HOME_PROOF = timedelta(minutes=30)  # switched off by a person: somebody is home for at least this long
+SHELL_PROOF_MAX = timedelta(hours=12)  # 0.50: shell by a person: somebody is home until the next change, at most this long
 ENTITY_DOMAINS = ("select", "input_select", "sensor", "text", "input_text", "alarm_control_panel", "binary_sensor", "input_boolean")
 _ENTITY = re.compile(r"^[a-z_]+\.[a-z0-9_]{1,120}$")
 
@@ -133,7 +134,9 @@ def switched_by_at(events: list[dict], by_entity: str | None, t: datetime) -> st
 def proof_spans(events: list[dict], cfg: dict | None) -> list[tuple[datetime, datetime | None, str, str]]:
     """(start, end, entity, means) for hindsight – only changes made by a person.
 
-    armed by a person → "away" until the next change; switched off by a person → "home" for HOME_PROOF.
+    armed by a person → "away" until the next change; switched off by a person → "home" for HOME_PROOF;
+    0.50: shell by a person → "home" until the next change (at most SHELL_PROOF_MAX).
+    Only hindsight reads these labels – never the live decision.
     """
     eid = (cfg or {}).get("state_entity")
     if not eid:
@@ -151,6 +154,9 @@ def proof_spans(events: list[dict], cfg: dict | None) -> list[tuple[datetime, da
             out.append((t, nxt, eid, "away"))
         elif st == OFF:
             end = t + HOME_PROOF
+            out.append((t, min(end, nxt) if nxt else end, eid, "home"))
+        elif st == SHELL:
+            end = t + SHELL_PROOF_MAX
             out.append((t, min(end, nxt) if nxt else end, eid, "home"))
     return out
 
