@@ -2,6 +2,26 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.49.0] – 2026-12-03
+
+### Changed
+- **Read only what Bifrost needs.** Bifrost reads used and suggested sensors live. It no longer reads all states of Home Assistant every 30 s.
+- The live stream uses `subscribe_entities` with a list of sensors. Home Assistant sends only changes of these sensors.
+- The origin of a change (person, app, automation, timer, device) stays the same as before.
+- A new sensor gets one snapshot. Bifrost then reads nothing more until you switch it on or assign it to a person.
+- A new sensor never becomes suggested or used by itself. It waits under the filter chip "New".
+- A sensor that is off is no longer read. Its learned data stays.
+- A sensor that is disabled in Home Assistant is never read. Setup shows "Disabled by …".
+- A change in a registry (entity, device, area, floor) updates only that entry. It no longer starts a full scan.
+- One full sync runs each night (default 03:30) and with "Scan now". It reads the registries and finds missed sensors.
+- The log names new sensors only once, when Bifrost finds them.
+
+### Added
+- **Experts → Raw data → Data traffic:** sensors read (used, suggested, for people and map), messages and KB per minute, last and next full sync.
+- Setting "Read suggested live" (default on). Off: suggested sensors get one snapshot, like new ones.
+- Setting "Time of the nightly sync" (default 03:30).
+- Setup → Sensors: the filter chip "New (n)".
+
 ## [0.48.0] – 2026-12-03
 
 ### Changed

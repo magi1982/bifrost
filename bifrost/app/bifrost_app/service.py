@@ -8,6 +8,7 @@ import logging
 import math
 import re
 import threading
+import time
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -34,7 +35,7 @@ from . import visit as _visit
 from . import windowwatch as _ww
 from .blehub import BleHub
 from .brain import Brain
-from .categories import CATEGORIES, STATUS_IGNORED, STATUS_INCLUDED, derive_role
+from .categories import CATEGORIES, STATUS_IGNORED, STATUS_INCLUDED, STATUS_SUGGESTED, STATUS_UNKNOWN, derive_role
 from .classifier import KW_DOORBELL, Classification, EntityInfo, classify, is_window
 from .engine import ACTIVITY_CATEGORIES, AWAY, HOME, UNKNOWN, Decision, Settings, Signal, decide, parse_time
 from .ha_client import HAClient, HAError
@@ -56,6 +57,7 @@ from .svc_card import CardMixin
 from .svc_const import REGISTRY_WAIT_S, STATE_LABEL
 from .svc_house import HouseMixin
 from .svc_publish import PublishMixin
+from .svc_traffic import TrafficMixin
 
 LOG = logging.getLogger(__name__)
 
@@ -189,7 +191,7 @@ def _age_days(iso: object, now: datetime) -> float:
         return 1e9
 
 
-class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixin, LinkMixin):
+class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixin, LinkMixin, TrafficMixin):
     def __init__(self, client: HAClient, store: Store, options: dict) -> None:
         self.client, self.store, self.options = client, store, options
         self.settings = Settings(
@@ -262,16 +264,42 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         self.brain.pets, self.brain.pet_free = self.settings.pets, self.settings.pet_free  # 0.26.2
         self.brain.inbox.on_new_deviation = self._dev_push  # 0.24: push for strange moments
         self.extra: dict = {}
+        self._traffic_init()  # 0.49: state cache, wanted entities, registry events, nightly sync
 
     # --- scanning --------------------------------------------------------------
     def scan(self) -> None:
-        """Read registries + states and classify every entity."""
-        states = {s["entity_id"]: s for s in self.client.get_states()}
-        try:
-            reg = self.client.registries()
-        except HAError as err:
-            LOG.warning("Registries not available (%s) – using states only", err)
-            reg = {"entities": [], "devices": [], "areas": [], "floors": []}
+        """Read registries + states and classify every entity.
+
+        0.49: with the live stream the states come from the cache and the last snapshot; only entities that are
+        not known yet get one single read (svc_traffic). Old clients and test doubles read all states."""
+        with self._scan_lock:
+            live = self._stream_mode()
+            states = None
+            if not live:
+                states = {s["entity_id"]: s for s in self.client.get_states()}
+                self._full_reads += 1
+            try:
+                reg = self.client.registries()
+            except HAError as err:
+                LOG.warning("Registries not available (%s) – using states only", err)
+                reg = self._reg or {"entities": [], "devices": [], "areas": [], "floors": []}
+            if states is None:
+                states = self._scan_states(reg)
+            self._reg = reg
+            self._classify(reg, states)
+            if live:
+                self._save_snapshot(states)
+        self.want.touch()
+
+    def _rebuild(self) -> None:
+        """0.49: classify again with what Bifrost already has (an answer changed a status) – no read from HA."""
+        if self._reg is None:
+            return
+        with self._scan_lock:
+            self._classify(self._reg, self._all_states())
+        self.want.touch()
+
+    def _classify(self, reg: dict, states: dict[str, dict]) -> None:
         areas = {a["area_id"]: a.get("name") for a in reg["areas"]}
         floors = {f["floor_id"]: f for f in reg.get("floors") or [] if f.get("floor_id")}
         area_floor: dict[str, dict] = {}
@@ -394,14 +422,19 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             quiet = (e.info.device_class or "") == "data_rate" or (e.info.unit or "").lower().endswith(("bit/s", "b/s"))  # rx/tx per client come and go
             if eid not in known:
                 known[eid] = {"first": now, "ack": first or quiet}
+                if not first:
+                    known[eid]["late"] = True  # 0.49: found after the first scan
                 if not first and not quiet and not e.info.disabled and e.status != STATUS_IGNORED:
                     fresh.append(e)
+            # 0.49: a new entity never becomes Suggested or Active by itself – only "Activate" or a person does that
+            if known[eid].get("late") and not e.user_set and e.status in (STATUS_INCLUDED, STATUS_SUGGESTED):
+                e.status = STATUS_UNKNOWN
             # only what is worth a look counts as new – the same rule as the notification (not disabled, not ignored)
             e.new = not known[eid].get("ack", True) and not e.info.disabled and e.status != STATUS_IGNORED
         self.store.put_obj("entities", "seen", {"first_scan": seen.get("first_scan") or now, "ids": known})
-        new_ids = sorted(eid for eid, e in result.items() if e.new)
-        if new_ids:
-            LOG.info("New entities waiting for a look in Setup: %s", ", ".join(new_ids[:20]) + (f" (+{len(new_ids) - 20})" if len(new_ids) > 20 else ""))
+        if fresh:  # 0.49: the log names only entities found for the first time, not every waiting one at each scan
+            ids = sorted(e.info.entity_id for e in fresh)
+            LOG.info("New entities waiting for a look in Setup: %s", ", ".join(ids[:20]) + (f" (+{len(ids) - 20})" if len(ids) > 20 else ""))
         if fresh:
             names = ", ".join((e.info.name or e.info.entity_id) for e in fresh[:5]) + (f" (+{len(fresh) - 5})" if len(fresh) > 5 else "")
             self.send_notification(self._new_text(len(fresh), names), topic="signals")
@@ -564,7 +597,11 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
     # --- deciding ----------------------------------------------------------------
     def evaluate(self) -> Decision:
         now = datetime.now(UTC)
-        states = {s["entity_id"]: s for s in self.client.get_states()}
+        if self._cache_live():
+            states = self._all_states()  # 0.49: the live cache – never GET /api/states
+        else:
+            states = {s["entity_id"]: s for s in self.client.get_states()}  # no live stream: the old full read
+            self._full_reads += 1
         self._states = states
         try:
             states, foreign = self._ble_fresh(states, now)
@@ -1172,7 +1209,9 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             e.status, e.user_set = status, True
             e.category = category or e.guess.category
             self._apply_roles({entity_id: e})
-            return e.to_dict()
+            out = e.to_dict()
+        self.want.touch()  # 0.49: Activate → read live, Off → no longer read (after 2 s of quiet)
+        return out
 
     # --- views for the web UI ------------------------------------------------------
     def status_view(self) -> dict:
@@ -1450,7 +1489,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         if e is None:
             raise KeyError(entity_id)
         now = datetime.now(UTC)
-        st = self._states.get(entity_id) or next((x for x in self._safe_states() if x.get("entity_id") == entity_id), {})
+        st = self.state_of(entity_id)  # 0.49: cache or snapshot, else one single read
         attrs = {}
         for k, v in (st.get("attributes") or {}).items():
             if any(w in str(k).lower() for w in self.SECRET_KEYS):
@@ -1871,6 +1910,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
 
     def answer(self, qid: str, answer: str, label: str | None) -> dict:
         q = self.brain.answer(qid, answer, label, datetime.now(UTC), self.store.set_override)
+        self._rebuild()  # 0.49: an answer can switch a signal on or off – no scan from HA needed
         if q.get("type") == "ble_moved" and answer == "yes":
             # 0.25.4: the placed device was moved – no longer a reference until it is placed again
             self.ble.set_reference({"address": (q.get("facts") or {}).get("address", ""), "on": False})
@@ -1929,10 +1969,13 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
     def _seed_edges(self) -> None:
         """After (re)connecting: learn the current state of every used signal without creating edges."""
         inc = self._included()
-        try:
-            states = self.client.get_states()
-        except HAError:
-            states = []
+        if self.cache.ready:
+            states = list(self.cache.all().values())  # 0.49: the first full answer of the stream – no GET /api/states
+        else:
+            try:
+                states = self.client.get_states()
+            except HAError:
+                states = []
         now = datetime.now(UTC)
         with self._stream_lock:
             for st in states:
@@ -2411,9 +2454,19 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 LOG.exception("An event from the live stream could not be processed")
                 return None
 
+        def on_seed(eid: str, state: str | None, ts: datetime) -> None:
+            # 0.49: the first full answer of a subscription – learn the state without an edge
+            if eid in self._included():
+                with self._stream_lock:
+                    self.edges.feed(eid, state, ts)
+
         while not self._stop.is_set():
             try:
-                self.client.stream_state_changes(on_change, self._stop, on_connected=connected, on_registry=self.registry_changed, **self._action_kw())
+                if self._stream_mode():
+                    live = {"want": self.want, "cache": self.cache, "on_seed": on_seed}  # 0.49: only the wanted entities
+                    self.client.stream_state_changes(on_change, self._stop, on_connected=connected, on_registry=self.registry_event, **live, **self._action_kw())
+                else:
+                    self.client.stream_state_changes(on_change, self._stop, on_connected=connected, on_registry=self.registry_changed, **self._action_kw())
                 backoff = 5
             except Exception as err:  # noqa: BLE001 – reconnect on any connection problem
                 with self._stream_lock:
@@ -2456,8 +2509,8 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
 
     def run_forever(self) -> None:
         interval = int(self.options.get("update_interval", 30))
-        last_scan_day = None
         stream_started = False
+        touched = time.monotonic()
         self.start_outlet()
         self.start_link()  # 0.27.4: one link for Bluetooth, the card and the entities – checked at once
         self.start_ble()
@@ -2465,15 +2518,20 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         threading.Thread(target=self._watchdog, args=(interval,), name="bifrost-watchdog", daemon=True).start()
         while not self._stop.is_set():
             try:
-                today = datetime.now(UTC).date()
-                if self._scan_requested.is_set() or not self.snap.entities or last_scan_day != today:
+                # 0.49: a full sync at start, each night (setting, default 03:30) and with "Scan now" –
+                # registry events in between change only their entry (svc_traffic)
+                if self._scan_requested.is_set() or not self.snap.entities or self.sync_due():
                     self._scan_requested.clear()
                     self.scan()
-                    last_scan_day = today
+                    self._mark_synced()
                     self.store.prune()
                 if not stream_started:
                     stream_started = True
-                    self.start_stream()
+                    if self.start_stream() is not None and self._stream_mode():
+                        self._wait_cache(20)
+                if time.monotonic() - touched >= 60:
+                    touched = time.monotonic()
+                    self.want.touch()  # the map, people and settings can name new entities to read
                 self.out.tick()  # 0.27.4: entities the bridge could not take yet are sent again
                 self.evaluate()
                 now = datetime.now(UTC)
@@ -2505,7 +2563,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
 
     # --- own entities (Setup card) ----------------------------------------------------
     def own_entities_view(self) -> dict:
-        return {**self.out.view(), "leftovers": self.out.leftovers() if self.out.mode == "bridge" else []}
+        return {**self.out.view(), "leftovers": self.leftovers_cached() if self.out.mode == "bridge" else []}
 
     def set_own_entity(self, body: object) -> dict:
         if not isinstance(body, dict) or not isinstance(body.get("on"), bool):

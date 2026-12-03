@@ -3779,12 +3779,13 @@ function applyLang(l){LANG=l==="de"?"de":"en";document.documentElement.lang=LANG
 var _render2=render;
 render=function(){_render2();var m=document.getElementById("main");
   if(S.view==="setup"&&!document.getElementById("langCard")){m.insertAdjacentHTML("afterbegin",'<div id="langCard">'+SM("bak")+langCard()+houseIoCard()+SM("house")+petsCard()+SM("raw")+irkCard()+SM("msg")+notifyCard()+SM("raw")+oeCard()+SM("tips")+optCard()+SM("sens")+'</div>');
-    m.insertAdjacentHTML("beforeend",'<div id="langCard2">'+SM("raw")+sensorCheckCard()+outagesCard()+SM("house")+sidesCard()+hwCard()+SM("alarm")+alarmSetupCard()+SM("raw")+numbersSetupCard()+bleTrackersCard()+catalogCard()+roleGuide()+'</div>');
+    m.insertAdjacentHTML("beforeend",'<div id="langCard2">'+SM("raw")+sensorCheckCard()+outagesCard()+trafficCard()+SM("house")+sidesCard()+hwCard()+SM("alarm")+alarmSetupCard()+SM("raw")+numbersSetupCard()+bleTrackersCard()+catalogCard()+roleGuide()+'</div>');
     if(!V4.alarm&&!V4.alarmLoading){V4.alarmLoading=true;api("api/alarm").then(function(d){V4.alarm=d;V4.alarmLoading=false;render();}).catch(function(){V4.alarmLoading=false;});}
     if(!V4.numbers&&!V4.numbersLoading){V4.numbersLoading=true;api("api/numbers").then(function(d){V4.numbers=d;V4.numbersLoading=false;render();}).catch(function(){V4.numbersLoading=false;});}
     if(!V4.scheck&&!V4.scheckLoading){V4.scheckLoading=true;api("api/sensorcheck").then(function(d){V4.scheck=d;V4.scheckLoading=false;render();}).catch(function(){V4.scheckLoading=false;});}
     if(!V4.sides&&!V4.sidesLoading){V4.sidesLoading=true;api("api/sides").then(function(d){V4.sides=d;V4.sidesLoading=false;render();}).catch(function(){V4.sidesLoading=false;});}
     if(!V4.hw&&!V4.hwLoading){V4.hwLoading=true;api("api/hotwater").then(function(d){V4.hw=d;V4.hwLoading=false;render();}).catch(function(){V4.hwLoading=false;});}
+    if(!V4.traffic&&!V4.trafficLoading){V4.trafficLoading=true;api("api/traffic").then(function(d){V4.traffic=d;V4.trafficLoading=false;render();}).catch(function(){V4.trafficLoading=false;});}
     if(!V4.outages&&!V4.outagesLoading){V4.outagesLoading=true;api("api/outages").then(function(d){V4.outages=d;V4.outagesLoading=false;render();}).catch(function(){V4.outagesLoading=false;});}
     if(!V4.btr&&!V4.btrLoading){V4.btrLoading=true;api("api/ble_trackers").then(function(d){V4.btr=d;V4.btrLoading=false;render();}).catch(function(){V4.btrLoading=false;});}
     if(!V4.own&&!V4.ownLoading){V4.ownLoading=true;api("api/own_entities").then(function(d){V4.own=d;V4.ownLoading=false;render();}).catch(function(){V4.ownLoading=false;});}
@@ -3792,7 +3793,7 @@ render=function(){_render2();var m=document.getElementById("main");
     if(!V4.cat&&!V4.catLoading){V4.catLoading=true;api("api/catalog").then(function(d){V4.cat=d;V4.catLoading=false;render();}).catch(function(){V4.catLoading=false;});}
     if(!V4.opt&&!V4.optLoading){V4.optLoading=true;api("api/optimizations").then(function(d){V4.opt=d;V4.optLoading=false;render();}).catch(function(){V4.optLoading=false;});}
     if(!V4.src&&!V4.srcLoading){V4.srcLoading=true;api("api/sources").then(function(d){V4.src=d;V4.srcLoading=false;render();}).catch(function(){V4.srcLoading=false;});}
-    bindOpt();bindSources();bindFilters();bindOwn();bindHouseIo();bindBleTrackers();bindAlarmNumbers();bindHw();bindSides();
+    bindOpt();bindSources();bindFilters();bindOwn();bindHouseIo();bindBleTrackers();bindAlarmNumbers();bindTraffic();bindHw();bindSides();
     var rg=document.getElementById("roleGuide");if(rg)rg.ontoggle=function(){V4.guideOpen=rg.open;};
     m.querySelectorAll("[data-lang]").forEach(function(b){b.onclick=function(){var l=b.dataset.lang;api("api/language",{language:l}).then(function(){applyLang(l);render();toast(t("language")+" ✓");}).catch(function(e){toast("✗ "+e.message,true);});};});}
   trDom(document.querySelector("header")||document.body);trDom(m);trDom(document.getElementById("tabs"));};
@@ -3813,7 +3814,7 @@ function eNoOwner(e){var d=V4.src;if(!d||e.status!=="included")return false;var 
 function eOpt(e){return !!(V4.opt&&V4.opt.items.some(function(o){return o.entity_id===e.entity_id;}));}
 function filterEnts(skip){var E=S.ents,q=(S.q||"").toLowerCase();
   return E.entities.filter(function(e){
-    if(skip!=="status"&&!(S.keep&&S.keep[e.entity_id])){var f=S.filter||"all";if(f==="problem"){if(!eProblem(e))return false;}else if(f!=="all"&&e.status!==f)return false;if(f==="all"&&e.status==="ignored"&&!q&&!S.special.length)return false;}
+    if(skip!=="status"&&!(S.keep&&S.keep[e.entity_id])){var f=S.filter||"all";if(f==="problem"){if(!eProblem(e))return false;}else if(f==="new"){if(!e.new)return false;}else if(f!=="all"&&e.status!==f)return false;if(f==="all"&&e.status==="ignored"&&!q&&!S.special.length)return false;}
     if(skip!=="cat"&&S.cats.length&&S.cats.indexOf(e.category||"none")<0)return false;
     if(S.floor&&(e.floor||"–")!==S.floor)return false;
     if(S.area&&e.area!==S.area)return false;if(S.integ&&e.integration!==S.integ)return false;if(S.dom&&e.domain!==S.dom)return false;
@@ -3842,7 +3843,7 @@ function entityRows(){var E=S.ents;if(!E)return "";petsLoad();
   return head+(L.map(function(e){var c=catOf(e.category);
     return '<div class="erow'+(e.new?" isnew":"")+(SPECIAL_C[e.category]?" special":"")+'" data-id="'+esc(e.entity_id)+'"'+(SPECIAL_C[e.category]?' style="--sc:var('+SPECIAL_C[e.category]+')"':"")+'><div class="top"><label class="switch"><input type="checkbox" class="inc" '+(e.status==="included"?"checked":"")+(e.disabled&&e.status!=="included"?" disabled":"")+'><span></span></label>'+
      '<div class="grow"><div>'+(e.new?'<span class="pill f newp">'+t("new_pill")+'</span> ':"")+esc(e.name)+(e.new?' <button type="button" class="ch sm" data-seen="'+esc(e.entity_id)+'">'+t("seen_btn")+'</button>':"")+'</div><div class="ent">'+esc(e.entity_id)+(e.area?' · '+esc(e.area):'')+(e.integration?' · '+esc(e.integration):'')+'</div>'+useLine(e)+checkLine(e)+'</div>'+
-     (e.disabled?'<span class="tag warn">'+(e.disabled_by?'disabled in HA ('+esc(e.disabled_by)+')':'disabled in HA')+'</span>':!e.available?'<span class="tag warn">unavailable</span>':'')+'</div>'+
+     (e.disabled?'<span class="tag warn">'+esc(e.disabled_by?disBy49(e.disabled_by):t("se48_ha_off"))+'</span>':!e.available?'<span class="tag warn">'+esc(t("se48_unav"))+'</span>':'')+'</div>'+
      '<div class="meta"><select class="cat" aria-label="'+esc(t("cat_pick"))+'"><option value="">'+c.icon+' '+t("cat_pick")+'</option>'+Object.keys(E.categories).map(function(k){return '<option value="'+k+'" '+(k===e.category?"selected":"")+'>'+E.categories[k].icon+' '+esc(trText(E.categories[k].name))+'</option>';}).join("")+'</select>'+
      '<span class="tag">'+esc(e.status)+(e.user_set?" · by you":"")+'</span><span class="tag">guess '+e.confidence+'%</span>'+vPill(e.value)+(e.echo?'<span class="tag warn">'+t("echo_tag")+'</span>':"")+'<button class="btn why" style="padding:3px 10px;font-size:12px">Why?</button><button type="button" class="btn" data-detail="'+esc(e.entity_id)+'" style="padding:3px 10px;font-size:12px">'+t("dt_btn")+'</button></div>'+
      petRow(e)+specialRow(e)+(["mode_home","mode_away","mode_learn","security","proof"].indexOf(e.category)>=0?'<div class="meta echowarn">⚠️ '+esc(t("echo_warn"))+'</div>':"")+
@@ -3875,14 +3876,14 @@ function viewSetup(){
   var sm=E.summary,bs=sm.by_status;
   var h=bridgeBanner((S.status||{}).bridge)+'<div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div class="grow"><h2>Home Assistant scanner</h2><div class="hint" style="margin:0">Last scan: '+(E.scanned_at?new Date(E.scanned_at).toLocaleString():"never")+' · runs daily and on demand</div></div><button class="btn fill" id="scanBtn">🔍 Scan now</button></div></div>';
   var byS=filterEnts("status"),byC=filterEnts("cat");
-  var stc=function(f){return f==="all"?byS.filter(function(e){return e.status!=="ignored";}).length:f==="problem"?byS.filter(eProblem).length:byS.filter(function(e){return e.status===f;}).length;};
+  var stc=function(f){return f==="all"?byS.filter(function(e){return e.status!=="ignored";}).length:f==="problem"?byS.filter(eProblem).length:f==="new"?byS.filter(function(e){return e.new&&!e.disabled;}).length:byS.filter(function(e){return e.status===f;}).length;};
   var catc={};byC.forEach(function(e){var k=e.category||"none";catc[k]=(catc[k]||0)+1;});
   var floors=uniq(E.entities,"floor"),doms=uniq(E.entities,"domain");
   if(sm.new)h+='<div class="card newban"><div class="prow"><div class="grow"><h3>'+t("new_banner").replace("{n}",sm.new)+'</h3></div>'+btn(t("new_go"),'id="newGo"','sm p')+btn(t("seen_all"),'id="seenAll"','sm ghost','check')+'</div></div>';
   h+=inboxCard(E);
   h+='<div class="card"><h2>'+t("f_title")+'</h2><div class="hint">'+t("f_hint")+'</div>'+
    '<input type="search" id="q" placeholder="Search name, entity or area…" value="'+esc(S.q)+'">'+
-   '<div class="frow"><span class="lab">'+t("f_status")+'</span><span id="flt">'+[["all",t("all")],["included",t("f_used")],["suggested",t("f_suggested")],["unknown",t("unclear")],["problem",t("f_problem")],["ignored",t("f_ignored")]].map(function(f){return chipCount(esc(f[1]),stc(f[0]),(S.filter||"all")===f[0],'data-f="'+f[0]+'"');}).join("")+'</span></div>'+
+   '<div class="frow"><span class="lab">'+t("f_status")+'</span><span id="flt">'+[["all",t("all")],["new",t("f49_new")],["included",t("f_used")],["suggested",t("f_suggested")],["unknown",t("unclear")],["problem",t("f_problem")],["ignored",t("f_ignored")]].map(function(f){return chipCount(esc(f[1]),stc(f[0]),(S.filter||"all")===f[0],'data-f="'+f[0]+'"');}).join("")+'</span></div>'+
    '<div class="frow"><span class="lab">'+t("f_cat")+'</span>'+Object.keys(E.categories).concat(["none"]).filter(function(k){return catc[k]||S.cats.indexOf(k)>=0;}).map(function(k){var c=E.categories[k];return chipCount((c?c.icon+" "+esc(trText(c.name)):esc(t("f_nocat"))),catc[k]||0,S.cats.indexOf(k)>=0,'data-fc="'+k+'"',SPECIAL_C[k]?"var("+SPECIAL_C[k]+")":null);}).join("")+'</div>'+
    '<div class="frow"><span class="lab">'+t("f_more")+'</span>'+[["new",t("f_new")],["disabled",t("f_disabled")],["noarea",t("f_noarea")],["noowner",t("f_noowner")],["opt",t("f_opt")],["val_nothing",t("f_val_nothing")],["val_slow",t("f_val_slow")]].map(function(x){var n=x[0].indexOf("val_")===0?E.entities.filter(function(e){return e.value&&e.value.verdict===x[0].slice(4);}).length:x[0]==="new"?E.entities.filter(function(e){return e.new&&!e.disabled&&e.status!=="ignored";}).length:x[0]==="disabled"?E.entities.filter(function(e){return e.disabled;}).length:null;return chipCount(esc(x[1]),n,S.special.indexOf(x[0])>=0,'data-fs="'+x[0]+'"');}).join("")+'</div>'+
    '<div class="fsel"><select id="fFloor"><option value="">'+t("f_allfloors")+'</option>'+floors.map(function(a){return '<option value="'+esc(a)+'" '+(a===S.floor?"selected":"")+'>'+esc(a)+'</option>';}).join("")+'</select>'+
@@ -4809,7 +4810,7 @@ viewRecog=function(){var h=_viewRecog48(),d=V4.recog;if(!d||V4.path.length)retur
 /* ---- Settings → Sensors: search, status, groups by category, details per signal ---- */
 viewSetup=function(){var E=S.ents;if(!E)return '<div class="empty">…</div>';var sm=E.summary;
   var byS=filterEnts("status"),byC=filterEnts("cat");
-  var stc=function(f){return f==="all"?byS.filter(function(e){return e.status!=="ignored";}).length:f==="problem"?byS.filter(eProblem).length:byS.filter(function(e){return e.status===f;}).length;};
+  var stc=function(f){return f==="all"?byS.filter(function(e){return e.status!=="ignored";}).length:f==="problem"?byS.filter(eProblem).length:f==="new"?byS.filter(function(e){return e.new&&!e.disabled;}).length:byS.filter(function(e){return e.status===f;}).length;};
   var catc={};byC.forEach(function(e){var k=e.category||"none";catc[k]=(catc[k]||0)+1;});
   var floors=uniq(E.entities,"floor"),doms=uniq(E.entities,"domain"),nadv=S.cats.length+S.special.length+(S.floor?1:0)+(S.area?1:0)+(S.integ?1:0)+(S.dom?1:0);
   var h=bridgeBanner((S.status||{}).bridge);
@@ -4817,7 +4818,7 @@ viewSetup=function(){var E=S.ents;if(!E)return '<div class="empty">…</div>';va
   h+=inboxCard(E);
   h+='<div class="card">'+u48Head("gear",t("se48_title"),t("se48_hint"),'<div style="text-align:right">'+btn(t("se48_scan"),'id="scanBtn"','sm','upload')+'<div class="meta" style="margin-top:4px">'+esc(fmtK("se48_last",{t:E.scanned_at?new Date(E.scanned_at).toLocaleString(LANG==="de"?"de-CH":"en-GB"):t("se48_never")}))+'</div></div>');
   h+='<label class="srch">'+ic("search")+'<input type="search" id="q" placeholder="'+esc(t("se48_search"))+'" value="'+esc(S.q)+'" aria-label="'+esc(t("se48_search"))+'"></label>';
-  h+='<div class="chiprow" id="flt" role="group" aria-label="'+esc(t("f_status"))+'">'+[["all",t("all")],["included",t("f_used")],["suggested",t("f_suggested")],["unknown",t("unclear")],["problem",t("f_problem")],["ignored",t("f_ignored")]].map(function(f){return chipCount(esc(f[1]),stc(f[0]),(S.filter||"all")===f[0],'data-f="'+f[0]+'"');}).join("")+'</div>';
+  h+='<div class="chiprow" id="flt" role="group" aria-label="'+esc(t("f_status"))+'">'+[["all",t("all")],["new",t("f49_new")],["included",t("f_used")],["suggested",t("f_suggested")],["unknown",t("unclear")],["problem",t("f_problem")],["ignored",t("f_ignored")]].map(function(f){return chipCount(esc(f[1]),stc(f[0]),(S.filter||"all")===f[0],'data-f="'+f[0]+'"');}).join("")+'</div>';
   h+='<button type="button" class="ch" id="se48more" aria-expanded="'+(!!S.fmore)+'">'+ic("grid")+' '+esc(nadv?fmtK("se48_more_n",{n:nadv}):t("se48_more"))+'</button>';
   h+='<div class="fmore"'+(S.fmore?"":" hidden")+'><div class="frow"><span class="lab">'+t("f_cat")+'</span>'+Object.keys(E.categories).concat(["none"]).filter(function(k){return catc[k]||S.cats.indexOf(k)>=0;}).map(function(k){var c=E.categories[k];return chipCount((c?c.icon+" "+esc(trText(c.name)):esc(t("f_nocat"))),catc[k]||0,S.cats.indexOf(k)>=0,'data-fc="'+k+'"',SPECIAL_C[k]?"var("+SPECIAL_C[k]+")":null);}).join("")+'</div>'+
    '<div class="frow"><span class="lab">'+t("f_more")+'</span>'+[["new",t("f_new")],["disabled",t("f_disabled")],["noarea",t("f_noarea")],["noowner",t("f_noowner")],["opt",t("f_opt")],["val_nothing",t("f_val_nothing")],["val_slow",t("f_val_slow")]].map(function(x){return chipCount(esc(x[1]),null,S.special.indexOf(x[0])>=0,'data-fs="'+x[0]+'"');}).join("")+'</div>'+
@@ -4830,7 +4831,7 @@ viewSetup=function(){var E=S.ents;if(!E)return '<div class="empty">…</div>';va
    '<div id="elist"></div></div>';
   return h;};
 function se48Row(e){var c=catOf(e.category),open=!!(S.eopen||{})[e.entity_id];
-  var warn=e.disabled?'<span class="tag warn">'+esc(t("se48_ha_off"))+'</span>':!e.available?'<span class="tag warn">'+esc(t("se48_unav"))+'</span>':"";
+  var warn=e.disabled?'<span class="tag warn">'+esc(e.disabled_by?disBy49(e.disabled_by):t("se48_ha_off"))+'</span>':!e.available?'<span class="tag warn">'+esc(t("se48_unav"))+'</span>':"";
   return '<div class="erow'+(e.new?" isnew":"")+(SPECIAL_C[e.category]?" special":"")+'" data-id="'+esc(e.entity_id)+'"'+(SPECIAL_C[e.category]?' style="--sc:var('+SPECIAL_C[e.category]+')"':"")+'><div class="top"><label class="switch"><input type="checkbox" class="inc" aria-label="'+esc(e.name)+'" '+(e.status==="included"?"checked":"")+(e.disabled&&e.status!=="included"?" disabled":"")+'><span></span></label>'+
     '<div class="grow"><div>'+(e.new?'<span class="pill f newp">'+t("new_pill")+'</span> ':"")+esc(e.name)+(e.new?' <button type="button" class="ch sm" data-seen="'+esc(e.entity_id)+'">'+t("seen_btn")+'</button>':"")+'</div><div class="sub2">'+[e.area,t("se48_st_"+e.status)+(e.user_set?" · "+t("se48_by_you"):"")].filter(Boolean).map(esc).join(" · ")+'</div></div>'+
     warn+vPill(e.value)+'<button type="button" class="exbtn" data-ex48="'+esc(e.entity_id)+'" aria-expanded="'+open+'">'+esc(t("se48_details"))+ic("chev")+'</button></div>'+
@@ -4875,6 +4876,48 @@ function bind48(){
     api("api/notify/topics",{topic:k,on:cb.checked}).then(function(r){V4.nt.topics=r.topics;cb.disabled=false;toast(t("nt_saved"));}).catch(function(e){cb.checked=!cb.checked;cb.disabled=false;toast("✗ "+trText(e.message),true);});};});}
 var _render48=render;
 render=function(){_render48();try{bind48();}catch(e){if(window.console)console.error(e);}};
+
+/* 0.49: Experts → Raw data → "Data traffic": what Bifrost reads from Home Assistant */
+Object.assign(TX.de,{tr49_title:"Datenverkehr",tr49_hint:"Was Bifrost von Home Assistant liest. Bifrost liest nur genutzte und vorgeschlagene Sensoren live.",
+  tr49_s_read:"Gelesene Sensoren",tr49_active:"{n} genutzt",tr49_active_d:"Live gelesen.",tr49_sug:"{n} vorgeschlagen",tr49_sug_d:"Live gelesen. Die Einstellung steht unten.",tr49_sug_off:"Nicht live gelesen. Die Einstellung steht unten.",
+  tr49_ref:"{n} für Personen und Karte",tr49_ref_d:"Live gelesen, weil Personen, Karte oder Einstellungen sie brauchen.",tr49_not:"{n} nicht gelesen",tr49_not_d:"Neu: ein Schnappschuss. Aus und unklar: nichts. In HA deaktiviert: nie.",
+  tr49_s_min:"Pro Minute",tr49_ev:"{n} Meldungen pro Minute",tr49_kb:"Etwa {n} KB pro Minute (Mittel der letzten 15 Minuten).",
+  tr49_last:"Letzter voller Abgleich",tr49_next:"Nächster voller Abgleich",tr49_never:"noch nie",
+  tr49_s_set:"Einstellungen",tr49_read_sug:"Vorgeschlagene live lesen",tr49_read_sug_d:"Gilt für Sensoren mit dem Status „vorgeschlagen“. Aus: Bifrost liest sie wie neue nur einmal.",
+  tr49_sync_time:"Zeit für den nächtlichen Abgleich",tr49_sync_time_d:"Bifrost liest dann die Register und findet verpasste Sensoren.",
+  tr49_full_mode:"Kein Live-Stream: Bifrost liest alle Zustände.",f49_new:"Neu",se49_dis_by:"Deaktiviert von {by}",
+  dis49_user:"Benutzer",dis49_integration:"Integration",dis49_config_entry:"Konfiguration",dis49_device:"Gerät"});
+Object.assign(TX.en,{tr49_title:"Data traffic",tr49_hint:"What Bifrost reads from Home Assistant. Bifrost reads only used and suggested sensors live.",
+  tr49_s_read:"Sensors read",tr49_active:"{n} used",tr49_active_d:"Read live.",tr49_sug:"{n} suggested",tr49_sug_d:"Read live. The setting is below.",tr49_sug_off:"Not read live. The setting is below.",
+  tr49_ref:"{n} for people and map",tr49_ref_d:"Read live, because people, the map or settings need them.",tr49_not:"{n} not read",tr49_not_d:"New: one snapshot. Off and unclear: nothing. Disabled in HA: never.",
+  tr49_s_min:"Per minute",tr49_ev:"{n} messages per minute",tr49_kb:"About {n} KB per minute (mean of the last 15 minutes).",
+  tr49_last:"Last full sync",tr49_next:"Next full sync",tr49_never:"never",
+  tr49_s_set:"Settings",tr49_read_sug:"Read suggested live",tr49_read_sug_d:"For sensors with the status “suggested”. Off: Bifrost reads them only once, like new ones.",
+  tr49_sync_time:"Time of the nightly sync",tr49_sync_time_d:"Bifrost then reads the registries and finds missed sensors.",
+  tr49_full_mode:"No live stream: Bifrost reads all states.",f49_new:"New",se49_dis_by:"Disabled by {by}",
+  dis49_user:"user",dis49_integration:"integration",dis49_config_entry:"config entry",dis49_device:"device"});
+function disBy49(by){var w=t("dis49_"+by);return fmtK("se49_dis_by",{by:w==="dis49_"+by?(by||"HA"):w});}
+function trafficCard(){var d=V4.traffic;if(!d)return "";var r=d.read||{};
+  var dt=function(s){return s?new Date(s).toLocaleString(LANG==="de"?"de-CH":"en-GB",{dateStyle:"short",timeStyle:"short"}):t("tr49_never");};
+  var h='<div class="card" id="trCard">'+u48Head("wifi",t("tr49_title"),t("tr49_hint"));
+  h+=u48Sect(t("tr49_s_read"))+'<div class="lgroup">'+
+    u48Row(ic("check"),"var(--n-lime)",fmtK("tr49_active",{n:r.active||0}),esc(t("tr49_active_d")))+
+    u48Row(ic("eye"),"var(--n-cyan)",fmtK("tr49_sug",{n:r.suggested||0}),esc(t(d.read_suggested?"tr49_sug_d":"tr49_sug_off")))+
+    u48Row(ic("people"),"var(--n-teal)",fmtK("tr49_ref",{n:r.referenced||0}),esc(t("tr49_ref_d")))+
+    u48Row(ic("x"),"var(--sec)",fmtK("tr49_not",{n:Math.max(0,(d.known||0)-(d.read_total||0))}),esc(t("tr49_not_d")))+'</div>';
+  h+=u48Sect(t("tr49_s_min"))+'<div class="lgroup">'+
+    u48Row(ic("bolt"),"var(--n-blue)",fmtK("tr49_ev",{n:fmtNum(d.events_per_min||0)}),esc(fmtK("tr49_kb",{n:fmtNum(d.kb_per_min||0)})))+
+    u48Row(ic("clock"),"var(--n-violet)",t("tr49_last"),esc(dt(d.last_full_sync)))+
+    u48Row(ic("clock"),"var(--n-violet)",t("tr49_next"),esc(dt(d.next_full_sync)))+'</div>';
+  if(d.mode!=="live")h+='<div class="meta">'+esc(t("tr49_full_mode"))+'</div>';
+  h+=u48Sect(t("tr49_s_set"))+'<div class="lgroup">'+
+    u48Row(ic("eye"),"var(--n-cyan)",t("tr49_read_sug"),esc(t("tr49_read_sug_d")),u48Sw('id="trSug"',d.read_suggested,t("tr49_read_sug")))+
+    u48Row(ic("clock"),"var(--n-violet)",t("tr49_sync_time"),esc(t("tr49_sync_time_d")),'<input class="inp" type="time" id="trTime" value="'+esc(d.full_sync_time||"03:30")+'" aria-label="'+esc(t("tr49_sync_time"))+'" style="width:136px">')+'</div>';
+  return h+'</div>';}
+function bindTraffic(){
+  var save=function(b,undo){api("api/traffic",b).then(function(d){V4.traffic=d;toast(t("bt_saved"));render();}).catch(function(e){if(undo)undo();toast("✗ "+trText(e.message),true);});};
+  var s=document.getElementById("trSug");if(s)s.onchange=function(){save({read_suggested:s.checked},function(){s.checked=!s.checked;});};
+  var tm=document.getElementById("trTime");if(tm)tm.onchange=function(){if(/^\d\d:\d\d$/.test(tm.value))save({full_sync_time:tm.value});};}
 
 navFromHash();
 

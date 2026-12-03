@@ -71,7 +71,7 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 - Signal "house empty confirmed" and "suspicion" as entities ✅ (off by default); ⏳ wiring to the alarm system in Loxone. **Never disarm.**
 
 
-### 0.49 · Read only what Bifrost needs (maintainer 03.12., measured in the real HA: ~3,400 entities, ~340 used, ~58 GB through the Supervisor proxy) – waiting for "mach es"
+### 0.49 · Read only what Bifrost needs (maintainer 03.12., measured in the real HA: ~3,400 entities, ~340 used, ~58 GB through the Supervisor proxy) – built in 0.49.0
 **Found in the code (03.12.):**
 - `evaluate()` reads **all states** (`GET /api/states`, ~3,400 entities with attributes) every `update_interval` (30 s). This is the largest part of the traffic.
 - Every `*_registry_updated` event starts a **full scan** after `REGISTRY_WAIT_S` (registries + all states). HA sends these events often, so the scan runs every few minutes.

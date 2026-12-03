@@ -110,6 +110,13 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. Locating → Receivers shows the state and a *Check again* button.
 
+### New in 0.49
+- **Read only what Bifrost needs:** Bifrost reads used and suggested sensors live. It no longer reads all states every 30 s.
+- **New sensors** get one snapshot. They wait under the filter chip "New" until you switch them on or assign them to a person.
+- **Off** stops the reading at once. Learned data stays. Sensors disabled in Home Assistant are never read ("Disabled by …").
+- **Registry changes** update only the changed entry. One full sync runs each night (default 03:30) and with "Scan now".
+- **Experts → Raw data → Data traffic** shows what Bifrost reads and about how many KB per minute. Set "Read suggested live" and the sync time there.
+
 ### New in 0.48
 - **Home:** "Asleep" works again at night. The share of the people at home who sleep counts. An open window and long presence zones no longer keep the night awake.
 - **Home:** "People at home" counts persons, not devices. The ring and the bar show the same number. One bar shows awake at home, asleep and away.
@@ -523,6 +530,13 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Ortung → Empfänger zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.49
+- **Nur lesen, was Bifrost braucht:** Bifrost liest genutzte und vorgeschlagene Sensoren live. Es liest nicht mehr alle 30 s alle Zustände.
+- **Neue Sensoren** bekommen einen Schnappschuss. Sie warten unter dem Filter „Neu“, bis du sie einschaltest oder einer Person zuordnest.
+- **Aus** beendet das Lesen sofort. Gelerntes bleibt. In Home Assistant deaktivierte Sensoren liest Bifrost nie („Deaktiviert von …“).
+- **Änderungen in den Registern** ändern nur den geänderten Eintrag. Ein voller Abgleich läuft jede Nacht (Standard 03:30) und mit „Jetzt scannen“.
+- **Experten → Rohdaten → Datenverkehr** zeigt, was Bifrost liest und etwa wie viele KB pro Minute. Dort stellst du „Vorgeschlagene live lesen“ und die Zeit des Abgleichs ein.
 
 ### Neu in 0.48
 - **Zuhause:** „Schläft“ geht nachts wieder. Es zählt der Anteil der Personen daheim, die schlafen. Ein offenes Fenster und lange Präsenz-Zonen halten die Nacht nicht mehr wach.

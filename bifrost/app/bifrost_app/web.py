@@ -78,6 +78,7 @@ VIEWS = {
     "/api/optimizations": "optimizations_view",
     "/api/sources": "sources_view",
     "/api/people": "people_view",
+    "/api/traffic": "traffic_view",
     "/api/house": "house_view",
     "/api/recognition": "recognition_view",
     "/api/questions": "questions_view",
@@ -154,6 +155,7 @@ ACTIONS = {
     "/api/numbers": lambda svc, b: svc.set_numbers(b),
     "/api/alarm": lambda svc, b: svc.set_alarm(b),
     "/api/outages/settings": lambda svc, b: svc.set_outage_settings(b),
+    "/api/traffic": lambda svc, b: svc.set_traffic(b),
     "/api/sensorcheck/dismiss": lambda svc, b: svc.dismiss_sensorcheck(b),
     "/api/sensorcheck/test": lambda svc, b: svc.sensorcheck_test(b),
 }

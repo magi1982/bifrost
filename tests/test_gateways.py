@@ -158,7 +158,7 @@ def test_state_stream_forwards_registry_events():
     hc._SimpleWebSocket = lambda url, timeout: WS()
     try:
         try:
-            c.stream_state_changes(lambda *a, **k: None, stop, on_registry=got.append)
+            c.stream_state_changes(lambda *a, **k: None, stop, on_registry=lambda et, data: got.append(et))  # 0.49: type and data
         except HAError:
             pass
     finally:

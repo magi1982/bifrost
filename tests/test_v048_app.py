@@ -117,7 +117,8 @@ def test_version_048_and_changelog():
     from bifrost_app import __version__
 
     root = APP.parent.parent.parent
-    assert __version__ == "0.48.0"
+    major, minor = (int(x) for x in __version__.split(".")[:2])
+    assert (major, minor) >= (0, 48)  # 0.49: the version moves on
     log = (root / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [0.48.0] – 2026-12-03" in log
     assert log == (root / "bifrost" / "CHANGELOG.md").read_text(encoding="utf-8")
