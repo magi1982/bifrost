@@ -213,7 +213,7 @@ Wish of the maintainer: closer to what the map already does today, and split int
   - Map bar (app, live map): 2D | 3D, Shadow (Preset/Off/Soft/Strong) and Glow, stored per device in localStorage `bifrost.map.shadow` / `bifrost.map.glow` (try/catch). Card: same in the settings (look tab) and as YAML `shadow:` / `glow:`.
   - Glow off: no blur filter in the SVG (app: no `hmblur`, no lamp halos; card: `bl`, `bl2`, `blob` and their elements removed). Shadow filters only exist when a shadow is on.
   - Icons: card heads 20–28 px at every width (radius 12 px × 0.85…1.12 per kind, 1 icon unit = 1 screen px); app heads 25 px; app person names 12 px. Calm glass bubble with a grey rim.
-  - Open for later: doors/windows as real wall gaps and contour-line clouds in the card Signal style; frosted radius-22 tiles in the card Glass style.
+  - ~~Open for later: doors/windows as real wall gaps and contour-line clouds in the card Signal style; frosted radius-22 tiles in the card Glass style.~~ **Done in 0.47.1.**
 - 0.46 (was 0.45) Map styles 3D: Diorama + Ton-Modell, pin rule, switches "Stand" and "Walls"; then optional 3D Glass. – **built in 0.46.0**, defaults chosen while the maintainer was away:
   - Map style list = `signal`, `glass`, `diorama`, `clay` (app, bridge, card; a test checks it). Diorama and Clay model are 3D looks of the card style "Model" (`iso`); the old card style `modell` stays as the 3D model in the colours of the preset (not an alias of a new look).
   - The app setting Diorama/Clay opens the app live map in 3D (stacked floors as a model). The 2D map keeps its look; editing stays 2D.
@@ -222,7 +222,8 @@ Wish of the maintainer: closer to what the map already does today, and split int
   - Stand: on by default; off = the head floats with a shadow dot. Walls: half by default (0.42 × wall); flat 0.2 m; high = full wall, but outer walls in front of the house centre stay half. Also for the old "Model".
   - Stored: app per device (`bifrost.map.stand` / `bifrost.map.walls`, try/catch); card per view (local storage) and YAML `stand:` / `walls:` (validated, clear error).
   - App 3D: room edges as walls with door gaps (open = orange threshold) and windows (sill, glass, lintel; open = orange); room names flat on the floor.
-  - Later: optional 3D Glass (glass tiles + cube pins); real wall gaps for doors in the card (the card draws its existing door and window frames).
+  - Later: optional 3D Glass (glass tiles + cube pins) – still open. ~~Real wall gaps for doors in the card~~ **done in 0.47.1** (threshold, sill, glass, lintel).
+- **0.47.1 polish – built** (03.12.): card Signal wall gaps (open = orange arc/line, closed = grey) and contour-line radio cloud; card Glass frosted tiles (radius 22); card Diorama/Clay doors as gaps with threshold, windows with sill + glass + lintel; app 3D room names 12–20 px after the walls; walls "high" only on the current floor (app; the card shows one floor); narrow card (< 560 px): calm things as grey dots, one status value; app floor badge removed (the heading shows the name), card badge kept. **Still open:** 3D Glass style; the card 3D room names on the floor are still small; the first app render can open 2D before the map style arrives (3D then needs one tap); multi-rectangle rooms in the card Glass tiles have no outline.
 - 0.47 (was 0.46) Floor switch for every style – **built in 0.47.0**. Defaults chosen on 03.12. (maintainer away):
   - App live map: the switch replaces the list of all floors below each other. The option "Floors side by side" (wide screens) keeps the old grid; the 3D view and full screen stay.
   - Card: the existing floor previews moved from right to left (top group, spacer, bottom group); the old floor tabs show only when the previews are off.

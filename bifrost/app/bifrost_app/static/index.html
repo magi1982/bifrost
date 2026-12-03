@@ -311,8 +311,7 @@ table.dtt{border-collapse:collapse;font-size:14px;width:100%}table.dtt th{text-a
 .fsw-r{fill:var(--hm-idle,var(--card));stroke:var(--calm);stroke-width:.12}
 .fsw-r.on{stroke:var(--rc);fill:color-mix(in srgb,var(--rc) 30%,transparent)}
 .fsw-main{position:relative;min-width:0}
-.fsw-badge{position:absolute;top:4px;right:4px;z-index:2;min-width:36px;padding:3px 10px;border-radius:12px;background:var(--card);border:1px solid var(--div);font-weight:700;font-size:var(--fs-m);text-align:center;pointer-events:none}
-@media (max-width:600px){.fsw{grid-template-columns:52px minmax(0,1fr);gap:8px}.fsw-pv{padding:6px 2px}.fsw-pv svg{display:none}.fsw-badge{font-size:var(--fs-s)}}
+@media (max-width:600px){.fsw{grid-template-columns:52px minmax(0,1fr);gap:8px}.fsw-pv{padding:6px 2px}.fsw-pv svg{display:none}}
 @media (prefers-reduced-motion:reduce){.fsw-main{animation:none!important}}
 .hmfloor h3{margin:0 0 6px;font-size:16px}
 .hmedhead{margin:4px 0}
@@ -579,7 +578,7 @@ body.hmfs-on{overflow:hidden}
 .h3f polygon.h3fs,.h3f polygon.h3ft{stroke:rgba(0,0,0,.18);fill-opacity:1}.h3f polygon.h3fs{filter:brightness(.86)!important}
 .h3f polygon.h3pw{fill:#ffffff;stroke:rgba(0,0,0,.15);fill-opacity:1}
 .look-clay .h3f polygon.h3fs,.look-clay .h3f polygon.h3ft{fill:var(--h3furn)!important}
-.h3f text.h3rn{font-size:12px;font-weight:700;text-anchor:middle;dominant-baseline:middle}
+.h3f text.h3rn{font-size:max(calc(12px * var(--u,1)),min(calc(20px * var(--u,1)),var(--fit,99px)));font-weight:700;text-anchor:middle;dominant-baseline:middle;paint-order:stroke;stroke:var(--card);stroke-width:2.5px;stroke-opacity:.7;stroke-linejoin:round}
 .h3f .h3sd{fill:#000;fill-opacity:.25}.h3f .h3st{stroke-width:1.6;stroke-linecap:round;stroke-opacity:.85}
 .h3f .h3pin text.h3pn{font-size:12px;font-weight:700}
 .h3svg[class*=look-] .h3f:is(:hover,:focus) polygon:not(.h3gl){fill-opacity:1}.h3svg[class*=look-] .h3f:is(:hover,:focus) polygon.h3pl{stroke:var(--text);stroke-opacity:.6}.h3f text.fl{text-anchor:end;font-size:12px;fill:var(--sec)}
@@ -1211,8 +1210,12 @@ function peGeoRow(d,E,m){var g=peGeoOf(E,m);if(!g)return "";var f=function(v){re
     if(dv.kind==="ble")extra+='<div class="frow">'+btn(t("pe_hide_one"),'id="peHideSel"','sm ghost','eye')+'</div>';}
   return '<div class="pe-box pe-geo"><h4>'+t("pe_geo")+'</h4><div class="frow">'+fields.map(function(x){return '<label class="hmsize">'+t("pe_geo_"+x[0])+' <input class="inp" data-pegeo="'+x[0]+'" type="number" step="0.05" min="0" max="80" value="'+f(x[1])+'"> m</label>';}).join("")+'</div>'+extra+'</div>';}
 /* 0.34: one symbol size on every screen – --u from the real width of each map (the px guess is only the first paint) */
-function hmFixU(root){(root||document).querySelectorAll("svg.hmsvg").forEach(function(svg){if(svg.closest(".pe-3d"))return;var r=svg.getBoundingClientRect().width,vb=svg.viewBox&&svg.viewBox.baseVal;
-  if(r>20&&vb&&vb.width>0)svg.style.setProperty("--u",(vb.width/r).toFixed(4));});}
+function hmFixU(root){(root||document).querySelectorAll("svg.hmsvg,svg.h3svg").forEach(function(svg){if(svg.closest(".pe-3d"))return;var r=svg.getBoundingClientRect().width,vb=svg.viewBox&&svg.viewBox.baseVal;
+  var rh=svg.getBoundingClientRect().height,uu=r>20&&vb&&vb.width>0?vb.width/r:0;if(uu&&svg.classList.contains("h3svg")&&rh>20&&vb.height>0)uu=Math.max(uu,vb.height/rh); /* 0.47.1: the 3D view can be limited by its height */
+  if(uu)svg.style.setProperty("--u",uu.toFixed(4));
+  /* 0.47.1: a 3D room name that does not fit into its room at 12 px is shortened with … (the full name stays in data-n) */
+  svg.querySelectorAll("text.h3rn[data-w]").forEach(function(t){var w=+t.dataset.w,n=t.dataset.n||t.textContent,i=n.length;t.textContent=n;
+    try{while(i>3&&t.getComputedTextLength()>w){i--;t.textContent=n.slice(0,i)+"…";}}catch(e){/* not rendered yet */}});});}
 window.addEventListener("resize",function(){clearTimeout(V4.ruz);V4.ruz=setTimeout(function(){hmFixU();},60);});
 function hmPx(cols){var W=((document.getElementById("main")||{}).clientWidth||360)-34;return Math.max(240,Math.min(cols===1?1600:900,(W-(cols-1)*14)/cols));}
 /* 0.25.5: one floor per row from 700 px on; the switch "Floors side by side" brings back the old rule */
@@ -1692,7 +1695,7 @@ function houseMap(d){var F=hgFloor(d);if(V4.h3d==null&&h3Look())V4.h3d=true; /* 
   if(fswOn){var od=fswOrder(FL,fswC);
     h+='<div class="fsw" id="fsw" tabindex="0" aria-keyshortcuts="ArrowUp ArrowDown" aria-label="'+esc(fmtK("fsw_aria",{f:fswC.name||""}))+'"><div class="fsw-side" role="group" aria-label="'+esc(t("fsw_others"))+'">'+
       od.up.map(function(f){return fswPreview(d,f);}).join("")+'<i class="fsw-sp" aria-hidden="true"></i>'+od.down.map(function(f){return fswPreview(d,f);}).join("")+
-      '</div><div class="fsw-main" id="fswMain"><span class="fsw-badge" aria-hidden="true">'+esc(fswShort(fswC.name))+'</span>';}
+      '</div><div class="fsw-main" id="fswMain">';} /* 0.47.1: no badge – the heading of the map shows the floor name */
   h+='<div class="hmgrid2" style="--cols:'+cols+'">'+FLv.map(function(fl){var lay=hmLayF(d,fl.name),m=lay.map,nsc=m.devices.filter(function(v){return v.kind==="scanner";}).length;
     return '<div class="hmfloor" id="hmf_'+hmFid(fl)+'"><div class="prow"><h3 class="grow">'+esc(fl.name||t("unassigned"))+'</h3>'+(mode==="config"?btn(t("ver_btn"),'data-hmver="'+esc(fl.name||"")+'" aria-expanded="'+(!!V4.ver&&V4.ver.floor===(fl.name||""))+'"','sm ghost','routine')+btn(t("hm_edit"),'data-hmedit="'+esc(fl.name||"")+'"','sm','edit'):"")+'</div>'+
       (mode==="signal"&&!nsc?'<div class="meta">'+t("hm_sig_none")+'</div>':"")+'<div class="hmbox hmscaled" style="width:'+(Math.round((m.w+16/HM_PX)/(maxW+16/HM_PX)*10000)/100)+'%;max-width:calc(80vh * '+((m.w*HM_PX+16)/(m.h*HM_PX+16)).toFixed(3)+')">'+hmSvg(d,F,fl,m,mode,null,px*(m.w+16/HM_PX)/(maxW+16/HM_PX))+'</div>'+(mode==="live"?hmOtherHints(d,fl,FL):"")+'</div>';}).join("")+'</div>';
@@ -2678,15 +2681,21 @@ function hmOtherHints(d,fl,FL){var lv=function(n){var f=FL.filter(function(x){re
 var H3_FURN_H={sideboard:0.8,shelf:1.9,kitchen:0.92,island:0.92,table:0.75,sofa:0.8,sofa_corner:0.8,bed:0.5,wardrobe:2,desk:0.75,bath:0.55,shower:0.25,wc:0.4,sink:0.85,tv:0.5,nightstand:0.5,mirror:0.6};
 var H3_PINS="",H3_PIN={head:1.55,person:1.75,min:0.45,gap:0.25},WALL_MODES=["flat","half","high"],MAP_STYLES_3D=["diorama","clay"];
 function h3WallTop(mode,front,wh){return mode==="flat"?0.2:mode==="high"&&!front?wh:wh*0.42;}
+/* 0.47.1: "high" walls only on the current floor – the other floors stay half, so no floor hides another one */
+function h3WallMode(mode,cur){return mode==="high"&&!cur?"half":mode;}
 function h3FurnTop(m,x,y,wh){var z=0;(m.furniture||[]).forEach(function(u){var hm=u.kind==="cupboard"?wh:H3_FURN_H[u.kind],r=u.r;if(!hm||!r)return;if(x>=r[0]&&x<=r[0]+r[2]&&y>=r[1]&&y<=r[1]+r[3])z=Math.max(z,hm);});return z;}
 function h3PinHead(foot,person){return Math.max(person?H3_PIN.person:H3_PIN.head,foot+H3_PIN.min);}
 function h3Nudge(walls,x,y){walls.forEach(function(g){var dx=g[2]-g[0],dy=g[3]-g[1],l2=dx*dx+dy*dy||1e-9,u=Math.max(0,Math.min(1,((x-g[0])*dx+(y-g[1])*dy)/l2)),cx=g[0]+u*dx,cy=g[1]+u*dy,dd=Math.hypot(x-cx,y-cy);
   if(dd>=H3_PIN.gap)return;var nx=dd>1e-6?(x-cx)/dd:-dy/Math.sqrt(l2),ny=dd>1e-6?(y-cy)/dd:dx/Math.sqrt(l2);x=cx+nx*H3_PIN.gap;y=cy+ny*H3_PIN.gap;});return [x,y];}
 /* the 3D view options of this device (map bar): stand on/off, walls flat/half/high */
 function h3Opts(){var w=hmPref("map.walls","half");return {stand:hmPref("map.stand","on")!=="off",walls:WALL_MODES.indexOf(w)>=0?w:"half"};}
+/* 0.47.1: a room name on the 3D floor – 12 … 20 px on the screen (DESIGN.md; CSS with --u = SVG units per pixel): as big as
+   0.85 of the room width and 0.45 of its depth allow (--fit, in SVG units; k = SVG units per metre), never under 12 px */
+var H3_NAME={min:12,max:20,fit:0.85};
+function h3NameFit(name,b,k){var n=Math.max(1,String(name||"").length);return Math.max(1,Math.min(b[2]*k*H3_NAME.fit/(n*0.6),b[3]*k*0.45));}
 function h3Look(){return MAP_STYLES_3D.indexOf(HM_MST)>=0?HM_MST:null;}
 /* one floor in a 3D look: walls with openings, furniture blocks, room names on the floor, pins (pin rule) */
-function h3LookFloor(d,o,P,look,names,st){var m=o.m,z0=o.lift,op=h3Opts(),wh=Math.min(8,Math.max(1.8,+m.height_m||2.5)),items=[],pins=[],flat="";
+function h3LookFloor(d,o,P,look,names,st){var m=o.m,z0=o.lift,op=h3Opts(),wm=h3WallMode(op.walls,o.cur),nameL="",wh=Math.min(8,Math.max(1.8,+m.height_m||2.5)),items=[],pins=[],flat="";
   function pt(p){return p[0].toFixed(1)+","+p[1].toFixed(1);}
   function quad(a,b,za,zb,cls,style){var q=[P(m,a[0],a[1],za),P(m,b[0],b[1],za),P(m,b[0],b[1],zb),P(m,a[0],a[1],zb)];return '<polygon class="'+cls+'" points="'+q.map(pt).join(" ")+'"'+(style?' style="'+style+'"':"")+'/>';}
   function key(x,y){return P(m,x,y,z0)[1];}
@@ -2697,13 +2706,13 @@ function h3LookFloor(d,o,P,look,names,st){var m=o.m,z0=o.lift,op=h3Opts(),wh=Mat
       fill=look==="diorama"?"color-mix(in srgb,"+col+" var(--h3dio,58%),var(--hm-idle))":act?"color-mix(in srgb,"+sc+" 32%,var(--h3clay))":"var(--h3clay)";
     r.rects.forEach(function(q){flat+='<polygon class="h3pl" points="'+[[q[0],q[1]],[q[0]+q[2],q[1]],[q[0]+q[2],q[1]+q[3]],[q[0],q[1]+q[3]]].map(function(p){return pt(P(m,p[0],p[1],z0));}).join(" ")+'" style="fill:'+fill+'"/>';});
     var b=r.rects.reduce(function(a,q){return q[2]*q[3]>a[2]*a[3]?q:a;},r.rects[0]);if(!b)return;var c0=P(m,b[0]+b[2]/2,b[1]+b[3]/2,z0),ex=P(m,b[0]+b[2]/2+1,b[1]+b[3]/2,z0),ey=P(m,b[0]+b[2]/2,b[1]+b[3]/2+1,z0);
-    flat+='<text class="h3rn" transform="matrix('+[(ex[0]-c0[0])/24,(ex[1]-c0[1])/24,(ey[0]-c0[0])/24,(ey[1]-c0[1])/24,c0[0],c0[1]].map(function(v){return v.toFixed(3);}).join(",")+')" style="fill:'+(look==="diorama"?"color-mix(in srgb,"+col+" 55%,var(--text))":"var(--sec)")+'">'+esc(r.area)+'</text>';});
+    var k3=Math.hypot(ex[0]-c0[0],ex[1]-c0[1])||1;nameL+='<text class="h3rn" transform="matrix('+[(ex[0]-c0[0])/k3,(ex[1]-c0[1])/k3,(ey[0]-c0[0])/k3,(ey[1]-c0[1])/k3,c0[0],c0[1]].map(function(v){return v.toFixed(3);}).join(",")+')" data-w="'+(b[2]*k3*H3_NAME.fit).toFixed(1)+'" data-n="'+esc(r.area)+'" style="--fit:'+h3NameFit(r.area,b,k3).toFixed(1)+'px;fill:'+(look==="diorama"?"color-mix(in srgb,"+col+" 55%,var(--text))":"var(--sec)")+'">'+esc(r.area)+'</text>';});
   /* walls: the edges of the rooms, cut where a door or window is */
   var seen={},walls=[];rooms.forEach(function(r){r.rects.forEach(function(q){[[q[0],q[1],q[0]+q[2],q[1]],[q[0]+q[2],q[1],q[0]+q[2],q[1]+q[3]],[q[0],q[1]+q[3],q[0]+q[2],q[1]+q[3]],[q[0],q[1],q[0],q[1]+q[3]]].forEach(function(g){
     var k1=g.map(function(v){return v.toFixed(2);}).join(",");if(seen[k1])return;seen[k1]=1;walls.push(g);});});});
   walls.forEach(function(g){var L=Math.hypot(g[2]-g[0],g[3]-g[1]);if(L<0.05)return;var dx=(g[2]-g[0])/L,dy=(g[3]-g[1])/L,mid=[(g[0]+g[2])/2,(g[1]+g[3])/2],
       edge=Math.abs(g[0]-bb[0])<0.05&&Math.abs(g[2]-bb[0])<0.05||Math.abs(g[0]-bb[0]-bb[2])<0.05&&Math.abs(g[2]-bb[0]-bb[2])<0.05||Math.abs(g[1]-bb[1])<0.05&&Math.abs(g[3]-bb[1])<0.05||Math.abs(g[1]-bb[1]-bb[3])<0.05&&Math.abs(g[3]-bb[1]-bb[3])<0.05,
-      front=edge&&P(m,mid[0],mid[1],z0)[1]>cxy+1,top=h3WallTop(op.walls,front,wh),cuts=[];
+      front=edge&&P(m,mid[0],mid[1],z0)[1]>cxy+1,top=h3WallTop(wm,front,wh),cuts=[];
     (m.marks||[]).forEach(function(p){var u=(p.x-g[0])*dx+(p.y-g[1])*dy,dd=Math.abs((p.x-g[0])*dy-(p.y-g[1])*dx);if(dd>0.2||u<-0.1||u>L+0.1)return;var hl=hmMarkLen(p)/2,inf=p.entity_id?(d.devinfo||{})[p.entity_id]:null;
       cuts.push({a:Math.max(0,u-hl),b:Math.min(L,u+hl),win:p.kind==="window",open:isOpen(inf&&inf.state)});});
     cuts.sort(function(a,b){return a.a-b.a;});var at=0,parts=[];cuts.forEach(function(c){if(c.a>at)parts.push({a:at,b:c.a});parts.push(c);at=Math.max(at,c.b);});if(at<L)parts.push({a:at,b:L});
@@ -2732,7 +2741,7 @@ function h3LookFloor(d,o,P,look,names,st){var m=o.m,z0=o.lift,op=h3Opts(),wh=Mat
   (d.ble||[]).forEach(function(r){if(!r.pos||r.hidden||!bleShown(r)||r.pos.floor!==(o.fl.name||""))return;var fam=!!(r.irk&&r.person);if(!fam)return;pin(r.pos.x,r.pos.y,"var(--people)",true,LINE_SET.person||LINE_SET.phone||"",true,r.person);});
   items.sort(function(a,b){return a.k-b.k;});pins.sort(function(a,b){return a.k-b.k;});
   H3_PINS+=pins.map(function(x){return x.s;}).join(""); /* drawn after all floors: a floor above never hides a pin */
-  return flat+items.map(function(x){return x.s;}).join("");}
+  return flat+items.map(function(x){return x.s;}).join("")+nameL;} /* 0.47.1: the room names after the walls of their floor – a wall never hides a name */
 /* 0.32: the whole house in 3D – floors stacked by their height, turn in 90° steps, tap a floor for its 2D map */
 function h3Elev(fl,m){return typeof m.elevation_m==="number"?m.elevation_m:(typeof fl.level==="number"?fl.level:0)*2.8;}
 function house3dSvg(d,FL){H3_PINS="";var rot=((V4.h3rot||0)%4+4)%4,ca=Math.cos(Math.PI/6),sa=Math.sin(Math.PI/6),S2=22,spread=2.2,all=[],flo=[];
@@ -2745,6 +2754,7 @@ function house3dSvg(d,FL){H3_PINS="";var rot=((V4.h3rot||0)%4+4)%4,ca=Math.cos(M
   var ins=flo.filter(function(o){return !o.outOnly;}).sort(function(a,b){return a.z-b.z;});ins.forEach(function(o,i){o.lift=Math.max(o.z*spread,i*D*0.7);});
   var g0=ins.filter(function(o){return o.fl.level===0;})[0]||ins[0];flo.forEach(function(o){if(o.outOnly)o.lift=g0?g0.lift:0;});
   flo.sort(function(a,b){return a.lift-b.lift||(b.outOnly?1:0)-(a.outOnly?1:0);});
+  var curF=FL.length>1?fswCur(fswMark(d,FL.slice())):FL[0];flo.forEach(function(o){o.cur=o.fl===curF;}); /* 0.47.1: the current floor of the floor switch */
   function P(m,x,y,z){var w=hmTrn(m,x,y),X=w[0]-cx,Y=w[1]-cy;for(var i=0;i<rot;i++){var o=X;X=-Y;Y=o;}return [(X-Y)*ca*S2,(X+Y)*sa*S2-z*S2];}var body="",pts=[];
   flo.forEach(function(o){var m=o.m,names=o.fl.areas.map(function(a){return a.name;}),g='<g class="h3f" data-h3f="'+hmFid(o.fl)+'" role="button" tabindex="0" aria-label="'+esc(o.fl.name||t("unassigned"))+'">';
     function poly(q,z){var c=[[q[0],q[1]],[q[0]+q[2],q[1]],[q[0]+q[2],q[1]+q[3]],[q[0],q[1]+q[3]]].map(function(p){return P(m,p[0],p[1],z);});pts=pts.concat(c);return c.map(function(p){return p[0].toFixed(1)+","+p[1].toFixed(1);}).join(" ");}

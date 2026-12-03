@@ -266,7 +266,7 @@ def test_card_daytime_mode_motion_glow_window_frame():
     assert '["daytime", "cDaytime"]' in CARD and "function daylight(hass, wc)" in CARD and '"auto", "light", "dark", "daytime"' in CARD
     assert "/fog|mist|haze/" in CARD  # fog: darker and a haze
     assert "no green room edge" in CARD and 'r.outl.forEach(g => { h += line(at(g[0], g[1]), at(g[2], g[3]), `stroke="${c.motionc}"' not in CARD
-    assert "the frame in the wall stays" in CARD and "the frame stays in the wall" in CARD
+    assert "the frame in the wall stays" in CARD and "the window is a real gap in the wall" in CARD  # 0.47.1: gap + jambs
     assert "function mcPreview(o,s0,cur,key" in HTML  # map colours: a small map shows what changes
 
 

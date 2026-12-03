@@ -106,7 +106,7 @@ def test_card_draws_the_status_line_in_signal_only():
     f = f[: f.index("\nfunction roomNames(")]
     for k in housemap.STATUS_KEYS:
         assert f'k0 === "{k}"' in f, k
-    assert "r.status || STATUS_DEFAULT" in f and "out.slice(0, 3)" in f
+    assert "r.status || STATUS_DEFAULT" in f and "out.slice(0, X.small ? 1 : 3)" in f  # 0.47.1: one value on a narrow card
     assert 'X.style === "aurora" ? statusItems(r, R0, V, c) : []' in CARD
 
 

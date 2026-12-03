@@ -2,6 +2,23 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.47.1] – 2026-12-03
+
+### Fixed
+- Card, style Signal: doors and windows are real gaps in the wall. A closed door or window is grey; open is orange.
+- Card, style Signal: an open door shows an orange swing arc. An open window shows an orange line in the gap.
+- Card, styles Diorama and Clay model: doors are real gaps with a threshold. An open door has an orange threshold.
+- Card, styles Diorama and Clay model: windows have a sill, glass and a lintel. An open window is orange.
+- App 3D view: the room names on the floor are bigger (12–20 px). A long name that does not fit gets "…".
+- Walls "high": only the current floor has high walls. The other floors keep half walls, so no floor hides another one.
+
+### Changed
+- Card, style Signal: the radio cloud around a person is three contour lines in blue. There is no blur.
+- Card, style Glass & Aurora: each room is a frosted glass tile with round corners (22 px) over the colour gradient.
+- Card at less than 560 px: calm things are small grey dots. Active things keep their symbols (20–28 px).
+- Card at less than 560 px: the status line under a room name shows one value.
+- App: the floor badge top right is gone. The heading above the map shows the floor name. The card keeps its badge.
+
 ## [0.47.0] – 2026-12-03
 
 ### Added

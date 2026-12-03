@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.47.0";
+const CARD_VERSION = "0.47.1";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -493,6 +493,40 @@ function outline(rects, hid) {
  return segs;
 }
 const corners = q => [[q[0], q[1]], [q[0] + q[2], q[1]], [q[0] + q[2], q[1] + q[3]], [q[0], q[1] + q[3]]];
+/* 0.47.1: walls with real gaps – every wall piece is cut where a door or a window sits in it (within 0.15 m, parallel) */
+function cutWalls(segs, marks, ext) {
+ const out = [];
+ segs.forEach(g => {
+  const L0 = Math.hypot(g[2] - g[0], g[3] - g[1]); if (L0 < 1e-6) return;
+  const dx = (g[2] - g[0]) / L0, dy = (g[3] - g[1]) / L0, cuts = [];
+  marks.forEach(m => {
+   if (Math.abs(m.d[0] * dy - m.d[1] * dx) > 0.2 || Math.abs((m.x - g[0]) * dy - (m.y - g[1]) * dx) > 0.15) return;
+   const u = (m.x - g[0]) * dx + (m.y - g[1]) * dy, hl = m.len / 2; if (u + hl <= 0 || u - hl >= L0) return;
+   cuts.push([Math.max(0, u - hl), Math.min(L0, u + hl)]);
+  });
+  const push = (a, b) => { if (b - a < 0.02) return; const q = [g[0] + dx * a, g[1] + dy * a, g[0] + dx * b, g[1] + dy * b]; if (ext) q.ext = 1; out.push(q); };
+  let at = 0; cuts.sort((a, b) => a[0] - b[0]).forEach(c0 => { push(at, c0[0]); at = Math.max(at, c0[1]); }); push(at, L0);
+ });
+ return out;
+}
+/* 0.47.1: a frosted glass tile – the room rectangle 0.1 m inside its walls; a corner is round (22 px) where both of its sides are free */
+const GLASS_R = 22;
+function tilePath(P, q, r) {
+ const e = 0.1, x0 = q[0], y0 = q[1], x1 = q[0] + q[2], y1 = q[1] + q[3], o = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0) > 0.05;
+ const near = (a, b) => Math.abs(a - b) < 0.05, rs = r.rects.filter(k => k !== q);
+ const free = [!rs.some(k => near(k[1] + k[3], y0) && o(x0, x1, k[0], k[0] + k[2])), !rs.some(k => near(k[0], x1) && o(y0, y1, k[1], k[1] + k[3])),
+  !rs.some(k => near(k[1], y1) && o(x0, x1, k[0], k[0] + k[2])), !rs.some(k => near(k[0] + k[2], x0) && o(y0, y1, k[1], k[1] + k[3]))];
+ const ins = free.map(f => f ? e : -0.01), cs = [[x0 + ins[3], y0 + ins[0]], [x1 - ins[1], y0 + ins[0]], [x1 - ins[1], y1 - ins[2]], [x0 + ins[3], y1 - ins[2]]].map(p => P(p[0], p[1], 0));
+ const rad = [free[3] && free[0], free[0] && free[1], free[1] && free[2], free[2] && free[3]].map(f => f ? GLASS_R : 0); let d = "";
+ cs.forEach((p, i) => {
+  const a = cs[(i + 3) % 4], b = cs[(i + 1) % 4], la = Math.hypot(a[0] - p[0], a[1] - p[1]) || 1, lb = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1, rr = Math.min(rad[i], la / 2, lb / 2);
+  const s0 = [p[0] + (a[0] - p[0]) / la * rr, p[1] + (a[1] - p[1]) / la * rr], s1 = [p[0] + (b[0] - p[0]) / lb * rr, p[1] + (b[1] - p[1]) / lb * rr];
+  d += (i ? "L" : "M") + s0[0].toFixed(1) + " " + s0[1].toFixed(1) + (rr > 0 ? "Q" + p[0].toFixed(1) + " " + p[1].toFixed(1) + " " + s1[0].toFixed(1) + " " + s1[1].toFixed(1) : "");
+ });
+ return d + "Z";
+}
+/* "rgba(255,255,255,.22)" → ["rgb(255,255,255)", .22]: a tile group gets the alpha once, so the pieces of one room do not add up */
+function rgbaSplit(v) { const m = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(String(v)); return m ? [`rgb(${m[1]},${m[2]},${m[3]})`, +m[4]] : [v, 1]; }
 function shortName(n) {
  const k = lc(n);
  const known = { erdgeschoss: "EG", obergeschoss: "OG", untergeschoss: "UG", dachgeschoss: "DG", kellergeschoss: "KG", keller: "KG", dach: "Dach", aussen: "Aussen", "ground floor": "GF", "first floor": "1F", "second floor": "2F", basement: "B", attic: "Attic", outside: "Out", outdoor: "Out" };
@@ -538,8 +572,10 @@ function buildFloor(fd, fi) {
   m.a = [m.x - d[0] * m.len / 2, m.y - d[1] * m.len / 2]; m.b = [m.x + d[0] * m.len / 2, m.y + d[1] * m.len / 2];
   m.room = (f.inside.find(r => r.rects.some(q => inRe(m.x + m.n[0] * 0.3, m.y + m.n[1] * 0.3, q))) || {}).id || null;
   m.front = mk.kind === "door" && mk.contact === "door" && f.ext.some(g => segDist(m.x, m.y, g) < 0.2);
+  m.onExt = f.ext.some(g => segDist(m.x, m.y, g) < 0.2);
   return m;
  });
+ f.cut = { ext: cutWalls(f.ext, f.marks, true), room: cutWalls(f.roomSegs, f.marks), iw: cutWalls(f.iw, f.marks) }; /* 0.47.1: real gaps */
  return f;
 }
 /* room of a point while the floor is still being built (same rule as roomAtF) */
@@ -743,6 +779,8 @@ function placeLabels() {
 const IC_OFF = /^#(c9cedb|2a2f45|8b91a1|5d6478)$/i;
 const disc = (x, y, r, f, g, extra) => { r = X && X.pxk ? 12 * clamp(r / 12.5, 0.85, 1.12) / X.pxk : r * ICS; /* 0.45: head 20–28 px on screen */ const st = icStyle(), dk = !!(X && X.icDark), calm = dk ? "#5d6478" : "#8b91a1";
  const act = !IC_OFF.test(String(f)), col = act ? f : calm, u = r / 12.5, bg = dk ? "#141829" : "#ffffff", wh = dk ? "#e9edf5" : "#ffffff";
+ /* 0.47.1: on a narrow card (< 560 px) a calm thing is a small grey dot – the symbols (20–28 px) are kept for what is active */
+ if (!act && X && X.small && X.pxk && !(extra && /data-keep/.test(extra))) { const rd = 4.5 / X.pxk; occAdd([x - rd, y - rd, 2 * rd, 2 * rd]); return `<circle class="calmdot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rd.toFixed(1)}" fill="${dk ? "#2a2f45" : "#ffffff"}" stroke="${calm}" stroke-width="${(1.4 / X.pxk).toFixed(2)}"/>`; }
  const tail = st === "drop" ? 0.75 : st === "clay" || st === "cube" ? 1.0 : 0;
  occAdd([x - r, y - r, 2 * r, (2 + tail) * r]);
  const ex = st === "chip" || st === "bubble" ? (extra || "") : (extra || "").replace(/opacity="[.0-9]+"/, "");
@@ -795,13 +833,14 @@ function coverMap(F, V) {
 /* ================= doors, windows, covers ================= */
 function doorSVG(m, wa, col, pr, c) {
  const P = pr.P, iso = pr.iso, L0 = m.len, a = m.a, b = m.b, d = m.d; let h = "";
- if (!iso) h += line(P(a[0], a[1]), P(b[0], b[1]), `stroke="${c.ground}" stroke-width="12"`);
+ /* 0.47.1: the wall has a real gap here – no fake gap line */
  const nn = m.swing === "out" ? [-m.n[0], -m.n[1]] : m.n, tipAt = (hg, dir, len, th) => [hg[0] + (Math.cos(th) * dir[0] + Math.sin(th) * nn[0]) * len, hg[1] + (Math.cos(th) * dir[1] + Math.sin(th) * nn[1]) * len];
  const leaf = (hg, dir, len) => {
   const tip = tipAt(hg, dir, len, wa * 1.35);
   if (iso) return `<polygon points="${pts([P(hg[0], hg[1], 0), P(tip[0], tip[1], 0), P(tip[0], tip[1], 0.95), P(hg[0], hg[1], 0.95)])}" fill="${col}" fill-opacity=".7" stroke="${col}" stroke-width="1.5"/>`;
   const arc = []; for (let k = 0; k <= 8; k++) arc.push(P(...tipAt(hg, dir, len, k / 8 * 1.35)));
-  return `<polyline points="${pts(arc)}" fill="none" stroke="${c.sec}" stroke-opacity=".4" stroke-dasharray="3 4"/>` + line(P(hg[0], hg[1]), P(tip[0], tip[1]), `stroke="${col}" stroke-width="6" stroke-linecap="round"`);
+  const opn = wa > 0.05; /* 0.47.1: open = orange arc, closed = calm */
+  return `<polyline points="${pts(arc)}" fill="none" stroke="${opn ? col : c.calm}" stroke-opacity="${opn ? .85 : .45}" stroke-width="${opn ? 1.8 : 1.2}" stroke-dasharray="${opn ? "0" : "3 4"}"/>` + line(P(hg[0], hg[1]), P(tip[0], tip[1]), `stroke="${col}" stroke-width="${opn ? 5 : 4}" stroke-linecap="round"`);
  };
  if (m.k === "slide") {
   const sh = wa * L0 * 0.85, o = [m.n[0] * 0.1, m.n[1] * 0.1], p1 = [a[0] + d[0] * sh + o[0], a[1] + d[1] * sh + o[1]], p2 = [b[0] + d[0] * sh + o[0], b[1] + d[1] * sh + o[1]];
@@ -827,11 +866,11 @@ function doorReal(m, wa, col, pr, c, t) {
  const fr = mixHex(c.wallHi || "#ffffff", "#000000", dk ? .25 : .1), floorC = dk ? "#2a2f38" : "#e9ecef";
  let h = "";
  /* the opening: the wall is cut, a threshold lies in it */
- if (!iso) { h += line(P(a[0], a[1]), P(b[0], b[1]), `stroke="${floorC}" stroke-width="10" stroke-linecap="butt"`) + line(P(a[0], a[1]), P(b[0], b[1]), `stroke="${fr}" stroke-width="2"`); }
+ if (!iso) { h += line(P(a[0], a[1]), P(b[0], b[1]), `stroke="${floorC}" stroke-width="10" stroke-linecap="butt"`) + line(P(a[0], a[1]), P(b[0], b[1]), `stroke="${wa > 0.02 ? col : fr}" stroke-width="${wa > 0.02 ? 3 : 2}"`); } /* 0.47.1: open = orange threshold */
  const leaf = (hg, dir, len) => {
   const th = wa * 1.45, tip = [hg[0] + (Math.cos(th) * dir[0] + Math.sin(th) * nn[0]) * len, hg[1] + (Math.cos(th) * dir[1] + Math.sin(th) * nn[1]) * len];
   if (iso) {
-   const hz = Math.max(z, 0.35), thk = 0.05, nrm = [-(tip[1] - hg[1]) / len * thk, (tip[0] - hg[0]) / len * thk];
+   const hz = Math.min(2 * 0.42, Math.max(X.mz ? X.mz(m) : z, 0.35)), thk = 0.05, /* 0.47.1: as high as the wall, at most 2 m */ nrm = [-(tip[1] - hg[1]) / len * thk, (tip[0] - hg[0]) / len * thk];
    const A = hg, B = tip, A2 = [A[0] + nrm[0], A[1] + nrm[1]], B2 = [B[0] + nrm[0], B[1] + nrm[1]];
    return `<polygon points="${pts([P(A[0], A[1], 0), P(B[0], B[1], 0), P(B[0], B[1], hz), P(A[0], A[1], hz)])}" fill="${wood}" stroke="${edge}" stroke-width=".8"/>` +
     `<polygon points="${pts([P(A[0], A[1], hz), P(B[0], B[1], hz), P(B2[0], B2[1], hz), P(A2[0], A2[1], hz)])}" fill="${mixHex(wood, "#ffffff", .3)}" stroke="${edge}" stroke-width=".6"/>`;
@@ -864,9 +903,31 @@ function windowReal(m, wa, col, tilt, pr, c) {
   return h;
  }
  /* 3D: a window frame on top of the low wall (glass between two white frame bars); open = the sash turns in */
- const z0 = F.wh * 0.42, z1 = z0 + (m.tall ? 0.42 : 0.3), q = (p0, p1, za, zb) => pts([P(p0[0], p0[1], za), P(p1[0], p1[1], za), P(p1[0], p1[1], zb), P(p0[0], p0[1], zb)]);
- let h = `<polygon points="${q(a, b, z0, z1)}" fill="${g2}" fill-opacity="${lit ? .85 : .45}" stroke="${fr}" stroke-width="2.4" stroke-linejoin="round"/>` + line(P(a[0], a[1], z1), P(b[0], b[1], z1), `stroke="${edge}" stroke-width=".8"`);
+ /* 0.47.1: the window sits in the wall – sill, glass and lintel come with the wall pieces (markWall); here only the open sash */
+ const wz = winZ(m, X.mz ? X.mz(m) : F.wh * 0.42), z0 = wz[0], z1 = wz[1], q = (p0, p1, za, zb) => pts([P(p0[0], p0[1], za), P(p1[0], p1[1], za), P(p1[0], p1[1], zb), P(p0[0], p0[1], zb)]);
+ let h = ""; void g2; void fr; void edge;
  if (wa > 0.02) { const nn = m.swing === "out" ? [-m.n[0], -m.n[1]] : m.n, th = (tilt ? 0.3 : 1.1) * wa, tip = tipAt(a, m.d, m.len, th, nn); h += `<polygon points="${q(a, tip, z0, z1)}" fill="${col}" fill-opacity=".35" stroke="${col}" stroke-width="1.6"/>`; }
+ return h;
+}
+/* 0.47.1: window heights in a wall of height z (units): sill at 0.9 m (at most half the wall; 0 for a floor-length window), glass up to 2.1 m */
+function winZ(m, z) { const M = 0.42, sill = m.tall ? 0 : Math.min(0.9 * M, z * 0.5); return [sill, Math.max(sill + 0.05, Math.min(2.1 * M, z))]; }
+/* 0.47.1: the wall piece at a door or window in the 3D looks – sill + glass + lintel, or a threshold + lintel; open = orange */
+function markWall(m, g, P, F, c, z, wa, show) {
+ if (!show) return lowWall(g, P, F, c, z);
+ const M = 0.42, th = (g.ext ? 0.2 : 0.12) / 2, n = [m.n[0] * th, m.n[1] * th], a = m.a, b = m.b, col = mixHex(c.calm, c.open, Math.min(1, wa));
+ const q = (za, zb) => pts([P(a[0], a[1], za), P(b[0], b[1], za), P(b[0], b[1], zb), P(a[0], a[1], zb)]); let h = "";
+ if (m.k === "window") {
+  const [s0, s1] = winZ(m, z), dk = c.mode === "dark", fr = dk ? "#d9dee6" : "#ffffff", lit = X.nite && m.room && X.nite.lit.has(m.room);
+  if (s0 > 0.01) h += lowWall(g, P, F, c, s0);
+  const gl = lit ? "#ffd38a" : mixHex(c.cyan, c.open, Math.min(1, wa) * .8);
+  h += `<polygon points="${q(s0, s1)}" fill="${gl}" fill-opacity="${(lit ? .85 : .4 + .35 * Math.min(1, wa)).toFixed(2)}" stroke="${wa > 0.02 ? col : fr}" stroke-width="${wa > 0.02 ? 2.4 : 1.8}" stroke-linejoin="round"/>`;
+  if (z > s1 + 0.01) h += lowWall(g, P, F, c, z, s1);
+  return h;
+ }
+ /* door: a threshold across the wall (calm, open = orange) and a lintel above 2 m when the wall is higher */
+ const A = [a[0] + n[0], a[1] + n[1]], B = [b[0] + n[0], b[1] + n[1]], C = [b[0] - n[0], b[1] - n[1]], D = [a[0] - n[0], a[1] - n[1]];
+ h += `<polygon points="${pts([A, B, C, D].map(p => P(p[0], p[1], 0.01)))}" fill="${col}" fill-opacity="${wa > 0.02 ? .95 : .7}"/>`;
+ if (z > 2 * M + 0.01) h += lowWall(g, P, F, c, z, 2 * M);
  return h;
 }
 function paneSVG(m, wa, col, tilt, pr, fc) {
@@ -915,17 +976,13 @@ function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
    } else if (pf().simple) { h += windowReal(m, wa, col, tilt, pr, c); if (wa > 0.5) { const o = ic(0.5, pr.iso ? 0.6 : 0); h += disc(o[0], o[1], 10, col, "window"); hit(o, 14, "mark", m); } }
    else if (pr.iso) { h += paneSVG(m, wa, col, tilt, pr, { glass: c.cyan, edge: mixHex(c.shut, "#000000", 0.35) }); if (wa > 0.5) { const o = ic(0, 1.4); h += disc(o[0], o[1], 11, col, "window"); hit(o, 14, "mark", m); } }
    else {
-    const a = at(A[0], A[1]), b = at(B[0], B[1]);
-    h += line(a, b, `stroke="${gap}" stroke-width="9" stroke-linecap="round"`) + line(a, b, `stroke="${col}" stroke-width="8" stroke-linecap="round"`);
-    if (wa > 0.02) {
-     const sp = tilt ? 9 : 26;
-     if (STYLES[X.style].glow && glowOn() && c.mode === "dark") h += line(a, b, `stroke="${col}" stroke-width="18" opacity="${(wa * (0.25 + 0.15 * Math.sin(t * 3))).toFixed(2)}" filter="url(#${id}bl)"`);
-     h += line(a, b, `stroke="${gap}" stroke-width="8.5" stroke-dasharray="12 14" stroke-dashoffset="${(-(t * sp) % 26).toFixed(1)}" opacity="${wa.toFixed(2)}"`);
-     /* 0.36.4: the frame stays in the wall – two jambs and the glass line */
-     const nx = -(b[1] - a[1]), ny = b[0] - a[0], nl = Math.hypot(nx, ny) || 1, j = 6 / nl;
-     const fe = mixHex(c.shut, "#000000", 0.35);
-     [a, b].forEach(p0 => { h += line([p0[0] - nx * j, p0[1] - ny * j], [p0[0] + nx * j, p0[1] + ny * j], `stroke="${fe}" stroke-width="5" stroke-linecap="round"`) + line([p0[0] - nx * j, p0[1] - ny * j], [p0[0] + nx * j, p0[1] + ny * j], `stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"`); });
-     h += line(a, b, `stroke="${c.cyan}" stroke-width="1.8" stroke-opacity=".9"`);
+    /* 0.47.1: the window is a real gap in the wall – two thin calm glass lines and the jambs; open = an orange line */
+    const a = at(A[0], A[1]), b = at(B[0], B[1]), nx = -(b[1] - a[1]), ny = b[0] - a[0], nl = Math.hypot(nx, ny) || 1, j = 5 / nl, o2 = 2.2 / nl, opn = wa > 0.02;
+    [a, b].forEach(p0 => { h += line([p0[0] - nx * j, p0[1] - ny * j], [p0[0] + nx * j, p0[1] + ny * j], `stroke="${c.calm}" stroke-width="2.4" stroke-linecap="round"`); });
+    [-1, 1].forEach(sg => { h += line([a[0] + nx * o2 * sg, a[1] + ny * o2 * sg], [b[0] + nx * o2 * sg, b[1] + ny * o2 * sg], `stroke="${opn ? col : c.calm}" stroke-width="1.4" stroke-opacity="${opn ? .6 : .9}"`); });
+    if (opn) {
+     if (STYLES[X.style].glow && glowOn() && c.mode === "dark") h += line(a, b, `stroke="${col}" stroke-width="14" opacity="${(wa * (0.25 + 0.15 * Math.sin(t * 3))).toFixed(2)}" filter="url(#${id}bl)"`);
+     h += line(a, b, `stroke="${col}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${tilt ? "4 4" : "0"}" opacity="${Math.max(.4, wa).toFixed(2)}"`);
      if (wa > 0.5) { const o = ic(0.5, 0); h += disc(o[0], o[1], 11, col, "window"); hit(o, 14, "mark", m); }
     }
    }
@@ -1023,20 +1080,24 @@ function renderStatic(style, c, L, id) {
   if (!pf().simple) r.outl.forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${c[r.col]}" stroke-opacity=".6" stroke-width="2" stroke-dasharray="8 6"`); });
  });
  if (sk) { h += `<g filter="url(#${id}hs)" opacity="${Math.min(.9, (c.mode === "dark" ? .55 : .26) * sk).toFixed(2)}" transform="translate(${(s * 0.15).toFixed(1)} ${(s * 0.3).toFixed(1)})">`; F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${shc}"/>`; })); h += "</g>"; }
- F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${pf().tint ? floorTint(c, c[r.col]) : c.floor}"${pr.iso ? ` filter="url(#${id}sh)"` : ""}/>`; }));
+ if (st.glassy && !pr.iso) { const [fc, fa] = rgbaSplit(c.floor); /* 0.47.1: frosted glass tiles, radius 22, over the colour gradient */
+  F.inside.forEach(r => { h += `<g opacity="${fa}">${r.rects.map(q => `<path d="${tilePath(P, q, r)}" fill="${fc}"/>`).join("")}</g><g opacity="${c.tint}">${r.rects.map(q => `<path d="${tilePath(P, q, r)}" fill="${c[r.col]}"/>`).join("")}</g>`;
+   if (r.rects.length === 1) h += `<path class="gtile" d="${tilePath(P, r.rects[0], r)}" fill="none" stroke="${c.glassline}" stroke-width="1.2"/>`; }); }
+ else F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${pf().tint ? floorTint(c, c[r.col]) : c.floor}"${pr.iso ? ` filter="url(#${id}sh)"` : ""}/>`; }));
  if (!pr.iso && st.mat && !pf().simple) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="url(#${id}wood)"/>`; }));
- if (!pf().simple) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c[r.col]}" fill-opacity="${c.tint}"/>`; }));
+ if (!pf().simple && !(st.glassy && !pr.iso)) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c[r.col]}" fill-opacity="${c.tint}"/>`; }));
  if (!pr.iso && L.grid) { const bb = F.bb, q = quad(P, [bb[0], bb[1], bb[2] - bb[0], bb[3] - bb[1]], 0), x0 = Math.min(...q.map(p => p[0])), y0 = Math.min(...q.map(p => p[1])), x1 = Math.max(...q.map(p => p[0])), y1 = Math.max(...q.map(p => p[1])); h += `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="url(#${id}g1)"/><rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="url(#${id}g2)"/>`; }
  if (sk) { h += `<g clip-path="url(#${id}inA)"><g filter="url(#${id}ao)" opacity="${Math.min(.9, (c.mode === "dark" ? .55 : .3) * sk).toFixed(2)}">`; F.roomSegs.concat(F.iw, F.ext).forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${shc}" stroke-width="${(s * 0.5).toFixed(1)}" stroke-linecap="round"`); }); h += "</g></g>"; }
  F.stairs.forEach((q, qi) => { h += stairSVG(q, F.sinfo[qi] || {}, pr, pf().tint ? Object.assign({}, c, { stair: roomTone(c, F, q[0] + q[2] / 2, q[1] + q[3] / 2) }) : c, F); });
  if (!pr.iso) {
-  if (st.glassy) { F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.glassline}" stroke-width="2.5" stroke-linecap="round"`); }); F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wallHi}" stroke-opacity=".95" stroke-width="5" stroke-linecap="square"`); }); }
+  if (st.glassy) { F.cut.iw.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.glassline}" stroke-width="2.5" stroke-linecap="round"`); }); } /* 0.47.1: the gaps between the glass tiles are the walls */
   else {
    if (st.glow && glowOn() && c.mode === "dark") F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="none" stroke="${c[r.col]}" stroke-opacity=".2"/>`; }));
    const sm = pf().simple, wi = sm ? 5.5 : 4, we = sm ? 10 : 7.5;
-   if (sm) { const shc = c.mode === "dark" ? "#000000" : "#5a6474"; F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1] + 0.03), P(g[2], g[3] + 0.03), `stroke="${shc}" stroke-opacity=".22" stroke-width="${wi + 3}" stroke-linecap="square"`); }); F.ext.forEach(g => { h += line(P(g[0], g[1] + 0.04), P(g[2], g[3] + 0.04), `stroke="${shc}" stroke-opacity=".25" stroke-width="${we + 4}" stroke-linecap="square"`); }); }
-   F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="${wi}" stroke-linecap="square"`); });
-   F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="${we}" stroke-linecap="square"`); });
+   const cR = F.cut.room.concat(F.cut.iw), cE = F.cut.ext; /* 0.47.1: walls with real gaps at doors and windows */
+   if (sm) { const shc = c.mode === "dark" ? "#000000" : "#5a6474"; cR.forEach(g => { h += line(P(g[0], g[1] + 0.03), P(g[2], g[3] + 0.03), `stroke="${shc}" stroke-opacity=".22" stroke-width="${wi + 3}" stroke-linecap="square"`); }); cE.forEach(g => { h += line(P(g[0], g[1] + 0.04), P(g[2], g[3] + 0.04), `stroke="${shc}" stroke-opacity=".25" stroke-width="${we + 4}" stroke-linecap="square"`); }); }
+   cR.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="${wi}" stroke-linecap="square"`); });
+   cE.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="${we}" stroke-linecap="square"`); });
   }
  }
  /* 0.28: furniture – real heights in metres, the walls are 2.5 m (1.05 units) */
@@ -1369,7 +1430,7 @@ function statusItems(r, R0, V, c) {
   else if (k0 === "power") { if (R0.kw >= 0.05) out.push([tx("kw", { v: f1(R0.kw) }), c.text, k0]); }
   else if (k0 === "blinds") { const cv = (R0.covers || []).filter(x => typeof x.pos === "number"); if (cv.length) { const n = Math.round(cv.reduce((a, x) => a + (100 - x.pos), 0) / cv.length); if (n > 0) out.push([tx("blindsN", { n }), c.text, k0]); } }
  }
- return out.slice(0, 3);
+ return out.slice(0, X.small ? 1 : 3); /* 0.47.1: one value on a narrow card */
 }
 function roomNames(c, pr, vis, V, L) {
  const F = X.F, P = pr.P, px = 1 / X.pxk, dark = c.mode === "dark", res = { g: "", w: "", hits: [] }, W8 = 700;
@@ -1496,11 +1557,16 @@ function roomNames(c, pr, vis, V, L) {
 
 /* ================= dynamic layer ================= */
 /* 0.40: a low, thick wall – two faces and a white top, so the rooms stay in view */
-function lowWall(g, P, F, c, z) {
- const ext = F.ext.includes(g), th = ext ? 0.2 : 0.12; z = z == null ? F.wh * 0.42 : z; const L0 = Math.hypot(g[2] - g[0], g[3] - g[1]) || 1, n = [-(g[3] - g[1]) / L0 * th / 2, (g[2] - g[0]) / L0 * th / 2];
+/* 0.47.1: the radio cloud of a located person – three contour lines in the radio colour (outer one dotted), no blur */
+function cloudRings(p, c, sq) {
+ const k = X.small ? 0.6 : 1; /* 0.47.1: smaller on a narrow card */
+ return [44 * k, 32 * k, 20 * k].map((r, j) => `<ellipse class="rcloud" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${(r * ICS).toFixed(1)}" ry="${(r * ICS * (sq || 1)).toFixed(1)}" fill="${j === 2 ? c.radio : "none"}" fill-opacity="${j === 2 ? .12 : 0}" stroke="${c.radio}" stroke-opacity="${(.3 + j * .2).toFixed(2)}" stroke-width="1.2"${j === 0 ? ' stroke-dasharray="2 5"' : ""}/>`).join("");
+}
+function lowWall(g, P, F, c, z, z0) {
+ const ext = !!g.ext || F.ext.includes(g), th = ext ? 0.2 : 0.12; z = z == null ? F.wh * 0.42 : z; z0 = z0 || 0; /* 0.47.1: z0 > 0 = a lintel */ const L0 = Math.hypot(g[2] - g[0], g[3] - g[1]) || 1, n = [-(g[3] - g[1]) / L0 * th / 2, (g[2] - g[0]) / L0 * th / 2];
  const A = [g[0] + n[0], g[1] + n[1]], B = [g[2] + n[0], g[3] + n[1]], C = [g[2] - n[0], g[3] - n[1]], D = [g[0] - n[0], g[1] - n[1]];
  const top = c.wallHi || "#ffffff", side = mixHex(top, "#000000", c.mode === "dark" ? .35 : .13), side2 = mixHex(top, "#000000", c.mode === "dark" ? .45 : .2);
- const face = (p0, p1, col) => `<polygon points="${pts([P(p0[0], p0[1], 0), P(p1[0], p1[1], 0), P(p1[0], p1[1], z), P(p0[0], p0[1], z)])}" fill="${col}"/>`;
+ const face = (p0, p1, col) => `<polygon points="${pts([P(p0[0], p0[1], z0), P(p1[0], p1[1], z0), P(p1[0], p1[1], z), P(p0[0], p0[1], z)])}" fill="${col}"/>`;
  const fs = [[A, B, side], [D, C, side], [A, D, side2], [B, C, side2]].map(f => ({ f, k: P((f[0][0] + f[1][0]) / 2, (f[0][1] + f[1][1]) / 2, 0)[1] })).sort((p, q) => p.k - q.k);
  return fs.map(o => face(o.f[0], o.f[1], o.f[2])).join("") + `<polygon points="${pts([A, B, C, D].map(p => P(p[0], p[1], z)))}" fill="${top}" stroke="${side}" stroke-width=".6"/>`;
 }
@@ -1641,6 +1707,10 @@ function renderDyn(style, c, L, id, V) {
   put(ps + disc(p[0], p[1], 11, on ? c.motionc : off, "motion")); hit(p, 14, "ent", { eid: M.eids[0], rid: r.id });
   if (age < 120 && !pf().simple) lab(p, 11, agoTxt(age), c.motionc, { left: right(p) });
  });
+ /* 0.46: an outer wall whose middle is in front of the house centre faces the viewer – at "high" it stays half */
+ const ex = F.ext.flatMap(g => [[g[0], g[1]], [g[2], g[3]]]), hc = ex.length ? P(ex.reduce((a, q) => a + q[0], 0) / ex.length, ex.reduce((a, q) => a + q[1], 0) / ex.length, 0)[1] : 0;
+ const wallZ = g => wallTop(X.walls || "half", (!!g.ext || F.ext.includes(g)) && P((g[0] + g[2]) / 2, (g[1] + g[3]) / 2, 0)[1] > hc + 1, F.wh / 0.42) * 0.42;
+ X.mz = m => { const g = [m.a[0], m.a[1], m.b[0], m.b[1]]; if (m.onExt) g.ext = 1; return wallZ(g); }; /* 0.47.1: the wall height at a door or window */
  const covers = coverMap(F, V);
  const ops = openingsSVG(c, L, pr, t, id, bg, V, covers, hit); if (!pr.iso) h += ops;
  /* media */
@@ -1682,12 +1752,12 @@ function renderDyn(style, c, L, id, V) {
  if (L.robot) vis.forEach(r => { const R = RD(V, r.id).robot; if (!R || !R.on) return; const q = robotPos(r, t), p = at(q[0], q[1]); h += disc(p[0], p[1], 12, c.motion, "robot"); hit(p, 14, "ent", { eid: R.eid, rid: r.id }); });
  /* iso walls, back to front */
  if (pr.iso) {
-  const segs = [...F.ext, ...F.roomSegs, ...F.iw].map(g => { const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0); return { g, k: (a[1] + b[1]) / 2 }; }).sort((p, q) => p.k - q.k);
+  const sm3 = pf().simple, wsrc = sm3 ? [...F.cut.ext, ...F.cut.room, ...F.cut.iw] : [...F.ext, ...F.roomSegs, ...F.iw];
+  const segs = wsrc.map(g => { const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0); return { g, k: (a[1] + b[1]) / 2 }; });
+  if (sm3) F.marks.forEach(m => { const g = [m.a[0], m.a[1], m.b[0], m.b[1]]; if (m.onExt) g.ext = 1; segs.push({ g, m, k: (P(m.a[0], m.a[1], 0)[1] + P(m.b[0], m.b[1], 0)[1]) / 2 }); }); /* 0.47.1 */
+  segs.sort((p, q) => p.k - q.k);
   /* 0.36.1: finer walls – a soft gradient (lighter at the top), the top line and, where a wall ends or is cut, its side edges */
   h += `<defs><linearGradient id="${id}wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.wallHi}" stop-opacity="${c.mode === "dark" ? .22 : .16}"/><stop offset="1" stop-color="${c.wallHi}" stop-opacity="0"/></linearGradient></defs>`;
-  /* 0.46: an outer wall whose middle is in front of the house centre faces the viewer – at "high" it stays half */
-  const ex = F.ext.flatMap(g => [[g[0], g[1]], [g[2], g[3]]]), hc = ex.length ? P(ex.reduce((a, q) => a + q[0], 0) / ex.length, ex.reduce((a, q) => a + q[1], 0) / ex.length, 0)[1] : 0;
-  const wallZ = g => wallTop(X.walls || "half", F.ext.includes(g) && P((g[0] + g[2]) / 2, (g[1] + g[3]) / 2, 0)[1] > hc + 1, F.wh / 0.42) * 0.42;
   const ends = new Map(); segs.forEach(({ g }) => { [[g[0], g[1]], [g[2], g[3]]].forEach(p0 => { const kk = p0[0].toFixed(2) + "," + p0[1].toFixed(2); ends.set(kk, (ends.get(kk) || 0) + 1); }); });
   /* 0.36.6: each piece of furniture is drawn just before the first wall that stands in front of it and covers it */
   const o0 = P(0, 0, 0), toY = P(0, 1, 0)[1] > o0[1], toX = P(1, 0, 0)[1] > o0[1], before = new Map(), last = [];
@@ -1701,7 +1771,7 @@ function renderDyn(style, c, L, id, V) {
   if (X.nite) h += `<g filter="url(#${id}nd)">`; let wOpen = !!X.nite;
   segs.forEach(({ g }, si) => { if (wOpen) { h += "</g>"; wOpen = false; } (before.get(si) || []).sort((p, q) => p.k - q.k).forEach(f => { h += nf(f); }); if (X.nite) { h += `<g filter="url(#${id}nd)">`; wOpen = true; }
    const wz = wallZ(g); /* 0.46: walls flat, half or high */
-   if (pf().simple) { h += lowWall(g, P, F, c, wz); return; }
+   if (sm3) { const mm = segs[si].m; if (mm) { const ms = V.D && V.D.marks[mm.id], wa = V.wa[mm.id] != null ? V.wa[mm.id] : (ms && ms.st !== "closed" ? 1 : 0); h += markWall(mm, g, P, F, c, wz, wa, L.openings); } else h += lowWall(g, P, F, c, wz); return; }
    const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0), bt = P(g[2], g[3], wz), atp = P(g[0], g[1], wz); h += `<polygon points="${pts([a, b, bt, atp])}" fill="${c.wall}"/><polygon points="${pts([a, b, bt, atp])}" fill="url(#${id}wg)"/>` + line(atp, bt, `stroke="${c.wallHi}" stroke-width="1.6" stroke-linecap="round"`);
    [[g[0], g[1], a, atp], [g[2], g[3], b, bt]].forEach(([x0, y0, p0, p1]) => { if ((ends.get(x0.toFixed(2) + "," + y0.toFixed(2)) || 0) < 2) h += line(p0, p1, `stroke="${c.wallHi}" stroke-width="1.2" stroke-opacity=".85" stroke-linecap="round"`); }); });
   if (wOpen) { h += "</g>"; wOpen = false; }
@@ -1839,7 +1909,8 @@ function renderDyn(style, c, L, id, V) {
    const [hd, ps] = pin3(w.x, w.y, 0, true); /* 0.46: pin rule – a person is a bit higher than the devices */
    g0 += ps;
    const tr = w.trail || []; for (let i = 1; i < tr.length; i++) g0 += line(at(tr[i - 1][0], tr[i - 1][1]), at(tr[i][0], tr[i][1]), `stroke="${c.peoplec}" stroke-width="${(1 + i / 6).toFixed(1)}" stroke-linecap="round" opacity="${(i / tr.length * 0.4).toFixed(2)}"`);
-   if (st.glow && glowOn()) g0 += `<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="${(38 * ICS).toFixed(1)}" fill="url(#${id}halo)"/>`;
+   if (X.style === "aurora") g0 += cloudRings(hd, c, sq); /* 0.47.1: Signal – the radio cloud as contour lines */
+   else if (st.glow && glowOn()) g0 += `<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="${(38 * ICS).toFixed(1)}" fill="url(#${id}halo)"/>`;
    const dg = w.dev === "watch" ? "watch" : w.dev === "tablet" ? "tablet" : "phone", lw = clamp(w.name.length * 6.8 + 16, 36, 140);
    g0 += disc(hd[0], hd[1], 17, c.peoplec, "person") + `<g transform="translate(${(hd[0] + 14 * ICS).toFixed(1)},${(hd[1] - 13 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><circle r="9" fill="${bg}" stroke="${c.peoplec}" stroke-width="1.5"/>${glyph(dg, 12, c.peoplec)}</g>`;
    g0 += `<g transform="translate(${hd[0].toFixed(1)},${(hd[1] + 31 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><rect x="${(-lw / 2).toFixed(1)}" y="-10" width="${lw.toFixed(1)}" height="19" rx="9.5" fill="${c.glass}" stroke="${c.glassline}"/><text x="0" y="3.5" font-family="${FONT}" font-size="11.5" font-weight="700" fill="${c.text}" text-anchor="middle">${esc(w.name)}</text></g>`;

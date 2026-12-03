@@ -40,7 +40,7 @@ If a rule must change, change it here first (and say so in the changelog).
 
 ## 3. Sizes – dashboard card (px at zoom 100 %, all scale with the zoom factor `ICS`)
 
-**0.47 (floor switch, every style, app + card):** the current floor big; its short name top right (bold, 15 px card / 16 px app, glass/card plate,
+**0.47 (floor switch, every style, app + card):** the current floor big; its short name top right on the card only (0.47.1: the app shows it in the heading; bold, 15 px card, glass plate,
 13–14 px at 390 px). The other floors as previews in a column on the left: higher floors at the top, a spacer, lower floors at the bottom;
 the nearest floor next to the middle (one rule: `floorSwitchOrder` in the card = `fswOrder` in the app, outside-only floors = level −0.5).
 Preview = room outlines in grey, active rooms in their state colour, a teal people count and an orange "open" count. Width 92 px (card) /
@@ -53,6 +53,13 @@ Clay model = matt white model (light #f3f1ec floor, white walls; dark matt greys
 Pin rule: foot on the furniture under the point (heights in `FURN_H`; pool, pergola, jacuzzi and car do not count), head at 1.55 m
 (people 1.75 m), at least 0.45 m above the foot, 0.25 m away from every wall; stand line + shadow dot, stand off = shadow dot only.
 Walls: flat 0.2 m · half 0.42 × wall (default) · high = wall, but walls toward the viewer stay half. No glow on the 3D looks.
+
+**0.47.1:** walls are cut at doors and windows (`cutWalls`): Signal = gap, closed grey, open orange arc / line; Diorama and Clay =
+threshold (grey, open orange) and lintel above 2 m, windows = sill (0.9 m, at most half the wall) + glass (to 2.1 m) + lintel.
+Signal radio cloud = 3 contour lines in `--radio` (outer one dotted), no blur. Glass = frosted tiles, 0.1 m inside the walls,
+corner radius 22 px (`GLASS_R`). "High" walls only on the current floor (app `h3WallMode`; the card draws only the current floor).
+App 3D room names: 12–20 px on the screen, at most 0.85 of the room width, drawn after the walls of their floor; too long = "…".
+Card under 560 px: calm things are grey dots (9 px), active things keep their 20–28 px symbols; one status value per room.
 
 **0.45:** icon heads are 20–28 px on the screen at every card width and zoom (`ICS = 1 / px per unit`; disc radius
 12 px × 0.85…1.12 by kind). Map styles: Signal (default) and Glass & Aurora; glow off = no blur filter in the SVG.

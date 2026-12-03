@@ -110,6 +110,15 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. Locating → Receivers shows the state and a *Check again* button.
 
+### New in 0.47.1
+- On the dashboard card, doors and windows are real gaps in the wall. Closed is grey; open is orange.
+- In Diorama and Clay model, windows have a sill, glass and a lintel. An open door has an orange threshold.
+- In Signal, the radio cloud around a person is three blue contour lines.
+- In Glass & Aurora, each room is a frosted glass tile with round corners.
+- In the 3D view of the app, the room names are bigger. With walls "high", only the current floor has high walls.
+- The floor name of the app map is in the heading. The badge top right is gone.
+- On a narrow card, calm things are small grey dots. Active things keep their symbols.
+
 ### New in 0.47
 - The live map shows one floor big. Its short name is top right.
 - The other floors are small previews on the left: higher floors at the top, lower floors at the bottom.
@@ -499,6 +508,15 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Ortung → Empfänger zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.47.1
+- Auf der Dashboard-Karte sind Türen und Fenster echte Lücken in der Wand. Geschlossen ist grau, offen ist orange.
+- In Diorama und Ton-Modell haben Fenster eine Brüstung, Glas und einen Sturz. Eine offene Tür hat eine orange Schwelle.
+- In Signal ist die Funkwolke um eine Person drei blaue Höhenlinien.
+- In Glas & Aurora ist jeder Raum eine Milchglas-Kachel mit runden Ecken.
+- In der 3D-Ansicht der App sind die Raumnamen grösser. Mit Wänden „hoch“ hat nur das aktuelle Stockwerk hohe Wände.
+- Der Stockwerkname der App-Karte steht in der Überschrift. Das Schild oben rechts ist weg.
+- Auf einer schmalen Karte sind ruhige Dinge kleine graue Punkte. Aktive Dinge behalten ihr Symbol.
 
 ### Neu in 0.47
 - Die Live-Karte zeigt ein Stockwerk gross. Sein Kurzname steht oben rechts.
