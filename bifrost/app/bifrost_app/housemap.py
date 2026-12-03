@@ -509,6 +509,9 @@ PRESETS = {
     },
 }
 SHADOWS = ("off", "soft", "strong")  # 0.40: soft shadows like a model house – walls, furniture and the house on the ground
+# 0.44: how devices and people look on the map; "auto" follows the preset (ICON_AUTO)
+ICON_STYLES = ("auto", "chip", "bubble", "drop", "clay", "cube")
+ICON_AUTO = {"neon": "chip", "white": "drop", "grey": "clay"}
 DEFAULT_PRESET = "white"  # a new house starts calm; a house with colours from before 0.40 stays "neon"
 
 
@@ -540,7 +543,15 @@ def validate_color_settings(body: object, current: dict | None = None) -> dict:
         else:
             raise ValueError(f"colours: shadow {', '.join(SHADOWS)}")
     shadow = {k: v for k, v in shadow.items() if v != PRESETS[k]["shadow"]}
-    return {"preset": preset, "own": own, "shadow": shadow}
+    icon = cur.get("icon_style", "auto")
+    if "icon_style" in body:
+        icon = "auto" if body["icon_style"] is None else body["icon_style"]
+        if icon not in ICON_STYLES:
+            raise ValueError(f"colours: icon_style {', '.join(ICON_STYLES)}")
+    out = {"preset": preset, "own": own, "shadow": shadow}
+    if icon != "auto":
+        out["icon_style"] = icon
+    return out
 
 
 def color_settings(stored: object) -> dict:
@@ -550,11 +561,14 @@ def color_settings(stored: object) -> dict:
     if "preset" in stored:
         own = stored.get("own") if isinstance(stored.get("own"), dict) else {}
         sh = stored.get("shadow") if isinstance(stored.get("shadow"), dict) else {}
-        return {
+        out = {
             "preset": stored["preset"] if stored["preset"] in PRESETS else DEFAULT_PRESET,
             "own": {k: v for k, v in own.items() if k in PRESETS},
             "shadow": {k: v for k, v in sh.items() if k in PRESETS and v in SHADOWS},
         }
+        if stored.get("icon_style") in ICON_STYLES and stored["icon_style"] != "auto":
+            out["icon_style"] = stored["icon_style"]  # 0.44
+        return out
     old = {s: dict(stored.get(s) or {}) for s in ("light", "dark")}
     return {"preset": "neon", "own": {"neon": old} if old["light"] or old["dark"] else {}, "shadow": {}}
 
@@ -565,6 +579,8 @@ def effective_colors(settings: dict) -> dict:
     own = settings["own"].get(p) or {}
     out = {"preset": p, **{k: PRESETS[p][k] for k in ("tint", "glow", "solid", "simple")}}
     out["shadow"] = (settings.get("shadow") or {}).get(p, PRESETS[p]["shadow"])
+    out["icon_style"] = settings.get("icon_style") or "auto"  # 0.44: the choice (auto or one design)
+    out["icon"] = ICON_AUTO[p] if out["icon_style"] == "auto" else out["icon_style"]  # the design that is drawn
     for s in ("light", "dark"):
         out[s] = {**PRESETS[p][s], **(own.get(s) or {})}
     return out

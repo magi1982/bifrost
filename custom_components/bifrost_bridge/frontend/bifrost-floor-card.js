@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.43.0";
+const CARD_VERSION = "0.44.0";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -19,7 +19,7 @@ const TX = {
   waiting: "Warte auf Bifrost …", waitingSub: "Die Bifrost-App hat die Hauskarte noch nicht gesendet. Öffne das Haus in der App, dann erscheint die Karte hier.",
   missing: "Bifrost Bridge 0.27 fehlt", missingSub: "Diese Karte braucht die Integration Bifrost Bridge ab Version 0.27. Bitte aktualisieren und Home Assistant neu starten.",
   failed: "Keine Verbindung zu Bifrost", failedSub: "Neuer Versuch in Kürze …", noFloors: "Die Hauskarte hat noch keine Stockwerke.",
-  errConfig: "Ungültige Konfiguration", errType: "Falscher Typ für „{k}“", errStyle: "Unbekannter Stil „{v}“. Erlaubt: aurora, glas, modell, stockwerke, rueckblick",
+  errConfig: "Ungültige Konfiguration", errType: "Falscher Typ für „{k}“", errStyle: "Unbekannter Stil „{v}“. Erlaubt: aurora, glas, modell, stockwerke, rueckblick", errIcon: "icon_style muss auto, chip, bubble, drop, clay oder cube sein",
   errColor: "color muss auto, light, dark oder daytime sein", errRotate: "rotate muss 0 oder 90 sein", errEntity: "protection muss eine Entitäts-ID sein", errZoom: "zoom muss eine Zahl von 1 bis 6 sein", errLights: "lights muss all oder on_only sein",
   zoomIn: "Vergrössern", zoomOut: "Verkleinern", zoomFit: "Ganze Karte zeigen ({v} %)",
   person1: "{n} Person", personN: "{n} Personen", light1: "{n} Licht", lightN: "{n} Lichter", openN: "{n} offen", allClosed: "Alles zu", kw: "{v} kW", stale: "Daten veraltet",
@@ -84,7 +84,7 @@ const TX = {
   waiting: "Waiting for Bifrost …", waitingSub: "The Bifrost app has not sent the house map yet. Open the house in the app and the map appears here.",
   missing: "Bifrost Bridge 0.27 is missing", missingSub: "This card needs the Bifrost Bridge integration 0.27 or newer. Please update it and restart Home Assistant.",
   failed: "No connection to Bifrost", failedSub: "Trying again shortly …", noFloors: "The house map has no floors yet.",
-  errConfig: "Invalid configuration", errType: "Wrong type for \"{k}\"", errStyle: "Unknown style \"{v}\". Allowed: aurora, glas, modell, stockwerke, rueckblick",
+  errConfig: "Invalid configuration", errType: "Wrong type for \"{k}\"", errStyle: "Unknown style \"{v}\". Allowed: aurora, glas, modell, stockwerke, rueckblick", errIcon: "icon_style must be auto, chip, bubble, drop, clay or cube",
   errColor: "color must be auto, light, dark or daytime", errRotate: "rotate must be 0 or 90", errEntity: "protection must be an entity ID", errZoom: "zoom must be a number from 1 to 6", errLights: "lights must be all or on_only",
   zoomIn: "Zoom in", zoomOut: "Zoom out", zoomFit: "Show the whole map ({v} %)",
   person1: "{n} person", personN: "{n} people", light1: "{n} light", lightN: "{n} lights", openN: "{n} open", allClosed: "All closed", kw: "{v} kW", stale: "Data is stale",
@@ -297,6 +297,14 @@ const tok = (style, mode) => {
 /* 0.40: map presets (Bifrost app → Map → Colours) – the same three looks as the app, in every style incl. 3D "Model" */
 const PRESET_FLAGS = { neon: { tint: false, glow: true, solid: false, simple: false }, white: { tint: true, glow: false, solid: true, simple: true }, grey: { tint: false, glow: false, solid: true, simple: true } };
 const pf = () => PRESET_FLAGS[(X && X.colors && X.colors.preset) || "neon"] || PRESET_FLAGS.neon;
+/* 0.44: icon designs – the same lists as housemap.ICON_STYLES / ICON_AUTO (a test checks this).
+   The card YAML icon_style wins; then the app setting (Map → Colours → Icon style); "auto" follows the look. */
+const ICON_STYLES = ["auto", "chip", "bubble", "drop", "clay", "cube"];
+const ICON_AUTO = { neon: "chip", white: "drop", grey: "clay" };
+const icStyle = () => { const y = X && X.iconYaml, m = X && X.colors && X.colors.icon_style;
+ if (y && y !== "auto" && ICON_STYLES.includes(y)) return y;
+ if (m && m !== "auto" && ICON_STYLES.includes(m)) return m;
+ return ICON_AUTO[(X && X.colors && X.colors.preset) || "neon"] || "chip"; };
 /* 0.40: soft shadows like a model house (Bifrost app → Map → Colours): 0 = off, 1 = soft, 1.7 = strong */
 const SHADOW_K = { off: 0, soft: 1, strong: 1.7 };
 const shK = () => SHADOW_K[(X && X.colors && X.colors.shadow) || "off"] || 0;
@@ -401,6 +409,7 @@ function cleanMap(m) {
  ["light", "dark"].forEach(sc => { const o = cm[sc] && typeof cm[sc] === "object" ? cm[sc] : {}; COLOR_KEYS.forEach(k0 => { if (typeof o[k0] === "string" && HEX_RE.test(o[k0])) cols[sc][k0] = o[k0]; }); });
  cols.preset = PRESET_FLAGS[cm.preset] ? cm.preset : "neon"; /* 0.40 */
  cols.shadow = own(SHADOW_K, cm.shadow) ? cm.shadow : "off";
+ cols.icon_style = ICON_STYLES.includes(cm.icon_style) ? cm.icon_style : "auto"; /* 0.44 */
  return { protection: validEid(m.protection), floors, ts: Date.parse(str(m.ts, 40)) || 0, colors: cols };
 }
 function cleanLive(l) {
@@ -683,10 +692,34 @@ function placeLabels() {
  }
  return out;
 }
-const disc = (x, y, r, f, g, extra) => { r *= ICS; occAdd([x - r, y - r, 2 * r, 2 * r]);
- if (pf().simple) { /* 0.40: a white pin with the symbol in its colour; grey while off */ const gc = /^#(c9cedb|2a2f45)$/i.test(f) ? "#8b91a1" : f;
-  return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"${(extra || "").replace(/opacity="[.0-9]+"/, "")}><circle r="${(r + 1.5).toFixed(1)}" cy="1.2" fill="#000" fill-opacity=".16"/><circle r="${(r + 1).toFixed(1)}" fill="#ffffff"/>${g ? glyph(g, r * 1.3, gc) : ""}</g>`; }
- return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"${extra || ""}><circle r="${r.toFixed(1)}" fill="${f}"/>${g ? glyph(g, r * 1.25) : ""}</g>`; };
+/* 0.44: one icon in the chosen design. Colour = state (0.42); grey = calm. The head is centred on the point, so names,
+   badges and taps stay where they were; drop, clay and cube draw a short tip or stand below the head.
+   chip: ring, active = coloured ring + halo · bubble: glass ball, active = filled · drop: white drop, active = filled
+   clay: white disc on a stand, active = coloured ring + symbol · cube: rounded square on a stand, active = filled */
+const IC_OFF = /^#(c9cedb|2a2f45|8b91a1|5d6478)$/i;
+const disc = (x, y, r, f, g, extra) => { r *= ICS; const st = icStyle(), dk = !!(X && X.icDark), calm = dk ? "#5d6478" : "#8b91a1";
+ const act = !IC_OFF.test(String(f)), col = act ? f : calm, u = r / 12.5, bg = dk ? "#141829" : "#ffffff", wh = dk ? "#e9edf5" : "#ffffff";
+ const tail = st === "drop" ? 0.75 : st === "clay" || st === "cube" ? 1.0 : 0;
+ occAdd([x - r, y - r, 2 * r, (2 + tail) * r]);
+ const ex = st === "chip" || st === "bubble" ? (extra || "") : (extra || "").replace(/opacity="[.0-9]+"/, "");
+ const gl = c0 => g ? glyph(g, r * 1.28, c0) : "", foot = (rx, yy) => `<ellipse cy="${yy.toFixed(1)}" rx="${(rx * u).toFixed(1)}" ry="${(rx * u * 0.48).toFixed(1)}" fill="#000" fill-opacity=".2"/>`;
+ let h = "";
+ if (st === "bubble") {
+  if (act) h += `<circle r="${(r * 1.45).toFixed(1)}" fill="${f}" opacity=".35"/>`;
+  h += `<circle r="${r.toFixed(1)}" fill="${act ? f : bg}" stroke="${dk ? "rgba(255,255,255,.2)" : "rgba(20,24,38,.18)"}" stroke-width="1"/><ellipse cx="${(-4 * u).toFixed(1)}" cy="${(-6 * u).toFixed(1)}" rx="${(6.5 * u).toFixed(1)}" ry="${(3.6 * u).toFixed(1)}" fill="#fff" opacity=".55"/>${gl(act ? "#fff" : calm)}`;
+ } else if (st === "drop") {
+  const t0 = r * 1.75;
+  h += foot(5, t0) + `<path d="M0 ${t0.toFixed(1)}C${(-3 * u).toFixed(1)} ${(t0 - 5 * u).toFixed(1)} ${(-r).toFixed(1)} ${(r * 0.75).toFixed(1)} ${(-r).toFixed(1)} 0A${r.toFixed(1)} ${r.toFixed(1)} 0 1 1 ${r.toFixed(1)} 0C${r.toFixed(1)} ${(r * 0.75).toFixed(1)} ${(3 * u).toFixed(1)} ${(t0 - 5 * u).toFixed(1)} 0 ${t0.toFixed(1)}z" fill="${act ? f : wh}" stroke="rgba(30,40,70,.18)" stroke-width="1"/>${gl(act ? "#fff" : calm)}`;
+ } else if (st === "clay" || st === "cube") {
+  const t0 = r * 2;
+  h += foot(5.5, t0) + `<line y1="${r.toFixed(1)}" y2="${t0.toFixed(1)}" stroke="${col}" stroke-width="${(1.6 * u).toFixed(1)}" stroke-linecap="round" opacity=".8"/><circle r="${(r + 1.2).toFixed(1)}" cy="${(1.6 * u).toFixed(1)}" fill="#000" fill-opacity=".14"/>`;
+  if (st === "clay") h += `<circle r="${r.toFixed(1)}" fill="${wh}" stroke="${col}" stroke-width="${act ? (2.4 * u).toFixed(1) : 1}"/>${gl(col)}`;
+  else h += `<rect x="${(-r).toFixed(1)}" y="${(-r).toFixed(1)}" width="${(2 * r).toFixed(1)}" height="${(2 * r).toFixed(1)}" rx="${(r * 0.7).toFixed(1)}" fill="${act ? f : wh}" stroke="rgba(30,40,70,.18)" stroke-width="1"/>${gl(act ? "#fff" : calm)}`;
+ } else { /* chip */
+  if (act) h += `<circle r="${(r * 1.36).toFixed(1)}" fill="${f}" opacity="${dk ? ".24" : ".16"}"/>`;
+  h += `<circle r="${r.toFixed(1)}" fill="${bg}" stroke="${col}" stroke-width="${((act ? 1.8 : 1.2) * u).toFixed(1)}"/>${gl(col)}`;
+ }
+ return `<g class="ic-${st}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"${ex}>${h}</g>`; };
 const T = (x, y, s, o) => { o = o || {}; return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="${o.f || FONT}" font-size="${((o.s || 12) * ICS).toFixed(1)}" font-weight="${o.w || 600}" fill="${o.c}"${o.a ? ` text-anchor="${o.a}"` : ""}>${esc(s)}</text>`; };
 const tempCol = (v, c) => c.text; /* 0.42: a value is not a state – no colour scale on the map */
 const quad = (P, q, z) => [P(q[0], q[1], z), P(q[0] + q[2], q[1], z), P(q[0] + q[2], q[1] + q[3], z), P(q[0], q[1] + q[3], z)];
@@ -1418,7 +1451,7 @@ function robotPos(r, t) {
  return r.c;
 }
 function renderDyn(style, c, L, id, V) {
- L = lay(L);
+ L = lay(L); X.icDark = c.mode === "dark"; /* 0.44: icon bodies follow light and dark */
  const F = X.F, st = STYLES[style], pr = proj(style, L), P = pr.P, s = pr.s, t = V.t, vb = pr.vb, now = V.now; let h = "";
  const vis = F.rooms.filter(r => !r.out || L.outdoor), visSet = new Set(vis.map(r => r.id)), shown = rid => visSet.has(rid), at = (x, y, z) => P(x, y, z || 0), sq = pr.iso ? 0.58 : 1, up = z => pr.iso ? z : 0;
  const off = c.mode === "dark" ? "#2a2f45" : "#c9cedb", bg = c.mode === "dark" ? "#0b0d17" : "#ffffff", vv = (id === "m" && X.vis) || vb, right = p => p[0] > vv[0] + vv[2] / 2;
@@ -1990,6 +2023,7 @@ class BifrostFloorCard extends HTMLElement {
    if (config.floor != null) { if (typeof config.floor !== "string") fail("errType", { k: "floor" }); c.floor = config.floor.slice(0, 60); }
    if (config.style != null) { if (typeof config.style !== "string" || !own(CFG2INT, config.style)) fail("errStyle", { v: String(config.style).slice(0, 30) }); c.style = config.style; } else c.style = "aurora";
    if (config.color != null) { if (!["auto", "light", "dark", "daytime"].includes(config.color)) fail("errColor"); c.color = config.color; } else c.color = "auto";
+   if (config.icon_style != null) { if (!ICON_STYLES.includes(config.icon_style)) fail("errIcon"); c.icon_style = config.icon_style; } /* 0.44 */
    if (config.rotate != null) { if (config.rotate !== 0 && config.rotate !== 90) fail("errRotate"); c.rotate = config.rotate; } else c.rotate = 0;
    if (config.lights != null) { if (!["all", "on_only"].includes(config.lights)) fail("errLights"); c.lights = config.lights; } else c.lights = "all";
    if (config.hide != null) { if (!Array.isArray(config.hide) || config.hide.some(h => typeof h !== "string")) fail("errType", { k: "hide" }); c.hide = config.hide.filter(h => LAYKEYS.includes(h)); } else c.hide = DEF_HIDE.slice();
@@ -2027,7 +2061,7 @@ class BifrostFloorCard extends HTMLElement {
  _eff() { return Object.assign({}, this._yaml, this._ov || {}); }
  _applyCfg() {
   const e = this._eff(), k = this._k, oldRot = k.rot;
-  k.style = CFG2INT[e.style] || "aurora"; k.color = e.color || "auto"; k.rot = e.rotate === 90 ? 90 : 0; k.lightsOn = e.lights === "on_only";
+  k.style = CFG2INT[e.style] || "aurora"; k.color = e.color || "auto"; k.rot = e.rotate === 90 ? 90 : 0; k.lightsOn = e.lights === "on_only"; k.iconYaml = ICON_STYLES.includes(e.icon_style) ? e.icon_style : "auto"; /* 0.44 */
   k.layers = {}; LAYKEYS.forEach(l => { k.layers[l] = !(e.hide || []).includes(l); });
   if (oldRot !== k.rot) k.pc = {};
   const pe = this._yaml.protection || (this._map && this._map.protection) || null;

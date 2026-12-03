@@ -35,6 +35,7 @@ OPENINGS = ("swing", "slide", "double", "gate", "tilt", "tilt_turn")  # 0.35: wi
 DEV_KINDS = ("scanner", "sensor", "ble", "thing")  # 0.35: thing = media player, thermostat, blind, switch
 PRESET_IDS = ("neon", "white", "grey")  # 0.40
 SHADOW_IDS = ("off", "soft", "strong")  # 0.40
+ICON_STYLE_IDS = ("auto", "chip", "bubble", "drop", "clay", "cube")  # 0.44: same list as housemap.ICON_STYLES
 COLOR_KEYS = ("walls", "floors", "doors", "windows", "outside", "furniture", "stairs", "glow", "motion", "people", "pergola")  # 0.36.6: pergola
 _HEX = re.compile(r"^#[0-9a-f]{6}$")
 COORD = (-100.0, 200.0)
@@ -297,6 +298,8 @@ def _colors(c: object) -> dict | None:
         out["preset"] = c["preset"]  # 0.40: the map preset (neon, white, grey)
     if c.get("shadow") in SHADOW_IDS:
         out["shadow"] = c["shadow"]  # 0.40: soft shadows (off, soft, strong)
+    if c.get("icon_style") in ICON_STYLE_IDS:
+        out["icon_style"] = c["icon_style"]  # 0.44: how devices and people look
     return out or None
 
 

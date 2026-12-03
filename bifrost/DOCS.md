@@ -110,6 +110,12 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. Locating → Receivers shows the state and a *Check again* button.
 
+### New in 0.44
+- Map → Colours → **Icon style**: how devices and people look on the map.
+- Choose Automatic, Chip, Glass bubble, Drop, Clay pin or Cube. Automatic fits the look.
+- Calm devices are grey. Active devices use their state colour.
+- In the card YAML, `icon_style: drop` (or another design) overrides the app setting for this card.
+
 ### New in 0.43
 - Map → Edit has 5 steps: Floors & size, Rooms, Doors, windows & stairs, Devices, Furnish.
 - Do the steps in this order. You can go back to each step.
@@ -468,6 +474,12 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Ortung → Empfänger zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.44
+- Karte → Farben → **Icon-Stil**: wie Geräte und Personen auf der Karte aussehen.
+- Wähle Automatisch, Chip, Glas-Blase, Tropfen, Ton-Pin oder Würfel. Automatisch passt zum Aussehen.
+- Ruhige Geräte sind grau. Aktive Geräte zeigen ihre Zustandsfarbe.
+- In der Karten-YAML überschreibt `icon_style: drop` (oder ein anderes Design) die App-Einstellung für diese Karte.
 
 ### Neu in 0.43
 - Karte → Bearbeiten hat 5 Schritte: Stockwerke & Grösse, Räume, Türen, Fenster & Treppen, Geräte, Einrichten.

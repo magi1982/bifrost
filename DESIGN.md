@@ -77,6 +77,7 @@ keep their own small sizes (≤ 10.5 px) because they scale with the zoom.
 | Buttons `.b` | height 36, radius 10, 14 px; small `sm` height 30, 12 px |
 | Switch | 44 × 26, knob 20 |
 | Map icons in the editor | radius 12 × `--u` (keep their screen size at every zoom) |
+| Map icon designs (0.44) | chip, bubble, drop, clay, cube; head radius 13 × `--u` (card: × `ICS`); symbol 16 px; name 25 px below the point (chip, bubble) or 14 px (drop, clay, cube) |
 | Handles | 14 × 14 × `--u` |
 
 **Components** (use these, do not invent new ones): buttons `btn(label, attrs, cls)` – `p` main (one per card), normal,
@@ -95,6 +96,7 @@ The map keeps its neon glow in dark mode.
 - Long choice lists (> 8 entries) open with a search field at the top that filters at once (`comboAll`).
 - Choices for a value start with "automatic" and "none" where both make sense.
 - The editor keeps the page and list scroll position; "Back to the list" returns to the same place.
+- Icon design (0.44): one setting "Icon style" (auto, chip, bubble, drop, clay, cube) for the app map and the card. Auto: Neon → chip, Light → drop, Grey → clay. Calm = grey symbol on a light body; active = the state colour (chip, clay: ring + symbol; bubble, drop, cube: filled body + white symbol). Lists keep the round disc with the group colour. No new colours.
 - Map editor (0.43): 5 steps as tabs with a blue line in the order of the work (floors & size, rooms, doors/windows/stairs, devices, furnish); each step shows only its tools; "View" sits right of the tabs; on a phone the other steps show only their number.
 - Every object moves with the arrow keys (Shift = bigger steps); drag moves in fine steps.
 - A new feature that changes behaviour gets a setting with a short description (on or off, sensible default).

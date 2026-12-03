@@ -138,7 +138,7 @@ Wish of the maintainer: closer to what the map already does today, and split int
 
 **Part B · Icons (steps 0.42 + 0.43)**
 - 0.42 – **one line symbol set**: 24 px grid, 1.8 px stroke, round ends, `currentColor` (person, phone, receiver, motion, door, window, garage door, lamp, LED, spot, thermostat, speaker, TV, socket, blind, access, Bluetooth, tag, unknown, alarm, stairs, car). The 100 Bluetooth symbols of `bleicons.py` are redrawn in the same stroke. Same set in the app, the card and lists.
-- 0.43 – **five icon designs**, each with the states calm / motion / light on / open / attention / person + name:
+- 0.43 (built in 0.44.0) – **five icon designs**, each with the states calm / motion / light on / open / attention / person + name:
   1. Signal chip (circle; calm grey; active = coloured ring + halo; motion pulses; name as a chip),
   2. Glass bubble (glass ball with a highlight; active = filled; glow can be off),
   3. Drop pin (white drop like SmartThings; active = filled; the tip is on the place) – this replaces today's white disc pins of Light,
@@ -197,7 +197,12 @@ Wish of the maintainer: closer to what the map already does today, and split int
 
 **Steps (each one testable and releasable)**
 - 0.42 Colours + line symbol set + CLAUDE.md + design file in `docs/design/`.
-- 0.44 (was 0.43) Icon designs + setting "Icon style" + same size on screen.
+- 0.44 (was 0.43) Icon designs + setting "Icon style" + same size on screen. – **built in 0.44.0**, defaults chosen while the maintainer was away:
+  - Auto: Neon → chip, Light → drop, Grey → clay. Bubble and cube only by choice (cube is for the later 3D Glass).
+  - One global setting (not per preset), stored with the map colours; `api/map/colors` takes `icon_style`; card YAML `icon_style:` wins for one card.
+  - App map: drop, clay and cube stand on the place (the head is lifted); the name sits under the foot. Motion pulses (CSS, off with reduced motion).
+  - Card: the head stays on the point (names, badges and taps keep their place); drop/clay/cube draw a short tip or stand below. No pulse in the card (it draws per frame).
+  - Lists (live list, devices) keep the round disc with the group colour. The 3D pin rule (foot on furniture, same head height) stays for 0.46.
 - 0.45 (was 0.44) Map styles 2D: Signal (status line chosen per room) + Glass & Aurora; setting "Map style"; map bar: 2D/3D switch, shadow slider, "Glow".
 - 0.46 (was 0.45) Map styles 3D: Diorama + Ton-Modell, pin rule, switches "Stand" and "Walls"; then optional 3D Glass.
 - 0.47 (was 0.46) Floor switch for every style.

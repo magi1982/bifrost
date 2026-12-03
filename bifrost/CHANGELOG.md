@@ -2,6 +2,20 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.44.0] – 2026-12-03
+
+### Added
+- **Icon style** (Map → Colours): five designs for devices and people on the map. Choose Automatic, Chip, Glass bubble, Drop, Clay pin or Cube.
+- Automatic fits the look: Neon uses the chip, Light uses the drop and Grey uses the clay pin.
+- Each design shows the states with the 0.42 colours. Calm is grey. Motion, light on, open, attention and people use their state colour.
+- On the app map, an active motion sensor pulses. With "reduce motion" on the device, the pulse stops.
+- The dashboard card uses the same designs. The card YAML key `icon_style:` overrides the app setting for one card.
+- Symbols and names keep the same size on the screen at every zoom.
+
+### Changed
+- The white disc pins of Light and Grey are now the drop and the clay pin.
+- Lists keep the round discs with the group colour.
+
 ## [0.43.0] – 2026-12-03
 
 ### Changed
