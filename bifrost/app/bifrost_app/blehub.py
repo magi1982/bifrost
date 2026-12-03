@@ -14,6 +14,7 @@ from . import gridloc as gl
 from . import gwhealth as gwh
 from . import nightanchor as na
 from . import reference as ref
+from . import whyhere
 from .bleicons import group_of
 from .housemap import open_pairs, room_at
 
@@ -91,6 +92,8 @@ class BleHub:
         self.status = {"connected": False, "error": None, "since": None, "bridge": {"state": "unknown"}}
         self._lock = threading.Lock()
         self.hidden: set[str] = set(self._load("ble_hidden", []))
+        # 0.51: HA devices that were ever matched to a real Bluetooth scanner – they stay gateways after a restart
+        self.gw_known: set[str] = {str(x) for x in (self._load("gw_known", []) or []) if isinstance(x, str)}
         self.settings = {"on": True, "hide_house": False, "calm": "normal", **self._load("ble_settings", {})}
         self.samples: list[dict] = self._load("calib_samples", [])
         self.cal_device: str | None = self.store.get_value("calib_device")
@@ -238,6 +241,28 @@ class BleHub:
             if c:
                 out[s] = c
         return out
+
+    def gateway_ids(self, candidates: list[dict]) -> set[str]:
+        """0.51 (maintainer: "Awtrix is just a Bluetooth device"): the HA devices that really are gateways.
+
+        A gateway is a device that HA lists as a Bluetooth scanner (the bridge's scanner list) or a source that
+        forwarded adverts. A device that only has a Bluetooth connection in HA is a Bluetooth device, not a gateway.
+        Devices matched once are remembered, so a gateway that is offline after a restart stays a gateway."""
+        ids = getattr(self.tracker, "gateway_devices", {})
+        srcs = set(self.tracker.sources) | set(getattr(self.tracker, "gateways", []) or [])
+        found = set()
+        for s in srcs:
+            c = match_source(s, candidates, ids)
+            if c:
+                found.add(c["id"])
+        if found - self.gw_known:
+            self.gw_known |= found
+            self._save("gw_known", sorted(self.gw_known)[:500])
+        return found | (self.gw_known & {c.get("id") for c in candidates})
+
+    def has_gw_data(self) -> bool:
+        """0.51: Bifrost knows which devices are gateways – the bridge sent its scanner list or adverts came in."""
+        return bool(self.tracker.sources or getattr(self.tracker, "gateways", None) or self.gw_known)
 
     def labels(self, candidates: list[dict]) -> dict[str, dict]:
         """0.25.2: name and area per receiver – the HA device name and area, else the name the receiver reports."""
@@ -483,6 +508,7 @@ class BleHub:
         samples_all = self.samples + rc["living"]
         irk = self.irk_addresses(states)
         lbl = self.labels(candidates)
+        gw_floors = {p.get("floor") for p in scanners.values()}
         rows = []
         done: set[str] = set()
         todo = []
@@ -513,6 +539,7 @@ class BleHub:
             gres = self.loc.step(items, self.anchors(maps, states, now, skip, weak), now)
             for res in gres.values():  # names instead of addresses for "why here?"
                 w = res.get("why") or {}
+                w["missed_ids"] = list(w.get("missed", []))  # 0.51: addresses only for "Details"
                 for h in w.get("heard", []):
                     h["name"] = lbl.get(h["id"], {}).get("name", h["id"])
                 w["missed"] = [lbl.get(s, {}).get("name", s) for s in w.get("missed", [])]
@@ -594,6 +621,8 @@ class BleHub:
                     **extra,
                 }
             )
+            if person:  # 0.51 (Part H): "Why here?" for each located person – display only
+                rows[-1]["whyhere"] = whyhere.explain(rows[-1], list(maps), gw_floors)
         rows.sort(key=lambda r: (not r["irk"], r["hidden"], -(r["rssi"] or -100)))
         return rows
 
@@ -789,8 +818,8 @@ class BleHub:
         out = []
         heard = {id(c) for c in self.owners(candidates).values()}
         for c in candidates:
-            if id(c) in heard:
-                continue
+            if id(c) in heard or c.get("listen") is False:
+                continue  # 0.51: a device that only has a Bluetooth connection (a display, a watch) is no gateway
             text = f"{c.get('model') or ''} {c.get('name') or ''}"
             esphome = "esp" in (c.get("manufacturer") or "").lower() or "esphome" in text.lower()
             gen2 = re.search(r"\b(plus|pro|mini|gen ?[2-9]|S[0-9][A-Z]{2})", text, re.I)  # Plus/Pro/Mini/Gen2+ all have Bluetooth

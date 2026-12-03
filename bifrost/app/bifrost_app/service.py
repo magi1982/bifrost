@@ -13,7 +13,7 @@ from collections import Counter
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from . import __version__, calwords, guard, i18n
+from . import __version__, calwords, guard, history24, i18n
 from . import airwatch as _air
 from . import alarm as _alarm
 from . import blefresh as _blefresh
@@ -934,10 +934,23 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             cfg = self.client.get_config()
             lang = i18n.normalize(cfg.get("language") if isinstance(cfg, dict) else None)
         except Exception as err:  # noqa: BLE001
-            LOG.info("Home Assistant language not available (%s) – using English", err)
-            lang = "en"
+            # 0.51: not stored – retry_language() asks Home Assistant again later, so a slow start never fixes English
+            LOG.info("Home Assistant language not available (%s) – English until Home Assistant answers", err)
+            return "en"
         self.store.set_value("language", lang)
         return lang
+
+    def retry_language(self) -> None:
+        """0.51: when the first start had no answer from Home Assistant, take its language once it answers."""
+        if self.store.get_value("language") in i18n.LANGUAGES:
+            return
+        try:
+            cfg = self.client.get_config()
+        except Exception:  # noqa: BLE001 – try again next time
+            return
+        lang = i18n.normalize(cfg.get("language") if isinstance(cfg, dict) else None)
+        self.store.set_value("language", lang)
+        self.language = lang
 
     def set_language(self, lang: str) -> dict:
         if lang not in i18n.LANGUAGES:
@@ -1233,8 +1246,9 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             "decided_at": at.isoformat() if at else None,
             "error": err,
             "decision": None if not d else {**asdict(d), "label": STATE_LABEL.get(d.state, d.state), "last_activity": d.last_activity.isoformat() if d.last_activity else None},
-            "history": self.store.history(24),
+            "history": self.store.history(24, with_start=True),  # 0.51: with the state at the left edge
             "moves": self.moves_24h(),  # 0.48: doors used and people who left or came, for the 24 h bar
+            "lanes": self.history_lanes(),  # 0.51: one lane per household person
             "unassigned_home": list(getattr(self.brain, "unassigned_home", []))[:10],
             "stream": self.stream_view(),
             "guard": {k: (self.extra or {}).get(k) for k in ("checks", "suspicion", "unknown_min", "people_inside_min", "in_progress", "learning", "questions")},
@@ -1262,7 +1276,13 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                     out.append({"ts": e["ts"], "kind": "out" if kind != "entry" else "in", "door": name, "who": None})
             elif e.get("kind") in ("home", "away"):
                 out.append({"ts": e["ts"], "kind": "in" if e["kind"] == "home" else "out", "door": None, "who": owners[e["entity_id"]][1]})
-        return sorted(out, key=lambda x: x["ts"])[-200:]
+        out = sorted(out, key=lambda x: x["ts"])[-400:]
+        no_dev = [r["name"] for r in history24.lanes(((self.extra or {}).get("ledger") or {}).get("people", [])) if not r["device"]]
+        return history24.guess_names(out, no_dev)  # 0.51: a name for door moves – display only
+
+    def history_lanes(self) -> list[dict]:
+        """0.51: household people for the lanes of the 24 h history (name, has a device, state now)."""
+        return history24.lanes(((self.extra or {}).get("ledger") or {}).get("people", []))
 
     def _work(self) -> dict:
         """What Bifrost processes: events per hour/day, live stream, learning runs."""
@@ -1575,6 +1595,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             "household_calendars": [names.get(e, e) for e in self.brain.people.household_calendars()],
             "shared_access": self.brain.people.shared_access(),
             "timing": {k: v for k, v in self.brain.timing.items() if not k.startswith("_")},
+            "located": sorted({r["person"] for r in (self._ble_rows or []) if r.get("whyhere")}),  # 0.51: "Why here?" button
         }
 
     def sources_view(self) -> dict:

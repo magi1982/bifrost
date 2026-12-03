@@ -144,7 +144,7 @@ class HouseMixin:
             if self.migrate_covers(f["name"] or ""):
                 LOG.info("Blinds of %s now belong to their windows", f["name"])
             stored = self.store.get_obj("map", key)
-            hmap = _clean_map(stored, names_f) if stored else _housemap.from_cells(cells)
+            hmap = self.gw_display(_clean_map(stored, names_f)) if stored else _housemap.from_cells(cells)
             # 0.28 (maintainer): nothing is placed by itself any more – devices wait in "Not placed yet"
             layouts[f["name"] or ""] = {
                 "key": key,
@@ -159,6 +159,11 @@ class HouseMixin:
                     if self.brain.has_floorplan(_housemap.layer_key(key, n))
                 ],
             }
+        # 0.51: the stair holes Bifrost finds from the stairs – the editor offers them, the map uses them until the owner edits
+        lv_of = {f["name"] or "": f["level"] for f in floor_list}
+        auto = _housemap.auto_floor_open([{"name": n, "level": lv_of.get(n), "map": lay["map"]} for n, lay in layouts.items()])
+        for n, lay in layouts.items():
+            lay["floor_open_auto"] = auto.get(n, [])
         lane = self._lane(now, ents)
         room_src = {p.id: [e for e in p.sources if is_room_source(e, self.brain.meta.get(e))] for p in self.brain.people.all()}
         known_areas = {a["name"] for f in floor_list for a in f["areas"]}
@@ -231,6 +236,26 @@ class HouseMixin:
         self.store.put_obj("layout", key, {"floor": floor, "cells": cells})
         return {"floor": floor, "cells": len(cells)}
 
+    def gw_display(self, m: dict) -> dict:
+        """0.51: a placed HA device that is no gateway (a display like Awtrix) shows as a Bluetooth device.
+
+        It keeps its place; the stored map changes only when the owner saves the floor. "nogw" lets the editor
+        show one hint. A ble: gateway (a source that forwarded adverts) and a light never change."""
+        if not m or not self.ble.has_gw_data():
+            return m
+        with self._lock:
+            cands = list(self.scanners)
+        gw_ids = self.ble.gateway_ids(cands)
+        devs = m.get("devices") or []
+        if not any(d.get("kind") == "scanner" and str(d.get("id", "")).startswith("dev:") and d.get("id") not in gw_ids for d in devs):
+            return m
+        out = []
+        for d in devs:
+            if d.get("kind") == "scanner" and str(d.get("id", "")).startswith("dev:") and d.get("id") not in gw_ids:
+                d = {**d, "kind": "ble", "nogw": True}
+            out.append(d)
+        return {**m, "devices": out}
+
     def _placeable(self, ents: dict) -> dict:
         """What can be put on the house map: Bluetooth scanners and the sensors Bifrost uses."""
         with self._lock:
@@ -253,10 +278,16 @@ class HouseMixin:
         alias: dict[str, list[str]] = {}
         for src, c in owner.items():
             alias.setdefault(c["id"], []).append(f"ble:{src}")
-        # 0.36.8: an ESP or Shelly device is only a gateway if Bifrost hears Bluetooth from it (e.g. not a clock
-        # with ESP32 firmware). Without any Bluetooth data yet, every candidate stays a possible gateway.
-        any_src = bool(self.ble.tracker.sources)
-        scanners = [{**c, "alias": alias.get(c["id"], []), "heard": bool(alias.get(c["id"])) or not any_src} for c in scanners]
+        # 0.51 (maintainer): a device is a gateway only when HA lists it as a Bluetooth scanner (or it forwarded
+        # adverts). Every other device with Bluetooth (a display like Awtrix) is a Bluetooth device – kind "Other".
+        # Without any Bluetooth data yet, every candidate is a possible gateway: grey, "not heard yet".
+        gw_ids, data = self.ble.gateway_ids(scanners), self.ble.has_gw_data()
+        others = [
+            {"id": c["id"], "name": c["name"], "model": c.get("model") or "Bluetooth", "area": c.get("area"), "ha": bool(c.get("area")), "icon": "bt", "nogw": True}
+            for c in scanners
+            if data and c["id"] not in gw_ids
+        ]
+        scanners = [{**c, "alias": alias.get(c["id"], []), "heard": True, **({} if data else {"pending": True})} for c in scanners if not data or c["id"] in gw_ids]
         extra = [
             {"id": f"ble:{s}", "name": v.get("name") or s, "model": "Bluetooth", "area": None, "heard": True, "alias": [f"ble:{s}"]}
             for s, v in sorted(self.ble.tracker.sources.items())
@@ -270,6 +301,8 @@ class HouseMixin:
         now_s = time.time()
         for c in scanners + extra:
             c["gw"] = _gw_state([a[4:] for a in c.get("alias") or [] if a.startswith("ble:")], self.ble.tracker.sources, placed, now_s)
+            if c.get("pending"):
+                c["gw"] = {"state": "pending"}  # 0.51: no Bluetooth data yet – a possible gateway, never used for locating
         # 0.25.4: fixed devices to place – HA name and HA room first, sorted by room
         ble = [
             {
@@ -284,6 +317,7 @@ class HouseMixin:
             if r["fixed"]
         ]
         ble.sort(key=lambda x: (not x["ha"], x["area"] or "~", x["name"]))
+        ble = others + ble  # 0.51: HA devices with Bluetooth that are no gateway
         return {
             "scanners": scanners + extra,
             "sensors": sensors[:200],
@@ -560,6 +594,9 @@ class HouseMixin:
         if kind == "gateways":
             with self._lock:
                 cands = list(self.scanners)
+            if self.ble.has_gw_data():  # 0.51: only real gateways – never a display or a watch with Bluetooth
+                gw_ids = self.ble.gateway_ids(cands)
+                cands = [c for c in cands if c["id"] in gw_ids]
             return [{"id": c["id"], "kind": "scanner", "area": c.get("area"), "name": c.get("name")} for c in cands], False
         presence = ("occupancy", "presence")
         with self._lock:
@@ -685,6 +722,7 @@ class HouseMixin:
             ents = dict(self.snap.entities)
             scanners = {c["id"]: c for c in self.scanners}
         gw_lbl = self.ble.labels(list(scanners.values()))
+        gw_ids = self.ble.gateway_ids(list(scanners.values())) if self.ble.has_gw_data() else set(scanners)  # 0.51
         out = {}
         placeable = [eid for eid, e in ents.items() if e.status == STATUS_INCLUDED and (e.category in ("motion", "openings", "manual", "access", "media", "climate") or e.info.domain == "cover")]
         on_maps = [i for m in self._maps().values() for i in [d["id"] for d in m.get("devices", [])] + [k[f] for k in m.get("marks", []) for f in ("entity_id", "cover") if k.get(f)]]
@@ -698,7 +736,7 @@ class HouseMixin:
                 continue
             if eid in scanners:
                 c = scanners[eid]
-                out[eid] = {"name": c.get("name") or eid, "entity": eid, "area": c.get("area"), "kind": "gateway", "state": None, "since": None}
+                out[eid] = {"name": c.get("name") or eid, "entity": eid, "area": c.get("area"), "kind": "gateway" if eid in gw_ids else "ble", "state": None, "since": None}
                 continue
             if eid.startswith("ble:") and eid[4:] in gw_lbl:  # 0.25.2: a receiver placed under its ble: ID shows the HA name
                 g = gw_lbl[eid[4:]]

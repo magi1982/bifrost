@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Licht – 5 Vorschläge</title>
+<style>
+:root{--bg:#f3f4f7;--card:#fff;--fg:#1c1f26;--sec:#5f6675;--div:#e2e5ec;--bar:#eef0f4;--pri:#03a9f4;--sh:0 1px 3px rgba(0,0,0,.06);
+  --lightc:#ffab00;--floor:#e7e3da;--wallT:#cfcac0;--wallF:#bdb8ad;--wallS:#d8d4cb;--furnT:#f4f2ee;--furnF:#dcd8d0;--furnS:#c9c4ba;--night:0}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111318;--card:#1c1f26;--fg:#e8eaf0;--sec:#9aa1b2;--div:#2c313c;--bar:#262a33;--sh:none;
+  --lightc:#ffc35c;--floor:#2b2f38;--wallT:#4a505d;--wallF:#353a45;--wallS:#3f4450;--furnT:#565c69;--furnF:#3e434e;--furnS:#474c58;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#111318;--card:#1c1f26;--fg:#e8eaf0;--sec:#9aa1b2;--div:#2c313c;--bar:#262a33;--sh:none;
+  --lightc:#ffc35c;--floor:#2b2f38;--wallT:#4a505d;--wallF:#353a45;--wallS:#3f4450;--furnT:#565c69;--furnF:#3e434e;--furnS:#474c58;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 Roboto,"Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1150px;margin:0 auto;padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:20px;font-weight:500;margin:0}
+.intro{color:var(--sec);font-size:12px;max-width:75ch;margin:6px 0 16px}
+.b{height:36px;border-radius:10px;border:1px solid var(--div);background:var(--card);color:var(--fg);font:14px inherit;padding:0 14px;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--div);border-radius:12px;box-shadow:var(--sh);padding:16px;min-width:0}
+.card.ref{opacity:.92}
+.tag{font:700 11px ui-monospace,monospace;letter-spacing:.1em;color:var(--sec);text-transform:uppercase}
+.card h2{font-size:16px;font-weight:500;margin:2px 0 0}
+.hint{font-size:12px;color:var(--sec);margin:2px 0 8px}
+svg.room{width:100%;height:auto;display:block;border-radius:10px;background:var(--bg)}
+.pro{font-size:12px;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--bar)}
+.pro b{font-weight:600}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px;font-size:12px;color:var(--sec)}
+.seg{display:inline-flex;background:var(--bar);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;color:var(--fg);font:12px inherit;padding:6px 12px;border-radius:8px;cursor:pointer}
+.seg button.on{background:var(--card);box-shadow:var(--sh);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Licht auf der Karte – 5 Vorschläge</h1><button class="b" id="theme" type="button">Hell / Dunkel</button></header>
+<p class="intro">Derselbe Beispielraum in allen Bildern: Küche mit 4 Spots über der Theke, eine Pendelleuchte über dem Tisch, ein LED-Streifen unten an der Theke, ein Sofa. Oben links zum Vergleich der heutige Stand.</p>
+<div class="ctl">Helligkeit der Lichter:
+  <span class="seg" id="lvl"><button data-v=".35" type="button">35 %</button><button data-v=".7" class="on" type="button">70 %</button><button data-v="1" type="button">100 %</button></span>
+  LED-Streifen:
+  <span class="seg" id="stripc"><button data-v="warm" class="on" type="button">Warmweiss</button><button data-v="rgb" type="button">Farbig (RGB)</button></span>
+</div>
+<div class="grid" id="grid"></div>
+</div>
+<script>
+(function(){
+"use strict";
+var NS="http://www.w3.org/2000/svg",LV=.7,STRIP="warm";
+var V=[
+ {id:"now",tag:"Heute",title:"Zum Vergleich",hint:"Eine Leuchte = grosser gelber Kreis. Spots = helle Kegel. Der Raum selbst bleibt dunkel.",pro:"<b>Problem:</b> Kreis und Kegel wirken wie Aufkleber; man sieht nicht, wie hell der Raum ist.",ref:true},
+ {id:"pool",tag:"Vorschlag 1",title:"Lichtpfützen + heller Raum",hint:"Der ganze Boden wird wärmer, je mehr Licht an ist. Jede Leuchte macht eine weiche Pfütze am Boden; die Leuchte selbst ist ein kleiner heller Punkt.",pro:"<b>Stark:</b> ruhig, man sieht sofort „Raum ist hell“. <b>Schwach:</b> Spots verlieren ihren Kegel fast ganz."},
+ {id:"map",tag:"Vorschlag 2",title:"Lichtkarte",hint:"Bifrost rechnet für jeden Fleck am Boden, wie viel Licht ankommt – wie ein Foto von oben. Unter den Spots am hellsten, in den Ecken dunkel.",pro:"<b>Stark:</b> am echtesten, Theke unter den Spots leuchtet. <b>Schwach:</b> etwas mehr Rechenzeit (nur bei Änderungen)."},
+ {id:"wall",tag:"Vorschlag 3",title:"Licht an Wänden und Möbeln",hint:"Wie Vorschlag 1, dazu streifen Spots als Lichtfächer die Wand herunter, und Möbel werfen weiche Schatten weg vom Licht.",pro:"<b>Stark:</b> sehr plastisch, besonders in 3D. <b>Schwach:</b> wirkt in 2D weniger."},
+ {id:"night",tag:"Vorschlag 4",title:"Nachtfoto, echte Farbe",hint:"Räume ohne Licht sind dunkel. Lichter malen in ihrer echten Farbe (warm, kalt, RGB) – nur wo Licht ist, sieht man den Raum.",pro:"<b>Stark:</b> sofort klar, wo Licht brennt; schön am Abend. <b>Schwach:</b> am Tag in Hell wirkt es weniger stark."},
+ {id:"calm",tag:"Vorschlag 5",title:"Ruhig: Raum + kleine Zeichen",hint:"Keine Kreise, keine Kegel. Der Raum bekommt einen warmen Ton nach Helligkeit; Leuchte = Punkt mit Ring, Spots = Punktreihe, LED = feine Leuchtlinie.",pro:"<b>Stark:</b> am ruhigsten, passt zu „Sims-Haus“. <b>Schwach:</b> wenig Licht-Gefühl."}
+];
+/* room in metres: x 0..6 (to the right-down), y 0..4 (to the left-down), z up */
+var LIGHTS=[
+ {k:"spot",x:1.0,y:.45,z:2.4},{k:"spot",x:1.75,y:.45,z:2.4},{k:"spot",x:2.5,y:.45,z:2.4},{k:"spot",x:3.25,y:.45,z:2.4},
+ {k:"lamp",x:3.0,y:2.9,z:1.5},
+ {k:"strip",x0:.5,x1:3.5,y:.62,z:.06}
+];
+var FURN=[{n:"counter",x0:.5,x1:3.5,y0:0,y1:.6,h:.9},{n:"table",x0:2.4,x1:3.6,y0:2.5,y1:3.3,h:.74},{n:"sofa",x0:4.7,x1:5.6,y0:1.0,y1:3.4,h:.8}];
+var S=46,A=Math.cos(Math.PI/6)*S,B=Math.sin(Math.PI/6)*S,OX=4*A+20,OY=2.6*S+12,W=Math.ceil(10*A+40),H=Math.ceil(5*B*2+2.6*S+40);
+function P(x,y,z){return [OX+(x-y)*A,OY+(x+y)*B-(z||0)*S];}
+function pts(a){return a.map(function(p){var q=P(p[0],p[1],p[2]);return q[0].toFixed(1)+","+q[1].toFixed(1);}).join(" ");}
+function el(t,a,p){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+function cssv(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+function dark(){var r=document.documentElement,t=r.getAttribute("data-theme");return t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches;}
+function mix(a,b,t){var pa=hex(a),pb=hex(b);return "rgb("+pa.map(function(v,i){return Math.round(v+(pb[i]-v)*t);}).join(",")+")";}
+function hex(c){c=c.replace("#","");if(c.length===3)c=c.split("").map(function(x){return x+x;}).join("");return [0,2,4].map(function(i){return parseInt(c.substr(i,2),16);});}
+var floorM=function(){return "matrix("+A+","+B+","+(-A)+","+B+","+OX+","+OY+")";}; /* (x,y) metres → screen at z=0 */
+function stripCol(){return STRIP==="rgb"?(dark()?"#b86bff":"#8a2be2"):cssv("--lightc");}
+function lampCol(l){return l.k==="strip"?stripCol():l.k==="spot"?(dark()?"#ffe2b0":"#ffb84d"):cssv("--lightc");}
+/* brightness at floor point (inverse square with cosine; spots only inside their cone) */
+function lux(x,y,z){var s=0;LIGHTS.forEach(function(l){
+  if(l.k==="strip"){for(var t=0;t<=1;t+=.1){var px=l.x0+(l.x1-l.x0)*t,d2=(x-px)*(x-px)+(y-l.y)*(y-l.y)+(z-l.z)*(z-l.z);s+=.012/(d2+.05);}return;}
+  var dx=x-l.x,dy=y-l.y,dz=l.z-z,d2=dx*dx+dy*dy+dz*dz,c=dz/Math.sqrt(d2);
+  if(l.k==="spot"){var ang=Math.acos(c);s+=(ang<.55?1:Math.max(0,1-(ang-.55)*4))*.9*c/d2;}else s+=1.6*c/d2;});
+  return s*LV;}
+function roomB(){return Math.min(1,LV*.85);}
+
+function draw(svg,v){while(svg.firstChild)svg.removeChild(svg.firstChild);svg.setAttribute("viewBox","0 0 "+W+" "+H);
+  var D=dark(),defs=el("defs",{},svg),uid=v.id,L=cssv("--lightc"),FL=cssv("--floor"),night=v.id==="night";
+  /* gradients */
+  var rg=function(id,col,a0,a1){var g=el("radialGradient",{id:uid+id},defs);el("stop",{offset:"0","stop-color":col,"stop-opacity":a0},g);el("stop",{offset:".45","stop-color":col,"stop-opacity":a0*.55},g);el("stop",{offset:"1","stop-color":col,"stop-opacity":a1||0},g);return "url(#"+uid+id+")";};
+  /* ---- floor ---- */
+  var fcol=FL;
+  if(v.id==="pool"||v.id==="wall")fcol=mix(FL,D?"#ffcf7a":"#ffd27a",roomB()*(D?.32:.38));
+  if(v.id==="calm")fcol=mix(FL,D?"#ffcf7a":"#ffd27a",roomB()*(D?.45:.5));
+  if(night)fcol=D?"#14161b":"#8d8a84";
+  el("polygon",{points:pts([[0,0,0],[6,0,0],[6,4,0],[0,4,0]]),fill:fcol},svg);
+  /* ---- walls (back, half high 1.2 m) ---- */
+  var WH=1.2,T=.12,wcol=night?(D?"#1d2026":"#a9a59d"):cssv("--wallF"),wcol2=night?(D?"#22252c":"#b4b0a8"):cssv("--wallS");
+  el("polygon",{points:pts([[0,0,0],[6,0,0],[6,0,WH],[0,0,WH]]),fill:wcol},svg);
+  el("polygon",{points:pts([[0,0,0],[0,4,0],[0,4,WH],[0,0,WH]]),fill:wcol2},svg);
+  el("polygon",{points:pts([[-T,-T,WH],[6,-T,WH],[6,0,WH],[0,0,WH],[0,4,WH],[-T,4,WH]]),fill:cssv("--wallT")},svg);
+  /* ---- light on floor ---- */
+  var fl=el("g",{transform:floorM()},svg);
+  if(night||v.id==="pool"||v.id==="wall"){
+    if(night){fl.setAttribute("style","mix-blend-mode:"+(D?"screen":"normal"));}
+    LIGHTS.forEach(function(l,i){var c=lampCol(l);
+      if(l.k==="lamp")el("circle",{cx:l.x,cy:l.y,r:2.1*Math.sqrt(LV)+.4,fill:rg("lp"+i,c,(night?.75:.55)*Math.min(1,LV+.2))},fl);
+      if(l.k==="spot")el("circle",{cx:l.x,cy:l.y+.55,r:.75,fill:rg("sp"+i,c,(night?.7:.5)*Math.min(1,LV+.25))},fl);
+      if(l.k==="strip"){var g=el("linearGradient",{id:uid+"st"+i,x1:0,y1:0,x2:0,y2:1},defs);el("stop",{offset:"0","stop-color":c,"stop-opacity":(night?.8:.6)*Math.min(1,LV+.2)},g);el("stop",{offset:"1","stop-color":c,"stop-opacity":0},g);
+        el("rect",{x:l.x0,y:l.y,width:l.x1-l.x0,height:.7,fill:"url(#"+uid+"st"+i+")"},fl);}
+    });
+  }
+  if(v.id==="map"){var st=.1,c2=D?"#ffcf7a":"#ffb000";fl.setAttribute("shape-rendering","crispEdges");for(var x=0;x<6;x+=st)for(var y=0;y<4;y+=st){var b=Math.min(1,lux(x+st/2,y+st/2,0)*.9);if(b<.02)continue;
+      el("rect",{x:x,y:y,width:st+.01,height:st+.01,fill:c2,"fill-opacity":(b*(D?.7:.6)).toFixed(3)},fl);}}
+  if(v.id==="now"){LIGHTS.forEach(function(l,i){if(l.k==="lamp")el("circle",{cx:l.x,cy:l.y,r:1.6,fill:L,"fill-opacity":.55},fl);});}
+  /* ---- shadows (wall variant) ---- */
+  if(v.id==="wall"){var sg=el("g",{transform:floorM(),opacity:D?.55:.25},svg);
+    FURN.forEach(function(f){if(f.n==="counter")return;var lx=3.0,ly=2.9,cx=(f.x0+f.x1)/2,cy=(f.y0+f.y1)/2,dx=cx-lx,dy=cy-ly,n=Math.hypot(dx,dy)||1;
+      el("ellipse",{cx:cx+dx/n*.35,cy:cy+dy/n*.35,rx:(f.x1-f.x0)/2+.15,ry:(f.y1-f.y0)/2+.15,fill:"#000",filter:"url(#"+uid+"bl)"},sg);});
+    var fb=el("filter",{id:uid+"bl",x:"-50%",y:"-50%",width:"200%",height:"200%"},defs);el("feGaussianBlur",{stdDeviation:.18},fb);}
+  /* ---- wall wash (spots light the back wall) ---- */
+  if(v.id==="wall"){var wg=el("g",{},svg);LIGHTS.forEach(function(l,i){if(l.k!=="spot")return;
+      var g=el("linearGradient",{id:uid+"ww"+i,x1:0,y1:0,x2:0,y2:1},defs);el("stop",{offset:"0","stop-color":lampCol(l),"stop-opacity":0},g);el("stop",{offset:".55","stop-color":lampCol(l),"stop-opacity":.55*LV},g);el("stop",{offset:"1","stop-color":lampCol(l),"stop-opacity":.15*LV},g);
+      el("polygon",{points:pts([[l.x-.12,0,WH],[l.x+.12,0,WH],[l.x+.32,0,.9],[l.x-.32,0,.9]]),fill:"url(#"+uid+"ww"+i+")"},wg);});}
+  /* ---- furniture (painter order) ---- */
+  FURN.slice().sort(function(a,b){return (a.x0+a.y0)-(b.x0+b.y0);}).forEach(function(f){
+    var top=cssv("--furnT"),fr=cssv("--furnF"),sd=cssv("--furnS");
+    if(night){top=D?"#2a2d34":"#bcb8b0";fr=D?"#1c1f25":"#a29e96";sd=D?"#23262d":"#aeaaa2";}
+    var lit=(v.id==="map"||v.id==="pool"||v.id==="wall"||night)?Math.min(1,lux((f.x0+f.x1)/2,(f.y0+f.y1)/2,f.h)*.5):0;
+    if(f.n==="counter"&&v.id!=="now"&&v.id!=="calm")lit=Math.max(lit,LV*.8);
+    if(lit>0)top=mix(top.charAt(0)==="#"?top:"#888888",night?(D?"#ffd28a":"#ffe0a0"):(D?"#ffd28a":"#ffe7b0"),lit*(night?.85:.55));
+    el("polygon",{points:pts([[f.x0,f.y1,0],[f.x1,f.y1,0],[f.x1,f.y1,f.h],[f.x0,f.y1,f.h]]),fill:fr},svg);
+    el("polygon",{points:pts([[f.x1,f.y0,0],[f.x1,f.y1,0],[f.x1,f.y1,f.h],[f.x1,f.y0,f.h]]),fill:sd},svg);
+    el("polygon",{points:pts([[f.x0,f.y0,f.h],[f.x1,f.y0,f.h],[f.x1,f.y1,f.h],[f.x0,f.y1,f.h]]),fill:top},svg);
+    if(f.n==="counter")LIGHTS.forEach(function(l){if(l.k!=="strip")return;var c=lampCol(l),a=P(l.x0,l.y,l.z),b=P(l.x1,l.y,l.z),ln=el("line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:c,"stroke-width":v.id==="calm"?2:3,"stroke-linecap":"round"},svg);
+      if(D)ln.style.filter="drop-shadow(0 0 "+(v.id==="calm"?3:6)+"px "+c+")";});});
+  /* ---- cones (today: bright; wall: faint) ---- */
+  if(v.id==="now"||v.id==="wall"||v.id==="night")LIGHTS.forEach(function(l,i){if(l.k!=="spot")return;
+    var a0=v.id==="now"?.55:v.id==="night"?.22:.12,g=el("linearGradient",{id:uid+"cn"+i,x1:0,y1:0,x2:0,y2:1},defs);
+    el("stop",{offset:"0","stop-color":lampCol(l),"stop-opacity":a0},g);el("stop",{offset:"1","stop-color":lampCol(l),"stop-opacity":v.id==="now"?a0*.6:0},g);
+    var p0=P(l.x,l.y,l.z),pa=P(l.x-.35,l.y+.55,.9),pb=P(l.x+.35,l.y+.55,.9);
+    el("polygon",{points:[p0,pa,pb].map(function(p){return p[0].toFixed(1)+","+p[1].toFixed(1);}).join(" "),fill:"url(#"+uid+"cn"+i+")"},svg);});
+  /* ---- the lights themselves ---- */
+  LIGHTS.forEach(function(l,i){var c=lampCol(l);
+    if(l.k==="strip")return;
+    var p=P(l.x,l.y,l.z);
+    if(l.k==="lamp"){var q=P(l.x,l.y,2.6);el("line",{x1:q[0],y1:q[1]-30,x2:p[0],y2:p[1],stroke:cssv("--sec"),"stroke-width":1,opacity:.6},svg);}
+    if(v.id==="calm"){el("circle",{cx:p[0],cy:p[1],r:l.k==="spot"?3.2:6,fill:c},svg);if(l.k==="lamp")el("circle",{cx:p[0],cy:p[1],r:11,fill:"none",stroke:c,"stroke-width":2,opacity:.7},svg);return;}
+    var dot=el("circle",{cx:p[0],cy:p[1],r:l.k==="spot"?3:(v.id==="now"?9:5),fill:v.id==="now"?L:"#fff",stroke:c,"stroke-width":l.k==="spot"?1.5:2},svg);
+    if(D)dot.style.filter="drop-shadow(0 0 "+(l.k==="spot"?4:8)+"px "+c+")";});
+  /* ---- percent chip (calm) ---- */
+  if(v.id==="calm"){var cp=P(3.6,1.4,0);var g2=el("g",{},svg);el("rect",{x:cp[0]-26,y:cp[1]-11,width:52,height:22,rx:11,fill:cssv("--card"),stroke:cssv("--div")},g2);
+    var tx=el("text",{x:cp[0],y:cp[1]+4,"text-anchor":"middle","font-size":12,"font-weight":600,fill:cssv("--fg")},g2);tx.textContent="☀ "+Math.round(LV*100)+" %";}
+}
+function build(){var g=document.getElementById("grid");g.innerHTML="";V.forEach(function(v){
+  var c=document.createElement("div");c.className="card"+(v.ref?" ref":"");
+  c.innerHTML='<div class="tag">'+v.tag+'</div><h2>'+v.title+'</h2><div class="hint">'+v.hint+'</div>';
+  var s=el("svg",{class:"room",role:"img","aria-label":v.title},c);c.appendChild(s);
+  var p=document.createElement("div");p.className="pro";p.innerHTML=v.pro;c.appendChild(p);g.appendChild(c);draw(s,v);});}
+function seg(id,cb){var s=document.getElementById(id);s.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;[].forEach.call(s.children,function(x){x.classList.toggle("on",x===b);});cb(b.getAttribute("data-v"));build();});}
+seg("lvl",function(v){LV=+v;});seg("stripc",function(v){STRIP=v;});
+document.getElementById("theme").addEventListener("click",function(){var r=document.documentElement;r.setAttribute("data-theme",dark()?"light":"dark");build();});
+build();
+})();
+</script>
+</body>
+</html>

@@ -53,6 +53,34 @@ if __name__ == "__main__":
         svc.ble.health.pairs[f"{_gw[0]}|{_gw[1]}"] = {"n": 40, "close": 38, "last": round(_t)}
     svc.thist.chatty = [{"entity_id": "sensor.example_power", "per_min": 14.0, "usual": 1.2, "at": round(_t)}]
 
+    # 0.51: an example day for "Last 24 hours" – states, phones and doors (demo only, made-up times in minutes ago)
+    _n = datetime.now(UTC)
+    for _ago, _state in ((1500, "home"), (930, "asleep"), (475, "home"), (410, "leaving"), (395, "away"), (170, "home")):
+        svc.store.add_decision(_n - timedelta(minutes=_ago), _state, 90, [])
+    for _ago, _eid, _kind in (
+        (1260, "device_tracker.phone_b", "home"),
+        (1175, "device_tracker.phone_a", "home"),
+        (440, "device_tracker.phone_a", "away"),
+        (409, "device_tracker.phone_b", "away"),
+        (170, "device_tracker.phone_b", "home"),
+        (88, "device_tracker.phone_b", "away"),
+        (45, "device_tracker.phone_b", "home"),
+    ):
+        svc.store.add_event(_n - timedelta(minutes=_ago), _eid, _eid, "presence", "", _kind, _kind)
+    for _ago, _mark in (
+        (1262, "entry:binary_sensor.front_door"),
+        (1225, "entry:binary_sensor.garage_door"),
+        (1177, "entry:binary_sensor.front_door"),
+        (441, "exit:binary_sensor.front_door"),
+        (425, "exit:binary_sensor.front_door"),
+        (411, "exit:binary_sensor.garage_door"),
+        (171, "entry:binary_sensor.front_door"),
+        (130, "entry:binary_sensor.front_door"),
+        (89, "exit:binary_sensor.garage_door"),
+        (46, "entry:binary_sensor.garage_door"),
+    ):
+        svc.store.add_event(_n - timedelta(minutes=_ago), "bifrost.block", "block", "block", "", _mark)
+
     def feed():
         n = 0
         while True:

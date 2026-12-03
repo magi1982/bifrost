@@ -52,7 +52,7 @@ def test_calm_is_grey_and_orange_only_open():
     mk = _block(HTML, "var MK_COL={")
     assert "n-orange" not in mk and "n-violet" not in mk
     assert ".hmmark.open{--mc:var(--open)!important}" in HTML  # an open door or window is always orange
-    assert 'var GW_COL={used:"var(--radio)",unplaced:"var(--calm)",silent:"var(--alert)",none:"var(--calm)"}' in HTML
+    assert 'var GW_COL={used:"var(--radio)",unplaced:"var(--calm)",silent:"var(--alert)",none:"var(--calm)",pending:"var(--calm)"}' in HTML
     assert 'HSC={motion:"--motion",open:"--open",light:"--lightc",media:"--motion",alarm:"--alert",' in HTML
     # Light and Grey presets use the state colours for people and motion
     for p in ("white", "grey"):

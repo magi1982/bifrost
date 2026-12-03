@@ -99,7 +99,7 @@ def test_floor_width_and_length_measure_and_the_floor_above():
 def test_zoom_in_ten_percent_steps_and_colours_are_sent_at_once():
     assert "setZoom(Math.round(((E.zoom||1)+0.1)*10)/10)" in HTML and "this._zoomAt(step(0.1)" in CARD
     svc = (ROOT / "bifrost" / "app" / "bifrost_app" / "svc_card.py").read_text(encoding="utf-8")
-    assert 'json.dumps([m["floors"], m.get("colors"), m.get("weather")]' in svc
+    assert 'json.dumps([m["floors"], m.get("colors"), m.get("weather"), m.get("lang")]' in svc  # 0.51: + lang
     assert "data-mchex" in HTML and 'mc_free:"' in HTML
 
 
@@ -232,8 +232,8 @@ def test_no_phone_person():
 
 
 def test_band_shows_time_of_every_change():
-    assert "function layBandTimes()" in HTML and 'class="btimes"' in HTML
-    assert "var r=n-1-k,top=r*RH+6;" in HTML  # close changes form a stair, each with its line – no text overlaps
+    # 0.51: the times sit under the bar of the new chart; close changes go to the next row – no text overlaps
+    assert "function h24Rows(items,gap)" in HTML and "tRows=h24Rows(" in HTML
 
 
 def test_pool_and_jacuzzi_heating_cover_and_screen():
@@ -358,15 +358,17 @@ def test_measure_converts_the_plan_to_real_metres():
 
 
 def test_only_heard_devices_are_gateways(tmp_path):
-    # 0.36.8: an ESP or Shelly device that sends no Bluetooth data is no gateway (e.g. a clock with ESP32 firmware)
+    # 0.36.8 → 0.51: only a device in the HA scanner list (or that sent adverts) is a gateway (not a clock with ESP32 firmware)
     from demo import build, demo_bluetooth
 
     svc = build(str(tmp_path / "b.db"))
     demo_bluetooth(svc)
-    gws = {c["name"]: c["heard"] for c in svc.live_view()["placeable"]["scanners"]}
-    assert gws["Shelly Plus 2PM Living"] is True and gws["Shelly 1 Bath"] is False
-    svc.ble.tracker.sources.clear()  # no Bluetooth data yet: every candidate stays a possible gateway
-    assert all(c["heard"] for c in svc.live_view()["placeable"]["scanners"])
+    p = svc.live_view()["placeable"]
+    assert "Shelly Plus 2PM Living" in {c["name"] for c in p["scanners"]}
+    assert "Shelly 1 Bath" not in {c["name"] for c in p["scanners"]}
+    assert any(b["name"] == "Shelly 1 Bath" and b["nogw"] for b in p["ble"])
+    svc.ble.tracker.sources.clear()  # 0.51: a gateway heard once stays a gateway (gw_known)
+    assert "Shelly Plus 2PM Living" in {c["name"] for c in svc.live_view()["placeable"]["scanners"]}
     assert "filter(function(x){return x.heard!==false;})" in HTML
 
 
@@ -395,7 +397,7 @@ def test_furniture_turns_a_full_circle():
 def test_day_band_shows_only_real_changes():
     # 0.36.8: the same state twice is one segment; a state shorter than 10 min gets no time of its own
     assert "if(L&&L[2]===p.state)L[1]=t1;else segs.push([t0,t1,p.state]);" in HTML
-    assert "s[1]-s[0]<6e5" in HTML and "it.x<last.x+last.w+4" in HTML
+    assert "s[1]-s[0]<6e5" in HTML and "while(last[r]!=null&&it[0]<last[r]+gap)r++;" in HTML  # 0.51: rows instead of a stair
 
 
 def test_map_colours_show_what_you_edit():

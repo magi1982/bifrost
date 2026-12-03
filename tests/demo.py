@@ -68,10 +68,13 @@ NAMES_DE = {
     "Bathroom": "Bad",
     "Attic": "Estrich",
     "Office": "Büro",
-    "Outside area": "Aussenbereich",
+    "Outside area": "Garten",
     "Ground floor": "Erdgeschoss",
     "Upper floor": "Obergeschoss",
 }
+
+
+DISPLAY_CONN = [["mac", "aa:bb:cc:00:00:50"], ["bluetooth", "aa:bb:cc:00:00:51"]]  # 0.51: a display with Bluetooth, no scanner
 
 
 def tr(name: str | None) -> str | None:
@@ -167,6 +170,8 @@ class DemoClient:
                 {"id": "hueBridge", "name": "Hue Bridge", "manufacturer": "Signify", "model": "BSB002", "area_id": None},
                 {"id": "shelly1bath", "name": "Shelly 1 Bath", "manufacturer": "Shelly", "model": "SHSW-1", "area_id": "bathroom", "connections": [["mac", "aa:bb:cc:00:00:30"]]},
                 {"id": "plugs01", "name": "Plug S Kitchen", "manufacturer": "Shelly", "model": "Shelly Plus Plug S", "area_id": "kitchen", "connections": [["mac", "aa:bb:cc:00:00:40"]]},
+                # 0.51: a display with Bluetooth that HA does not list as a scanner – a Bluetooth device, not a gateway
+                {"id": "displaykitchen", "name": "Display Küche", "manufacturer": "Ulanzi", "model": "TC001", "area_id": "kitchen", "connections": DISPLAY_CONN},
             ],
             "areas": [{"area_id": a.lower(), "name": tr(a), "floor_id": FLOOR_OF.get(a)} for a in areas],
             "floors": [
@@ -324,12 +329,18 @@ def demo_bluetooth(svc):
         {"id": scs["Shelly Plus 1 Hall"], "kind": "scanner", "x": 2.0, "y": 2.0},
         {"id": scs["Shelly Plus 2PM Living"], "kind": "scanner", "x": 10.0, "y": 2.5},
         {"id": scs["BT proxy office"], "kind": "scanner", "x": 15.0, "y": 9.0},
+        {"id": scs["Display Küche"], "kind": "scanner", "x": 6.0, "y": 8.0},  # 0.51: placed before as a gateway – shows as a Bluetooth device
     ]
     m["zones"] = [{"name": "Sofa", "rects": [[1.0, 1.0, 4.0, 3.0]]}]
     hall = next((r for r in m["rooms"] if r["area"] == tr("Hallway")), None)  # 0.32: a motion sensor with its coverage
     if hall:
         q = hall["rects"][0]
         m["devices"].append({"id": "binary_sensor.motion_hallway", "kind": "sensor", "x": round(q[0] + q[2] / 2, 2), "y": round(q[1] + q[3] / 2, 2), "mount": "ceiling", "range": 4.0})
+    # 0.51: a stair from the ground floor to the upper floor – Bifrost cuts the stair hole into the upper floor
+    up = next((f["name"] for f in v["floors"] if f["name"] == tr("Upper floor")), None)
+    if up:
+        m["stairs"] = [[1.0, 3.4, 3.6, 1.2]]
+        m["stair_info"] = [{"dir": "up", "to": up}]
     svc.set_map({"floor": floor["name"], **m})
     svc.ble.tracker.ingest(demo_adverts())
     svc.ble.tracker.set_source_names({BLE_SOURCES["hall"]: "Shelly Plus 1 Hall", BLE_SOURCES["living"]: "Shelly Plus 2PM Living", BLE_SOURCES["office"]: "BT proxy office"})

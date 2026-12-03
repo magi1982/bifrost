@@ -15,7 +15,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from .bleicons import group_of
-from .housemap import mark_len
+from .housemap import floor_open_of, mark_len
 
 MAP_VERSION = 1
 MAX_FLOORS = 8
@@ -41,6 +41,7 @@ def _room(r: dict) -> dict:
 def map_payload(floors: list[dict], protection: str | None, now: datetime, colors: dict | None = None, weather: dict | None = None, lang: str | None = None) -> dict:
     """floors: [{name, level, map}] (maps already cleaned). Only the fields the card draws."""
     out = []
+    holes = floor_open_of([f for f in floors[:MAX_FLOORS] if isinstance(f.get("name"), str)])  # 0.51: stair holes, galleries
     for f in floors[:MAX_FLOORS]:
         m = f.get("map") or {}
         rooms = m.get("rooms") or []
@@ -61,6 +62,7 @@ def map_payload(floors: list[dict], protection: str | None, now: datetime, color
                 "open": m.get("open") or [],
                 "walls": m.get("walls") or [],  # 0.36.1: single wall pieces inside rooms
                 "align": m.get("align") or {"turn": 0, "dx": 0.0, "dy": 0.0},
+                **({"floor_open": [{"rect": o["rect"], "kind": o["kind"]} for o in holes.get(f.get("name"), [])]} if holes.get(f.get("name")) else {}),
                 **({"outside_only": True} if rooms and all(r.get("outside") for r in rooms) else {}),
                 **{k: m[k] for k in ("height_m", "elevation_m") if isinstance(m.get(k), (int, float))},  # 0.35: real wall height
             }

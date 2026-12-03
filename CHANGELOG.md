@@ -2,6 +2,62 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.51.0] – 2026-12-03
+
+### Last 24 hours (Status)
+- **Bigger chart.** The house bar is 54 px high and shows the state word in each long part.
+- **Time of every change.** Below the bar, each change shows its time. Close times go to the next row.
+- **Flags with names.** Above the bar, each coming and going has a flag: arrow, time and name. Flags never overlap and stay inside the card. More than 4 rows: the rest shows in the lanes, and a line counts them.
+- **One lane per person.** Below the bar, each person of the household has a lane. Thick = home, thin dotted line = away. A person without a device has a hatched lane, marked "Estimate".
+- **Names for doors.** A door move gets the name of the person whose phone changed within ±5 min. The two moves become one. Else Bifrost names the people without a device who fit, as "Estimate". Else "Somebody". The name is only for the display. The decision and Heimdall never use it.
+- **No gap at the left edge.** The bar starts with the state before the 24 h window.
+- Every bar, flag and lane has a tooltip. On a phone, the chart scrolls inside the card.
+- Demo: an example day with states, phones and doors.
+
+### Zones (outside areas)
+- Outside areas are now called "Zone" in German and English. Spots (sofa, bed) keep the word "Platz" / "spot".
+- Zones are clearly visible on the map, in the editor and on the dashboard card: light green-grey hatch, 2 px dashed edge, name as a chip.
+- The zone fill has a contrast of at least 1.3 against the page in light and dark mode. Motion and people colours still show on top.
+- The Light and Grey map presets and every card style use the new zone colours.
+
+### Dashboard card
+- The card gets a new app language at once. Before, the change came only with the next 5-minute update.
+- If Home Assistant does not answer at the first start, Bifrost asks for the language again later. Bifrost no longer stores "en" for ever.
+- A test makes sure that every card text exists in German and English.
+- Low walls ("Half", "¾"): doors (2 m) and windows (sill to top) now show at their real height. This is true for "In the wall" and "Cut out", in all three 3D looks and in the app 3D view. High walls do not change.
+- Floor maps (OG, UG chips) are 1.5× bigger. They go to the largest free corner of the card, never on the house or an outside zone. A narrow card keeps its small chips.
+
+### Floor openings (stair hole, open space)
+- New: a floor map can have floor openings. A floor opening is a place without a floor: a stair hole or an open space.
+- New: Bifrost finds the stair hole from the stairs. A stair on a lower floor that goes up cuts a hole into the floor above, at the same place.
+- The stair hole is a suggestion. Move it, change it or delete it. "Restore the suggestion" brings it back.
+- New tool "Floor opening" in step 3 of the map editor. Drag a rectangle and pick the kind: stair hole or open space.
+- The app checks each floor opening: inside the floor, at least 0.3 m, at most 20 per floor. The bridge checks the same.
+- Map 2D: a floor opening is calm grey with an arrow down. A stair hole also shows its steps.
+- 3D in the app and in the dashboard card, all 3 styles: the floor has a real hole. A low railing (0.9 m) stands on the open edges.
+- Locating: an open space has no room cells. Motion in a stair hole counts as "on the stairs".
+- Demo: the demo house has a stair from the ground floor to the upper floor.
+
+### Gateways
+- A gateway is now only a device that Home Assistant lists as a Bluetooth scanner, or that sent Bluetooth data.
+- Other devices with Bluetooth (for example a display) are Bluetooth devices. The editor shows them under "Other" with the Bluetooth symbol.
+- Bifrost keeps each gateway that it heard once. A gateway that is offline after a restart stays a gateway.
+- Before the first Bluetooth data, a possible gateway is grey ("Not heard yet"). Locating does not use it.
+- A device placed earlier as a gateway keeps its place. The map and the card show it as a Bluetooth device. The editor shows one hint.
+- "Place all gateways" places only real gateways.
+- The list "Could be gateways" no longer shows devices that only have a Bluetooth connection.
+
+### "Why here?" for a located person
+- New: each located person has a "Why here?" button. Find it on the People page (open the person), in the live map list and in Locating → Devices nearby.
+- The popup shows the floor and room, and the next 2 places with percent.
+- One row per gateway shows two bars: measured reception and expected reception at this place.
+- The popup lists silent gateways that should hear the phone here.
+- The popup shows the motion sensor that helped and the age of the data.
+- One "What helps" line gives a tip. Examples: record measuring points in two rooms, place a gateway on a floor, walk past a motion sensor.
+- dB values, addresses, the learned transmit correction and the floor votes are only under "Details".
+- Display only. The popup changes nothing in locating.
+- API: `GET /api/why?person=<name>` (read only, name validated, 404 when the person is not located).
+
 ## [0.50.0] – 2026-12-03
 
 ### Design and app pages

@@ -209,6 +209,13 @@ def _floor(f: object) -> dict:
     }
     if f.get("outside_only") is True:
         out["outside_only"] = True
+    holes = []
+    for o in _list(f.get("floor_open"), 20):  # 0.51: stair hole or open space – no floor there
+        if not isinstance(o, dict) or o.get("kind") not in ("stair", "open"):
+            raise CardDataError("floor opening: {rect, kind stair|open}")
+        holes.append({"rect": _rect(o.get("rect")), "kind": o["kind"]})
+    if holes:
+        out["floor_open"] = holes
     for key, lo, hi in (("height_m", 1.8, 8.0), ("elevation_m", -20.0, 60.0)):  # 0.35: real wall height
         if f.get(key) is not None:
             out[key] = _f(f[key], lo, hi)

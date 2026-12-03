@@ -5,7 +5,7 @@ Alle Texte (App, DOCS, README, Changelog) nutzen diese Wörter und keine Synonym
 
 | Thing | English | Deutsch | Not / Nicht |
 |---|---|---|---|
-| Device that listens to Bluetooth (Shelly, ESP32, Bluetooth proxy, a display like Awtrix) – 0.48: every device that reports Bluetooth | gateway | Gateway | receiver / Empfänger, proxy / Proxy, scanner (only as the name of the HA or Shelly setting "Bluetooth scanner") |
+| Device that Home Assistant lists as a Bluetooth scanner (Shelly, ESP32, Bluetooth proxy) or that sends Bluetooth data to Bifrost – 0.51: a display with Bluetooth is a Bluetooth device, not a gateway | gateway | Gateway | receiver / Empfänger, proxy / Proxy, scanner (only as the name of the HA or Shelly setting "Bluetooth scanner") |
 | Motion or presence sensor | motion sensor | Bewegungsmelder (short: Melder) | detector |
 | Any Home Assistant entity Bifrost can use | sensor | Sensor | signal / Signal, input, source |
 | How well receivers hear a place | reception | Empfang | signal / Signal |
@@ -23,12 +23,16 @@ Alle Texte (App, DOCS, README, Changelog) nutzen diese Wörter und keine Synonym
 | Mode helper (home, away, other) | operating mode | Betriebsmodus | mode helper |
 | A sensor that only follows Bifrost's own result | follows Bifrost | folgt Bifrost | echo / Echo |
 | Measuring Bluetooth per place | measuring points | Messpunkte | calibration / Einmessen, training |
+| 0.51: A place on a floor map without a floor (stair hole or open space) | floor opening | Bodenöffnung | void / Deckenloch, cut-out |
+| 0.51: The floor opening above a stair | stair hole | Treppenloch | stairwell / Treppenauge |
+| 0.51: A floor opening over a lower room (gallery, high room) | open space | Luftraum | void, atrium |
 | Something unusual Bifrost reports | event | Ereignis | incident / Vorfall |
 | Bifrost asks the owner | question for you | Rückfrage | – |
 | Hint how to improve | tip | Tipp | optimisation / Optimierung, suggestion |
-| Home Assistant area | area | Bereich | zone |
+| Home Assistant area | area | Bereich | zone (for an area) |
 | Room drawn on the house map | room | Raum | – |
-| A marked place on the map (sofa, bed) | spot | Platz | zone / Zone |
+| An outside area on the map (terrace, pool, path); never counts as "in the house" | zone | Zone | outside area / Aussenbereich |
+| A marked place on the map (sofa, bed) | spot | Platz | zone / Zone (for a spot) |
 | The outside walls of the house on the map | outer wall | Aussenwand | hull / Hülle |
 | What Bifrost learns as normal | routines | Gewohnheiten | patterns / Muster (only in "Muster im Detail") |
 | Technical pages | Experts | Experten | advanced mode |

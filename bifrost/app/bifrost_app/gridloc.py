@@ -16,7 +16,7 @@ import statistics
 from collections import deque
 
 from . import house3d as h3
-from .housemap import open_pairs
+from .housemap import floor_open_of, in_floor_open, open_pairs
 
 MIN_RSSI = -100.0
 CELL_M = 1.0
@@ -87,6 +87,8 @@ class Grid:
             if isinstance(k, str) and len(k) <= 120 and isinstance(v, (int, float)) and v == v:
                 self.pairs[k] = max(0.0, min(LOSS_MAX, float(v)))
         self.order = [f for _, f in sorted(((h3.elevation(m, levels.get(f)), f) for f, m in maps.items()), key=lambda t: t[0])]
+        # 0.51: floor openings – no floor in an open space (gallery); a stair hole is the way between the floors
+        self.holes = floor_open_of([{"name": f, "level": levels.get(f), "map": m} for f, m in maps.items()])
         self.fidx = {f: i for i, f in enumerate(self.order)}
         cell = max(0.5, min(2.0, float(cell)))
         while True:
@@ -131,6 +133,8 @@ class Grid:
                         if (i, j) in seen or not (q[0] <= x <= q[0] + q[2] and q[1] <= y <= q[1] + q[3]):
                             continue
                         seen.add((i, j))
+                        if area not in self._outside_names(m) and in_floor_open([o for o in self.holes.get(f, []) if o["kind"] == "open"], x, y):
+                            continue  # 0.51: an open space has no floor – nobody stands there
                         rn = h3.room_of(m, x, y) or area
                         self._add(f, x, y, rn, rn in self._outside_names(m))
             ib = h3._inside_box(m)
@@ -150,7 +154,8 @@ class Grid:
                         self._add(f, x, y, side, True)
         for k in range(len(self.cf)):
             m = self.maps[self.cf[k]]
-            self.stair.append(any(q[0] <= self.cx[k] <= q[0] + q[2] and q[1] <= self.cy[k] <= q[1] + q[3] for q in h3.linked_stairs(m)))
+            hole = not self.out[k] and in_floor_open([o for o in self.holes.get(self.cf[k], []) if o["kind"] == "stair"], self.cx[k], self.cy[k])
+            self.stair.append(hole or any(q[0] <= self.cx[k] <= q[0] + q[2] and q[1] <= self.cy[k] <= q[1] + q[3] for q in h3.linked_stairs(m)))
 
     def _add(self, f: str, x: float, y: float, room: str, out: bool) -> None:
         m = self.maps[f]
@@ -345,6 +350,14 @@ class Grid:
             if self.out[k]:
                 outm[self.room[k]] = outm.get(self.room[k], 0.0) + v
         side = max(outm, key=outm.get) if outm and sum(outm.values()) > GARDEN_SURE else None  # garden: the side by its whole probability
+        # 0.51 (why here?): the best (floor, room) places by their whole probability, and the best room per floor
+        places: dict[tuple[str, str], float] = {}
+        for k, v in enumerate(p):
+            places[(self.cf[k], self.room[k])] = places.get((self.cf[k], self.room[k]), 0.0) + v
+        ranked = sorted(places.items(), key=lambda kv: -kv[1])
+        best_room: dict[str, str] = {}
+        for (f, r), _v in ranked:
+            best_room.setdefault(f, r)
         top = max(p)
         cloud: dict[str, list] = {}
         for k in sorted(range(len(p)), key=lambda i: -p[i])[:90]:
@@ -367,6 +380,8 @@ class Grid:
             "pair": [rk[0][0], rk[1][0]] if unsure else None,
             "cloud": cloud,
             "cell": round(self.cell, 2),
+            "cands": [[f, r, round(v, 2)] for (f, r), v in ranked[:3] if v >= 0.03],
+            "floor_room": best_room,
         }
 
     def oneshot(self, vec: dict[str, float], live: set[str] | None = None, txoff: float = 0.0) -> dict | None:
@@ -421,7 +436,7 @@ class Locator:
 
     def ensure(self, maps: dict[str, dict], levels: dict[str, int | None], scanners: dict[str, dict], settings: dict, offsets: dict[str, float]) -> Grid | None:
         sig = (
-            repr(sorted((f, m.get("rooms"), m.get("stairs"), m.get("stair_info"), m.get("align"), m.get("elevation_m"), m.get("marks")) for f, m in maps.items())),
+            repr(sorted((f, m.get("rooms"), m.get("stairs"), m.get("stair_info"), m.get("align"), m.get("elevation_m"), m.get("marks"), m.get("floor_open")) for f, m in maps.items())),
             repr(sorted(scanners.items())),
             settings.get("cell"),
             settings.get("garden"),
@@ -490,6 +505,7 @@ class Locator:
                 "missed": missed[:5],
                 "anchor": used[k].get("name") if k in used else None,
                 "txoff": round(it.get("txoff", 0.0), 1),
+                "vote": {f: round(v, 2) for f, v in g.vote(it["vec"]).items()},  # 0.51: the floors of the 3 strongest gateways
             }
             out[k] = res
             if heard:

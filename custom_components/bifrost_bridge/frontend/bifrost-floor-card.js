@@ -8,7 +8,7 @@
 
 const CARD_TAG = "bifrost-floor-card";
 const IDLE_MS = 5000, PROBE_DT = 0.53; /* 0.50: calm map – no frames; check every 5 s */
-const CARD_VERSION = "0.50.0";
+const CARD_VERSION = "0.51.0";
 const STALE_MS = 2 * 60 * 1000;      /* live dots older than this are faded */
 
 /* ================= texts (every UI string lives here) ================= */
@@ -55,7 +55,7 @@ const TX = {
   grp_devices: "Geräte", gd_devices: "TV, Musik, Saugroboter und Strom",
   grp_radio: "Funk und Bluetooth", gd_radio: "Gateways und Bluetooth-Geräte sind blau",
   grp_info: "Werte im Raum", gd_info: "Zahlen und Hinweise unter dem Raumnamen",
-  grp_map: "Karte", gd_map: "Aussenbereiche, andere Stockwerke, Massstab und Raster",
+  grp_map: "Karte", gd_map: "Zonen, andere Stockwerke, Massstab und Raster",
   l_people: "Personen", d_people: "Handy oder Uhr aus Bifrost, mit Name",
   l_presence: "Präsenz", d_presence: "Ruhiges Leuchten im Raum, solange jemand da ist",
   l_motion: "Bewegung", d_motion: "Grünes Leuchten am Melder und die Zeit seit der Bewegung",
@@ -76,7 +76,7 @@ const TX = {
   l_roomValues: "Raumwerte", d_roomValues: "°C, kW, Bluetooth und deine Werte unter dem Raumnamen",
   l_climate: "Klima", d_climate: "Temperatur und Feuchte in der Raum-Info",
   l_waterValues: "Werte am Wasser", d_waterValues: "Temperatur, pH und Redox an Pool und Whirlpool",
-  l_outdoor: "Aussenbereiche", d_outdoor: "Terrasse, Garten, Einfahrt",
+  l_outdoor: "Zonen", d_outdoor: "Terrasse, Garten, Einfahrt",
   l_floors: "Andere Stockwerke", d_floors: "Kleine Karten neben dem Haus: oben die höheren, unten die tieferen. Tippen wechselt.",
   l_areaLines: "Bereichsgrenzen", d_areaLines: "Feine Punktlinie, wo eine Wand offen ist",
   l_sameScale: "Gleicher Massstab", d_sameScale: "Ein Meter ist auf jedem Stockwerk gleich lang",
@@ -126,7 +126,7 @@ const TX = {
   grp_devices: "Devices", gd_devices: "TV, music, robot vacuum and power",
   grp_radio: "Radio and Bluetooth", gd_radio: "Gateways and Bluetooth devices are blue",
   grp_info: "Values in the room", gd_info: "Numbers and notes under the room name",
-  grp_map: "Map", gd_map: "Outdoor areas, other floors, scale and grid",
+  grp_map: "Map", gd_map: "Zones, other floors, scale and grid",
   l_people: "People", d_people: "Phone or watch from Bifrost, with name",
   l_presence: "Presence", d_presence: "Calm glow in the room while someone is there",
   l_motion: "Motion", d_motion: "Green glow at the sensor and the time since the motion",
@@ -147,7 +147,7 @@ const TX = {
   l_roomValues: "Room values", d_roomValues: "°C, kW, Bluetooth and your values under the room name",
   l_climate: "Climate", d_climate: "Temperature and humidity in the room info",
   l_waterValues: "Values at the water", d_waterValues: "Temperature, pH and redox at pool and jacuzzi",
-  l_outdoor: "Outdoor areas", d_outdoor: "Terrace, garden, driveway",
+  l_outdoor: "Zones", d_outdoor: "Terrace, garden, driveway",
   l_floors: "Other floors", d_floors: "Small maps next to the house: higher floors at the top, lower ones at the bottom. Tap to change.",
   l_areaLines: "Area borders", d_areaLines: "Fine dotted line where a wall is open",
   l_sameScale: "Same scale", d_sameScale: "A metre is as long on every floor",
@@ -316,6 +316,7 @@ const tok = (style, mode) => {
  const c = Object.assign({}, NEON[mode], STYLES[style][mode], { mode });
  /* 0.35: the owner's colours; tokens of their own so the neon palette stays for everything else */
  c.door = c.shut; c.win = c.shut; c.furn = c.grey; c.stair = c.grey; c.perg = c.grey; /* 0.42: calm things are grey */ c.glowc = "#ffbf66"; Object.assign(c, STATE[mode]); c.motionc = c.motion; c.peoplec = c.people; /* 0.42 */
+ c.out = mode === "dark" ? "#2a3a32" : "#bccdbf"; c.zline = mode === "dark" ? "#86a893" : "#6d8a74"; /* 0.51: zones – a calm green-grey, the same as the app */
  const o = (X && X.colors && X.colors[mode]) || {}, iso = STYLES[style].proj !== "flat";
  if (o.walls) { c.wallHi = o.walls; c.wall = iso && !pf().solid ? o.walls + "33" : o.walls; } /* 0.40: solid walls stay opaque in 3D */
  if (o.floors) c.floor = o.floors;
@@ -333,8 +334,8 @@ const tok = (style, mode) => {
  return c;
 };
 /* 0.40: map presets (Bifrost app → Map → Colours) – the same three looks as the app, in every style incl. 3D "Model" */
-const CLAY = { light: { floor: "#f3f1ec", wall: "#ffffff", wallHi: "#ffffff", furn: "#e4e1da", stair: "#e4e1da", perg: "#e4e1da", door: "#d8d4cc", win: "#cfd6dc", out: "#ebe8e1", grey: "#b9b5ad" },
- dark: { floor: "#3a3d44", wall: "#575b63", wallHi: "#6a6e77", furn: "#4a4e56", stair: "#4a4e56", perg: "#4a4e56", door: "#5d6169", win: "#5f6873", out: "#30333a", grey: "#767a83" } };
+const CLAY = { light: { floor: "#f3f1ec", wall: "#ffffff", wallHi: "#ffffff", furn: "#e4e1da", stair: "#e4e1da", perg: "#e4e1da", door: "#d8d4cc", win: "#cfd6dc", out: "#c9c5ba", grey: "#b9b5ad" },
+ dark: { floor: "#3a3d44", wall: "#575b63", wallHi: "#6a6e77", furn: "#4a4e56", stair: "#4a4e56", perg: "#4a4e56", door: "#5d6169", win: "#5f6873", out: "#3f433f", grey: "#767a83" } };
 const PRESET_FLAGS = { neon: { tint: false, glow: true, solid: false, simple: false }, white: { tint: true, glow: false, solid: true, simple: true }, grey: { tint: false, glow: false, solid: true, simple: true } };
 const pf = () => (X && X.look && LOOKS[X.look]) || PRESET_FLAGS[(X && X.colors && X.colors.preset) || "neon"] || PRESET_FLAGS.neon; /* 0.46: a 3D look wins over the preset */
 /* 0.44: icon designs – the same lists as housemap.ICON_STYLES / ICON_AUTO (a test checks this).
@@ -445,10 +446,12 @@ function cleanFloor(f) {
   const path = (Array.isArray(i.path) ? i.path : []).slice(0, 6).filter(q => Array.isArray(q) && q.length >= 2).map(q => [CO(q[0]), CO(q[1])]);
   return { dir: i.dir === "down" ? "down" : "up", link: i.link === true, path: path.length >= 2 ? path : null, w: num(i.w, 0.5, 4, 1) };
  });
+ /* 0.51: floor openings – a stair hole or an open space (no floor there) */
+ const fopen = (Array.isArray(f.floor_open) ? f.floor_open : []).slice(0, 20).filter(o => o && typeof o === "object" && ["stair", "open"].includes(o.kind) && Array.isArray(o.rect) && o.rect.length >= 4).map(o => ({ kind: o.kind, rect: [CO(o.rect[0]), CO(o.rect[1]), SZ(o.rect[2]), SZ(o.rect[3])] }));
  const iwalls = (Array.isArray(f.walls) ? f.walls : []).slice(0, 120).filter(g => Array.isArray(g) && g.length >= 4).map(g => [CO(g[0]), CO(g[1]), CO(g[2]), CO(g[3])]); /* 0.36.1 */
  const open = (Array.isArray(f.open) ? f.open : []).slice(0, 200).filter(g => Array.isArray(g) && g.length >= 4).map(g => [CO(g[0]), CO(g[1]), CO(g[2]), CO(g[3])]);
  if (!rooms.length) return null;
- return { name: str(f.name, 60) || "?", level: Number.isInteger(f.level) ? clamp(f.level, -20, 50) : null, rooms, stairs, marks, devices, open, strips, furniture, hide, align: { turn, dx: num(al.dx, -100, 200, 0), dy: num(al.dy, -100, 200, 0), sx: num(al.scale_x, 0.5, 2, num(al.scale, 0.5, 2, 1)), sy: num(al.scale_y, 0.5, 2, num(al.scale, 0.5, 2, 1)) }, outside_only: f.outside_only === true, iwalls, sinfo, height: num(f.height_m, 1.8, 8, 2.5) };
+ return { name: str(f.name, 60) || "?", level: Number.isInteger(f.level) ? clamp(f.level, -20, 50) : null, rooms, stairs, fopen, marks, devices, open, strips, furniture, hide, align: { turn, dx: num(al.dx, -100, 200, 0), dy: num(al.dy, -100, 200, 0), sx: num(al.scale_x, 0.5, 2, num(al.scale, 0.5, 2, 1)), sy: num(al.scale_y, 0.5, 2, num(al.scale, 0.5, 2, 1)) }, outside_only: f.outside_only === true, iwalls, sinfo, height: num(f.height_m, 1.8, 8, 2.5) };
 }
 const COLOR_KEYS = ["walls", "floors", "doors", "windows", "outside", "furniture", "stairs", "glow", "motion", "people", "pergola"];
 function cleanMap(m) {
@@ -532,7 +535,7 @@ function buildFloor(fd, fi) {
   r.c = [r.big[0] + r.big[2] / 2, r.big[1] + r.big[3] / 2];
   return r;
  });
- const f = { fi, name: fd.name, short: shortName(fd.name), level: fd.level == null ? 0 : fd.level, outOnly: !!fd.outside_only, align: fd.align, rooms, stairs: fd.stairs, open: fd.open, sinfo: fd.sinfo || [] };
+ const f = { fi, name: fd.name, short: shortName(fd.name), level: fd.level == null ? 0 : fd.level, outOnly: !!fd.outside_only, align: fd.align, rooms, stairs: fd.stairs, fopen: fd.fopen || [], open: fd.open, sinfo: fd.sinfo || [] };
  /* 0.35: the real wall height of this floor (the drawing uses 0.42 units per metre, 2.5 m = 1.05) */
  f.wh = clamp(fd.height || 2.5, 1.8, 8) * 0.42;
  f.iw = fd.iwalls || []; /* 0.36.1: single wall pieces inside rooms */
@@ -737,9 +740,19 @@ function proj(style, L) {
  const cb = [x0 - pad, y0 - top, x1 - x0 + 2 * pad, y1 - y0 + top + bot];
  const hr = []; F.inside.forEach(r => r.rects.forEach(q => corners(q).forEach(cp => hr.push(cp)))); /* 0.48: the house box (no garden) for the floor maps */
  const rp = (hr.length ? hr : raw.slice(0, nOwn)).map(p => P(p[0], p[1], 0)), hb = [Math.min(...rp.map(p => p[0])), Math.min(...rp.map(p => p[1])), Math.max(...rp.map(p => p[0])), Math.max(...rp.map(p => p[1]))];
- return X.pc[key] = { s, iso, P, rot, cb, hb, vb: [Math.round(cb[0] - 10), Math.round(cb[1] - 10), Math.round(cb[2] + 20), Math.round(cb[3] + 20)] };
+ const gp = vis.flatMap(r => r.rects.map(q => corners(q).map(cp => P(cp[0], cp[1], 0)))); /* 0.51: the ground of the floor (house and zones) – the floor maps never lie on it */
+ return X.pc[key] = { s, iso, P, rot, cb, hb, gp, vb: [Math.round(cb[0] - 10), Math.round(cb[1] - 10), Math.round(cb[2] + 20), Math.round(cb[3] + 20)] };
 }
 
+/* 0.51: does a polygon touch a box [x0, y0, x1, y1]? – a corner inside, the box corner inside, or crossing edges */
+function polyHitsBox(q, b) {
+ if (q.some(p => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3])) return true;
+ const inPoly = (x, y) => { let r = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const a = q[i], c = q[j]; if ((a[1] > y) !== (c[1] > y) && x < (c[0] - a[0]) * (y - a[1]) / (c[1] - a[1]) + a[0]) r = !r; } return r; };
+ const bc = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]; if (bc.some(p => inPoly(p[0], p[1]))) return true;
+ const cross = (p1, p2, p3, p4) => { const d = (a, c, e) => (c[0] - a[0]) * (e[1] - a[1]) - (c[1] - a[1]) * (e[0] - a[0]); return d(p1, p2, p3) * d(p1, p2, p4) < 0 && d(p3, p4, p1) * d(p3, p4, p2) < 0; };
+ for (let i = 0; i < q.length; i++) { const a = q[i], c = q[(i + 1) % q.length]; for (let k = 0; k < 4; k++) if (cross(a, c, bc[k], bc[(k + 1) % 4])) return true; }
+ return false;
+}
 /* ================= drawing helpers ================= */
 const FONT = "system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif";
 const MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
@@ -860,7 +873,7 @@ function doorReal(m, wa, col, pr, c, t) {
  const leaf = (hg, dir, len) => {
   const th = wa * 1.45, tip = [hg[0] + (Math.cos(th) * dir[0] + Math.sin(th) * nn[0]) * len, hg[1] + (Math.cos(th) * dir[1] + Math.sin(th) * nn[1]) * len];
   if (iso) {
-   const hz = Math.min(2 * 0.42, Math.max(X.mz ? X.mz(m) : z, 0.35)), thk = 0.05, /* 0.47.1: as high as the wall, at most 2 m */ nrm = [-(tip[1] - hg[1]) / len * thk, (tip[0] - hg[0]) / len * thk];
+   const hz = Math.min(2 * 0.42, Math.max(F.wh || z, 0.35)), thk = 0.05, /* 0.51: the real door height (2 m), also over a low wall */ nrm = [-(tip[1] - hg[1]) / len * thk, (tip[0] - hg[0]) / len * thk];
    const A = hg, B = tip, A2 = [A[0] + nrm[0], A[1] + nrm[1]], B2 = [B[0] + nrm[0], B[1] + nrm[1]];
    return `<polygon points="${pts([P(A[0], A[1], 0), P(B[0], B[1], 0), P(B[0], B[1], hz), P(A[0], A[1], hz)])}" fill="${wood}" stroke="${edge}" stroke-width=".8"/>` +
     `<polygon points="${pts([P(A[0], A[1], hz), P(B[0], B[1], hz), P(B2[0], B2[1], hz), P(A2[0], A2[1], hz)])}" fill="${mixHex(wood, "#ffffff", .3)}" stroke="${edge}" stroke-width=".6"/>`;
@@ -894,7 +907,7 @@ function windowReal(m, wa, col, tilt, pr, c) {
  }
  /* 3D: a window frame on top of the low wall (glass between two white frame bars); open = the sash turns in */
  /* 0.47.1: the window sits in the wall – sill, glass and lintel come with the wall pieces (markWall); here only the open sash */
- const wz = winZ(m, X.mz ? X.mz(m) : F.wh * 0.42), z0 = wz[0], z1 = wz[1], q = (p0, p1, za, zb) => pts([P(p0[0], p0[1], za), P(p1[0], p1[1], za), P(p1[0], p1[1], zb), P(p0[0], p0[1], zb)]);
+ const wz = winZ(m, F.wh || (X.mz ? X.mz(m) : 1.05)), z0 = wz[0], z1 = wz[1], q = (p0, p1, za, zb) => pts([P(p0[0], p0[1], za), P(p1[0], p1[1], za), P(p1[0], p1[1], zb), P(p0[0], p0[1], zb)]);
  let h = ""; void g2; void fr; void edge;
  if (wa > 0.02) { const nn = m.swing === "out" ? [-m.n[0], -m.n[1]] : m.n, th = (tilt ? 0.3 : 1.1) * wa, tip = tipAt(a, m.d, m.len, th, nn); h += `<polygon points="${q(a, tip, z0, z1)}" fill="${col}" fill-opacity=".35" stroke="${col}" stroke-width="1.6"/>`; }
  return h;
@@ -904,34 +917,43 @@ function winZ(m, z) { const M = 0.42, sill = m.tall ? 0 : Math.min(0.9 * M, z * 
 /* 0.47.1: the wall piece at a door or window in the 3D looks – sill + glass + lintel, or a threshold + lintel; open = orange */
 function markWall(m, g, P, F, c, z, wa, show) {
  if (!show) return lowWall(g, P, F, c, z);
+ /* 0.51 (maintainer): a low wall ("half", "¾", a front wall) never cuts a door or window – it rises to its real height */
+ const FH = Math.max(z, F.wh || z), low = z < FH - 0.01;
  const M = 0.42, th = (g.ext ? 0.2 : 0.12) / 2, n = [m.n[0] * th, m.n[1] * th], a = m.a, b = m.b, col = mixHex(c.calm, c.open, Math.min(1, wa));
  const q = (za, zb) => pts([P(a[0], a[1], za), P(b[0], b[1], za), P(b[0], b[1], zb), P(a[0], a[1], zb)]); let h = "";
  if (m.k === "window") {
-  const [s0, s1] = winZ(m, z), dk = c.mode === "dark", fr = dk ? "#d9dee6" : "#ffffff", lit = X.nite && m.room && X.nite.lit.has(m.room);
-  if (s0 > 0.01) h += lowWall(g, P, F, c, s0);
+  const [s0, s1] = winZ(m, FH), dk = c.mode === "dark", fr = dk ? "#d9dee6" : "#ffffff", lit = X.nite && m.room && X.nite.lit.has(m.room);
+  if (s0 > 0.01) h += lowWall(g, P, F, c, Math.min(s0, z));
   const gl = lit ? "#ffd38a" : mixHex(c.cyan, c.open, Math.min(1, wa) * .8);
   h += `<polygon points="${q(s0, s1)}" fill="${gl}" fill-opacity="${(lit ? .85 : .4 + .35 * Math.min(1, wa)).toFixed(2)}" stroke="${wa > 0.02 ? col : fr}" stroke-width="${wa > 0.02 ? 2.4 : 1.8}" stroke-linejoin="round"/>`;
   if (z > s1 + 0.01) h += lowWall(g, P, F, c, z, s1);
+  if (low && s1 > z) h += openFrame(a, b, P, Math.max(s0, 0), s1, wa > 0.02 ? col : fr, wa > 0.02 ? 2.4 : 1.8); /* 0.51: the frame above the low wall */
   return h;
  }
  /* door: a threshold across the wall (calm, open = orange) and a lintel above 2 m when the wall is higher */
  const A = [a[0] + n[0], a[1] + n[1]], B = [b[0] + n[0], b[1] + n[1]], C = [b[0] - n[0], b[1] - n[1]], D = [a[0] - n[0], a[1] - n[1]];
  h += `<polygon points="${pts([A, B, C, D].map(p => P(p[0], p[1], 0.01)))}" fill="${col}" fill-opacity="${wa > 0.02 ? .95 : .7}"/>`;
  if (z > 2 * M + 0.01) h += lowWall(g, P, F, c, z, 2 * M);
+ else if (low || z < 2 * M - 0.01) h += openFrame(a, b, P, 0, 2 * M, wa > 0.02 ? col : mixHex(c.calm, "#000000", c.mode === "dark" ? 0 : .15), wa > 0.02 ? 2.4 : 1.8); /* 0.51: the door frame at 2 m above a low wall */
  return h;
+}
+/* 0.51: the frame of a door or window – two posts and the top bar, from z0 to z1 */
+function openFrame(a, b, P, z0, z1, col, w) {
+ return `<polyline class="ofr" points="${pts([P(a[0], a[1], z0), P(a[0], a[1], z1), P(b[0], b[1], z1), P(b[0], b[1], z0)])}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
 }
 /* 0.48: "shown" – the wall stays whole; a window is glass in a white frame on the wall face, a door is its frame
    (the leaf comes with the openings layer). Open = orange frame, an open door shows a dark gap. */
-function markPanel(m, P, c, z, wa, show) {
+function markPanel(m, P, c, z, wa, show, fh) {
  if (!show) return "";
+ const FH = Math.max(z, fh || z); /* 0.51: real height, also above a low wall */
  const a = m.a, b = m.b, dk = c.mode === "dark", fr = dk ? "#d9dee6" : "#ffffff", opn = wa > 0.02, col = mixHex(c.calm, c.open, Math.min(1, wa));
  const q = (za, zb) => pts([P(a[0], a[1], za), P(b[0], b[1], za), P(b[0], b[1], zb), P(a[0], a[1], zb)]);
  if (m.k === "window") {
-  const [s0, s1] = winZ(m, z), top = Math.min(s1, z - 0.01); if (top <= s0 + 0.02) return "";
+  const [s0, s1] = winZ(m, FH), top = Math.min(s1, FH - 0.01); if (top <= s0 + 0.02) return "";
   const lit = X.nite && m.room && X.nite.lit.has(m.room), gl = lit ? "#ffd38a" : mixHex(c.cyan, c.open, Math.min(1, wa) * .8);
   return `<polygon points="${q(s0, top)}" fill="${gl}" fill-opacity="${(lit ? .85 : .45 + .3 * Math.min(1, wa)).toFixed(2)}" stroke="${opn ? col : fr}" stroke-width="${opn ? 2.4 : 2}" stroke-linejoin="round"/>`;
  }
- const top = Math.min(2 * 0.42, z - 0.01); if (top <= 0.02) return "";
+ const top = Math.min(2 * 0.42, FH - 0.01); if (top <= 0.02) return "";
  let h = opn ? `<polygon points="${q(0, top)}" fill="${dk ? "#0c0e14" : "#4a5263"}" fill-opacity="${(0.6 * Math.min(1, wa)).toFixed(2)}"/>` : "";
  return h + `<polyline points="${pts([P(a[0], a[1], 0), P(a[0], a[1], top), P(b[0], b[1], top), P(b[0], b[1], 0)])}" fill="none" stroke="${opn ? col : mixHex(c.calm, "#000000", dk ? 0 : .15)}" stroke-width="${opn ? 2.4 : 1.8}" stroke-linejoin="round"/>`;
 }
@@ -1060,7 +1082,7 @@ function renderStatic(style, c, L, id) {
  L = lay(L);
  const F = X.F, st = STYLES[style], pr = proj(style, L), P = pr.P, s = pr.s, vb = pr.vb; let h = "";
  const vis = F.rooms.filter(r => !r.out || L.outdoor), outs = vis.filter(r => r.out).sort((a, b) => F.area(b) - F.area(a)), faint = c.mode === "dark" ? "rgba(255,255,255,.035)" : "rgba(0,0,0,.045)";
- h += `<defs><pattern id="${id}wood" width="${(s * 0.9).toFixed(1)}" height="${(s * 0.18).toFixed(1)}" patternUnits="userSpaceOnUse"><rect width="${(s * 0.9).toFixed(1)}" height="${(s * 0.18).toFixed(1)}" fill="${c.floor}"/><path d="M0 ${(s * 0.18).toFixed(1)}H${(s * 0.9).toFixed(1)}M${(s * 0.45).toFixed(1)} 0V${(s * 0.18).toFixed(1)}" stroke="${faint}"/></pattern><pattern id="${id}grass" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="${c.out}"/><circle cx="3" cy="4" r="1" fill="${c.lime}" fill-opacity=".14"/><circle cx="9" cy="9" r="1" fill="${c.lime}" fill-opacity=".14"/></pattern><pattern id="${id}g1" width="${(s / 2).toFixed(2)}" height="${(s / 2).toFixed(2)}" patternUnits="userSpaceOnUse"><path d="M0 0H${(s / 2).toFixed(2)}M0 0V${(s / 2).toFixed(2)}" stroke="${c.grid}" stroke-width=".6"/></pattern><pattern id="${id}g2" width="${s.toFixed(2)}" height="${s.toFixed(2)}" patternUnits="userSpaceOnUse"><path d="M0 0H${s.toFixed(2)}M0 0V${s.toFixed(2)}" stroke="${c.grid}" stroke-width="1.1"/></pattern>`;
+ h += `<defs><pattern id="${id}wood" width="${(s * 0.9).toFixed(1)}" height="${(s * 0.18).toFixed(1)}" patternUnits="userSpaceOnUse"><rect width="${(s * 0.9).toFixed(1)}" height="${(s * 0.18).toFixed(1)}" fill="${c.floor}"/><path d="M0 ${(s * 0.18).toFixed(1)}H${(s * 0.9).toFixed(1)}M${(s * 0.45).toFixed(1)} 0V${(s * 0.18).toFixed(1)}" stroke="${faint}"/></pattern><pattern id="${id}zh" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="${c.out}"/><line x1="0" y1="0" x2="0" y2="10" stroke="${c.zline}" stroke-opacity=".4" stroke-width="2.2"/></pattern><pattern id="${id}grass" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="${c.out}"/><circle cx="3" cy="4" r="1" fill="${c.lime}" fill-opacity=".14"/><circle cx="9" cy="9" r="1" fill="${c.lime}" fill-opacity=".14"/></pattern><pattern id="${id}g1" width="${(s / 2).toFixed(2)}" height="${(s / 2).toFixed(2)}" patternUnits="userSpaceOnUse"><path d="M0 0H${(s / 2).toFixed(2)}M0 0V${(s / 2).toFixed(2)}" stroke="${c.grid}" stroke-width=".6"/></pattern><pattern id="${id}g2" width="${s.toFixed(2)}" height="${s.toFixed(2)}" patternUnits="userSpaceOnUse"><path d="M0 0H${s.toFixed(2)}M0 0V${s.toFixed(2)}" stroke="${c.grid}" stroke-width="1.1"/></pattern>`;
  vis.forEach(r => { h += `<clipPath id="${id}c${r.id}">${r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}"/>`).join("")}</clipPath>`; });
  h += `<radialGradient id="${id}halo"><stop offset="0" stop-color="${c.people}" stop-opacity=".4"/><stop offset="1" stop-color="${c.people}" stop-opacity="0"/></radialGradient><radialGradient id="${id}pres"><stop offset="0" stop-color="${c.motion}" stop-opacity=".28"/><stop offset="1" stop-color="${c.lime}" stop-opacity="0"/></radialGradient><radialGradient id="${id}tvg"><stop offset="0" stop-color="${c.motion}" stop-opacity=".45"/><stop offset="1" stop-color="${c.motion}" stop-opacity="0"/></radialGradient>`;
  h += `<filter id="${id}sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="${c.shade}"/></filter><filter id="${id}bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>`; /* 0.37: bl2 = the soft bloom of light */
@@ -1072,16 +1094,18 @@ function renderStatic(style, c, L, id) {
  }
  h += `</defs><rect x="${vb[0] - 4 * vb[2]}" y="${vb[1] - 4 * vb[3]}" width="${9 * vb[2]}" height="${9 * vb[3]}" fill="${c.ground}"/>`;
  outs.forEach(r => {
-  r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${pr.iso || pf().simple ? c.out : `url(#${id}grass)`}"/>`; });
-  if (!pf().simple) r.outl.forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${c[r.col]}" stroke-opacity=".6" stroke-width="2" stroke-dasharray="8 6"`); });
+  r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="url(#${id}zh)"/>`; }); /* 0.51: a zone is hatched with a dashed edge in every look */
+  r.outl.forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${c.zline}" stroke-opacity=".9" stroke-width="2" stroke-dasharray="8 6"`); });
  });
  if (sk) { h += `<g filter="url(#${id}hs)" opacity="${Math.min(.9, (c.mode === "dark" ? .55 : .26) * sk).toFixed(2)}" transform="translate(${(s * 0.15).toFixed(1)} ${(s * 0.3).toFixed(1)})">`; F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${shc}"/>`; })); h += "</g>"; }
  F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${pf().tint ? floorTint(c, c[r.col]) : c.floor}"${pr.iso ? ` filter="url(#${id}sh)"` : ""}/>`; }));
  if (!pr.iso && st.mat && !pf().simple) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="url(#${id}wood)"/>`; }));
  if (!pf().simple) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c[r.col]}" fill-opacity="${c.tint}"/>`; }));
+ F.fopen.forEach(o => { h += floorOpenSVG(F, o, pr, c); }); /* 0.51: the hole lies on the plate – the floor is cut there */
  if (!pr.iso && L.grid) { const bb = F.bb, q = quad(P, [bb[0], bb[1], bb[2] - bb[0], bb[3] - bb[1]], 0), x0 = Math.min(...q.map(p => p[0])), y0 = Math.min(...q.map(p => p[1])), x1 = Math.max(...q.map(p => p[0])), y1 = Math.max(...q.map(p => p[1])); h += `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="url(#${id}g1)"/><rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="url(#${id}g2)"/>`; }
  if (sk) { h += `<g clip-path="url(#${id}inA)"><g filter="url(#${id}ao)" opacity="${Math.min(.9, (c.mode === "dark" ? .55 : .3) * sk).toFixed(2)}">`; F.roomSegs.concat(F.iw, F.ext).forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${shc}" stroke-width="${(s * 0.5).toFixed(1)}" stroke-linecap="round"`); }); h += "</g></g>"; }
- X.furnIso = X.furnIso || {}; const fiso = X.furnIso[id + "|" + F.fi] = []; /* 0.48: one list per drawing (map, each style card); 3D stairs and furniture go into the depth order with the walls */
+ X.furnIso = X.furnIso || {}; const fiso = X.furnIso[id + "|" + F.fi] = [];
+ if (pr.iso) F.fopen.forEach(o => { floorOpenRail(F, o).forEach(g => { fiso.push(railSVG(g, pr, c)); }); }); /* 0.51: the low railing goes into the depth order with the walls */ /* 0.48: one list per drawing (map, each style card); 3D stairs and furniture go into the depth order with the walls */
  F.stairs.forEach((q, qi) => { const sv = stairSVG(q, F.sinfo[qi] || {}, pr, pf().tint ? Object.assign({}, c, { stair: roomTone(c, F, q[0] + q[2] / 2, q[1] + q[3] / 2) }) : c, F); if (pr.iso) fiso.push({ k: 0, svg: sv, r: q }); else h += sv; });
  if (!pr.iso) {
   {
@@ -1126,6 +1150,35 @@ function stairPathOf(q, si) {
  if (si.path && si.path.length >= 2) return { pts: si.path, w: si.w || 1 };
  const hz = q[2] >= q[3];
  return { pts: hz ? [[q[0], q[1] + q[3] / 2], [q[0] + q[2], q[1] + q[3] / 2]] : [[q[0] + q[2] / 2, q[1]], [q[0] + q[2] / 2, q[1] + q[3]]], w: hz ? q[3] : q[2] };
+}
+/* 0.51: a floor opening – stair hole or open space. Flat: calm grey, steps, arrow down. 3D: a pit (the far cut edges of the
+   slab go down), steps that go down in a stair hole; a low railing (0.9 m) on the edges that are not a wall (floorOpenRail). */
+function floorOpenSVG(F, o, pr, c) {
+ const P = pr.P, q = o.rect, col = c.calm, pit = quad(P, q, 0), lng = q[2] >= q[3], len = lng ? q[2] : q[3], n = clamp(Math.round(len / 0.27), 3, 16);
+ let h = `<g class="fopen ${o.kind}"><polygon points="${pts(pit)}" fill="${c.ground}"/>`;
+ if (pr.iso) {
+  const D = F.wh * 0.7, cy = P(q[0] + q[2] / 2, q[1] + q[3] / 2, 0)[1], C4 = [[q[0], q[1]], [q[0] + q[2], q[1]], [q[0] + q[2], q[1] + q[3]], [q[0], q[1] + q[3]]];
+  [[0, 1], [1, 2], [2, 3], [3, 0]].forEach(e => { const a = C4[e[0]], b = C4[e[1]]; if (P((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0)[1] >= cy) return;
+   h += `<polygon points="${pts([P(a[0], a[1], 0), P(b[0], b[1], 0), P(b[0], b[1], -D), P(a[0], a[1], -D)])}" fill="${col}" fill-opacity=".22"/>`; });
+  if (o.kind === "stair") for (let j = n - 1; j >= 0; j--) { const t0 = j / n, t1 = (j + 1) / n, z = -D * (j + 1) / n, sq = lng ? [q[0] + q[2] * t0, q[1], q[2] / n, q[3]] : [q[0], q[1] + q[3] * t0, q[2], q[3] / n]; void t1;
+   h += `<polygon points="${pts(quad(P, sq, z))}" fill="${c.stair || col}" fill-opacity=".55" stroke="${col}" stroke-opacity=".6" stroke-width="1"/>`; }
+  return h + `<polygon points="${pts(pit)}" fill="none" stroke="${col}" stroke-opacity=".85" stroke-width="1.4"/></g>`;
+ }
+ h += `<polygon points="${pts(pit)}" fill="${col}" fill-opacity=".14" stroke="${col}" stroke-opacity=".8" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+ if (o.kind === "stair") for (let j = 1; j < n; j++) { const f = j / n; h += lng ? line(P(q[0] + q[2] * f, q[1] + 0.08, 0), P(q[0] + q[2] * f, q[1] + q[3] - 0.08, 0), `stroke="${col}" stroke-opacity=".6" stroke-width="1.1"`) : line(P(q[0] + 0.08, q[1] + q[3] * f, 0), P(q[0] + q[2] - 0.08, q[1] + q[3] * f, 0), `stroke="${col}" stroke-opacity=".6" stroke-width="1.1"`); }
+ const m0 = P(q[0] + q[2] / 2, q[1] + q[3] / 2, 0), a = clamp(Math.min(q[2], q[3]) * pr.s * 0.28, 6, 18);
+ return h + `<path d="M${m0[0].toFixed(1)} ${(m0[1] - a).toFixed(1)}V${(m0[1] + a).toFixed(1)}M${(m0[0] - a * 0.55).toFixed(1)} ${(m0[1] + a * 0.45).toFixed(1)}L${m0[0].toFixed(1)} ${(m0[1] + a).toFixed(1)}L${(m0[0] + a * 0.55).toFixed(1)} ${(m0[1] + a * 0.45).toFixed(1)}" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+}
+/* 0.51: the open edges of a floor opening – not on a wall; a stair hole stays open at its short ends (the way up) */
+function floorOpenRail(F, o) {
+ const q = o.rect, lng = q[2] >= q[3], E4 = [[q[0], q[1], q[0] + q[2], q[1]], [q[0] + q[2], q[1], q[0] + q[2], q[1] + q[3]], [q[0], q[1] + q[3], q[0] + q[2], q[1] + q[3]], [q[0], q[1], q[0], q[1] + q[3]]];
+ return E4.filter((g, i) => { if (o.kind === "stair" && (i % 2 === 0) !== lng) return false; const mx = (g[0] + g[2]) / 2, my = (g[1] + g[3]) / 2;
+  return !F.inside.some(r => r.rects.some(w => g[0] === g[2] ? (Math.abs(mx - w[0]) < 0.1 || Math.abs(mx - w[0] - w[2]) < 0.1) && my >= w[1] && my <= w[1] + w[3] : (Math.abs(my - w[1]) < 0.1 || Math.abs(my - w[1] - w[3]) < 0.1) && mx >= w[0] && mx <= w[0] + w[2])); });
+}
+function railSVG(g, pr, c) {
+ const P = pr.P, Z = 0.9 * 0.42, col = c.calm, a = P(g[0], g[1], 0), b = P(g[2], g[3], 0), a2 = P(g[0], g[1], Z), b2 = P(g[2], g[3], Z);
+ const svg = `<g class="frail"><polygon points="${pts([a, b, b2, a2])}" fill="${col}" fill-opacity=".14"/>${line(a2, b2, `stroke="${col}" stroke-width="2" stroke-linecap="round"`)}${line(a, a2, `stroke="${col}" stroke-width="1.4"`)}${line(b, b2, `stroke="${col}" stroke-width="1.4"`)}</g>`;
+ return { k: (a[1] + b[1]) / 2, svg, r: g[1] === g[3] ? [Math.min(g[0], g[2]), g[1] - 0.02, Math.abs(g[2] - g[0]), 0.04] : [g[0] - 0.02, Math.min(g[1], g[3]), 0.04, Math.abs(g[3] - g[1])] };
 }
 function stairSVG(q, si, pr, c, F) {
  const P = pr.P, col = c.stair, sp = stairPathOf(q, si), Pt = sp.pts, w2 = sp.w / 2; let h = `<polygon points="${pts(quad(P, q, 0))}" fill="${col}" fill-opacity=".08" stroke="${col}" stroke-opacity=".45" stroke-width="1.2" stroke-dasharray="4 4"/>`;
@@ -1941,6 +1994,7 @@ function renderDyn(style, c, L, id, V) {
    const nb = WS.order.filter(it => it.t === "w").map(it => polyBlock(hullOf(corners(it.r).flatMap(q => [P(q[0], q[1], 0), P(q[0], q[1], it.z)]))));
    F.furn.forEach(u => { const fh = FURN_H[u.kind]; if (!fh || fh < 0.3) return; nb.push(polyBlock(hullOf(corners(u.r).flatMap(q => [P(q[0], q[1], 0), P(q[0], q[1], fh * 0.42)])))); });
    F.stairs.forEach(q0 => { nb.push(polyBlock(hullOf(corners(q0).flatMap(q => [P(q[0], q[1], 0), P(q[0], q[1], F.wh * 0.5)])))); });
+   F.fopen.forEach(o => { nb.push(polyBlock(hullOf(corners(o.rect).flatMap(q => [P(q[0], q[1], 0), P(q[0], q[1], 0.9 * 0.42)])))); }); /* 0.51: no room name in a floor opening */
    X.nmBlock = nb;
   }
   /* 0.48: the alarm shell follows the top of the outer walls, in the depth order – a thin line with a soft glow */
@@ -1949,7 +2003,7 @@ function renderDyn(style, c, L, id, V) {
   if (!WP.simple) h += `<defs><linearGradient id="${id}wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.wallHi}" stop-opacity="${c.mode === "dark" ? .22 : .16}"/><stop offset="1" stop-color="${c.wallHi}" stop-opacity="0"/></linearGradient></defs>`;
   const nf = f => { if (!X.nite) return `<g class="fu">${f.svg}</g>`; const rid = roomAtF(F, f.r[0] + f.r[2] / 2, f.r[1] + f.r[3] / 2); return `<g class="fu" filter="url(#${id}${X.nite.lit.has(rid) ? "nw" : "nd"})">${f.svg}</g>`; };
   const slots = stemSlots(WS.order, stems, pr), bySlot = new Map(); slots.forEach((sl, i) => { if (!bySlot.has(sl)) bySlot.set(sl, []); bySlot.get(sl).push(stems[i].sv); });
-  const markSVG = it => { const ms = V.D && V.D.marks[it.m.id], wa = V.wa[it.m.id] != null ? V.wa[it.m.id] : (ms && ms.st !== "closed" ? 1 : 0); return it.mf ? markPanel(it.mf, P, c, it.z, wa, L.openings) : markWall(it.m, it.g, P, F, c, it.z, wa, L.openings); };
+  const markSVG = it => { const ms = V.D && V.D.marks[it.m.id], wa = V.wa[it.m.id] != null ? V.wa[it.m.id] : (ms && ms.st !== "closed" ? 1 : 0); return it.mf ? markPanel(it.mf, P, c, it.z, wa, L.openings, F.wh) : markWall(it.m, it.g, P, F, c, it.z, wa, L.openings); };
   const fe = WP.simple ? "" : ` stroke-linejoin="round"`;
   /* 0.48: a lit lamp lights the inner face of the walls of its room – drawn with that wall, so nearer walls cover it */
   const wallLight = it => {
@@ -2311,9 +2365,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--c-cyan);outline
 .fcard[data-size="xs"] .mapbox{margin:4px 6px 8px}
 .rail{position:absolute;top:8px;left:8px;display:flex;flex-direction:column;gap:6px;z-index:3}.fbadge{position:absolute;top:8px;right:8px;z-index:3;min-width:34px;padding:4px 10px;border-radius:12px;font-weight:700;font-size:15px;text-align:center;background:var(--c-glass);border:1px solid var(--c-glassline);color:var(--c-text);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);pointer-events:none}.fbadge[hidden]{display:none}
 .rail[hidden]{display:none}
-.rail button{min-height:0;height:auto;width:92px;padding:4px 4px 5px;border-radius:12px;flex-direction:column;gap:3px;background:var(--c-glass);border:1px solid var(--c-glassline);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--c-text);font:700 11px/1.1 var(--body)}
+.rail button{min-height:0;height:auto;width:138px;padding:4px 4px 5px;border-radius:12px;flex-direction:column;gap:3px;background:var(--c-glass);border:1px solid var(--c-glassline);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--c-text);font:700 11px/1.1 var(--body)}
 .rail button[aria-pressed="true"]{border:2px solid var(--c-cyan);box-shadow:0 0 14px var(--c-cyan)}
-.rail svg{width:100%;height:auto;display:block;max-height:70px}
+.rail svg{width:100%;height:auto;display:block;max-height:105px}
 .rail .rb{display:flex;gap:4px;justify-content:center;align-items:center;flex-wrap:wrap;max-width:100%;overflow:hidden}
 .rail .rb em{font-style:normal;padding:1px 5px;border-radius:6px;font-size:10px}
 .fcard[data-size="xs"] .rail button{width:46px;padding:4px 2px}.fcard[data-size="xs"] .rail svg{display:none}.fcard[data-size="xs"] .fbadge{font-size:13px;padding:3px 8px}
@@ -3008,15 +3062,22 @@ class BifrostFloorCard extends HTMLElement {
   const H = mb.clientHeight, W = mb.clientWidth, hb = pr.hb, sx = x => (x - vw.vx) * vw.k, sy = y => (y - vw.vy) * vw.k;
   const x0 = sx(hb[0]), x1 = sx(hb[2]), y0 = sy(hb[1]), y1 = sy(hb[3]), iso = this._k.view === "3d";
   const wU = up.offsetWidth || 0, wD = dn.offsetWidth || 0, hU = up.hidden ? 0 : up.offsetHeight, hD = dn.hidden ? 0 : dn.offsetHeight;
-  /* 3D: in the empty corners of the model when they are big enough; else next to it, like in 2D */
-  /* 0.48 r2: next to the left edge of the house with a gap of 24 px; only when there is no room there, in an empty corner of the model */
+  const bot = H - 64;
+  /* 0.51 (maintainer): the floor maps go to a free corner of the card – never on the house or a zone (garden, pool) */
+  const gp = (pr.gp || []).map(q => q.map(p => [sx(p[0]), sy(p[1])])), boxes = [];
+  const free = (l, t, w, h) => { if (w <= 0 || h <= 0 || l < 4 || t < 4 || l + w > W - 4 || t + h > H - 4) return false; const b = [l - 6, t - 6, l + w + 6, t + h + 6];
+   if (boxes.some(o => !(b[2] <= o[0] || o[2] <= b[0] || b[3] <= o[1] || o[3] <= b[1]))) return false; return !gp.some(q => polyHitsBox(q, b)); };
+  const spots = (w, h) => ({ tl: [12, 12], tr: [W - w - 12, 52], bl: [12, bot - h - 4], br: [W - w - 12, H - h - 12] });
+  const pick = (w, h, order) => { if (!w || !h) return null; const sp = spots(w, h); for (const k of order) { const q = sp[k]; if (free(q[0], q[1], w, h)) { boxes.push([q[0], q[1], q[0] + w, q[1] + h]); return q; } } return null; };
+  const pU = up.hidden ? null : pick(wU, hU, ["tl", "tr", "bl", "br"]), pD = dn.hidden ? null : pick(wD, hD, ["bl", "br", "tl", "tr"]);
+  /* no free corner: next to the left edge of the house with a gap of 24 px (0.48 r2), or in an empty corner of the model */
   const room = x0 - Math.max(wU, wD) - 24 >= 8, ins = !room && iso && x1 - x0 > 3.2 * Math.max(wU, wD) && y1 - y0 > 2.2 * (hU + hD);
-  const left = w => clamp(room ? x0 - w - 24 : ins ? x0 + 4 : x0 - w - 12, 8, Math.max(8, W - w - 8)), bot = H - 64;
+  const left = w => clamp(room ? x0 - w - 24 : ins ? x0 + 4 : x0 - w - 12, 8, Math.max(8, W - w - 8));
   let tU = clamp(ins ? y0 + 4 : y0, 8, Math.max(8, bot - hU)), tD = clamp((ins ? y1 - 4 : y1) - hD, 8, Math.max(8, bot - hD));
-  if (!up.hidden && !dn.hidden && tD < tU + hU + 8) tD = Math.min(Math.max(8, bot - hD), tU + hU + 8);
+  if (!up.hidden && !dn.hidden && !pU && !pD && tD < tU + hU + 8) tD = Math.min(Math.max(8, bot - hD), tU + hU + 8);
   const set = (el, l, t) => { const L = Math.round(l) + "px", T = Math.round(t) + "px"; if (el.style.left !== L) el.style.left = L; if (el.style.top !== T) el.style.top = T; };
-  if (!up.hidden) set(up, left(wU), tU);
-  if (!dn.hidden) set(dn, left(wD), tD);
+  if (!up.hidden) set(up, pU ? pU[0] : left(wU), pU ? pU[1] : tU);
+  if (!dn.hidden) set(dn, pD ? pD[0] : left(wD), pD ? pD[1] : tD);
  }
  /* ---------- zoom and pan ---------- */
  /* index of this card among the Bifrost cards in the same dashboard part (best effort) */
