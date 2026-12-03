@@ -246,7 +246,9 @@ function mountCards() {
 function pushHass() { const h = makeHass(); cards.forEach(c => { c.hass = h; }); }
 
 /* ---------- simulation: some states change every few seconds ---------- */
+const calm = /calm|quiet/.test(location.search); /* 0.50: ?calm stops the simulation (to measure a calm card) */
 setInterval(() => {
+ if (calm) return;
  tick++;
  const L = Object.keys(states).filter(e => e.startsWith("light."));
  const M = Object.keys(states).filter(e => /_motion$|_presence$/.test(e));
@@ -263,7 +265,7 @@ setInterval(() => {
  Object.keys(states).filter(e => e.endsWith("_power")).forEach((e, i) => setState(e, String(tick % 4 < 2 && i === 0 ? 2100 : 150), {}, true));
  pushHass();
 }, 3000);
-setInterval(() => { const live = liveNow(); subs.forEach(cb => cb({ live })); }, 2000);
+setInterval(() => { if (calm) return; const live = liveNow(); subs.forEach(cb => cb({ live })); }, 2000);
 
 /* ---------- controls ---------- */
 const press = (sel, el) => document.querySelectorAll(sel).forEach(b => b.setAttribute("aria-pressed", b === el ? "true" : "false"));
@@ -280,6 +282,17 @@ document.getElementById("lightsOnly").onclick = function () { lightsOnly = !ligh
 document.querySelectorAll("#prot [data-p]").forEach(b => b.onclick = () => { prot = b.dataset.p; press("#prot [data-p]", b); setState("alarm_control_panel.demo", prot); pushHass(); });
 
 buildHouse();
+/* 0.50: ?quiet = a house where nothing happens (no light, no media, no robot, everything closed) – the card draws no frames */
+if (/quiet/.test(location.search)) {
+ for (const [eid, s] of Object.entries(states)) {
+  const d = eid.split(".")[0];
+  if (d === "light" || d === "switch" || d === "binary_sensor") s.state = "off";
+  else if (d === "media_player") s.state = "off";
+  else if (d === "vacuum") s.state = "docked";
+  else if (d === "cover") { s.state = "closed"; s.attributes = Object.assign({}, s.attributes, { current_position: 0 }); }
+ }
+ states["weather.home"].state = "sunny"; states["sensor.bifrost_fresh_air"] = { entity_id: "sensor.bifrost_fresh_air", state: "0", attributes: { rooms: [] }, last_changed: states["weather.home"].last_changed };
+}
 mountCards();
 </script>
 </body>

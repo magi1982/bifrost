@@ -7,6 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
+const IDLE_MS = 5000, PROBE_DT = 0.53; /* 0.50: calm map – no frames; check every 5 s */
 const CARD_VERSION = "0.49.0";
 const STALE_MS = 2 * 60 * 1000;      /* live dots older than this are faded */
 
@@ -2560,7 +2561,7 @@ class BifrostFloorCard extends HTMLElement {
   if (!msg || typeof msg !== "object") return;
   const before = this._status; let mapChanged = false;
   if (own(msg, "map")) { const m = cleanMap(msg.map); if (m || !this._map) { this._setMap(m); mapChanged = true; } }
-  if (own(msg, "live")) { this._setLive(cleanLive(msg.live)); this._dirty = true; if (this._reduced) this._step(10); }
+  if (own(msg, "live")) { this._setLive(cleanLive(msg.live)); this._dirty = true; this._wake(); if (this._reduced) this._step(10); }
   this._status = this._map ? "ok" : "wait";
   if (mapChanged || before !== this._status) this._render();
   else if (this._reduced || !this._raf) this._frame(true);
@@ -2652,7 +2653,7 @@ class BifrostFloorCard extends HTMLElement {
  _derive() {
   const h = this._hass, k = this._k; if (!h || !k.floors.length) return;
   const st = h.states || {};
-  k.D = deriveAll(k, eid => st[eid], Date.now()); this._dirty = true;
+  k.D = deriveAll(k, eid => st[eid], Date.now()); this._dirty = true; this._wake();
   if (this._reduced) this._step(10);
  }
  /* ---------- views ---------- */
@@ -2669,6 +2670,7 @@ class BifrostFloorCard extends HTMLElement {
  /* ---------- animation ---------- */
  _startLoop() {
   if (this._raf || this._reduced || !this.isConnected || document.hidden || !this._k.F || this._inView === false) return;
+  if (this._idleT) { clearTimeout(this._idleT); this._idleT = null; }
   this._lastT = performance.now(); this._lastFrameT = 0;
   const tick = now => {
    this._raf = 0;
@@ -2677,13 +2679,26 @@ class BifrostFloorCard extends HTMLElement {
    const gap = this._moving || this._dirty ? 1000 / 24 - 2 : 125;
    if (now - this._lastFrameT >= gap) {
     const dt = Math.min(0.2, (now - (this._lastFrameT || now)) / 1000); this._lastFrameT = now;
-    this._moving = this._step(dt); this._dirty = false; this._frame(false);
+    this._moving = this._step(dt); this._dirty = false; this._probe = !this._moving; this._frame(false);
+    /* 0.50: nothing moves and no effect depends on the time – stop drawing until a state changes */
+    if (!this._moving && this._static) { this._idle(); return; }
    }
    this._raf = requestAnimationFrame(tick);
   };
   this._raf = requestAnimationFrame(tick);
  }
- _stopLoop() { if (this._raf) cancelAnimationFrame(this._raf); this._raf = 0; }
+ _stopLoop() { if (this._raf) cancelAnimationFrame(this._raf); this._raf = 0; if (this._idleT) { clearTimeout(this._idleT); this._idleT = null; } }
+ /* 0.50: a calm map draws no frames. A slow check every 5 s keeps texts like "5 min ago" and timed fades right. */
+ _idle() {
+  if (this._idleT) clearTimeout(this._idleT);
+  this._idleT = setTimeout(() => {
+   this._idleT = null;
+   if (!this.isConnected || this._raf) return;
+   this._probe = true; this._frame(false);
+   if (this._static) this._idle(); else this._startLoop();
+  }, IDLE_MS);
+ }
+ _wake() { this._static = false; if (!this._raf) this._startLoop(); }
  _step(dt) {
   const k = this._k, inst = this._reduced || dt >= 5, fa = inst ? 1 : Math.min(1, dt * 2.2), fl = inst ? 1 : Math.min(1, dt * 2.4), D = k.D;
   if (!D) return false;
@@ -2925,7 +2940,12 @@ class BifrostFloorCard extends HTMLElement {
     X.seed = toMap(this._keepPx || []);
     const dyn = noGlow(renderDyn(k.style, k.C, L, "m", V));
     if (dyn !== this._lastDyn) { this.$("#gD").innerHTML = dyn; this._lastDyn = dyn; } /* 0.48: no DOM work when nothing changed */
+    if (this._probe) { /* 0.50: draw once more a little later in time – the same picture means no effect is animated */
+     this._probe = false; const hs = k.hits; k.hits = [];
+     this._static = noGlow(renderDyn(k.style, k.C, L, "m", Object.assign({}, V, { t: V.t + PROBE_DT }))) === dyn; k.hits = hs;
+    }
    } finally { ICS = 1; X.seed = null; X.vis = null; X.small = true; X.occ = null; X.labs = null; X.pxk = null; X.nmDue = false; }
+   if (force && !this._raf && !this._reduced) this._wake(); /* 0.50: zoom, pan, resize: check the time effects again */
    if (due) {
     this._headChips(V);
     if (!this.$("#sheet").hidden && this._sheetTab === "look" && now - this._lastPrev > 1000) { this._lastPrev = now; this._renderPreviews(); }

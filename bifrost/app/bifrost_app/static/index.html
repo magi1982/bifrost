@@ -3292,7 +3292,13 @@ function bindHouse(){
 }
 var LIVE_T=null;
 function livePoll(on){if(LIVE_T){clearInterval(LIVE_T);LIVE_T=null;}if(!on)return;LIVE_T=setInterval(function(){if(S.view!=="house"){livePoll(false);return;}
-  var ae=document.activeElement;if(ae&&ae.tagName==="INPUT")return;if(V4.medit||V4.hmDrag)return;api("api/live").then(function(d){if(S.view!=="house"||V4.medit||V4.hmDrag)return;var j=JSON.stringify(d,function(k,v){return k==="now"?undefined:v;});if(j===V4.liveJson)return;V4.liveJson=j;V4.house=d;render();}).catch(function(){});},(V4.mtab||"live")==="live"?2000:5000);}
+  var ae=document.activeElement;if(ae&&ae.tagName==="INPUT")return;if(V4.medit||V4.hmDrag)return;var base=V4.house,since=base&&base._v;api("api/live"+(since?"?since="+since:"")).then(function(d){if(S.view!=="house"||V4.medit||V4.hmDrag)return;
+    /* 0.50: the server sends only the changes to the version we have; a change of "now" alone draws nothing */
+    if(d&&d._delta){if(V4.house!==base||!base||base._v!==d.base)return;if(!liveTouches(d)){base._v=d._v;return;}d=liveApply(base,d);}
+    var j=JSON.stringify(d,function(k,v){return k==="now"||k==="_v"?undefined:v;});if(j===V4.liveJson){V4.house._v=d._v;return;}V4.liveJson=j;V4.house=d;render();}).catch(function(){});},(V4.mtab||"live")==="live"?2000:5000);}
+function liveTouches(d){return (d.del||[]).length>0||(d.set||[]).some(function(p){return !(p[0].length===1&&p[0][0]==="now");});}
+function liveApply(base,d){var o=JSON.parse(JSON.stringify(base));(d.set||[]).forEach(function(p){var k=p[0],x=o,i;if(!k.length){o=p[1];return;}for(i=0;i<k.length-1;i++)x=x[k[i]];x[k[k.length-1]]=p[1];});
+  (d.del||[]).forEach(function(k){var x=o,i;for(i=0;i<k.length-1;i++)x=x[k[i]];if(Array.isArray(x))x.splice(k[k.length-1],1);else delete x[k[k.length-1]];});o._v=d._v;return o;}
 
 /* ---------- Pattern recognition ---------- */
 var TYPEC={block:"var(--blk)",person:"var(--per)",routine:"var(--rou)"},TYPEI={block:"block",person:"person",routine:"routine"};
