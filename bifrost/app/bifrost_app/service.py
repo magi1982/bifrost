@@ -106,6 +106,9 @@ class Snapshot:
 RECENT_CATEGORIES = ("motion", "openings", "manual", "media", "devices", "energy", "climate", "mode_home", "mode_away", "mode_learn", "access", "noise", "proof", "vehicles")
 DEV_PUSH_KINDS = ("unexplained", "contradiction", "rare", "expected_missing")
 DEV_PUSH_MAX = 5  # pushes for strange moments per day
+# 0.48: push topics the owner can switch off one by one (Settings → Notifications); all on by default.
+# "patterns" = unusual moments (the old "dev_push" switch), the others group the pushes below.
+PUSH_TOPICS = ("security", "patterns", "windows", "doorbell", "visitors", "bluetooth", "signals", "sources")
 RETRY_S = 10  # seconds between tries while Home Assistant does not answer
 
 
@@ -402,7 +405,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             LOG.info("New entities waiting for a look in Setup: %s", ", ".join(new_ids[:20]) + (f" (+{len(new_ids) - 20})" if len(new_ids) > 20 else ""))
         if fresh:
             names = ", ".join((e.info.name or e.info.entity_id) for e in fresh[:5]) + (f" (+{len(fresh) - 5})" if len(fresh) > 5 else "")
-            self.send_notification(self._new_text(len(fresh), names))
+            self.send_notification(self._new_text(len(fresh), names), topic="signals")
 
     def _new_text(self, n: int, names: str) -> str:
         if self.language == "de":
@@ -431,7 +434,33 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             targets = self.client.notify_services()
         except Exception:  # noqa: BLE001 – no notify services is fine
             targets = []
-        return {"targets": targets, "current": self.store.get_value("notify_target") or "", "deviations": self.store.get_value("dev_push") != "off", "dev_max": DEV_PUSH_MAX}
+        return {
+            "targets": targets,
+            "current": self.store.get_value("notify_target") or "",
+            "deviations": self.store.get_value("dev_push") != "off",
+            "dev_max": DEV_PUSH_MAX,
+            "topics": self.push_topics(),
+        }
+
+    def push_topics(self) -> dict:
+        """0.48: which kinds of push are on – every topic is on unless the owner switched it off."""
+        saved = self.store.get_obj("push", "topics") or {}
+        out = {k: saved.get(k) is not False for k in PUSH_TOPICS}
+        out["patterns"] = self.store.get_value("dev_push") != "off"  # one switch, kept where 0.20 stored it
+        return out
+
+    def set_push_topic(self, body: object) -> dict:
+        """0.48: switch one kind of push on or off. Only the fixed topics; the value must be true or false."""
+        if not isinstance(body, dict) or body.get("topic") not in PUSH_TOPICS or not isinstance(body.get("on"), bool):
+            raise ValueError("topic: one of " + ", ".join(PUSH_TOPICS) + "; on: true/false")
+        topic, on = body["topic"], body["on"]
+        if topic == "patterns":
+            self.store.set_value("dev_push", "on" if on else "off")
+        else:
+            saved = {k: v for k, v in (self.store.get_obj("push", "topics") or {}).items() if k in PUSH_TOPICS and isinstance(v, bool)}
+            saved[topic] = on
+            self.store.put_obj("push", "topics", saved)
+        return {"topics": self.push_topics()}
 
     def set_dev_push(self, on: object) -> dict:
         """Push for strange moments (deviations) – a setting, on by default."""
@@ -471,7 +500,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             "rare": f"Rare: {what} at {at} – hardly ever at this time.",
             "expected_missing": f"Something that usually happens at this time is missing today ({what}).",
         }
-        if self.send_notification((de if self.language == "de" else en)[d["kind"]]):
+        if self.send_notification((de if self.language == "de" else en)[d["kind"]], topic="patterns"):
             self.store.put_obj("dev_push", day, {"n": cnt["n"] + 1})
 
     def set_notify(self, target: object) -> dict:
@@ -483,10 +512,12 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         self.store.set_value("notify_target", target)
         return {"current": target}
 
-    def send_notification(self, message: str, test: bool = False, actions: list[dict] | None = None) -> bool:
+    def send_notification(self, message: str, test: bool = False, actions: list[dict] | None = None, topic: str | None = None) -> bool:
         target = self.store.get_value("notify_target") or ""
         if not target:
             return False
+        if topic and not test and not self.push_topics().get(topic, True):
+            return False  # 0.48: the owner switched this kind of push off
         try:
             if actions:
                 self.client.notify(target, "Bifrost", message, actions=actions)
@@ -1093,7 +1124,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                     if self.language == "de"
                     else f"Alarm: {w} opened at {at} while everyone sleeps – then motion inside ({names.get(ev['sensor'], ev['sensor'])})."
                 )
-                self.send_notification(txt, actions=self._rate_actions(dev["id"]))
+                self.send_notification(txt, actions=self._rate_actions(dev["id"]), topic="security")
             elif ev["kind"] == "empty_open":
                 LOG.warning("Window opened while the house is empty: %s at %s", ev["window"], at)
                 self.brain.inbox.deviation(
@@ -1103,10 +1134,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                     ev["ts"],
                 )
                 txt = f"Vorfall: {w} wurde um {at} geöffnet, während niemand daheim ist." if self.language == "de" else f"Incident: {w} opened at {at} while nobody is home."
-                self.send_notification(txt)
+                self.send_notification(txt, topic="security")
             elif ev["kind"] == "quiet_open":
                 txt = f"{w} wurde um {at} geöffnet, während alle schlafen." if self.language == "de" else f"{w} opened at {at} while everyone sleeps."
-                self.send_notification(txt)
+                self.send_notification(txt, topic="security")
 
     def window_tick(self, now: datetime) -> None:
         self._window_events(self.windows.tick(now))
@@ -1475,7 +1506,6 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 "calendar_names": [_pretty(names.get(e, e)) for e in p.calendars],
                 "irks": [k["label"] for k in irks if k.get("owner") == p.id],
                 "unlocks": stats.get(p.id, 0),
-                "moves": self.ble.moves.get(p.name, []),
             })  # fmt: skip
         return {
             "people": out,
@@ -2017,7 +2047,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         d = self.snap.decision
         if d is not None and d.state == AWAY and self.options.get("doorbell_push", True):
             at = ts.astimezone().strftime("%H:%M")
-            self.send_notification(f"Es hat um {at} an der Tür geklingelt – niemand ist daheim." if self.language == "de" else f"Somebody rang at the door at {at} – nobody is home.")
+            self.send_notification(f"Es hat um {at} an der Tür geklingelt – niemand ist daheim." if self.language == "de" else f"Somebody rang at the door at {at} – nobody is home.", topic="doorbell")
 
     def _on_identity(self, ent: ScannedEntity, state: str | None, ts: datetime, attrs: dict | None) -> None:
         eid, domain = ent.info.entity_id, ent.info.domain
@@ -2273,7 +2303,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             else:
                 de = f"{who or 'Der Besuch'} ist seit {hhmm} im Haus – noch da?"
                 en = f"{who or 'The visitor'} has been in the house since {hhmm} – still there?"
-            self.send_notification(de if self.language == "de" else en)
+            self.send_notification(de if self.language == "de" else en, topic="visitors")
         self._visitor_push()
         if self.visit.since is not None and d.state in (AWAY, UNKNOWN):
             since = self.visit.since.astimezone().strftime("%H:%M")
@@ -2294,7 +2324,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             return  # after a start: who is already here is no arrival
         for p in self.brain.people.all():
             if p.id in home and p.id not in before and p.kind == "visitor" and p.push_arrive:
-                self.send_notification(f"{p.name} ist angekommen." if self.language == "de" else f"{p.name} has arrived.")
+                self.send_notification(f"{p.name} ist angekommen." if self.language == "de" else f"{p.name} has arrived.", topic="visitors")
 
     def _air_tick(self, states: dict, d: Decision, now: datetime) -> None:
         """0.29: rooms that need fresh air (CO₂ / eCO₂ ≥ 1000 ppm) and windows left open when the house turns away or asleep."""
@@ -2314,7 +2344,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         left = self.air.windows(d.state, wins)
         if left and d.state == AWAY and self.options.get("window_left_push", True):
             names = ", ".join(left[:5])
-            self.send_notification(f"Fenster offen gelassen: {names}." if self.language == "de" else f"Windows left open: {names}.")
+            self.send_notification(f"Fenster offen gelassen: {names}." if self.language == "de" else f"Windows left open: {names}.", topic="windows")
         if not self.options.get("publish_entities", True):
             return
         common = {"updated_at": now.isoformat(timespec="seconds")}
@@ -2329,7 +2359,9 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         open_ = self.outages.any_open(now)
         for o in self.outages.long_access(now):
             mins = round((now - o.start).total_seconds() / 60)
-            self.send_notification(f"Zutrittssystem ({o.source}) seit {mins} min nicht verfügbar." if self.language == "de" else f"Access system ({o.source}) unavailable for {mins} min.")
+            de = f"Zutrittssystem ({o.source}) seit {mins} min nicht verfügbar."
+            en = f"Access system ({o.source}) unavailable for {mins} min."
+            self.send_notification(de if self.language == "de" else en, topic="sources")
         if not open_:
             return d
         prev = self.snap.decision

@@ -40,7 +40,7 @@ def test_push_for_strange_moments_is_on_by_default_and_limited(tmp_path):
 
     svc = build(str(tmp_path / "p.db"))
     sent = []
-    svc.send_notification = lambda msg, test=False: sent.append(msg) or True
+    svc.send_notification = lambda msg, test=False, **kw: sent.append(msg) or True
     assert svc.notify_view()["deviations"] is True
     for i in range(8):
         svc.brain.inbox.deviation("unexplained", f"door{i}", {"door": f"binary_sensor.d{i}"}, datetime.now(UTC) - timedelta(seconds=i))

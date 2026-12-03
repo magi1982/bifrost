@@ -182,7 +182,7 @@ def test_sensor_check_finds_harm_wrong_category_and_little_use():
 def test_doorbell_while_away_sends_a_push_and_explains_the_next_entry(tmp_path):
     svc = _svc(tmp_path)
     sent = []
-    svc.send_notification = lambda m, test=False: sent.append(m) or True
+    svc.send_notification = lambda m, test=False, **kw: sent.append(m) or True
     svc.snap.decision = Decision(AWAY, 90, [], 100)
     info = SimpleNamespace(entity_id="event.front_doorbell", domain="event", name="Klingel", area="Entrance", integration="loxone", text="event.front_doorbell klingel")
     bell = SimpleNamespace(info=info, category="openings", role="Noise")

@@ -69,7 +69,7 @@ def test_service_holds_home_during_a_visit_and_pushes_when_the_visitor_left(tmp_
 
     svc = build(str(tmp_path / "v.db"))
     sent = []
-    svc.send_notification = lambda msg, test=False: sent.append(msg) or True
+    svc.send_notification = lambda msg, test=False, **kw: sent.append(msg) or True
     svc.visit.holiday(True)
     svc.visit.door(m(0))
     d = svc._visit_tick(Decision(AWAY, 85, ["Mode away"], 100), m(5))
