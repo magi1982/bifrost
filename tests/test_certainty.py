@@ -27,7 +27,9 @@ def test_home_counts_somebody_there_including_asleep():
 
 
 def test_asleep_and_away_need_70_too():
-    assert Brain._apply_certainty(Decision(ASLEEP, 80, []), _p(30, 60, 10)).state == UNKNOWN
+    # 0.48: for "asleep" the certainty is "somebody is there" (home + asleep), like for "home"
+    assert Brain._apply_certainty(Decision(ASLEEP, 80, []), _p(30, 60, 10)).state == ASLEEP
+    assert Brain._apply_certainty(Decision(ASLEEP, 80, []), _p(20, 40, 40)).state == UNKNOWN
     assert Brain._apply_certainty(Decision(ASLEEP, 80, []), _p(10, 80, 10)).state == ASLEEP
     assert Brain._apply_certainty(Decision(AWAY, 90, []), _p(20, 15, 65)).state == UNKNOWN
     assert Brain._apply_certainty(Decision(AWAY, 90, []), _p(5, 5, 90)).state == AWAY

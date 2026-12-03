@@ -36,7 +36,7 @@ def _night(tmp_path, motion_at=None):
     now = _local(2)
     b.motion_last = motion_at(now) if motion_at else None
     states = {"device_tracker.phone_a": {"state": "home"}}
-    d, _ = b.tick(Decision(HOME, 92, ["Phone A is home"], 100, ["Phone A"], now), states, now, False)
+    d, _ = b.tick(Decision(HOME, 92, ["Phone A is home"], 100, ["Phone A"], now), states, now)
     return d
 
 
@@ -51,5 +51,5 @@ def test_motion_inside_at_night_wakes_the_house(tmp_path):
 def test_daytime_stays_home(tmp_path):
     b = Brain(Store(str(tmp_path / "b.db")), {})
     now = _local(14)
-    d, _ = b.tick(Decision(HOME, 92, ["Phone A is home"], 100, ["Phone A"], now), {}, now, False)
+    d, _ = b.tick(Decision(HOME, 92, ["Phone A is home"], 100, ["Phone A"], now), {}, now)
     assert d.state == HOME

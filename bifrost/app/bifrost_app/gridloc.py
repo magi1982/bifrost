@@ -22,7 +22,9 @@ CELL_M = 1.0
 GARDEN_M = 15.0
 MAX_CELLS = 2500  # a small host: above this the cells grow by themselves
 A0, N0 = -59.0, 2.5  # rssi at 1 m, path-loss exponent (start values)
-BUILD = {"wood": {"ceiling": 4.0, "wall": 6.0}, "solid": {"ceiling": 12.0, "wall": 12.0}}
+# 0.48: no house type any more – damping starts here and is learned per house (fit_loss), the transmit
+# strength per device (tx offsets) and the offset per gateway are learned too
+LOSS_START = {"ceiling": 4.0, "wall": 6.0}
 SIGMA, NU = 6.0, 4.0  # Student-t noise
 DETECT = -92.0  # below this a gateway usually does not hear a device
 SPEED = 2.0  # m/s – walking
@@ -61,12 +63,11 @@ class Grid:
         scanners: dict[str, dict],
         cell: float = CELL_M,
         garden: float = GARDEN_M,
-        build: str = "wood",
         offsets: dict[str, float] | None = None,
         loss: dict | None = None,
     ) -> None:
         self.maps, self.levels = maps, levels
-        self.loss = dict(BUILD.get(build, BUILD["wood"]))
+        self.loss = dict(LOSS_START)
         for key in ("ceiling", "wall"):  # 0.37: learned from the calibration points
             if loss and isinstance(loss.get(key), (int, float)):
                 self.loss[key] = max(0.0, min(LOSS_MAX, float(loss[key])))
@@ -333,14 +334,13 @@ class Locator:
             repr(sorted(scanners.items())),
             settings.get("cell"),
             settings.get("garden"),
-            settings.get("build"),
             repr(settings.get("loss")),
         )
         if sig != self.sig:
             self.sig, self.state, self.cov = sig, {}, {}
             self.grid = None
             if maps and scanners:
-                self.grid = Grid(maps, levels, scanners, settings.get("cell", CELL_M), settings.get("garden", GARDEN_M), settings.get("build", "wood"), offsets, settings.get("loss"))
+                self.grid = Grid(maps, levels, scanners, settings.get("cell", CELL_M), settings.get("garden", GARDEN_M), offsets, settings.get("loss"))
         if self.grid is not None:
             self.grid.offsets = offsets or {}
         return self.grid
@@ -491,7 +491,7 @@ def fit_loss(grid: Grid, samples: list[dict]) -> dict | None:
     """0.37 (maintainer): learn the damping of a ceiling and of the outer wall from the calibration points (and the weak
     points from motion sensors). Each heard gateway gives one residual against the free-space model; a small grid search
     finds the two values with the least squared error. Too few points, or no point that sees through a ceiling or a
-    wall: that value stays the fixed one of the build type."""
+    wall: that value stays the start value (LOSS_START)."""
     rows = []
     for smp in samples:
         f = smp.get("floor")

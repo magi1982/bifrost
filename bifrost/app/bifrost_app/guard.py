@@ -77,13 +77,11 @@ def _strength(e: dict) -> int:
     return STRENGTH_RANK.get(e.get("strength") or "weak", 1)
 
 
-def explain_entry(entry_ts: datetime, identity_events: list[dict], guest_mode: bool, known_explanations: list[dict] | None = None, night: bool = False) -> dict:
+def explain_entry(entry_ts: datetime, identity_events: list[dict], known_explanations: list[dict] | None = None, night: bool = False) -> dict:
     """Find what explains an entry: an identity arriving, NFC, guest mode, a known routine.
 
     identity_events: [{"ts": datetime, "who": str, "kind": "home"|"nfc"|"away", "strength": "strong|medium|weak"}]
     """
-    if guest_mode:
-        return {"explained": True, "by": "guest_mode", "who": None, "strength": "strong"}
     cands = [e for e in identity_events if entry_ts - EXPLAIN_BEFORE <= e["ts"] <= entry_ts + EXPLAIN_AFTER and e["kind"] in ("home", "nfc")]
     for k in known_explanations or []:
         cands.append({"ts": entry_ts, "who": k.get("label"), "kind": "known", "strength": k.get("strength", "medium")})

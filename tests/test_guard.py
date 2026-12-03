@@ -13,12 +13,12 @@ def away(conf=95):
 
 def test_entry_explained_by_phone_and_weak_explanation_not_enough_at_night():
     ids = [{"ts": T + timedelta(seconds=40), "who": "Person A", "kind": "home", "strength": "weak"}]
-    assert explain_entry(T, ids, False)["explained"]
-    r = explain_entry(T, ids, False, night=True)
+    assert explain_entry(T, ids)["explained"]
+    r = explain_entry(T, ids, night=True)
     assert not r["explained"] and r["too_weak"]
-    assert explain_entry(T, ids + [{"ts": T, "who": "Person A", "kind": "nfc", "strength": "strong"}], False, night=True)["explained"]
-    assert explain_entry(T, [], True)["by"] == "guest_mode"
-    assert not explain_entry(T, [{"ts": T - timedelta(minutes=10), "who": "A", "kind": "home", "strength": "medium"}], False)["explained"]
+    assert explain_entry(T, ids + [{"ts": T, "who": "Person A", "kind": "nfc", "strength": "strong"}], night=True)["explained"]
+    assert not explain_entry(T, [])["explained"]  # 0.48: no guest mode any more
+    assert not explain_entry(T, [{"ts": T - timedelta(minutes=10), "who": "A", "kind": "home", "strength": "medium"}])["explained"]
 
 
 def test_unexplained_entry_while_empty_is_a_suspicion_and_blocks_empty():

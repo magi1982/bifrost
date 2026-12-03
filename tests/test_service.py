@@ -100,15 +100,15 @@ def test_vanished_entity_lowers_data_health(tmp_path):
     assert d.data_health < 100 and not d.house_empty
 
 
-def test_guest_mode_persists_and_blocks(tmp_path):
+def test_guest_mode_is_gone(tmp_path):
+    """0.48: guest mode is removed – an old stored value is ignored, the old entity is removed from HA once."""
     svc, client = make(tmp_path)
+    svc.store.set_value("guest_mode", "on")
     svc.scan()
-    svc.set_guest_mode(True)
     d = svc.evaluate()
-    assert d.state in ("home", "asleep") and not d.house_empty  # at night the same test says "asleep" – both block "empty"
-    assert client.published["binary_sensor.bifrost_guest_mode"][0] == "on"
-    svc2 = BifrostService(client, svc.store, {})
-    assert svc2.settings.guest_mode
+    assert "binary_sensor.bifrost_guest_mode" not in client.published
+    assert not hasattr(svc.settings, "guest_mode") and not hasattr(svc, "set_guest_mode")
+    assert d.state
 
 
 def test_views_and_extra_entities(tmp_path):

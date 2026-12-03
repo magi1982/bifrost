@@ -333,6 +333,8 @@ GAPS_PER_DAY = 5  # 0.28.1: a sensor's own drops count from 5 per day …
 GAP_MIN_PER_DAY = 30  # … or 30 minutes per day
 
 
+CHATTY_ALWAYS = 500  # 0.48: more than this per day is a problem for every sensor
+FLAP_MIN = 0.25  # 0.48: a motion sensor whose usual on time is under 15 s and that fires a lot flaps
 STUCK_MIN = 30  # 0.33: a motion sensor is "stuck?" only when it is on longer than this …
 STUCK_FACTOR = 3  # … and longer than 3 × its own 90th percentile
 
@@ -343,6 +345,29 @@ def motion_hold(minutes: list[float]) -> dict:
     if not v:
         return {"n": 0, "p50": 0.0, "p90": 0.0}
     return {"n": len(v), "p50": round(v[len(v) // 2], 1), "p90": round(v[min(len(v) - 1, int(0.9 * len(v)))], 1)}
+
+
+def presence_zones(events: list[dict], meta: dict[str, dict], hold_min: float = 10.0, min_n: int = 5) -> list[str]:
+    """0.48: motion sensors that usually stay on for many minutes (median ≥ ``hold_min``) – presence zones such as a
+    Loxone presence block or a whole floor. They show "somebody is home", but a person who sleeps keeps them on, so
+    they never keep the night awake."""
+    on_since: dict[str, datetime] = {}
+    durs: dict[str, list[float]] = defaultdict(list)
+    for e in sorted(events, key=lambda x: str(x["ts"])):
+        eid, k = e["entity_id"], e.get("kind")
+        if (meta.get(eid) or {}).get("category") != "motion":
+            continue
+        t = _ts(e["ts"])
+        if k == "on":
+            on_since.setdefault(eid, t)
+        elif k in ("off", "gap") and eid in on_since:
+            durs[eid].append((t - on_since.pop(eid)).total_seconds() / 60)
+    out = []
+    for eid, v in durs.items():
+        h = motion_hold(v)
+        if h["n"] >= min_n and h["p50"] >= hold_min:
+            out.append(eid)
+    return sorted(out)
 
 
 def sensor_doctor(events: list[dict], meta: dict[str, dict], days: float, current: dict[str, str | None] | None = None, outages: list[dict] | None = None) -> list[dict]:
@@ -382,17 +407,27 @@ def sensor_doctor(events: list[dict], meta: dict[str, dict], days: float, curren
             homes[eid] += 1
     out = []
     by_cat: dict[str, list[float]] = defaultdict(list)
+
+    def group(m: dict) -> str:  # 0.48: windows are compared with windows, doors with doors
+        return "window" if m.get("category") == "openings" and m.get("window") else m.get("category") or ""
+
     for eid, m in meta.items():
         if m.get("category") in ("motion", "openings"):
-            by_cat[m["category"]].append(ons.get(eid, 0) / days)
+            by_cat[group(m)].append(ons.get(eid, 0) / days)
     for eid, m in meta.items():
         cat = m.get("category")
         if cat in ("motion", "openings"):
+            g = group(m)
             per_day = ons.get(eid, 0) / days
-            med = statistics.median(by_cat[cat]) if by_cat[cat] else 0
-            if ons.get(eid, 0) == 0 and any(v > 0 for v in by_cat[cat]):
+            med = statistics.median(by_cat[g]) if by_cat[g] else 0
+            hold = motion_hold(durs.get(eid, []))
+            if g == "window":
+                pass  # 0.48: a window that stays shut (room air system) is no sensor problem while some window opens now and then
+            elif ons.get(eid, 0) == 0 and any(v > 0 for v in by_cat[g]):
                 out.append({"entity_id": eid, "problem": "dead", "detail": f"no activity in {days:.0f} days"})
-            elif per_day > 50 and per_day > 5 * max(med, 1):
+            elif per_day > CHATTY_ALWAYS or (per_day > 50 and per_day > 5 * max(med, 1) and cat == "motion" and hold["n"] and hold["p50"] < FLAP_MIN):
+                # 0.48: busier than the other sensors is no problem (a hallway, 69× instead of 12×) – only a sensor that
+                # flaps (on for seconds only) or fires all the time is one
                 out.append({"entity_id": eid, "problem": "chatty", "detail": f"{per_day:.0f}× per day (typical {med:.0f})"})
         if eid.startswith("device_tracker.") and m.get("category") == "devices":
             if homes.get(eid, 0) == 0 and (current.get(eid) or "") != "home":

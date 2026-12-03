@@ -25,7 +25,7 @@ def test_old_links_land_on_the_new_pages():
 def test_bluetooth_card_is_split_into_receivers_nearby_and_experts():
     assert 'SM("rx")+rxCard()+SM("near")+bleCard("near")+SM("locfine")+bleCard("fine")' in HTML
     assert "function miniBlock()" in HTML and ".hmtabs{display:none!important}" in HTML  # the menu replaces the inner map tabs
-    assert 'SM("now")+h+base+last24+nowAdd+add+guest+SM("learn")' in HTML and 'SM("heimdall")' not in HTML
+    assert 'SM("now")+h+base+last24+nowAdd+add+SM("learn")' in HTML and 'SM("heimdall")' not in HTML
 
 
 def test_plain_words_and_glossary():

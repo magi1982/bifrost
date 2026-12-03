@@ -102,7 +102,7 @@ class PublishMixin:
         return now.replace(hour=m // 60, minute=m % 60, second=0, microsecond=0)
 
     def publish_extra(self, d: Decision, signals: list[Signal], now: datetime) -> None:
-        """v0.2 entities: expected return, anomaly, guest mode, one sensor per person."""
+        """v0.2 entities: expected return, anomaly, one sensor per person."""
         common = {"attribution": "Bifrost"}
         try:
             ret = self.expected_return(now) if d.state == AWAY else None
@@ -126,15 +126,9 @@ class PublishMixin:
                     "description": "Activity while every tracked phone is away – a guest, a person without phone, or something unusual",
                 },
             )
-            self.out.set_state(
-                "binary_sensor.bifrost_guest_mode",
-                "on" if self.settings.guest_mode else "off",
-                {
-                    **common,
-                    "friendly_name": "Bifrost guest mode",
-                    "icon": "mdi:account-multiple",
-                },
-            )
+            if not getattr(self, "_guest_gone", False):  # 0.48: guest mode is gone – remove its old entity once
+                self._guest_gone = True
+                self.out.remove("binary_sensor.bifrost_guest_mode")
             ex = self.extra or {}
             sus = ex.get("suspicion")
             self.out.set_state(
