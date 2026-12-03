@@ -71,7 +71,7 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 - Signal "house empty confirmed" and "suspicion" as entities ✅ (off by default); ⏳ wiring to the alarm system in Loxone. **Never disarm.**
 
 
-### 0.50 · Proposals after the full review (maintainer 03.12.) – waiting for the maintainer's choice
+### 0.50 · Proposals after the full review (maintainer 03.12.) – chosen: all 29 + bugs B3–B6 ("mach es" 03.12.), in work
 Review of 0.49.0: demo on port 8786 (every page, light, dark, 390 px, `gui_check` clean), card demo in the 3 styles, API sizes, `backtest.py` on the demo database, code of the core modules. Effort S/M/L, value high/med/low.
 
 **Bugs found**
