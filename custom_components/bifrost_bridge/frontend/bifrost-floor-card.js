@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.45.0";
+const CARD_VERSION = "0.46.0";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -19,7 +19,7 @@ const TX = {
   waiting: "Warte auf Bifrost …", waitingSub: "Die Bifrost-App hat die Hauskarte noch nicht gesendet. Öffne das Haus in der App, dann erscheint die Karte hier.",
   missing: "Bifrost Bridge 0.27 fehlt", missingSub: "Diese Karte braucht die Integration Bifrost Bridge ab Version 0.27. Bitte aktualisieren und Home Assistant neu starten.",
   failed: "Keine Verbindung zu Bifrost", failedSub: "Neuer Versuch in Kürze …", noFloors: "Die Hauskarte hat noch keine Stockwerke.",
-  errConfig: "Ungültige Konfiguration", errType: "Falscher Typ für „{k}“", errStyle: "Unbekannter Stil „{v}“. Erlaubt: signal, glass, modell, stockwerke, rueckblick", errIcon: "icon_style muss auto, chip, bubble, drop, clay oder cube sein", errShadow: "shadow muss off, soft oder strong sein", errGlow: "glow muss true oder false sein",
+  errConfig: "Ungültige Konfiguration", errType: "Falscher Typ für „{k}“", errStyle: "Unbekannter Stil „{v}“. Erlaubt: signal, glass, diorama, clay, modell, stockwerke, rueckblick", errStand: "stand muss true oder false sein", errWalls: "walls muss flat, half oder high sein", errIcon: "icon_style muss auto, chip, bubble, drop, clay oder cube sein", errShadow: "shadow muss off, soft oder strong sein", errGlow: "glow muss true oder false sein",
   errColor: "color muss auto, light, dark oder daytime sein", errRotate: "rotate muss 0 oder 90 sein", errEntity: "protection muss eine Entitäts-ID sein", errZoom: "zoom muss eine Zahl von 1 bis 6 sein", errLights: "lights muss all oder on_only sein",
   zoomIn: "Vergrössern", zoomOut: "Verkleinern", zoomFit: "Ganze Karte zeigen ({v} %)",
   person1: "{n} Person", personN: "{n} Personen", light1: "{n} Licht", lightN: "{n} Lichter", openN: "{n} offen", allClosed: "Alles zu", kw: "{v} kW", stale: "Daten veraltet",
@@ -49,7 +49,7 @@ const TX = {
   evLightOn: "Licht {r} an", evLightOff: "Licht {r} aus", evMotion: "Bewegung {r}", evPresence: "Präsenz {r}", evOpen: "{k} {r} offen", evClosed: "{k} {r} zu", evTilt: "{k} {r} gekippt",
   evPerson: "{n} → {r}", evAlarm: "Alarm: {a} · {r}", evProt0: "Alarmanlage aus", evProt1: "Hülle geschützt", evProt2: "Alarmanlage scharf", evTrig: "Alarm ausgelöst",
   lights: "Licht", temp: "Temperatur", hum: "Feuchte", power: "Strom", people: "Personen", media: "Medien",
-  st_aurora: "Signal", sub_aurora: "Graue Platten, Licht und Status je Raum", st_glas: "Glas & Aurora", sub_glas: "Mattglas über einem Farbverlauf", hView: "Ansicht", v2d: "2D", v3d: "3D", hShadow: "Schatten", shPreset: "Vorlage", shOff: "Aus", shSoft: "Weich", shStrong: "Stark", lGlow: "Leuchten", dGlow: "Licht und Schein. Aus = ruhige Karte ohne Weichzeichner.", blindsN: "Storen {n} %", st_iso: "Modell", sub_iso: "Schräg von oben, mit Wänden",
+  st_aurora: "Signal", sub_aurora: "Graue Platten, Licht und Status je Raum", st_glas: "Glas & Aurora", sub_glas: "Mattglas über einem Farbverlauf", hView: "Ansicht", v2d: "2D", v3d: "3D", hShadow: "Schatten", shPreset: "Vorlage", shOff: "Aus", shSoft: "Weich", shStrong: "Stark", lGlow: "Leuchten", dGlow: "Licht und Schein. Aus = ruhige Karte ohne Weichzeichner.", blindsN: "Storen {n} %", st_iso: "Modell", sub_iso: "Schräg von oben, mit Wänden", st_diorama: "Diorama", sub_diorama: "3D in kräftigen Raumfarben, weisse Wände", st_clay: "Ton-Modell", sub_clay: "Mattweisses Modell, nur Zustände farbig", hStand: "Ständer", dStand: "Symbole stehen auf Ständern. Aus = sie schweben mit Schattenpunkt.", hWalls: "Wände", wFlat: "Flach", wHalf: "Halb", wHigh: "Hoch",
   st_stack: "Stockwerke", sub_stack: "3D mit Stockwerk darunter", st_replay: "Rückblick", sub_replay: "Zeit zurückspulen und abspielen",
   grp_people: "Menschen", grp_house: "Haus", grp_tech: "Technik", grp_display: "Anzeige",
   l_people: "Personen", d_people: "Handy oder Uhr aus Bifrost, mit Name",
@@ -84,7 +84,7 @@ const TX = {
   waiting: "Waiting for Bifrost …", waitingSub: "The Bifrost app has not sent the house map yet. Open the house in the app and the map appears here.",
   missing: "Bifrost Bridge 0.27 is missing", missingSub: "This card needs the Bifrost Bridge integration 0.27 or newer. Please update it and restart Home Assistant.",
   failed: "No connection to Bifrost", failedSub: "Trying again shortly …", noFloors: "The house map has no floors yet.",
-  errConfig: "Invalid configuration", errType: "Wrong type for \"{k}\"", errStyle: "Unknown style \"{v}\". Allowed: signal, glass, modell, stockwerke, rueckblick", errIcon: "icon_style must be auto, chip, bubble, drop, clay or cube", errShadow: "shadow must be off, soft or strong", errGlow: "glow must be true or false",
+  errConfig: "Invalid configuration", errType: "Wrong type for \"{k}\"", errStyle: "Unknown style \"{v}\". Allowed: signal, glass, diorama, clay, modell, stockwerke, rueckblick", errStand: "stand must be true or false", errWalls: "walls must be flat, half or high", errIcon: "icon_style must be auto, chip, bubble, drop, clay or cube", errShadow: "shadow must be off, soft or strong", errGlow: "glow must be true or false",
   errColor: "color must be auto, light, dark or daytime", errRotate: "rotate must be 0 or 90", errEntity: "protection must be an entity ID", errZoom: "zoom must be a number from 1 to 6", errLights: "lights must be all or on_only",
   zoomIn: "Zoom in", zoomOut: "Zoom out", zoomFit: "Show the whole map ({v} %)",
   person1: "{n} person", personN: "{n} people", light1: "{n} light", lightN: "{n} lights", openN: "{n} open", allClosed: "All closed", kw: "{v} kW", stale: "Data is stale",
@@ -114,7 +114,7 @@ const TX = {
   evLightOn: "Light {r} on", evLightOff: "Light {r} off", evMotion: "Motion {r}", evPresence: "Presence {r}", evOpen: "{k} {r} open", evClosed: "{k} {r} closed", evTilt: "{k} {r} tilted",
   evPerson: "{n} → {r}", evAlarm: "Alarm: {a} · {r}", evProt0: "Alarm system off", evProt1: "Perimeter armed", evProt2: "Alarm system armed", evTrig: "Alarm triggered",
   lights: "Light", temp: "Temperature", hum: "Humidity", power: "Power", people: "People", media: "Media",
-  st_aurora: "Signal", sub_aurora: "Grey plates, light and status per room", st_glas: "Glass & Aurora", sub_glas: "Frosted glass over a colour gradient", hView: "View", v2d: "2D", v3d: "3D", hShadow: "Shadow", shPreset: "Preset", shOff: "Off", shSoft: "Soft", shStrong: "Strong", lGlow: "Glow", dGlow: "Light and shine. Off = a calm map without blur.", blindsN: "Blinds {n} %", st_iso: "Model", sub_iso: "Angled from above, with walls",
+  st_aurora: "Signal", sub_aurora: "Grey plates, light and status per room", st_glas: "Glass & Aurora", sub_glas: "Frosted glass over a colour gradient", hView: "View", v2d: "2D", v3d: "3D", hShadow: "Shadow", shPreset: "Preset", shOff: "Off", shSoft: "Soft", shStrong: "Strong", lGlow: "Glow", dGlow: "Light and shine. Off = a calm map without blur.", blindsN: "Blinds {n} %", st_iso: "Model", sub_iso: "Angled from above, with walls", st_diorama: "Diorama", sub_diorama: "3D in strong room colours, white walls", st_clay: "Clay model", sub_clay: "Matt white model, only states have colour", hStand: "Stand", dStand: "Symbols stand on a pole. Off = they float with a shadow dot.", hWalls: "Walls", wFlat: "Flat", wHalf: "Half", wHigh: "High",
   st_stack: "Floors", sub_stack: "3D with the floor below", st_replay: "Replay", sub_replay: "Rewind and play back time",
   grp_people: "People", grp_house: "House", grp_tech: "Technology", grp_display: "Display",
   l_people: "People", d_people: "Phone or watch from Bifrost, with name",
@@ -274,12 +274,39 @@ const STYLES = {
   light: { card: "#ffffff", ground: "#e9ecf5", floor: "#fbfcff", out: "#edf3ea", wall: "#2b3352", wallHi: "#2b3352", text: "#141826", sec: "#5d6478", chip: "rgba(20,24,38,.05)", line: "rgba(20,24,38,.1)", glass: "rgba(255,255,255,.78)", glassline: "rgba(20,24,38,.12)", pop: "#ffffff", grid: "rgba(47,107,255,.05)", tint: .08, shade: "rgba(30,40,80,.18)" } }
 };
 const STYLE_ORDER = ["aurora", "glas", "iso", "stack", "replay"];
+/* 0.46: the style cards in the sheet, by their YAML names (Diorama and Clay model are 3D looks) */
+const STYLE_CARDS = ["signal", "glass", "diorama", "clay", "modell", "stockwerke", "rueckblick"];
+const stKey = n => LOOKS[n] ? n : CFG2INT[n];
 /* 0.45: the 2D map styles have new names (signal, glass) – the old names aurora and glas keep working.
    MAP_STYLES = housemap.MAP_STYLES, STATUS_KEYS = housemap.STATUS_KEYS (a test checks this) */
-const MAP_STYLES = ["signal", "glass"];
+const MAP_STYLES = ["signal", "glass", "diorama", "clay"];
+/* 0.46: the 3D styles Diorama and Clay model are the 3D model with a look of their own; "modell" stays = the 3D model in the
+   colours of the preset. WALL_MODES = housemap.WALL_MODES, FURN_H = housemap.FURN_H, PIN_* = housemap.PIN_* (a test checks this) */
+const LOOKS = { diorama: { tint: true, glow: false, solid: true, simple: true }, clay: { tint: false, glow: false, solid: true, simple: true } };
+const LOOK_ICON = { diorama: "drop", clay: "clay" };
+const WALL_MODES = ["flat", "half", "high"];
+/* furniture heights in metres (cupboard = the wall height); pool, pergola, jacuzzi and car are no furniture for a pin */
+const FURN_H = { sideboard: 0.8, shelf: 1.9, kitchen: 0.92, island: 0.92, table: 0.75, sofa: 0.8, sofa_corner: 0.8, bed: 0.5, wardrobe: 2, desk: 0.75, bath: 0.55, shower: 0.25, wc: 0.4, sink: 0.85, tv: 0.5, nightstand: 0.5, mirror: 0.6 };
+const PIN_HEAD = 1.55, PIN_PERSON = 1.75, PIN_MIN = 0.45;
+/* 0.46: wall top in metres – flat 0.2 m, half = the cut height (0.42 × wall), high = the full wall; walls toward the viewer stay half */
+const wallTop = (mode, front, wh) => mode === "flat" ? 0.2 : mode === "high" && !front ? wh : wh * 0.42;
+/* 0.46: pin rule – the foot stands on the furniture under the point; every head is at one height, at least 0.45 m above the foot */
+function furnTop(F, x, y) {
+ let z = 0; (F.furn || []).forEach(u => { const r = u.r, hm = u.kind === "cupboard" ? F.wh / 0.42 : FURN_H[u.kind]; if (!hm) return;
+  if (x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]) z = Math.max(z, hm); });
+ return z;
+}
+const pinHead = (foot, person) => Math.max(person ? PIN_PERSON : PIN_HEAD, foot + PIN_MIN);
+/* a pin is never in a wall: a point closer than 0.25 m to a wall moves away from it, into the room */
+const PIN_GAP = 0.25;
+function pinNudge(walls, x, y) {
+ walls.forEach(g => { const dx = g[2] - g[0], dy = g[3] - g[1], L2 = dx * dx + dy * dy || 1e-9, u = Math.max(0, Math.min(1, ((x - g[0]) * dx + (y - g[1]) * dy) / L2)), cx = g[0] + u * dx, cy = g[1] + u * dy, d = Math.hypot(x - cx, y - cy);
+  if (d >= PIN_GAP) return; const nx = d > 1e-6 ? (x - cx) / d : -dy / Math.sqrt(L2), ny = d > 1e-6 ? (y - cy) / d : dx / Math.sqrt(L2); x = cx + nx * PIN_GAP; y = cy + ny * PIN_GAP; });
+ return [x, y];
+}
 const STATUS_KEYS = ["people", "temp", "hum", "light", "motion", "open", "media", "air", "power", "blinds"];
 const STATUS_DEFAULT = ["people", "light", "open"];
-const CFG2INT = { signal: "aurora", glass: "glas", aurora: "aurora", glas: "glas", modell: "iso", stockwerke: "stack", rueckblick: "replay" };
+const CFG2INT = { signal: "aurora", glass: "glas", aurora: "aurora", glas: "glas", modell: "iso", diorama: "iso", clay: "iso", stockwerke: "stack", rueckblick: "replay" };
 const INT2CFG = { aurora: "signal", glas: "glass", iso: "modell", stack: "stockwerke", replay: "rueckblick" };
 const tok = (style, mode) => {
  const c = Object.assign({}, NEON[mode], STYLES[style][mode], { mode });
@@ -297,11 +324,15 @@ const tok = (style, mode) => {
  if (o.motion) c.motionc = o.motion;
  if (o.people) c.peoplec = o.people;
  if (o.pergola) c.perg = o.pergola; /* 0.36.6 */
+ if (X && X.look === "clay" && style === "iso") Object.assign(c, CLAY[mode]); /* 0.46: Clay model – matt white, only states have colour */
+ if (X && X.look === "diorama" && style === "iso") Object.assign(c, mode === "dark" ? { wall: "#e8ecf2", wallHi: "#e8ecf2" } : { wall: "#ffffff", wallHi: "#ffffff" }); /* 0.46: Diorama – white walls */
  return c;
 };
 /* 0.40: map presets (Bifrost app → Map → Colours) – the same three looks as the app, in every style incl. 3D "Model" */
+const CLAY = { light: { floor: "#f3f1ec", wall: "#ffffff", wallHi: "#ffffff", furn: "#e4e1da", stair: "#e4e1da", perg: "#e4e1da", door: "#d8d4cc", win: "#cfd6dc", out: "#ebe8e1", grey: "#b9b5ad" },
+ dark: { floor: "#3a3d44", wall: "#575b63", wallHi: "#6a6e77", furn: "#4a4e56", stair: "#4a4e56", perg: "#4a4e56", door: "#5d6169", win: "#5f6873", out: "#30333a", grey: "#767a83" } };
 const PRESET_FLAGS = { neon: { tint: false, glow: true, solid: false, simple: false }, white: { tint: true, glow: false, solid: true, simple: true }, grey: { tint: false, glow: false, solid: true, simple: true } };
-const pf = () => PRESET_FLAGS[(X && X.colors && X.colors.preset) || "neon"] || PRESET_FLAGS.neon;
+const pf = () => (X && X.look && X.style === "iso" && LOOKS[X.look]) || PRESET_FLAGS[(X && X.colors && X.colors.preset) || "neon"] || PRESET_FLAGS.neon; /* 0.46: a 3D look wins over the preset */
 /* 0.44: icon designs – the same lists as housemap.ICON_STYLES / ICON_AUTO (a test checks this).
    The card YAML icon_style wins; then the app setting (Map → Colours → Icon style); "auto" follows the look. */
 const ICON_STYLES = ["auto", "chip", "bubble", "drop", "clay", "cube"];
@@ -309,6 +340,7 @@ const ICON_AUTO = { neon: "chip", white: "drop", grey: "clay" };
 const icStyle = () => { const y = X && X.iconYaml, m = X && X.colors && X.colors.icon_style;
  if (y && y !== "auto" && ICON_STYLES.includes(y)) return y;
  if (m && m !== "auto" && ICON_STYLES.includes(m)) return m;
+ if (X && X.look && X.style === "iso" && LOOK_ICON[X.look]) return LOOK_ICON[X.look]; /* 0.46: Diorama = drop, Clay model = clay pin */
  return ICON_AUTO[(X && X.colors && X.colors.preset) || "neon"] || "chip"; };
 /* 0.40: soft shadows like a model house (Bifrost app → Map → Colours): 0 = off, 1 = soft, 1.7 = strong */
 const SHADOW_K = { off: 0, soft: 1, strong: 1.7 };
@@ -321,7 +353,7 @@ const noGlow = h => X && X.glowOff ? h.replace(/<filter id="[A-Za-z0-9]*(?:bl|bl
    everything in a room takes the room colour (Light) or one grey (Grey); devices are white pins */
 const SIMPLE_OFF = { chips: false, covers: false, devices: false, unknownBle: false, gateways: false, grid: false, areaLines: false, climate: false, roomValues: false, waterValues: false, lampPct: false, energy: false };
 const lay = L => pf().simple ? Object.assign({}, L, SIMPLE_OFF) : L;
-const floorTint = (c, col) => mixHex(c.mode === "dark" ? "#1e222a" : "#ffffff", col, c.mode === "dark" ? .34 : .26);
+const floorTint = (c, col) => mixHex(c.mode === "dark" ? "#1e222a" : "#ffffff", col, X && X.look === "diorama" && X.style === "iso" ? (c.mode === "dark" ? .62 : .58) : c.mode === "dark" ? .34 : .26); /* 0.46: Diorama = strong room colours */
 /* the colour of things in a room: Light = a deeper tone of the room colour, Grey = one grey */
 function roomTone(c, F, x, y) {
  if (!pf().tint) return c.furn;
@@ -1464,8 +1496,8 @@ function roomNames(c, pr, vis, V, L) {
 
 /* ================= dynamic layer ================= */
 /* 0.40: a low, thick wall – two faces and a white top, so the rooms stay in view */
-function lowWall(g, P, F, c) {
- const ext = F.ext.includes(g), th = ext ? 0.2 : 0.12, z = F.wh * 0.42, L0 = Math.hypot(g[2] - g[0], g[3] - g[1]) || 1, n = [-(g[3] - g[1]) / L0 * th / 2, (g[2] - g[0]) / L0 * th / 2];
+function lowWall(g, P, F, c, z) {
+ const ext = F.ext.includes(g), th = ext ? 0.2 : 0.12; z = z == null ? F.wh * 0.42 : z; const L0 = Math.hypot(g[2] - g[0], g[3] - g[1]) || 1, n = [-(g[3] - g[1]) / L0 * th / 2, (g[2] - g[0]) / L0 * th / 2];
  const A = [g[0] + n[0], g[1] + n[1]], B = [g[2] + n[0], g[3] + n[1]], C = [g[2] - n[0], g[3] - n[1]], D = [g[0] - n[0], g[1] - n[1]];
  const top = c.wallHi || "#ffffff", side = mixHex(top, "#000000", c.mode === "dark" ? .35 : .13), side2 = mixHex(top, "#000000", c.mode === "dark" ? .45 : .2);
  const face = (p0, p1, col) => `<polygon points="${pts([P(p0[0], p0[1], 0), P(p1[0], p1[1], 0), P(p1[0], p1[1], z), P(p0[0], p0[1], z)])}" fill="${col}"/>`;
@@ -1493,7 +1525,18 @@ function renderDyn(style, c, L, id, V) {
  const F = X.F, st = STYLES[style], pr = proj(style, L), P = pr.P, s = pr.s, t = V.t, vb = pr.vb, now = V.now; let h = "";
  const vis = F.rooms.filter(r => !r.out || L.outdoor), visSet = new Set(vis.map(r => r.id)), shown = rid => visSet.has(rid), at = (x, y, z) => P(x, y, z || 0), sq = pr.iso ? 0.58 : 1, up = z => pr.iso ? z : 0;
  const off = c.mode === "dark" ? "#2a2f45" : "#c9cedb", bg = c.mode === "dark" ? "#0b0d17" : "#ffffff", vv = (id === "m" && X.vis) || vb, right = p => p[0] > vv[0] + vv[2] / 2;
- X.occ = id === "m" && X.seed ? X.seed.slice() : []; X.nite = null; X.labs = []; X.wallGlow = []; X.noName = []; X.mgDef = 0; let topL = "";
+ X.occ = id === "m" && X.seed ? X.seed.slice() : []; X.nite = null; X.labs = []; X.wallGlow = []; X.noName = []; X.mgDef = 0; let topL = "", pinL = "";
+ /* 0.46: pin rule in 3D – foot on the furniture, head at one height, a stand (or a floating head) and a shadow dot.
+    The pins are drawn after the walls, so a wall never cuts a head. */
+ const pinWalls = pr.iso ? [...F.ext, ...F.roomSegs, ...F.iw] : [];
+ const pin3 = (x, y, z2d, person) => {
+  if (!pr.iso) return [at(x, y, 0), ""];
+  const q = pinNudge(pinWalls, x, y), ft = furnTop(F, q[0], q[1]), hz = pinHead(ft, person), fo = at(q[0], q[1], ft * 0.42), hd = at(q[0], q[1], hz * 0.42);
+  let sv = `<ellipse cx="${fo[0].toFixed(1)}" cy="${fo[1].toFixed(1)}" rx="${(4.5 * ICS).toFixed(1)}" ry="${(2.2 * ICS).toFixed(1)}" fill="#000" fill-opacity="${c.mode === "dark" ? .4 : .22}"/>`;
+  if (X.stand !== false) sv += line(fo, hd, `stroke="${person ? c.peoplec : c.sec}" stroke-width="${person ? 2.4 : 1.6}" stroke-opacity=".8" stroke-linecap="round"`);
+  void z2d; return [hd, sv];
+ };
+ const put = sv => { if (pr.iso) pinL += sv; else h += sv; };
  const nSeed = X.occ.length;
  const hit = (p, r, kind, ref) => { if (id === "m" && X.hits.length < 600) X.hits.push({ x: p[0], y: p[1], r: Math.max(r, 12) * ICS, kind, ref }); };
  const inView = (x, y) => { const r = roomAtF(F, x, y); return r && shown(r); };
@@ -1578,24 +1621,24 @@ function renderDyn(style, c, L, id, V) {
  /* presence: calm glow + one dot per person */
  if (L.presence) vis.forEach(r => {
   const M = RD(V, r.id).presence; if (!M) return;
-  const q = posOf(F, M.eids, autoPos.radar(r.big)), p = at(q[0], q[1], up(1.2)), ok = M.on;
+  const q = posOf(F, M.eids, autoPos.radar(r.big)), [p, ps] = pin3(q[0], q[1]), ok = M.on;
   if (ok) {
    const br = 0.75 + 0.25 * Math.sin(t * 1.6), rd = Math.max(r.big[2], r.big[3]) * s;
    h += `<g clip-path="url(#${id}c${r.id})" opacity="${br.toFixed(2)}"><ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${rd.toFixed(0)}" ry="${(rd * sq).toFixed(0)}" fill="url(#${id}pres)"/></g>`;
    pplIn(r.id).forEach(w => { const qq = at(w.x, w.y); h += `<circle cx="${qq[0].toFixed(1)}" cy="${(qq[1] + (pr.iso ? 0 : 24 * ICS)).toFixed(1)}" r="${(4 * ICS).toFixed(1)}" fill="${c.people}"/>`; });
   }
-  h += disc(p[0], p[1], 11, ok ? c.motion : off, "presence"); hit(p, 14, "ent", { eid: M.eids[0], rid: r.id });
+  put(ps + disc(p[0], p[1], 11, ok ? c.motion : off, "presence")); hit(p, 14, "ent", { eid: M.eids[0], rid: r.id });
  });
  /* motion */
  if (L.motion) vis.forEach(r => {
   const M = RD(V, r.id).motion; if (!M) return;
-  const q = posOf(F, M.eids, autoPos.pir(r.big)), p = at(q[0], q[1], up(1.1)), age = motionAge(M, now), on = M.on;
+  const q = posOf(F, M.eids, autoPos.pir(r.big)), [p, ps] = pin3(q[0], q[1]), age = motionAge(M, now), on = M.on;
   /* 0.36.4 (maintainer): no green room edge – a soft glow around the sensor that fades in two minutes, waves while it sees motion */
   if (age < 120) { const a = Math.max(0.12, 1 - age / 120), fl = at(q[0], q[1], 0), R0 = Math.min(90, 26 + Math.min(r.big[2], r.big[3]) * 9);
    if (!X.mgDef) { X.mgDef = 1; h += `<defs><radialGradient id="${id}mg"><stop offset="0" stop-color="${c.motionc}" stop-opacity=".55"/><stop offset=".55" stop-color="${c.motionc}" stop-opacity=".18"/><stop offset="1" stop-color="${c.motionc}" stop-opacity="0"/></radialGradient></defs>`; }
    h += `<ellipse cx="${fl[0].toFixed(1)}" cy="${fl[1].toFixed(1)}" rx="${R0.toFixed(1)}" ry="${(R0 * sq).toFixed(1)}" fill="url(#${id}mg)" opacity="${(a * (on ? 1 : 0.8)).toFixed(2)}" clip-path="url(#${id}c${r.id})"/>`; }
   if (on && !pf().simple) [0, 0.5].forEach(o0 => { const a = (t * 0.8 + o0) % 1; h += `<ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${(12 + a * 48).toFixed(1)}" ry="${((12 + a * 48) * sq).toFixed(1)}" fill="none" stroke="${c.motionc}" stroke-width="2.5" opacity="${(0.8 * (1 - a)).toFixed(2)}" clip-path="url(#${id}c${r.id})"/>`; });
-  h += disc(p[0], p[1], 11, on ? c.motionc : off, "motion"); hit(p, 14, "ent", { eid: M.eids[0], rid: r.id });
+  put(ps + disc(p[0], p[1], 11, on ? c.motionc : off, "motion")); hit(p, 14, "ent", { eid: M.eids[0], rid: r.id });
   if (age < 120 && !pf().simple) lab(p, 11, agoTxt(age), c.motionc, { left: right(p) });
  });
  const covers = coverMap(F, V);
@@ -1605,21 +1648,21 @@ function renderDyn(style, c, L, id, V) {
   const R = RD(V, r.id); if (!R.media.length) return;
   const tvm = R.media.find(m => m.kind === "tv"), mus = R.media.find(m => m.kind === "music");
   if (tvm) {
-   const q = posOf(F, [tvm.eid], autoPos.tv(r.big)), tvp = at(q[0], q[1], up(1)); /* 0.35: where the owner placed it */
+   const q = posOf(F, [tvm.eid], autoPos.tv(r.big)), [tvp, ps] = pin3(q[0], q[1]); /* 0.35: where the owner placed it; 0.46 pin rule */
    if (tvm.playing) { const fl = 0.45 + 0.55 * Math.abs(Math.sin(t * 6.1) * Math.sin(t * 1.7)), pp = at(q[0], q[1]), rd = Math.max(r.big[2], 3) * s * 0.5; h += `<g clip-path="url(#${id}c${r.id})" opacity="${(fl * 0.5).toFixed(2)}"><ellipse cx="${pp[0].toFixed(1)}" cy="${pp[1].toFixed(1)}" rx="${rd.toFixed(0)}" ry="${(rd * 0.6 * sq).toFixed(0)}" fill="url(#${id}tvg)"/></g>`; }
-   h += disc(tvp[0], tvp[1], 13, tvm.playing ? c.motion : off, "tv"); hit(tvp, 15, "ent", { eid: tvm.eid, rid: r.id });
+   put(ps + disc(tvp[0], tvp[1], 13, tvm.playing ? c.motion : off, "tv")); hit(tvp, 15, "ent", { eid: tvm.eid, rid: r.id });
    if (tvm.playing) { h += `<g transform="translate(${(tvp[0] + 12 * ICS).toFixed(1)},${(tvp[1] - 11 * ICS).toFixed(1)})"><circle r="${(7 * ICS).toFixed(1)}" fill="${bg}"/>${glyph("play", 9.5 * ICS, c.motion)}</g>`; occAdd([tvp[0] + 5 * ICS, tvp[1] - 18 * ICS, 14 * ICS, 14 * ICS]); lab(tvp, 19, tx("running"), c.motion, { left: right(tvp) }); }
   }
   if (mus) {
-   const q = posOf(F, [mus.eid], autoPos.spk(r.big)), sp = at(q[0], q[1], up(0.6));
-   h += disc(sp[0], sp[1], 12, mus.playing ? c.motion : off, "music"); hit(sp, 14, "ent", { eid: mus.eid, rid: r.id });
+   const q = posOf(F, [mus.eid], autoPos.spk(r.big)), [sp, ps] = pin3(q[0], q[1]);
+   put(ps + disc(sp[0], sp[1], 12, mus.playing ? c.motion : off, "music")); hit(sp, 14, "ent", { eid: mus.eid, rid: r.id });
    if (mus.playing) h += `<g transform="translate(${(sp[0] - 30 * ICS).toFixed(1)},${(sp[1] + 7 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})">${[0, 1, 2, 3].map(k => { const hh = 3 + 9 * Math.abs(Math.sin(t * 6.5 + k * 1.3)); return `<rect x="${k * 4.5}" y="${(-hh).toFixed(1)}" width="3.2" height="${hh.toFixed(1)}" rx="1" fill="${c.motion}"/>`; }).join("")}</g>`;
   }
  });
  /* energy: badge only while something draws at least 300 W */
  if (false) vis.forEach(r => { const kw = RD(V, r.id).kw; if (kw < 0.3) return; const q = autoPos.app(r.big), p = at(q[0], q[1], up(0.7)), rt = right(p); h += disc(p[0], p[1], 11, c.yellow, "bolt"); lab(p, 11, tx("kw", { v: f1(kw) }), c.yellow, { f: MONO, left: rt }); hit(p, 14, "room", r); });
  if (false) vis.forEach(r => { const tv = RD(V, r.id).temp; if (!tv) return; const b = r.big; if (b[2] < 1.6 || b[3] < 1.6) return; const q = posOf(F, [tv.eid], autoPos.thermo(b)), p = at(q[0], q[1], 0), col = tempCol(tv.v, c); h += disc(p[0], p[1], 10, col, "thermo"); lab(p, 10, f1(tv.v) + "°", col, { s: 11.5 }); hit(p, 14, "ent", { eid: tv.eid, rid: r.id }); });
- if (L.gateways) F.gw.forEach(g => { if (!inView(g.x, g.y) && !L.outdoor) return; const p = at(g.x, g.y, up(1.3)); h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(13.5 * ICS).toFixed(1)}" fill="none" stroke="${c.radio}" stroke-width="1.4" stroke-dasharray="3 3" opacity=".85"/>` + disc(p[0], p[1], 10, c.radio, "bt"); hit(p, 13, "gw", g); }); /* 0.36.4: a proxy has a radio ring */
+ if (L.gateways) F.gw.forEach(g => { if (!inView(g.x, g.y) && !L.outdoor) return; const [p, ps] = pin3(g.x, g.y); put(ps + `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(13.5 * ICS).toFixed(1)}" fill="none" stroke="${c.radio}" stroke-width="1.4" stroke-dasharray="3 3" opacity=".85"/>` + disc(p[0], p[1], 10, c.radio, "bt")); hit(p, 13, "gw", g); }); /* 0.36.4: a proxy has a radio ring */
  /* Bluetooth devices: close ones form one bubble with a number */
  const fade = V.stale ? ` opacity=".4"` : "";
  if (L.devices) {
@@ -1630,11 +1673,11 @@ function renderDyn(style, c, L, id, V) {
      devices only with the switch "unknown devices" (small white dots, no text); the room shows the number under its name */
   const dots = V.ble.filter(b => b.floor === F.name && inView(b.x, b.y) && (L.unknownBle || b.group !== "unknown")).slice(0, 200);
   dots.forEach(d => {
-   const p = at(d.x, d.y, up(0.8));
+   const [p, ps] = d.group === "unknown" ? [at(d.x, d.y, up(0.8)), ""] : pin3(d.x, d.y);
    if (d.group === "unknown" || !own(GL, d.icon)) { g0 += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(3.6 * ICS).toFixed(1)}" fill="#ffffff" stroke="${c.grey}" stroke-width="1"/>`; hit(p, 8, "ble", [d]); return; }
-   g0 += disc(p[0], p[1], 7.5, c.radio, d.icon); /* 0.42: the symbol shows the group, the colour says "radio" */ hit(p, 10, "ble", [d]);
+   g0 += ps + disc(p[0], p[1], 7.5, c.radio, d.icon); /* 0.42: the symbol shows the group, the colour says "radio" */ hit(p, 10, "ble", [d]);
   });
-  if (g0) h += `<g${fade}>${g0}</g>`;
+  if (g0) put(`<g${fade}>${g0}</g>`);
  }
  if (L.robot) vis.forEach(r => { const R = RD(V, r.id).robot; if (!R || !R.on) return; const q = robotPos(r, t), p = at(q[0], q[1]); h += disc(p[0], p[1], 12, c.motion, "robot"); hit(p, 14, "ent", { eid: R.eid, rid: r.id }); });
  /* iso walls, back to front */
@@ -1642,6 +1685,9 @@ function renderDyn(style, c, L, id, V) {
   const segs = [...F.ext, ...F.roomSegs, ...F.iw].map(g => { const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0); return { g, k: (a[1] + b[1]) / 2 }; }).sort((p, q) => p.k - q.k);
   /* 0.36.1: finer walls – a soft gradient (lighter at the top), the top line and, where a wall ends or is cut, its side edges */
   h += `<defs><linearGradient id="${id}wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.wallHi}" stop-opacity="${c.mode === "dark" ? .22 : .16}"/><stop offset="1" stop-color="${c.wallHi}" stop-opacity="0"/></linearGradient></defs>`;
+  /* 0.46: an outer wall whose middle is in front of the house centre faces the viewer – at "high" it stays half */
+  const ex = F.ext.flatMap(g => [[g[0], g[1]], [g[2], g[3]]]), hc = ex.length ? P(ex.reduce((a, q) => a + q[0], 0) / ex.length, ex.reduce((a, q) => a + q[1], 0) / ex.length, 0)[1] : 0;
+  const wallZ = g => wallTop(X.walls || "half", F.ext.includes(g) && P((g[0] + g[2]) / 2, (g[1] + g[3]) / 2, 0)[1] > hc + 1, F.wh / 0.42) * 0.42;
   const ends = new Map(); segs.forEach(({ g }) => { [[g[0], g[1]], [g[2], g[3]]].forEach(p0 => { const kk = p0[0].toFixed(2) + "," + p0[1].toFixed(2); ends.set(kk, (ends.get(kk) || 0) + 1); }); });
   /* 0.36.6: each piece of furniture is drawn just before the first wall that stands in front of it and covers it */
   const o0 = P(0, 0, 0), toY = P(0, 1, 0)[1] > o0[1], toX = P(1, 0, 0)[1] > o0[1], before = new Map(), last = [];
@@ -1654,8 +1700,9 @@ function renderDyn(style, c, L, id, V) {
   const nf = f => { if (!X.nite) return f.svg; const rid = roomAtF(F, f.r[0] + f.r[2] / 2, f.r[1] + f.r[3] / 2); return `<g filter="url(#${id}${X.nite.lit.has(rid) ? "nw" : "nd"})">${f.svg}</g>`; };
   if (X.nite) h += `<g filter="url(#${id}nd)">`; let wOpen = !!X.nite;
   segs.forEach(({ g }, si) => { if (wOpen) { h += "</g>"; wOpen = false; } (before.get(si) || []).sort((p, q) => p.k - q.k).forEach(f => { h += nf(f); }); if (X.nite) { h += `<g filter="url(#${id}nd)">`; wOpen = true; }
-   if (pf().simple) { h += lowWall(g, P, F, c); return; }
-   const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0), bt = P(g[2], g[3], F.wh), atp = P(g[0], g[1], F.wh); h += `<polygon points="${pts([a, b, bt, atp])}" fill="${c.wall}"/><polygon points="${pts([a, b, bt, atp])}" fill="url(#${id}wg)"/>` + line(atp, bt, `stroke="${c.wallHi}" stroke-width="1.6" stroke-linecap="round"`);
+   const wz = wallZ(g); /* 0.46: walls flat, half or high */
+   if (pf().simple) { h += lowWall(g, P, F, c, wz); return; }
+   const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0), bt = P(g[2], g[3], wz), atp = P(g[0], g[1], wz); h += `<polygon points="${pts([a, b, bt, atp])}" fill="${c.wall}"/><polygon points="${pts([a, b, bt, atp])}" fill="url(#${id}wg)"/>` + line(atp, bt, `stroke="${c.wallHi}" stroke-width="1.6" stroke-linecap="round"`);
    [[g[0], g[1], a, atp], [g[2], g[3], b, bt]].forEach(([x0, y0, p0, p1]) => { if ((ends.get(x0.toFixed(2) + "," + y0.toFixed(2)) || 0) < 2) h += line(p0, p1, `stroke="${c.wallHi}" stroke-width="1.2" stroke-opacity=".85" stroke-linecap="round"`); }); });
   if (wOpen) { h += "</g>"; wOpen = false; }
   last.sort((p, q) => p.k - q.k).forEach(f => { h += nf(f); }); /* 0.36.6: furniture no wall covers */
@@ -1673,7 +1720,7 @@ function renderDyn(style, c, L, id, V) {
     h += `<polygon points="${pts([P(A[0], A[1], 0), P(B[0], B[1], 0), P(B[0], B[1], F.wh * 0.85), P(A[0], A[1], F.wh * 0.85)])}" fill="${gl.col}" fill-opacity="${(gl.a * 0.55 * k0).toFixed(2)}" filter="url(#${id}bl)"/>`;
    });
   });
-  h += ops; mark1 = h.length; h += topL; topL = "";
+  h += ops; mark1 = h.length; h += topL; topL = ""; h += pinL; pinL = ""; /* 0.46 */
  }
  /* 0.29: devices on furniture, moons on the beds, rooms that need fresh air, a ring at the front door */
  F.furn.forEach(u => {
@@ -1789,8 +1836,8 @@ function renderDyn(style, c, L, id, V) {
   const occN = X.occ ? X.occ.length : 0;
   V.ppl.forEach(w => {
    if (!inView(w.x, w.y) && !(w.rid && shown(w.rid))) return;
-   const b = at(w.x, w.y), hd = pr.iso ? at(w.x, w.y, 1.05) : b;
-   if (pr.iso) g0 += `<ellipse cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" rx="14" ry="6.5" fill="${c.shade}"/>` + line(b, [hd[0], hd[1] + 16], `stroke="${c.peoplec}" stroke-width="3"`);
+   const [hd, ps] = pin3(w.x, w.y, 0, true); /* 0.46: pin rule – a person is a bit higher than the devices */
+   g0 += ps;
    const tr = w.trail || []; for (let i = 1; i < tr.length; i++) g0 += line(at(tr[i - 1][0], tr[i - 1][1]), at(tr[i][0], tr[i][1]), `stroke="${c.peoplec}" stroke-width="${(1 + i / 6).toFixed(1)}" stroke-linecap="round" opacity="${(i / tr.length * 0.4).toFixed(2)}"`);
    if (st.glow && glowOn()) g0 += `<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="${(38 * ICS).toFixed(1)}" fill="url(#${id}halo)"/>`;
    const dg = w.dev === "watch" ? "watch" : w.dev === "tablet" ? "tablet" : "phone", lw = clamp(w.name.length * 6.8 + 16, 36, 140);
@@ -1989,6 +2036,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--c-cyan);outline
 .scard[aria-pressed="true"] .ck{display:flex}
 .mseg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:var(--c-chip)}
 .mseg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mseg.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .mseg button{min-height:40px;border:0;border-radius:11px;background:transparent;color:var(--c-sec);font-size:13.5px;padding:0 6px}
 .mseg button svg{width:16px;height:16px}
 .mseg button[aria-pressed="true"]{background:var(--c-card);color:var(--c-text);box-shadow:0 2px 8px rgba(0,0,0,.15)}
@@ -2062,6 +2110,8 @@ class BifrostFloorCard extends HTMLElement {
    if (config.style != null) { if (typeof config.style !== "string" || !own(CFG2INT, config.style)) fail("errStyle", { v: String(config.style).slice(0, 30) }); c.style = config.style; } /* 0.45: none = the map style of the app */
    if (config.shadow != null) { if (!own(SHADOW_K, config.shadow)) fail("errShadow"); c.shadow = config.shadow; } /* 0.45 */
    if (config.glow != null) { if (typeof config.glow !== "boolean") fail("errGlow"); c.glow = config.glow; }
+   if (config.stand != null) { if (typeof config.stand !== "boolean") fail("errStand"); c.stand = config.stand; } /* 0.46 */
+   if (config.walls != null) { if (!WALL_MODES.includes(config.walls)) fail("errWalls"); c.walls = config.walls; } /* 0.46 */
    if (config.color != null) { if (!["auto", "light", "dark", "daytime"].includes(config.color)) fail("errColor"); c.color = config.color; } else c.color = "auto";
    if (config.icon_style != null) { if (!ICON_STYLES.includes(config.icon_style)) fail("errIcon"); c.icon_style = config.icon_style; } /* 0.44 */
    if (config.rotate != null) { if (config.rotate !== 0 && config.rotate !== 90) fail("errRotate"); c.rotate = config.rotate; } else c.rotate = 0;
@@ -2092,6 +2142,8 @@ class BifrostFloorCard extends HTMLElement {
    if (own(CFG2INT, o.style)) ov.style = o.style;
    if (own(SHADOW_K, o.shadow)) ov.shadow = o.shadow; /* 0.45 */
    if (typeof o.glow === "boolean") ov.glow = o.glow;
+   if (typeof o.stand === "boolean") ov.stand = o.stand; /* 0.46 */
+   if (WALL_MODES.includes(o.walls)) ov.walls = o.walls;
    if (["auto", "light", "dark", "daytime"].includes(o.color)) ov.color = o.color;
    if (o.rotate === 0 || o.rotate === 90) ov.rotate = o.rotate;
    if (o.lights === "all" || o.lights === "on_only") ov.lights = o.lights;
@@ -2103,7 +2155,9 @@ class BifrostFloorCard extends HTMLElement {
  _eff() { return Object.assign({}, this._yaml, this._ov || {}); }
  _applyCfg() {
   const e = this._eff(), k = this._k, oldRot = k.rot;
-  k.style = CFG2INT[e.style || (this._map && this._map.colors && this._map.colors.map_style) || "signal"] || "aurora"; /* 0.45: no YAML style = the map style of the app */
+  const sn = e.style || (this._map && this._map.colors && this._map.colors.map_style) || "signal";
+  k.style = CFG2INT[sn] || "aurora"; /* 0.45: no YAML style = the map style of the app */
+  k.look = LOOKS[sn] ? sn : null; k.stand = e.stand !== false; k.walls = WALL_MODES.includes(e.walls) ? e.walls : "half"; /* 0.46 */
   k.shadowOv = own(SHADOW_K, e.shadow) ? e.shadow : null; k.glowOff = e.glow === false; k.color = e.color || "auto"; k.rot = e.rotate === 90 ? 90 : 0; k.lightsOn = e.lights === "on_only"; k.iconYaml = ICON_STYLES.includes(e.icon_style) ? e.icon_style : "auto"; /* 0.44 */
   k.layers = {}; LAYKEYS.forEach(l => { k.layers[l] = !(e.hide || []).includes(l); });
   if (oldRot !== k.rot) k.pc = {};
@@ -2114,7 +2168,7 @@ class BifrostFloorCard extends HTMLElement {
  _setOv(patch) {
   const e = this._eff(), ov = Object.assign({}, this._ov || {}, patch);
   /* only keep what differs from the YAML */
-  for (const n of ["style", "color", "rotate", "lights", "shadow", "glow"]) if (ov[n] === this._yaml[n]) delete ov[n];
+  for (const n of ["style", "color", "rotate", "lights", "shadow", "glow", "stand", "walls"]) if (ov[n] === this._yaml[n]) delete ov[n];
   if (ov.shadow === null) delete ov.shadow;
   if (ov.hide && JSON.stringify(ov.hide.slice().sort()) === JSON.stringify((this._yaml.hide || []).slice().sort())) delete ov.hide;
   this._ov = Object.keys(ov).length ? ov : null; void e;
@@ -2202,7 +2256,7 @@ class BifrostFloorCard extends HTMLElement {
   try {
    const curName = k.F ? k.F.name : null;
    k.floors = m.floors.map(buildFloor); k.mapv++; k.pc = {}; k.colors = m.colors || null;
-   if (!this._eff().style) { const st0 = CFG2INT[(m.colors && m.colors.map_style) || "signal"] || "aurora"; if (st0 !== k.style) { k.style = st0; k.pc = {}; } } /* 0.45 */
+   if (!this._eff().style) { const sn0 = (m.colors && m.colors.map_style) || "signal", st0 = CFG2INT[sn0] || "aurora"; k.look = LOOKS[sn0] ? sn0 : null; if (st0 !== k.style) { k.style = st0; k.pc = {}; } } /* 0.45; 0.46 look */
    /* 0.36.4: the owner's weather and outdoor light entities (Bifrost → House → Weather) */
    k.wcfg = {}; if (m.weather && typeof m.weather === "object") ["weather", "lux", "radiation", "pv", "rain", "hail", "wind", "temp"].forEach(n => { const e = validEid(m.weather[n]); if (e) k.wcfg[n] = e; });
    const def = k.floors.find(f => f.level === 0 && !f.outOnly && m.floors[f.fi].level === 0) || k.floors[0] || null;
@@ -2472,7 +2526,9 @@ class BifrostFloorCard extends HTMLElement {
    <h5>${esc(tx("hView"))}</h5><div class="mseg two" id="dseg"><button type="button" data-d="2d" aria-pressed="false">${esc(tx("v2d"))}</button><button type="button" data-d="3d" aria-pressed="false">${esc(tx("v3d"))}</button></div>
    <h5>${esc(tx("hShadow"))}</h5><div class="mseg" id="shseg">${[["", "shPreset"], ["off", "shOff"], ["soft", "shSoft"], ["strong", "shStrong"]].map(([v, n]) => `<button type="button" data-sh="${v}" aria-pressed="false">${esc(tx(n))}</button>`).join("")}</div>
    <label class="lrow" for="glowsw"><span class="tx"><b>${esc(tx("lGlow"))}</b><small>${esc(tx("dGlow"))}</small></span><input type="checkbox" role="switch" class="sw" id="glowsw"></label>
-   <h5>${esc(tx("hStyle"))}</h5><div class="scards" id="scards">${STYLE_ORDER.map(s => `<button type="button" class="scard" data-s="${s}" aria-pressed="false"><svg class="prev" viewBox="0 0 10 10" aria-hidden="true"></svg><span>${esc(tx("st_" + s))}<small>${esc(tx("sub_" + s))}</small></span><i class="ck" aria-hidden="true">${ICO.ck}</i></button>`).join("")}</div>
+   <div id="d3opts"><label class="lrow" for="standsw"><span class="tx"><b>${esc(tx("hStand"))}</b><small>${esc(tx("dStand"))}</small></span><input type="checkbox" role="switch" class="sw" id="standsw"></label>
+   <h5>${esc(tx("hWalls"))}</h5><div class="mseg three" id="wseg">${[["flat", "wFlat"], ["half", "wHalf"], ["high", "wHigh"]].map(([v, n]) => `<button type="button" data-w="${v}" aria-pressed="false">${esc(tx(n))}</button>`).join("")}</div></div>
+   <h5>${esc(tx("hStyle"))}</h5><div class="scards" id="scards">${STYLE_CARDS.map(s => `<button type="button" class="scard" data-s="${s}" aria-pressed="false"><svg class="prev" viewBox="0 0 10 10" aria-hidden="true"></svg><span>${esc(tx("st_" + stKey(s)))}<small>${esc(tx("sub_" + stKey(s)))}</small></span><i class="ck" aria-hidden="true">${ICO.ck}</i></button>`).join("")}</div>
    <h5>${esc(tx("hColor"))}</h5><div class="mseg" id="mseg">${[["auto", "cAuto"], ["light", "cLight"], ["dark", "cDark"], ["daytime", "cDaytime"]].map(([m, n]) => `<button type="button" data-m="${m}" aria-pressed="false">${ICO[m]}${esc(tx(n))}</button>`).join("")}</div>
    <h5>${esc(tx("hRot"))}</h5><div class="mseg two" id="rseg"><button type="button" data-r="0" aria-pressed="false">${esc(tx("rNormal"))}</button><button type="button" data-r="90" aria-pressed="false">${esc(tx("r90"))}</button></div>
    <p class="note">${esc(tx("rotNote"))}</p>
@@ -2497,13 +2553,15 @@ class BifrostFloorCard extends HTMLElement {
   $("#sdone").onclick = () => this._openSheet(false);
   $("#sreset").onclick = () => { this._ov = null; this._saveOv(); this._applyCfg(); this._full(); this._syncSheet(); };
   ["look", "lay", "fl"].forEach(t => { $("#tab-" + t).onclick = () => this._setTab(t); });
-  this.shadowRoot.querySelectorAll(".scard").forEach(b => { b.onclick = () => this._setOv({ style: INT2CFG[b.dataset.s] }); });
+  this.shadowRoot.querySelectorAll(".scard").forEach(b => { b.onclick = () => this._setOv({ style: b.dataset.s }); });
   this.shadowRoot.querySelectorAll("#mseg button").forEach(b => { b.onclick = () => this._setOv({ color: b.dataset.m }); });
   this.shadowRoot.querySelectorAll("#rseg button").forEach(b => { b.onclick = () => this._setOv({ rotate: +b.dataset.r }); });
   /* 0.45: map bar – 2D/3D, shadow (empty = the preset of the app), glow */
-  this.shadowRoot.querySelectorAll("#dseg button").forEach(b => { b.onclick = () => { const d3 = b.dataset.d === "3d", cur3 = ["iso", "stack"].includes(this._k.style); if (d3 === cur3) return; this._setOv({ style: d3 ? "modell" : ((this._map && this._map.colors && this._map.colors.map_style) || "signal") }); }; });
+  this.shadowRoot.querySelectorAll("#dseg button").forEach(b => { b.onclick = () => { const d3 = b.dataset.d === "3d", cur3 = ["iso", "stack"].includes(this._k.style); if (d3 === cur3) return; const ms = (this._map && this._map.colors && this._map.colors.map_style) || "signal"; this._setOv({ style: d3 ? (LOOKS[ms] ? ms : "modell") : (LOOKS[ms] ? "signal" : ms) }); }; });
   this.shadowRoot.querySelectorAll("#shseg button").forEach(b => { b.onclick = () => this._setOv({ shadow: b.dataset.sh || null }); });
   $("#glowsw").onchange = e => this._setOv({ glow: e.target.checked });
+  $("#standsw").onchange = e => this._setOv({ stand: e.target.checked }); /* 0.46 */
+  this.shadowRoot.querySelectorAll("#wseg button").forEach(b => { b.onclick = () => this._setOv({ walls: b.dataset.w }); });
   this.shadowRoot.querySelectorAll("#presets button").forEach(b => { b.onclick = () => { const on = PRESETS[+b.dataset.p][1]; this._setOv({ hide: LAYKEYS.filter(l => !on.includes(l)) }); }; });
   $("#lay-lightsOn").onchange = e => this._setOv({ lights: e.target.checked ? "on_only" : "all" });
   this.shadowRoot.querySelectorAll(".sw[data-l]").forEach(sw => { sw.onchange = () => { const hide = LAYKEYS.filter(l => l === sw.dataset.l ? !sw.checked : !this._k.layers[l]); this._setOv({ hide }); }; });
@@ -2533,7 +2591,8 @@ class BifrostFloorCard extends HTMLElement {
   const e = this._eff(), hide = LAYKEYS.filter(l => !this._k.layers[l]), q = s => JSON.stringify(String(s));
   let y = `type: custom:${CARD_TAG}\n`;
   const fl = this._yaml.floor || this._defFloorName; if (fl) y += `floor: ${q(fl)}\n`;
-  y += `style: ${INT2CFG[this._k.style] || "signal"}\ncolor: ${e.color || "auto"}\n`;
+  y += `style: ${this._k.look || INT2CFG[this._k.style] || "signal"}\ncolor: ${e.color || "auto"}\n`;
+  if (["iso", "stack"].includes(this._k.style)) y += `stand: ${this._k.stand}\nwalls: ${this._k.walls}\n`; /* 0.46 */
   if (own(SHADOW_K, e.shadow)) y += `shadow: ${e.shadow}\n`;
   if (e.glow === false) y += `glow: false\n`;
   if (e.rotate === 90) y += `rotate: 90\n`;
@@ -2898,12 +2957,14 @@ class BifrostFloorCard extends HTMLElement {
  _syncSheet() {
   if (!this._built) return;
   const k = this._k, e = this._eff();
-  this.shadowRoot.querySelectorAll(".scard").forEach(b => b.setAttribute("aria-pressed", b.dataset.s === k.style ? "true" : "false"));
+  this.shadowRoot.querySelectorAll(".scard").forEach(b => b.setAttribute("aria-pressed", CFG2INT[b.dataset.s] === k.style && (LOOKS[b.dataset.s] ? k.look === b.dataset.s : !k.look) ? "true" : "false"));
   this.shadowRoot.querySelectorAll("#mseg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === k.color ? "true" : "false"));
   this.shadowRoot.querySelectorAll("#rseg button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.r === k.rot ? "true" : "false"));
   this.shadowRoot.querySelectorAll("#dseg button").forEach(b => b.setAttribute("aria-pressed", (b.dataset.d === "3d") === ["iso", "stack"].includes(k.style) ? "true" : "false"));
   this.shadowRoot.querySelectorAll("#shseg button").forEach(b => b.setAttribute("aria-pressed", (b.dataset.sh || null) === (k.shadowOv || null) ? "true" : "false"));
   this.$("#glowsw").checked = !k.glowOff;
+  this.$("#standsw").checked = k.stand; this.$("#d3opts").hidden = !["iso", "stack"].includes(k.style); /* 0.46: only in 3D */
+  this.shadowRoot.querySelectorAll("#wseg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.w === k.walls ? "true" : "false"));
   this.shadowRoot.querySelectorAll(".sw[data-l]").forEach(sw => { sw.checked = !!k.layers[sw.dataset.l]; });
   const lo = this.$("#lay-lightsOn"); lo.checked = !!k.lightsOn; lo.disabled = !k.layers.lights; this.$("#row-lightsOn").classList.toggle("off", !k.layers.lights);
   const y = this._yamlText(); this.shadowRoot.querySelectorAll("pre.yaml").forEach(p => { p.textContent = y; });
@@ -2912,13 +2973,14 @@ class BifrostFloorCard extends HTMLElement {
  }
  _renderPreviews() {
   if (!this._ok()) return;
-  const k = this._k, mode = this._mode(), V = this._liveView();
+  const k = this._k, mode = this._mode(), V = this._liveView(), st0 = k.style, lk0 = k.look;
   this.shadowRoot.querySelectorAll(".scard").forEach(b => {
-   const s = b.dataset.s, c = tok(s, mode), L = Object.assign({}, k.layers, { chips: false }), sv = b.querySelector("svg"), vb = proj(s, L).vb;
+   const s = CFG2INT[b.dataset.s]; k.style = s; k.look = LOOKS[b.dataset.s] ? b.dataset.s : null; const c = tok(s, mode), L = Object.assign({}, k.layers, { chips: false }), sv = b.querySelector("svg"), vb = proj(s, L).vb;
    sv.setAttribute("viewBox", vb.join(" ")); sv.setAttribute("preserveAspectRatio", "xMidYMid meet"); sv.style.background = c.ground;
    const pv = s === "replay" ? Object.assign({}, V) : Object.assign({}, V, { trails: null });
-   sv.innerHTML = noGlow(renderStatic(s, c, L, "p" + s) + renderDyn(s, c, L, "p" + s, pv));
+   sv.innerHTML = noGlow(renderStatic(s, c, L, "p" + b.dataset.s) + renderDyn(s, c, L, "p" + b.dataset.s, pv));
   });
+  k.style = st0; k.look = lk0;
  }
  _renderAlign() {
   if (!this._ok()) return;

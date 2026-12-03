@@ -32,13 +32,13 @@ def js_list(t):
 
 # ---------- lists in sync ----------
 def test_lists_are_the_same_in_app_card_and_bridge():
-    assert housemap.MAP_STYLES == ("signal", "glass") and housemap.DEFAULT_MAP_STYLE == "signal"
+    assert housemap.MAP_STYLES[:2] == ("signal", "glass") and housemap.DEFAULT_MAP_STYLE == "signal"  # 0.46 adds the 3D styles
     assert card.MAP_STYLE_IDS == housemap.MAP_STYLES
     assert card.STATUS_IDS == housemap.STATUS_KEYS
     assert f"const MAP_STYLES = {js_list(housemap.MAP_STYLES)};" in CARD
     assert f"const STATUS_KEYS = {js_list(housemap.STATUS_KEYS)};" in CARD
     assert f"const STATUS_DEFAULT = {js_list(housemap.STATUS_DEFAULT)};" in CARD
-    assert 'var MAP_STYLES=["signal","glass"]' in HTML
+    assert 'var MAP_STYLES=["signal","glass"' in HTML
     assert "var STATUS_KEYS=[" + ",".join(f'"{k}"' for k in housemap.STATUS_KEYS) + "]" in HTML
     assert 'STATUS_DEFAULT=["people","light","open"]' in HTML
     assert housemap.MAX_STATUS == 3 and set(housemap.STATUS_DEFAULT) <= set(housemap.STATUS_KEYS)
@@ -51,7 +51,7 @@ def test_map_style_is_validated_and_stored_only_when_not_default():
     assert housemap.validate_color_settings({"preset": "white"}, st)["map_style"] == "glass"  # another change keeps it
     assert "map_style" not in housemap.validate_color_settings({"preset": "neon", "map_style": "signal"}, st)
     assert "map_style" not in housemap.validate_color_settings({"preset": "neon", "map_style": None}, st)
-    for bad in ("aurora", "glas", "Glass", "<b>", 3, ["glass"], "diorama"):
+    for bad in ("aurora", "glas", "Glass", "<b>", 3, ["glass"], "modell"):
         with pytest.raises(ValueError):
             housemap.validate_color_settings({"preset": "neon", "map_style": bad}, None)
     assert housemap.color_settings({"preset": "neon", "map_style": "glass"})["map_style"] == "glass"
@@ -124,8 +124,8 @@ def test_card_accepts_old_and_new_style_names():
     for old in ("modell", "stockwerke", "rueckblick"):
         assert old in names
     assert 'const INT2CFG = { aurora: "signal", glas: "glass",' in CARD
-    assert CARD.count("Allowed: signal, glass, modell, stockwerke, rueckblick") == 1
-    assert CARD.count("Erlaubt: signal, glass, modell, stockwerke, rueckblick") == 1
+    assert CARD.count("Allowed: signal, glass, diorama, clay, modell, stockwerke, rueckblick") == 1
+    assert CARD.count("Erlaubt: signal, glass, diorama, clay, modell, stockwerke, rueckblick") == 1
     # no YAML style = the map style of the app
     assert '(this._map && this._map.colors && this._map.colors.map_style) || "signal"' in CARD
     assert 'cols.map_style = MAP_STYLES.includes(cm.map_style) ? cm.map_style : "signal";' in CARD
@@ -210,8 +210,7 @@ def test_texts_de_en():
 def test_version_and_changelog():
     from bifrost_app import __version__
 
-    assert __version__ == "0.45.0"
-    assert 'const CARD_VERSION = "0.45.0"' in CARD
+    assert __version__ >= "0.45.0"  # 0.46 bumps it (test_v046)
     log = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [0.45.0] – 2026-12-03" in log
     assert log == (ROOT / "bifrost" / "CHANGELOG.md").read_text(encoding="utf-8")

@@ -40,6 +40,12 @@ If a rule must change, change it here first (and say so in the changelog).
 
 ## 3. Sizes – dashboard card (px at zoom 100 %, all scale with the zoom factor `ICS`)
 
+**0.46 (3D):** Diorama = room colour floors (mix 58 % light / 62 % dark), white walls, furniture in the room tone, drop pins.
+Clay model = matt white model (light #f3f1ec floor, white walls; dark matt greys), colour only for states (motion, light, open), clay pins.
+Pin rule: foot on the furniture under the point (heights in `FURN_H`; pool, pergola, jacuzzi and car do not count), head at 1.55 m
+(people 1.75 m), at least 0.45 m above the foot, 0.25 m away from every wall; stand line + shadow dot, stand off = shadow dot only.
+Walls: flat 0.2 m · half 0.42 × wall (default) · high = wall, but walls toward the viewer stay half. No glow on the 3D looks.
+
 **0.45:** icon heads are 20–28 px on the screen at every card width and zoom (`ICS = 1 / px per unit`; disc radius
 12 px × 0.85…1.12 by kind). Map styles: Signal (default) and Glass & Aurora; glow off = no blur filter in the SVG.
 

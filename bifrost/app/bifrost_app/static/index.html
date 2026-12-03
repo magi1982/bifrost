@@ -548,9 +548,25 @@ body.hmfs-on{overflow:hidden}
 .hmcloud circle{fill:var(--cc);filter:url(#hmblur);pointer-events:none}
 .hmhint{font-size:12px}
 .h3box{border:1px solid var(--div);border-radius:14px;padding:8px;background:var(--panel);overflow:hidden}.h3svg{width:100%;height:auto;max-height:78vh;display:block}
-.h3f{cursor:pointer}.h3f polygon{stroke-width:1.2;stroke-opacity:.85;transition:fill-opacity .2s}.h3f:hover polygon,.h3f:focus polygon{fill-opacity:.5}.h3f:focus{outline:none}
+.h3f{cursor:pointer}.h3pins{pointer-events:none}.h3f polygon{stroke-width:1.2;stroke-opacity:.85;transition:fill-opacity .2s}.h3f:hover polygon,.h3f:focus polygon{fill-opacity:.5}.h3f:focus{outline:none}
 .h3f polygon.st{fill:var(--n-orange);fill-opacity:.45;stroke:var(--n-orange)}.h3f .gw{fill:var(--radio);stroke:var(--card);stroke-width:1.5}.h3f .dv{stroke:#fff;stroke-width:1.5}
-.h3f text{font-size:12px;font-weight:600;fill:var(--text);text-anchor:middle;pointer-events:none}.h3f text.fl{text-anchor:end;font-size:12px;fill:var(--sec)}
+.h3f text{font-size:12px;font-weight:600;fill:var(--text);text-anchor:middle;pointer-events:none}
+/* 0.46: 3D looks Diorama and Clay model – white walls, blocks, pins (light: saturated; dark: matt, no glow on the model) */
+:root{--h3clay:#f3f1ec;--h3wall:#ffffff;--h3wside:#c9ccd2;--h3furn:#e4e1da;--h3glass:#9fd8f0}
+[data-theme=dark]{--h3clay:#3a3d44;--h3wall:#d9dde4;--h3wside:#6d727c;--h3furn:#4a4e56;--h3glass:#3f7fa3;--h3dio:52%}
+.h3svg[class*=look-] .h3f polygon{filter:none;stroke-width:.8}
+.h3f polygon.h3pl{stroke:var(--h3wside);stroke-opacity:.5;fill-opacity:1}
+.h3f polygon.h3w{fill:var(--h3wall);stroke:var(--h3wside);stroke-opacity:.9;fill-opacity:1}
+.h3f .h3wt{stroke:var(--h3wside);stroke-width:1}
+.h3f polygon.h3gl{fill:var(--h3glass);fill-opacity:.55;stroke:var(--h3wside)}.h3f polygon.h3gl.open{fill:var(--open);fill-opacity:.85}
+.h3f .h3th{stroke:var(--open);stroke-width:3;stroke-linecap:round}
+.h3f polygon.h3fs,.h3f polygon.h3ft{stroke:rgba(0,0,0,.18);fill-opacity:1}.h3f polygon.h3fs{filter:brightness(.86)!important}
+.h3f polygon.h3pw{fill:#ffffff;stroke:rgba(0,0,0,.15);fill-opacity:1}
+.look-clay .h3f polygon.h3fs,.look-clay .h3f polygon.h3ft{fill:var(--h3furn)!important}
+.h3f text.h3rn{font-size:12px;font-weight:700;text-anchor:middle;dominant-baseline:middle}
+.h3f .h3sd{fill:#000;fill-opacity:.25}.h3f .h3st{stroke-width:1.6;stroke-linecap:round;stroke-opacity:.85}
+.h3f .h3pin text.h3pn{font-size:12px;font-weight:700}
+.h3svg[class*=look-] .h3f:is(:hover,:focus) polygon:not(.h3gl){fill-opacity:1}.h3svg[class*=look-] .h3f:is(:hover,:focus) polygon.h3pl{stroke:var(--text);stroke-opacity:.6}.h3f text.fl{text-anchor:end;font-size:12px;fill:var(--sec)}
 .mmfloor{margin:8px 0}.mmsvg{width:100%;max-height:300px;display:block;background:var(--panel);border-radius:10px}.mm-room{fill:var(--card);stroke:var(--sec);stroke-opacity:.5;stroke-width:1}.mm-room.out{fill:none;stroke-dasharray:4 3}
 .mm-cell{opacity:.42;filter:url(#hmblur)}.mm-gw{fill:var(--radio);stroke:var(--card);stroke-width:1.5}.mm-top circle{fill:var(--n-mag);stroke:#fff;stroke-width:1.5}.mm-top text{fill:#fff;font-size:12px;font-weight:700;text-anchor:middle}
 .mmlist{margin:6px 0 4px 18px;padding:0;font-size:14px}
@@ -1594,7 +1610,7 @@ function hmPlanPanel(d,fl,E){var lay=hmLayF(d,fl.name),m=E.m,cur=E.lay,used=(lay
 function hmOutsideNames(d,fl,m){var inside=fl.areas.map(function(a){return a.name;}),out=[];
   (d.floors||[]).forEach(function(f){(f.areas||[]).forEach(function(a){if(inside.indexOf(a.name)<0&&out.indexOf(a.name)<0)out.push(a.name);});});
   m.rooms.forEach(function(r){if(r.outside&&out.indexOf(r.area)<0)out.push(r.area);});(V4.newOut||[]).forEach(function(n){if(out.indexOf(n)<0)out.push(n);});return out;}
-function houseMap(d){var F=hgFloor(d);if(!F)return '<div class="card"><h2><span class="cic">'+ic("map")+'</span>'+t("hg_title")+'</h2><div class="meta">'+t("hg_none")+'</div></div>';
+function houseMap(d){var F=hgFloor(d);if(V4.h3d==null&&h3Look())V4.h3d=true; /* 0.46: a 3D map style opens the live map in 3D */if(!F)return '<div class="card"><h2><span class="cic">'+ic("map")+'</span>'+t("hg_title")+'</h2><div class="meta">'+t("hg_none")+'</div></div>';
   var mode=V4.mtab||"live",E=V4.medit;
   var h='<div class="card hmcard'+(E&&E.full?" pe-full":"")+'"><div class="prow"><div class="grow"><h2><span class="cic">'+ic("map")+'</span>'+t("hg_title")+'</h2><div class="hint">'+t(E?"hm_hint_edit":"hm_hint_"+mode)+'</div></div></div>';
   h+='<div class="hmtabs" role="tablist">'+[["live",t("hm_tab_live")],["config",t("hm_tab_config")],["signal",t("hm_tab_signal")]].map(function(x){return '<button type="button" role="tab" class="hmtab'+(mode===x[0]?" on":"")+'" data-mt="'+x[0]+'" aria-selected="'+(mode===x[0])+'">'+x[1]+'</button>';}).join("")+'</div>';
@@ -1665,7 +1681,7 @@ function mapColorsApply(c){var el=document.getElementById("mapColors");if(!el){e
 /* 0.40: map presets – neon (today), white (white walls, a colour per room), grey (only controls in colour); own colours per preset */
 var MAPCOL_PRESETS=["neon","white","grey"],MAPCOL_SHADOWS=["off","soft","strong"];
 /* 0.45: map styles = housemap.MAP_STYLES; status keys = housemap.STATUS_KEYS (a test checks both) */
-var MAP_STYLES=["signal","glass"],HM_MST="signal",HM_GLOW=true;
+var MAP_STYLES=["signal","glass","diorama","clay"],HM_MST="signal",HM_GLOW=true;
 var STATUS_KEYS=["people","temp","hum","light","motion","open","media","air","power","blinds"],STATUS_DEFAULT=["people","light","open"];
 /* 0.44: "auto" = the design that fits the preset; otherwise the chosen design */
 function iconStyleOf(c){var p=(c&&MAPCOL_PRESETS.indexOf(c.preset)>=0)?c.preset:"neon",v=c&&c.icon_style;return v&&v!=="auto"&&ICON_STYLES.indexOf(v)>0?v:ICON_AUTO[p];}
@@ -1764,6 +1780,8 @@ function bindMap(){hmFixU();var d=V4.house;if(!d)return;var F=hgFloor(d);if(!F)r
   document.querySelectorAll("[data-h3]").forEach(function(b){b.onclick=function(){var on=b.dataset.h3==="1";if(on===!!V4.h3d)return;V4.h3d=on;render();};}); /* 0.45: 2D / 3D */
   document.querySelectorAll("[data-mbsh]").forEach(function(b){b.onclick=function(){hmSetPref("map.shadow",b.dataset.mbsh);mapColorsApply(d.map_colors||{});render();};});
   var mbg=document.getElementById("mbGlow");if(mbg)mbg.onchange=function(){hmSetPref("map.glow",mbg.checked?"on":"off");mapColorsApply(d.map_colors||{});render();};
+  var mbs=document.getElementById("mbStand");if(mbs)mbs.onchange=function(){hmSetPref("map.stand",mbs.checked?"on":"off");render();}; /* 0.46: per device */
+  document.querySelectorAll("[data-mbw]").forEach(function(b){b.onclick=function(){if(WALL_MODES.indexOf(b.dataset.mbw)<0)return;hmSetPref("map.walls",b.dataset.mbw);render();};});
   var h3r=document.getElementById("h3dRot");if(h3r)h3r.onclick=function(){V4.h3rot=((V4.h3rot||0)+1)%4;render();};
   function goFloor(id){V4.h3d=false;render();var el=document.getElementById("hmf_"+id);if(el&&el.scrollIntoView)el.scrollIntoView({block:"start",behavior:"smooth"});}
   document.querySelectorAll("[data-h3f]").forEach(function(g){g.onclick=function(){goFloor(g.getAttribute("data-h3f"));};g.onkeydown=function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();goFloor(g.getAttribute("data-h3f"));}};});
@@ -2612,9 +2630,70 @@ function hmOtherHints(d,fl,FL){var lv=function(n){var f=FL.filter(function(x){re
   (d.ble||[]).forEach(function(r){if(!r.pos||r.hidden||r.pos.floor!==(fl.name||"")||!r.pos.floor_p||!bleShown(r))return;Object.keys(r.pos.floor_p).forEach(function(f){var p=r.pos.floor_p[f];if(f===r.pos.floor||p<0.2)return;
     var fo=FL.filter(function(x){return (x.name||"")===f;})[0];if(!fo)return;out.push('<button type="button" class="ch sm hmhint" data-hmgo="'+hmFid(fo)+'">'+(lv(f)>lv(fl.name||"")?"↑":"↓")+' '+esc(r.person||r.label)+' · '+esc(f)+' '+Math.round(p*100)+' %</button>');});});
   return out.length?'<div class="chips">'+out.slice(0,6).join("")+'</div>':"";}
+/* 0.46: the 3D looks Diorama and Clay model – the same rules as the card and housemap (a test checks FURN_H, PIN and walls).
+   Diorama: rooms in strong room colours, white walls with real openings, furniture in the room tone, drop pins.
+   Clay model: matt white model, only states have colour (motion green, light warm, open orange), clay pins. */
+var H3_FURN_H={sideboard:0.8,shelf:1.9,kitchen:0.92,island:0.92,table:0.75,sofa:0.8,sofa_corner:0.8,bed:0.5,wardrobe:2,desk:0.75,bath:0.55,shower:0.25,wc:0.4,sink:0.85,tv:0.5,nightstand:0.5,mirror:0.6};
+var H3_PINS="",H3_PIN={head:1.55,person:1.75,min:0.45,gap:0.25},WALL_MODES=["flat","half","high"],MAP_STYLES_3D=["diorama","clay"];
+function h3WallTop(mode,front,wh){return mode==="flat"?0.2:mode==="high"&&!front?wh:wh*0.42;}
+function h3FurnTop(m,x,y,wh){var z=0;(m.furniture||[]).forEach(function(u){var hm=u.kind==="cupboard"?wh:H3_FURN_H[u.kind],r=u.r;if(!hm||!r)return;if(x>=r[0]&&x<=r[0]+r[2]&&y>=r[1]&&y<=r[1]+r[3])z=Math.max(z,hm);});return z;}
+function h3PinHead(foot,person){return Math.max(person?H3_PIN.person:H3_PIN.head,foot+H3_PIN.min);}
+function h3Nudge(walls,x,y){walls.forEach(function(g){var dx=g[2]-g[0],dy=g[3]-g[1],l2=dx*dx+dy*dy||1e-9,u=Math.max(0,Math.min(1,((x-g[0])*dx+(y-g[1])*dy)/l2)),cx=g[0]+u*dx,cy=g[1]+u*dy,dd=Math.hypot(x-cx,y-cy);
+  if(dd>=H3_PIN.gap)return;var nx=dd>1e-6?(x-cx)/dd:-dy/Math.sqrt(l2),ny=dd>1e-6?(y-cy)/dd:dx/Math.sqrt(l2);x=cx+nx*H3_PIN.gap;y=cy+ny*H3_PIN.gap;});return [x,y];}
+/* the 3D view options of this device (map bar): stand on/off, walls flat/half/high */
+function h3Opts(){var w=hmPref("map.walls","half");return {stand:hmPref("map.stand","on")!=="off",walls:WALL_MODES.indexOf(w)>=0?w:"half"};}
+function h3Look(){return MAP_STYLES_3D.indexOf(HM_MST)>=0?HM_MST:null;}
+/* one floor in a 3D look: walls with openings, furniture blocks, room names on the floor, pins (pin rule) */
+function h3LookFloor(d,o,P,look,names,st){var m=o.m,z0=o.lift,op=h3Opts(),wh=Math.min(8,Math.max(1.8,+m.height_m||2.5)),items=[],pins=[],flat="";
+  function pt(p){return p[0].toFixed(1)+","+p[1].toFixed(1);}
+  function quad(a,b,za,zb,cls,style){var q=[P(m,a[0],a[1],za),P(m,b[0],b[1],za),P(m,b[0],b[1],zb),P(m,a[0],a[1],zb)];return '<polygon class="'+cls+'" points="'+q.map(pt).join(" ")+'"'+(style?' style="'+style+'"':"")+'/>';}
+  function key(x,y){return P(m,x,y,z0)[1];}
+  var rooms=m.rooms.filter(function(r){return !r.outside;}),bb=hmBB(m),cxy=P(m,bb[0]+bb[2]/2,bb[1]+bb[3]/2,z0)[1];
+  /* room plates and names flat on the floor */
+  rooms.forEach(function(r){var col=hgCol(names,r.area),sv=st[r.area]||"idle",act=["motion","open","light","media"].indexOf(sv)>=0,
+      sc=sv==="open"?"var(--open)":sv==="light"?"var(--lightc)":"var(--motion)",
+      fill=look==="diorama"?"color-mix(in srgb,"+col+" var(--h3dio,58%),var(--hm-idle))":act?"color-mix(in srgb,"+sc+" 32%,var(--h3clay))":"var(--h3clay)";
+    r.rects.forEach(function(q){flat+='<polygon class="h3pl" points="'+[[q[0],q[1]],[q[0]+q[2],q[1]],[q[0]+q[2],q[1]+q[3]],[q[0],q[1]+q[3]]].map(function(p){return pt(P(m,p[0],p[1],z0));}).join(" ")+'" style="fill:'+fill+'"/>';});
+    var b=r.rects.reduce(function(a,q){return q[2]*q[3]>a[2]*a[3]?q:a;},r.rects[0]);if(!b)return;var c0=P(m,b[0]+b[2]/2,b[1]+b[3]/2,z0),ex=P(m,b[0]+b[2]/2+1,b[1]+b[3]/2,z0),ey=P(m,b[0]+b[2]/2,b[1]+b[3]/2+1,z0);
+    flat+='<text class="h3rn" transform="matrix('+[(ex[0]-c0[0])/24,(ex[1]-c0[1])/24,(ey[0]-c0[0])/24,(ey[1]-c0[1])/24,c0[0],c0[1]].map(function(v){return v.toFixed(3);}).join(",")+')" style="fill:'+(look==="diorama"?"color-mix(in srgb,"+col+" 55%,var(--text))":"var(--sec)")+'">'+esc(r.area)+'</text>';});
+  /* walls: the edges of the rooms, cut where a door or window is */
+  var seen={},walls=[];rooms.forEach(function(r){r.rects.forEach(function(q){[[q[0],q[1],q[0]+q[2],q[1]],[q[0]+q[2],q[1],q[0]+q[2],q[1]+q[3]],[q[0],q[1]+q[3],q[0]+q[2],q[1]+q[3]],[q[0],q[1],q[0],q[1]+q[3]]].forEach(function(g){
+    var k1=g.map(function(v){return v.toFixed(2);}).join(",");if(seen[k1])return;seen[k1]=1;walls.push(g);});});});
+  walls.forEach(function(g){var L=Math.hypot(g[2]-g[0],g[3]-g[1]);if(L<0.05)return;var dx=(g[2]-g[0])/L,dy=(g[3]-g[1])/L,mid=[(g[0]+g[2])/2,(g[1]+g[3])/2],
+      edge=Math.abs(g[0]-bb[0])<0.05&&Math.abs(g[2]-bb[0])<0.05||Math.abs(g[0]-bb[0]-bb[2])<0.05&&Math.abs(g[2]-bb[0]-bb[2])<0.05||Math.abs(g[1]-bb[1])<0.05&&Math.abs(g[3]-bb[1])<0.05||Math.abs(g[1]-bb[1]-bb[3])<0.05&&Math.abs(g[3]-bb[1]-bb[3])<0.05,
+      front=edge&&P(m,mid[0],mid[1],z0)[1]>cxy+1,top=h3WallTop(op.walls,front,wh),cuts=[];
+    (m.marks||[]).forEach(function(p){var u=(p.x-g[0])*dx+(p.y-g[1])*dy,dd=Math.abs((p.x-g[0])*dy-(p.y-g[1])*dx);if(dd>0.2||u<-0.1||u>L+0.1)return;var hl=hmMarkLen(p)/2,inf=p.entity_id?(d.devinfo||{})[p.entity_id]:null;
+      cuts.push({a:Math.max(0,u-hl),b:Math.min(L,u+hl),win:p.kind==="window",open:isOpen(inf&&inf.state)});});
+    cuts.sort(function(a,b){return a.a-b.a;});var at=0,parts=[];cuts.forEach(function(c){if(c.a>at)parts.push({a:at,b:c.a});parts.push(c);at=Math.max(at,c.b);});if(at<L)parts.push({a:at,b:L});
+    parts.forEach(function(s){var A=[g[0]+dx*s.a,g[1]+dy*s.a],B=[g[0]+dx*s.b,g[1]+dy*s.b],k=key((A[0]+B[0])/2,(A[1]+B[1])/2),sv="";
+      if(s.win===undefined)sv=quad(A,B,z0,z0+top,"h3w")+'<line class="h3wt" x1="'+P(m,A[0],A[1],z0+top)[0].toFixed(1)+'" y1="'+P(m,A[0],A[1],z0+top)[1].toFixed(1)+'" x2="'+P(m,B[0],B[1],z0+top)[0].toFixed(1)+'" y2="'+P(m,B[0],B[1],z0+top)[1].toFixed(1)+'"/>';
+      else if(s.win){var sill=Math.min(0.9,top),gl=Math.min(2.1,top);sv=quad(A,B,z0,z0+sill,"h3w");if(gl>sill)sv+=quad(A,B,z0+sill,z0+gl,"h3gl"+(s.open?" open":""));if(top>2.1)sv+=quad(A,B,z0+2.1,z0+top,"h3w");}
+      else{if(top>2.1)sv=quad(A,B,z0+2.1,z0+top,"h3w");if(s.open){var a0=P(m,A[0],A[1],z0),b0=P(m,B[0],B[1],z0);sv+='<line class="h3th" x1="'+a0[0].toFixed(1)+'" y1="'+a0[1].toFixed(1)+'" x2="'+b0[0].toFixed(1)+'" y2="'+b0[1].toFixed(1)+'"/>';}}
+      if(sv)items.push({k:k,s:sv});});});
+  /* furniture: blocks at their real height; beds with pillows (pool, pergola, jacuzzi and car stay flat) */
+  (m.furniture||[]).forEach(function(u){var r=u.r,hm=u.kind==="cupboard"?wh:H3_FURN_H[u.kind];if(!r||!hm)return;
+    var rid=(rooms.filter(function(x){return x.rects.some(function(q){return r[0]+r[2]/2>=q[0]&&r[0]+r[2]/2<=q[0]+q[2]&&r[1]+r[3]/2>=q[1]&&r[1]+r[3]/2<=q[1]+q[3];});})[0]||{}).area,
+      col=look==="diorama"&&rid?"color-mix(in srgb,"+hgCol(names,rid)+" 82%,#000)":"var(--h3furn)",c4=[[r[0],r[1]],[r[0]+r[2],r[1]],[r[0]+r[2],r[1]+r[3]],[r[0],r[1]+r[3]]],sv="";
+    [[0,1],[1,2],[2,3],[3,0]].map(function(e){var a=c4[e[0]],b=c4[e[1]];return {k:key((a[0]+b[0])/2,(a[1]+b[1])/2),s:quad(a,b,z0,z0+hm,"h3fs","fill:"+col)};}).sort(function(a,b){return a.k-b.k;}).forEach(function(f){sv+=f.s;});
+    sv+='<polygon class="h3ft" points="'+c4.map(function(p){return pt(P(m,p[0],p[1],z0+hm));}).join(" ")+'" style="fill:'+col+'"/>';
+    if(u.kind==="bed"){var pw=Math.min(0.5,r[3]*0.25);[[r[0]+0.08,r[0]+r[2]/2-0.04],[r[0]+r[2]/2+0.04,r[0]+r[2]-0.08]].forEach(function(xx){if(xx[1]-xx[0]<0.2)return;sv+='<polygon class="h3pw" points="'+[[xx[0],r[1]+0.08],[xx[1],r[1]+0.08],[xx[1],r[1]+0.08+pw],[xx[0],r[1]+0.08+pw]].map(function(p){return pt(P(m,p[0],p[1],z0+hm+0.06));}).join(" ")+'"/>';});}
+    items.push({k:key(r[0]+r[2]/2,r[1]+r[3]/2),s:sv});});
+  /* pins: foot on the furniture, head at one height; stand off = the head floats with a shadow dot */
+  var ist=look==="diorama"?"drop":"clay";
+  function pin(x,y,col,act,gp,person,name){var q=h3Nudge(walls,x,y),ft=h3FurnTop(m,q[0],q[1],wh),hz=h3PinHead(ft,person),fo=P(m,q[0],q[1],z0+ft),hd=P(m,q[0],q[1],z0+hz);
+    var sv='<ellipse class="h3sd" cx="'+fo[0].toFixed(1)+'" cy="'+fo[1].toFixed(1)+'" rx="4" ry="2"/>'+(op.stand?'<line class="h3st" x1="'+fo[0].toFixed(1)+'" y1="'+fo[1].toFixed(1)+'" x2="'+hd[0].toFixed(1)+'" y2="'+hd[1].toFixed(1)+'" style="stroke:'+(act?col:"var(--calm)")+'"/>':"");
+    sv+='<g class="h3pin" transform="translate('+hd[0].toFixed(1)+','+hd[1].toFixed(1)+') scale(1.3)">'+icShape(ist,col,act,gp,{})+(name?'<text class="h3pn" y="16" style="fill:'+col+'">'+esc(name)+'</text>':"")+'</g>';
+    pins.push({k:fo[1],s:sv});}
+  m.devices.forEach(function(v){var inf=(d.devinfo||{})[v.id],on=!!(inf&&isOpen(inf.state)),gw=v.kind==="scanner",dom=String(v.id||"").split(".")[0],
+      g=gw?"gw":v.kind==="sensor"?(v.mount==="door"?"door":"motion"):dom==="media_player"?"tv":dom==="climate"?"climate":dom==="cover"?"cover":dom==="switch"?"switch":"motion";
+    pin(v.x,v.y,gw?stc("radio"):on?stc(g==="door"?"open":"motion"):stc("calm"),gw||on,LINE_SET[HM_GNAME[g]]||"",false,"");});
+  (d.ble||[]).forEach(function(r){if(!r.pos||r.hidden||!bleShown(r)||r.pos.floor!==(o.fl.name||""))return;var fam=!!(r.irk&&r.person);if(!fam)return;pin(r.pos.x,r.pos.y,"var(--people)",true,LINE_SET.person||LINE_SET.phone||"",true,r.person);});
+  items.sort(function(a,b){return a.k-b.k;});pins.sort(function(a,b){return a.k-b.k;});
+  H3_PINS+=pins.map(function(x){return x.s;}).join(""); /* drawn after all floors: a floor above never hides a pin */
+  return flat+items.map(function(x){return x.s;}).join("");}
 /* 0.32: the whole house in 3D – floors stacked by their height, turn in 90° steps, tap a floor for its 2D map */
 function h3Elev(fl,m){return typeof m.elevation_m==="number"?m.elevation_m:(typeof fl.level==="number"?fl.level:0)*2.8;}
-function house3dSvg(d,FL){var rot=((V4.h3rot||0)%4+4)%4,ca=Math.cos(Math.PI/6),sa=Math.sin(Math.PI/6),S2=22,spread=2.2,all=[],flo=[];
+function house3dSvg(d,FL){H3_PINS="";var rot=((V4.h3rot||0)%4+4)%4,ca=Math.cos(Math.PI/6),sa=Math.sin(Math.PI/6),S2=22,spread=2.2,all=[],flo=[];
   FL.forEach(function(fl){var m=hmLayF(d,fl.name).map,z=h3Elev(fl,m);flo.push({fl:fl,m:m,z:z});m.rooms.forEach(function(r){r.rects.forEach(function(q){[[q[0],q[1]],[q[0]+q[2],q[1]+q[3]]].forEach(function(p){all.push(hmTrn(m,p[0],p[1]));});});});});
   if(!all.length)return '<div class="meta">'+t("hg_none")+'</div>';
   var cx=(Math.min.apply(null,all.map(function(p){return p[0];}))+Math.max.apply(null,all.map(function(p){return p[0];})))/2,cy=(Math.min.apply(null,all.map(function(p){return p[1];}))+Math.max.apply(null,all.map(function(p){return p[1];})))/2;
@@ -2628,6 +2707,8 @@ function house3dSvg(d,FL){var rot=((V4.h3rot||0)%4+4)%4,ca=Math.cos(Math.PI/6),s
   flo.forEach(function(o){var m=o.m,names=o.fl.areas.map(function(a){return a.name;}),g='<g class="h3f" data-h3f="'+hmFid(o.fl)+'" role="button" tabindex="0" aria-label="'+esc(o.fl.name||t("unassigned"))+'">';
     function poly(q,z){var c=[[q[0],q[1]],[q[0]+q[2],q[1]],[q[0]+q[2],q[1]+q[3]],[q[0],q[1]+q[3]]].map(function(p){return P(m,p[0],p[1],z);});pts=pts.concat(c);return c.map(function(p){return p[0].toFixed(1)+","+p[1].toFixed(1);}).join(" ");}
     var mp=document.documentElement.dataset.mp||"neon"; /* 0.40: the map preset also colours the 3D view */
+    var look=h3Look();if(look){var st3={};o.fl.areas.forEach(function(a){st3[a.name]=areaState(a);});m.rooms.forEach(function(r){r.rects.forEach(function(q){poly(q,o.lift);});});
+      g+=h3LookFloor(d,o,P,look,names,st3);var lb3=P(m,hmBB(m)[0],hmBB(m)[1],o.lift);g+='<text class="fl" x="'+(lb3[0]-6).toFixed(1)+'" y="'+(lb3[1]-6).toFixed(1)+'">'+esc(o.fl.name||t("unassigned"))+'</text>';body+=g+'</g>';return;} /* 0.46 */
     m.rooms.forEach(function(r){var col=r.outside?"var(--n-teal)":hgCol(names,r.area),fill=mp==="neon"||r.outside?col:mp==="white"?"color-mix(in srgb,"+col+" var(--h3mix,26%),var(--hm-idle))":"var(--hm-idle)";
       r.rects.forEach(function(q){g+='<polygon points="'+poly(q,o.lift)+'" style="fill:'+(r.outside&&mp!=="neon"?"var(--hm-out)":fill)+';fill-opacity:'+(mp==="neon"?(r.outside?.1:.3):1)+';stroke:'+(mp==="neon"?col:"var(--h3edge,var(--hm-hull))")+(mp==="neon"?"":";stroke-width:2.5")+'"/>';});});
     (m.stairs||[]).forEach(function(q){g+='<polygon class="st" points="'+poly(q,o.lift)+'"/>';});
@@ -2638,7 +2719,8 @@ function house3dSvg(d,FL){var rot=((V4.h3rot||0)%4+4)%4,ca=Math.cos(Math.PI/6),s
     var lb=P(m,hmBB(m)[0],hmBB(m)[1],o.lift);g+='<text class="fl" x="'+(lb[0]-6).toFixed(1)+'" y="'+(lb[1]-6).toFixed(1)+'">'+esc(o.fl.name||t("unassigned"))+'</text>';
     body+=g+'</g>';});
   var x0=Math.min.apply(null,pts.map(function(p){return p[0];}))-40,y0=Math.min.apply(null,pts.map(function(p){return p[1];}))-30,x1=Math.max.apply(null,pts.map(function(p){return p[0];}))+40,y1=Math.max.apply(null,pts.map(function(p){return p[1];}))+20;
-  return '<div class="h3box"><svg class="h3svg" viewBox="'+[x0,y0,x1-x0,y1-y0].map(function(v){return v.toFixed(0);}).join(" ")+'" role="img" aria-label="'+esc(t("h3_title"))+'">'+body+'</svg><div class="meta">'+t("h3_hint")+'</div></div>';}
+  if(h3Look())y0-=H3_PIN.person*S2+30; /* 0.46: room for the pins above the top floor */
+  return '<div class="h3box"><svg class="h3svg'+(h3Look()?" look-"+h3Look():"")+'" viewBox="'+[x0,y0,x1-x0,y1-y0].map(function(v){return v.toFixed(0);}).join(" ")+'" role="img" aria-label="'+esc(t("h3_title"))+'">'+body+(H3_PINS?'<g class="h3f h3pins" aria-hidden="true">'+H3_PINS+'</g>':"")+'</svg><div class="meta">'+t("h3_hint")+'</div></div>';}
 /* 0.32: locating – method, comparison, transmit offsets, a dominant gateway and the minimap */
 function locCard(b){var L=b.locating;if(!L)return "";var ev=L.eval||{},f1=function(v){return v==null?"–":String(v).replace(".",LANG==="de"?",":".");};
   var h='<div class="pe-sec">'+t("loc_title")+'</div><div class="meta">'+t("loc_hint")+'</div>'+
@@ -3573,12 +3655,12 @@ document.documentElement.lang=LANG;
 /* ---------- 0.15 navigation: six areas, each with sub-tabs (#area/sub) ---------- */
 Object.assign(TX.de,{hm_mark_rot:"Drehen 45°"});Object.assign(TX.en,{hm_mark_rot:"Turn 45°"});
 /* 0.44: icon style */
-Object.assign(TX.de,{ms_title:"Kartenstil",ms_hint:"Die Form der Karte. Die Farben bleiben gleich.",ms_signal:"Signal",ms_signal_hint:"Graue Platten, Licht und Status je Raum",ms_glass:"Glas & Aurora",ms_glass_hint:"Mattglas über einem Farbverlauf",ms_set:"Kartenstil: {v}",
+Object.assign(TX.de,{ms_title:"Kartenstil",ms_hint:"Die Form der Karte. Die Farben bleiben gleich.",ms_signal:"Signal",ms_signal_hint:"Graue Platten, Licht und Status je Raum",ms_glass:"Glas & Aurora",ms_glass_hint:"Mattglas über einem Farbverlauf",ms_diorama:"Diorama",ms_diorama_hint:"3D in kräftigen Raumfarben, weisse Wände",ms_clay:"Ton-Modell",ms_clay_hint:"Mattweisses Modell, nur Zustände farbig",ms_set:"Kartenstil: {v}",mb_stand:"Ständer",mb_stand_hint:"Symbole stehen auf Ständern. Aus = sie schweben mit Schattenpunkt.",mb_walls:"Wände",mb_w_flat:"Flach",mb_w_half:"Halb",mb_w_high:"Hoch",
   mb_view:"Ansicht",mb_title:"Kartenleiste",mb_preset:"Vorlage",mb_glow:"Leuchten",
   hst_people:"{n} Pers.",hst_light:"Licht",hst_motion:"Bewegung",hst_open:"{n} offen",hst_media:"läuft",hst_air:"Lüften",hst_power:"{v} kW",hst_blinds:"Storen zu",
   pe_status:"Statuszeile",pe_status_hint:"Wähle bis zu 3 Werte. Sie stehen unter dem Raumnamen, auf der Karte und im Dashboard.",pe_status_def:"Standard: Personen · Licht · Offen",pe_status_n:"{n} von 3 gewählt",pe_status_reset:"Standard",
   stk_people:"Personen",stk_temp:"Temperatur",stk_hum:"Feuchte",stk_light:"Licht",stk_motion:"Bewegung",stk_open:"Offen",stk_media:"Medien",stk_air:"Luft (CO2)",stk_power:"Strom",stk_blinds:"Storen"});
-Object.assign(TX.en,{ms_title:"Map style",ms_hint:"The form of the map. The colours stay the same.",ms_signal:"Signal",ms_signal_hint:"Grey plates, light and status per room",ms_glass:"Glass & Aurora",ms_glass_hint:"Frosted glass over a colour gradient",ms_set:"Map style: {v}",
+Object.assign(TX.en,{ms_title:"Map style",ms_hint:"The form of the map. The colours stay the same.",ms_signal:"Signal",ms_signal_hint:"Grey plates, light and status per room",ms_glass:"Glass & Aurora",ms_glass_hint:"Frosted glass over a colour gradient",ms_diorama:"Diorama",ms_diorama_hint:"3D in strong room colours, white walls",ms_clay:"Clay model",ms_clay_hint:"Matt white model, only states have colour",ms_set:"Map style: {v}",mb_stand:"Stand",mb_stand_hint:"Symbols stand on a pole. Off = they float with a shadow dot.",mb_walls:"Walls",mb_w_flat:"Flat",mb_w_half:"Half",mb_w_high:"High",
   mb_view:"View",mb_title:"Map bar",mb_preset:"Preset",mb_glow:"Glow",
   hst_people:"{n} ppl",hst_light:"Light",hst_motion:"Motion",hst_open:"{n} open",hst_media:"playing",hst_air:"Air the room",hst_power:"{v} kW",hst_blinds:"Blinds down",
   pe_status:"Status line",pe_status_hint:"Choose up to 3 values. They show under the room name, on the map and on the dashboard.",pe_status_def:"Default: people · light · open",pe_status_n:"{n} of 3 chosen",pe_status_reset:"Default",
@@ -4176,7 +4258,9 @@ function hmFloorName(r,k,u,obs,sub,act){var b=r.rects.slice().sort(function(a,c)
 /* 0.45: the map bar under the live map – shadow and glow for this device (stored in the browser) */
 function hmMapBar(d){var sho=hmPref("map.shadow",""),gl=hmPref("map.glow","on")!=="off";
   return '<div class="mbar" role="group" aria-label="'+esc(t("mb_title"))+'"><span class="lb">'+esc(t("mp_shadow"))+'</span><span class="pe-seg" role="radiogroup" aria-label="'+esc(t("mp_shadow"))+'">'+[["",t("mb_preset")]].concat(MAPCOL_SHADOWS.map(function(v){return [v,t("msh_"+v)];})).map(function(x){var on=(MAPCOL_SHADOWS.indexOf(sho)>=0?sho:"")===x[0];return '<button type="button" class="ch sm'+(on?" on":"")+'" role="radio" aria-checked="'+on+'" data-mbsh="'+x[0]+'">'+esc(x[1])+'</button>';}).join("")+'</span>'+
-    '<label class="ch sm"><input type="checkbox" id="mbGlow"'+(gl?" checked":"")+'> '+esc(t("mb_glow"))+'</label></div>';}
+    '<label class="ch sm"><input type="checkbox" id="mbGlow"'+(gl?" checked":"")+'> '+esc(t("mb_glow"))+'</label>'+
+    (V4.h3d&&h3Look()?(function(){var o3=h3Opts();return '<label class="ch sm" title="'+esc(t("mb_stand_hint"))+'"><input type="checkbox" id="mbStand"'+(o3.stand?" checked":"")+'> '+esc(t("mb_stand"))+'</label>'+
+      '<span class="lb">'+esc(t("mb_walls"))+'</span><span class="pe-seg" role="radiogroup" aria-label="'+esc(t("mb_walls"))+'">'+WALL_MODES.map(function(v){var on=o3.walls===v;return '<button type="button" class="ch sm'+(on?" on":"")+'" role="radio" aria-checked="'+on+'" data-mbw="'+v+'">'+esc(t("mb_w_"+v))+'</button>';}).join("")+'</span>';})():"")+'</div>';}
 
 function navFromHash(){var h=(location.hash||"").replace(/^#/,"");go(h||"home/now");}
 window.addEventListener("hashchange",function(){var h=(location.hash||"").replace(/^#/,"");if(h&&h!==S.nav+"/"+S.sub)go(h);});

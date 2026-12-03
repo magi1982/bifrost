@@ -27,7 +27,7 @@
 <h1>Bifrost Floor Card · Demo</h1>
 <p>Lokale Testseite mit Beispieldaten. Die Karte bekommt ein falsches <code>hass</code>-Objekt und Karten- und Live-Daten wie von der Bridge. Einige Zustände ändern sich alle paar Sekunden.</p>
 <div class="bar"><span class="lbl">Stil</span>
- <button type="button" data-style="signal" aria-pressed="true">Signal</button><button type="button" data-style="glass">Glas &amp; Aurora</button><button type="button" data-style="modell">Modell</button><button type="button" data-style="stockwerke">Stockwerke</button><button type="button" data-style="rueckblick">Rückblick</button></div>
+ <button type="button" data-style="signal" aria-pressed="true">Signal</button><button type="button" data-style="glass">Glas &amp; Aurora</button><button type="button" data-style="diorama">Diorama</button><button type="button" data-style="clay">Ton-Modell</button><button type="button" data-style="modell">Modell</button><button type="button" data-style="stockwerke">Stockwerke</button><button type="button" data-style="rueckblick">Rückblick</button></div>
 <div class="bar"><span class="lbl">Haus</span>
  <button type="button" data-house="beispiel" aria-pressed="true">Beispielhaus</button><button type="button" data-house="gross">Haus mit grossem Garten</button></div>
 <div class="bar"><span class="lbl">Seite</span>
@@ -100,7 +100,7 @@ const ROUTES = {
 };
 const slug = s => s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 
-let house = "beispiel", lang = "de", dark = false, smoke = false, staleLive = false, bridge = "ok", prot = "disarmed", style = (location.search.match(/style=(signal|glass|modell|stockwerke|rueckblick)/) || [0, "signal"])[1];
+let house = "beispiel", lang = "de", dark = false, smoke = false, staleLive = false, bridge = "ok", prot = "disarmed", style = (location.search.match(/style=(signal|glass|diorama|clay|modell|stockwerke|rueckblick)/) || [0, "signal"])[1];
 let MAP, areas, entities, devices, states, tick = 0;
 const iso = t => new Date(t).toISOString();
 function setState(eid, state, attrs, keepTime) {
@@ -230,7 +230,7 @@ function makeHass() {
 const cards = [];
 let zoomStart = null, lightsOnly = false;
 /* 0.45: ?glow=off and ?shadow=… in the URL test the map bar keys of the YAML */
-const glowQ = /glow=off/.test(location.search) ? { glow: false } : {};
+const glowQ = Object.assign(/glow=off/.test(location.search) ? { glow: false } : {}, /stand=off/.test(location.search) ? { stand: false } : {}, (location.search.match(/walls=(flat|half|high)/) || [])[1] ? { walls: location.search.match(/walls=(flat|half|high)/)[1] } : {}); /* 0.46: stand and walls */
 const cfgFor = i => Object.assign(i === 3 ? { style, hide: ["climate", "grid", "devices"] } : { style }, zoomStart ? { zoom: zoomStart } : {}, lightsOnly ? { lights: "on_only" } : {}, glowQ);
 function mountCards() {
  cards.length = 0;

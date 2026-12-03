@@ -110,6 +110,14 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. Locating → Receivers shows the state and a *Check again* button.
 
+### New in 0.46
+- Map → Colours → **Map style** has two 3D styles: **Diorama** and **Clay model**. Editing stays 2D.
+- Diorama shows the rooms in strong room colours with white walls, real doors and windows, and furniture blocks.
+- Clay model is a matt white model. Only states have colour: motion green, light on warm, open orange.
+- In 3D a device on furniture stands on the furniture. All symbols are at the same height.
+- The map bar has **Stand** and **Walls** (flat, half, high). Stand off: the symbols float with a shadow dot.
+- Card YAML: `style: diorama` or `style: clay`, `stand: false` and `walls: flat|half|high`.
+
 ### New in 0.45
 - Map → Colours → **Map style**: Signal or Glass & Aurora. The style sets the form of the map. The colours stay.
 - Signal shows grey plates and fine furniture lines. Glass & Aurora shows frosted glass rooms over a colour gradient.
@@ -483,6 +491,14 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Ortung → Empfänger zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.46
+- Karte → Farben → **Kartenstil** hat zwei 3D-Stile: **Diorama** und **Ton-Modell**. Bearbeiten bleibt 2D.
+- Diorama zeigt die Räume in kräftigen Raumfarben mit weissen Wänden, echten Türen und Fenstern und Möbel-Blöcken.
+- Ton-Modell ist ein mattweisses Modell. Nur Zustände sind farbig: Bewegung grün, Licht an warm, offen orange.
+- In 3D steht ein Gerät auf einem Möbel auf dem Möbel. Alle Symbole sind auf derselben Höhe.
+- Die Kartenleiste hat **Ständer** und **Wände** (flach, halb, hoch). Ständer aus: die Symbole schweben mit einem Schattenpunkt.
+- Karten-YAML: `style: diorama` oder `style: clay`, `stand: false` und `walls: flat|half|high`.
 
 ### Neu in 0.45
 - Karte → Farben → **Kartenstil**: Signal oder Glas & Aurora. Der Stil legt die Form der Karte fest. Die Farben bleiben.

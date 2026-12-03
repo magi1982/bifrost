@@ -214,7 +214,15 @@ Wish of the maintainer: closer to what the map already does today, and split int
   - Glow off: no blur filter in the SVG (app: no `hmblur`, no lamp halos; card: `bl`, `bl2`, `blob` and their elements removed). Shadow filters only exist when a shadow is on.
   - Icons: card heads 20–28 px at every width (radius 12 px × 0.85…1.12 per kind, 1 icon unit = 1 screen px); app heads 25 px; app person names 12 px. Calm glass bubble with a grey rim.
   - Open for later: doors/windows as real wall gaps and contour-line clouds in the card Signal style; frosted radius-22 tiles in the card Glass style.
-- 0.46 (was 0.45) Map styles 3D: Diorama + Ton-Modell, pin rule, switches "Stand" and "Walls"; then optional 3D Glass.
+- 0.46 (was 0.45) Map styles 3D: Diorama + Ton-Modell, pin rule, switches "Stand" and "Walls"; then optional 3D Glass. – **built in 0.46.0**, defaults chosen while the maintainer was away:
+  - Map style list = `signal`, `glass`, `diorama`, `clay` (app, bridge, card; a test checks it). Diorama and Clay model are 3D looks of the card style "Model" (`iso`); the old card style `modell` stays as the 3D model in the colours of the preset (not an alias of a new look).
+  - The app setting Diorama/Clay opens the app live map in 3D (stacked floors as a model). The 2D map keeps its look; editing stays 2D.
+  - Diorama: floor in the room colour (58 % light / 62 % dark), white walls, furniture in the room tone, drop pins. Clay model: matt white, colour only for active rooms (motion green, light warm, open orange), clay pins. Icon style Automatic follows the look.
+  - Pin rule (card, app, `housemap.pin_place` for the tests): foot on furniture (`FURN_H` like the design file; cupboard = wall height; pool/pergola/jacuzzi/car do not count), head 1.55 m, people 1.75 m, stand ≥ 0.45 m, 0.25 m from every wall. Pins are drawn after the walls (card) and after all floors (app).
+  - Stand: on by default; off = the head floats with a shadow dot. Walls: half by default (0.42 × wall); flat 0.2 m; high = full wall, but outer walls in front of the house centre stay half. Also for the old "Model".
+  - Stored: app per device (`bifrost.map.stand` / `bifrost.map.walls`, try/catch); card per view (local storage) and YAML `stand:` / `walls:` (validated, clear error).
+  - App 3D: room edges as walls with door gaps (open = orange threshold) and windows (sill, glass, lintel; open = orange); room names flat on the floor.
+  - Later: optional 3D Glass (glass tiles + cube pins); real wall gaps for doors in the card (the card draws its existing door and window frames).
 - 0.47 (was 0.46) Floor switch for every style.
 
 **Proposed new text for `CLAUDE.md` (Colours + house map icons) – shown before it is changed**

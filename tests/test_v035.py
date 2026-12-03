@@ -138,7 +138,7 @@ def test_card_gets_wall_height_and_uses_one_scale():
     fl = out["map"]["floors"][0]
     assert fl["height_m"] == 8.0 and fl["stair_info"] == [{"link": True, "path": [[1.0, 1.0], [3.0, 1.0]]}]
     assert '["sameScale", "grid", "violet", true]' in CARD and "L.sameScale && X.floors.length > 1" in CARD
-    assert "f.wh = clamp(fd.height || 2.5, 1.8, 8) * 0.42;" in CARD and "bt = P(g[2], g[3], F.wh)" in CARD
+    assert "f.wh = clamp(fd.height || 2.5, 1.8, 8) * 0.42;" in CARD and "bt = P(g[2], g[3], wz)" in CARD
 
 
 # --- 7 + 16 · lamp type in the popup, glow per lamp ---------------------------------------------------------------

@@ -2,6 +2,25 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.46.0] – 2026-12-03
+
+### Added
+- **3D map styles** (Map → Colours → Map style): Diorama and Clay model. Editing stays 2D.
+- **Diorama** shows every room in its strong room colour with white walls. Doors are gaps in the wall; an open door has an orange threshold.
+- Diorama windows have a sill, glass and a lintel. An open window is orange. Furniture stands as blocks in the room tone; beds have pillows.
+- **Clay model** is a matt white model without room colours. Only states have colour: motion green, light on warm, open orange.
+- **Pin rule** in 3D: a device on furniture stands on the furniture. All heads are at one height (1.55 m, people 1.75 m).
+- The stand is at least 0.45 m above the top it stands on. A pin is never in a wall. Pool, pergola, jacuzzi and car are no furniture.
+- **Stand** (on/off) and **Walls** (flat, half, high) in the map bar of the app and in the card settings. The app stores them for this device.
+- Walls: flat is 0.2 m, half is the cut height (default), high is the full wall. At high, walls toward the viewer stay half.
+- Card YAML: `style: diorama` or `style: clay`, `stand: true|false` and `walls: flat|half|high`. Wrong values show a clear error.
+
+### Changed
+- Icon style Automatic: Diorama uses the drop and Clay model uses the clay pin.
+- The card style `modell` stays: the 3D model in the colours of the preset.
+- A map style in 3D opens the live map of the app in 3D.
+- In 3D the pins are drawn after the walls. A wall never cuts a pin.
+
 ## [0.45.0] – 2026-12-03
 
 ### Added

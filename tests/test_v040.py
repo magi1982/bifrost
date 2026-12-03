@@ -115,7 +115,7 @@ def test_simple_looks_are_calm():
     for fn in ("function renderStatic(style, c, L, id) {\n L = lay(L);", "function renderDyn(style, c, L, id, V) {\n L = lay(L);"):
         assert fn in CARD, fn
     assert "function roomTone(c, F, x, y)" in CARD and "RC = pf().simple ? roomTone(" in CARD  # furniture in the room tone
-    assert "function lowWall(g, P, F, c)" in CARD and "weather: null" in CARD
+    assert "function lowWall(g, P, F, c, z)" in CARD and "weather: null" in CARD
     assert 'const ICON_AUTO = { neon: "chip", white: "drop", grey: "clay" };' in CARD  # 0.44: the white pins are now drop and clay
     # the app hides the same clutter and colours the 3D view the same way
     assert ':is(.hmgrid,.hmcloud,.hmerr,.hmmov[data-anim^="b:"]){display:none}' in HTML

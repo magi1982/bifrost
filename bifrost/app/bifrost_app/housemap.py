@@ -518,13 +518,107 @@ SHADOWS = ("off", "soft", "strong")  # 0.40: soft shadows like a model house –
 ICON_STYLES = ("auto", "chip", "bubble", "drop", "clay", "cube")
 ICON_AUTO = {"neon": "chip", "white": "drop", "grey": "clay"}
 # 0.45: the form of the map (the look of the house), separate from the colours; 0.46 adds the 3D styles
-MAP_STYLES = ("signal", "glass")
+# Diorama (strong room colours) and Clay model (matt white). The old card style "modell" stays: the 3D model in the
+# colours of the preset.
+MAP_STYLES = ("signal", "glass", "diorama", "clay")
+MAP_STYLES_3D = ("diorama", "clay")
 DEFAULT_MAP_STYLE = "signal"
+# 0.46: 3D view options (card YAML stand:/walls:, app: per device). Walls: flat 0.2 m, half = 0.42 x wall, high = wall.
+WALL_MODES = ("flat", "half", "high")
+DEFAULT_WALLS = "half"
+# 0.46: pin rule – furniture heights in metres (cupboard = the wall height); pool, pergola, jacuzzi and car are no furniture
+FURN_H = {
+    "sideboard": 0.8,
+    "shelf": 1.9,
+    "kitchen": 0.92,
+    "island": 0.92,
+    "table": 0.75,
+    "sofa": 0.8,
+    "sofa_corner": 0.8,
+    "bed": 0.5,
+    "wardrobe": 2,
+    "desk": 0.75,
+    "bath": 0.55,
+    "shower": 0.25,
+    "wc": 0.4,
+    "sink": 0.85,
+    "tv": 0.5,
+    "nightstand": 0.5,
+    "mirror": 0.6,
+}
+PIN_HEAD = 1.55  # every device head at this height (m)
+PIN_PERSON = 1.75  # people a bit higher
+PIN_MIN = 0.45  # the stand is at least this long above the top it stands on
+PIN_GAP = 0.25  # a pin keeps this distance from every wall
 # 0.45: the status line of a room – the owner picks up to 3 values per room in the map builder
 STATUS_KEYS = ("people", "temp", "hum", "light", "motion", "open", "media", "air", "power", "blinds")
 STATUS_DEFAULT = ("people", "light", "open")  # "light" shows motion when no light is on (default line only)
 MAX_STATUS = 3
 DEFAULT_PRESET = "white"  # a new house starts calm; a house with colours from before 0.40 stays "neon"
+
+
+def view_options(body: object) -> dict:
+    """0.46: the 3D view options of a card or the app: stand (bool, default on) and walls (flat/half/high)."""
+    if body is None:
+        body = {}
+    if not isinstance(body, dict):
+        raise ValueError("view: object expected")
+    stand = body.get("stand", True)
+    if not isinstance(stand, bool):
+        raise ValueError("view: stand must be true or false")
+    walls = body.get("walls", DEFAULT_WALLS)
+    if walls not in WALL_MODES:
+        raise ValueError(f"view: walls {', '.join(WALL_MODES)}")
+    return {"stand": stand, "walls": walls}
+
+
+def wall_top(mode: str, front: bool, wall_h: float = 2.5) -> float:
+    """0.46: the top of a wall in metres. At "high" a wall toward the viewer stays half, so the rooms stay in view."""
+    if mode == "flat":
+        return 0.2
+    if mode == "high" and not front:
+        return wall_h
+    return wall_h * 0.42
+
+
+def furn_top(furniture: list, x: float, y: float, wall_h: float = 2.5) -> float:
+    """0.46: the height (m) of the highest piece of furniture under a point; 0 = the floor."""
+    z = 0.0
+    for u in furniture or []:
+        kind = u.get("kind")
+        hm = wall_h if kind == "cupboard" else FURN_H.get(kind)
+        r = u.get("r") or [0, 0, 0, 0]
+        if hm and r[0] <= x <= r[0] + r[2] and r[1] <= y <= r[1] + r[3]:
+            z = max(z, float(hm))
+    return z
+
+
+def pin_nudge(walls: list, x: float, y: float) -> tuple:
+    """0.46: a pin is never in a wall – a point closer than PIN_GAP moves away from the wall."""
+    for g in walls or []:
+        dx, dy = g[2] - g[0], g[3] - g[1]
+        l2 = dx * dx + dy * dy or 1e-9
+        u = max(0.0, min(1.0, ((x - g[0]) * dx + (y - g[1]) * dy) / l2))
+        cx, cy = g[0] + u * dx, g[1] + u * dy
+        d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5
+        if d >= PIN_GAP:
+            continue
+        if d > 1e-6:
+            nx, ny = (x - cx) / d, (y - cy) / d
+        else:
+            ln = l2**0.5
+            nx, ny = -dy / ln, dx / ln
+        x, y = cx + nx * PIN_GAP, cy + ny * PIN_GAP
+    return x, y
+
+
+def pin_place(furniture: list, x: float, y: float, person: bool = False, stand: bool = True, walls: list | None = None, wall_h: float = 2.5) -> dict:
+    """0.46: pin rule (same as the card). Foot on the furniture under the point, head at one common height,
+    at least PIN_MIN above the foot. Stand off: the head floats, only a shadow dot marks the foot."""
+    x, y = pin_nudge(walls or [], x, y)
+    foot = furn_top(furniture, x, y, wall_h)
+    head = max(PIN_PERSON if person else PIN_HEAD, foot + PIN_MIN)
+    return {"x": x, "y": y, "foot": foot, "head": head, "stand": bool(stand), "shadow": True}
 
 
 def validate_color_settings(body: object, current: dict | None = None) -> dict:

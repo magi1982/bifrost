@@ -36,7 +36,7 @@ DEV_KINDS = ("scanner", "sensor", "ble", "thing")  # 0.35: thing = media player,
 PRESET_IDS = ("neon", "white", "grey")  # 0.40
 SHADOW_IDS = ("off", "soft", "strong")  # 0.40
 ICON_STYLE_IDS = ("auto", "chip", "bubble", "drop", "clay", "cube")  # 0.44: same list as housemap.ICON_STYLES
-MAP_STYLE_IDS = ("signal", "glass")  # 0.45: same list as housemap.MAP_STYLES
+MAP_STYLE_IDS = ("signal", "glass", "diorama", "clay")  # 0.45/0.46: same list as housemap.MAP_STYLES
 STATUS_IDS = ("people", "temp", "hum", "light", "motion", "open", "media", "air", "power", "blinds")  # 0.45: housemap.STATUS_KEYS
 COLOR_KEYS = ("walls", "floors", "doors", "windows", "outside", "furniture", "stairs", "glow", "motion", "people", "pergola")  # 0.36.6: pergola
 _HEX = re.compile(r"^#[0-9a-f]{6}$")
