@@ -68,7 +68,7 @@ NAMES_DE = {
     "Bathroom": "Bad",
     "Attic": "Estrich",
     "Office": "Büro",
-    "Outside area": "Aussenbereich",
+    "Outside area": "Garten",
     "Ground floor": "Erdgeschoss",
     "Upper floor": "Obergeschoss",
 }

@@ -283,7 +283,7 @@ def test_service_moves_blinds_to_windows_and_shows_devices_in_their_room(tmp_pat
 # --- 0.27.3: room names on the floor or wall, only lights that are on -----------------------------
 def test_room_names_are_text_on_the_floor_of_the_live_map():
     html = (ROOT / "bifrost" / "app" / "bifrost_app" / "static" / "index.html").read_text(encoding="utf-8")
-    assert "function hmFloorName(" in html and "labels+=hmFloorName(r,k,+u,hmObstacles(d,fl,m,k),out?null:hmStatus(d,ar,r),act);" in html  # 0.45: + status line
+    assert "function hmFloorName(" in html and "labels+=hmFloorName(r,k,+u,hmObstacles(d,fl,m,k),hmStatus(d,ar,r),act);" in html  # 0.45: + status line; 0.51: zones get a chip
     assert ".hmfloorname{" in html and "function hmObstacles(" in html  # faint text, no chip, never under an icon
 
 
