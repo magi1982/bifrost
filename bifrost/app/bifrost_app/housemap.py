@@ -520,11 +520,17 @@ ICON_AUTO = {"neon": "chip", "white": "drop", "grey": "clay"}
 # 0.45: the form of the map (the look of the house), separate from the colours; 0.46 adds the 3D styles
 # Diorama (strong room colours) and Clay model (matt white). The old card style "modell" stays: the 3D model in the
 # colours of the preset.
-MAP_STYLES = ("signal", "glass", "diorama", "clay")
+# 0.48: exactly three styles – Standard (the model in the colours of the preset), Clay model and Diorama. Each one has
+# a 3D view and a 2D view. Old names (signal, glass, …) still load and mean "standard".
+MAP_STYLES = ("standard", "clay", "diorama")
+LEGACY_MAP_STYLES = ("signal", "glass", "aurora", "glas", "modell", "stockwerke", "rueckblick")
 MAP_STYLES_3D = ("diorama", "clay")
-DEFAULT_MAP_STYLE = "signal"
-# 0.46: 3D view options (card YAML stand:/walls:, app: per device). Walls: flat 0.2 m, half = 0.42 x wall, high = wall.
-WALL_MODES = ("flat", "half", "high")
+DEFAULT_MAP_STYLE = "standard"
+MAP_VIEWS = ("3d", "2d")  # 0.48: card YAML view:
+CARD_OPENINGS = ("cut", "shown")  # 0.48: doors and windows cut out of the wall or shown in it
+# 0.46: 3D view options (card YAML stand:/walls:, app: per device). Walls: flat 0.2 m, half = 0.42 x wall,
+# 0.48: three_quarter = 0.75 x wall, high = wall.
+WALL_MODES = ("flat", "half", "three_quarter", "high")
 DEFAULT_WALLS = "half"
 # 0.46: pin rule – furniture heights in metres (cupboard = the wall height); pool, pergola, jacuzzi and car are no furniture
 FURN_H = {
@@ -557,8 +563,18 @@ MAX_STATUS = 3
 DEFAULT_PRESET = "white"  # a new house starts calm; a house with colours from before 0.40 stays "neon"
 
 
+def map_style_of(name: object) -> str | None:
+    """0.48: a style name – one of MAP_STYLES; an old name means "standard"; anything else is None."""
+    if name in MAP_STYLES:
+        return str(name)
+    if name in LEGACY_MAP_STYLES:
+        return DEFAULT_MAP_STYLE
+    return None
+
+
 def view_options(body: object) -> dict:
-    """0.46: the 3D view options of a card or the app: stand (bool, default on) and walls (flat/half/high)."""
+    """0.46: the 3D view options of a card or the app: stand (bool, default on) and walls (flat/half/¾/high).
+    0.48: also openings (cut/shown, default cut)."""
     if body is None:
         body = {}
     if not isinstance(body, dict):
@@ -569,7 +585,10 @@ def view_options(body: object) -> dict:
     walls = body.get("walls", DEFAULT_WALLS)
     if walls not in WALL_MODES:
         raise ValueError(f"view: walls {', '.join(WALL_MODES)}")
-    return {"stand": stand, "walls": walls}
+    openings = body.get("openings", "cut")
+    if openings not in CARD_OPENINGS:
+        raise ValueError(f"view: openings {', '.join(CARD_OPENINGS)}")
+    return {"stand": stand, "walls": walls, "openings": openings}
 
 
 def wall_top(mode: str, front: bool, wall_h: float = 2.5) -> float:
@@ -578,6 +597,8 @@ def wall_top(mode: str, front: bool, wall_h: float = 2.5) -> float:
         return 0.2
     if mode == "high" and not front:
         return wall_h
+    if mode == "three_quarter" and not front:
+        return wall_h * 0.75  # 0.48
     return wall_h * 0.42
 
 
@@ -654,10 +675,10 @@ def validate_color_settings(body: object, current: dict | None = None) -> dict:
         icon = "auto" if body["icon_style"] is None else body["icon_style"]
         if icon not in ICON_STYLES:
             raise ValueError(f"colours: icon_style {', '.join(ICON_STYLES)}")
-    style = cur.get("map_style", DEFAULT_MAP_STYLE)
+    style = map_style_of(cur.get("map_style")) or DEFAULT_MAP_STYLE
     if "map_style" in body:
-        style = DEFAULT_MAP_STYLE if body["map_style"] is None else body["map_style"]
-        if style not in MAP_STYLES:
+        style = DEFAULT_MAP_STYLE if body["map_style"] is None else map_style_of(body["map_style"])
+        if style is None:
             raise ValueError(f"colours: map_style {', '.join(MAP_STYLES)}")
     out = {"preset": preset, "own": own, "shadow": shadow}
     if icon != "auto":
@@ -681,8 +702,9 @@ def color_settings(stored: object) -> dict:
         }
         if stored.get("icon_style") in ICON_STYLES and stored["icon_style"] != "auto":
             out["icon_style"] = stored["icon_style"]  # 0.44
-        if stored.get("map_style") in MAP_STYLES and stored["map_style"] != DEFAULT_MAP_STYLE:
-            out["map_style"] = stored["map_style"]  # 0.45
+        ms = map_style_of(stored.get("map_style"))  # 0.48: old names mean "standard"
+        if ms and ms != DEFAULT_MAP_STYLE:
+            out["map_style"] = ms  # 0.45
         return out
     old = {s: dict(stored.get(s) or {}) for s in ("light", "dark")}
     return {"preset": "neon", "own": {"neon": old} if old["light"] or old["dark"] else {}, "shadow": {}}

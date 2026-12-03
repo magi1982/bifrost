@@ -61,7 +61,7 @@ def test_pool_values():
 
 
 def test_spots_are_small_lamp_discs():
-    assert 'h += disc(q[0], q[1], tq.lamp === "spot" ? 7 : 9, on ? (S && S.rgb ? col : "#f0a63a") : off, "bulb"' in CARD
+    assert "if (on) h += spotSVG(q0[0], q0[1], col" in CARD  # 0.48: a spot is a cone with a pool
     assert 'scale(calc(var(--u) * .6))"><circle r="12"' in HTML
 
 
@@ -108,7 +108,7 @@ def test_card_design_is_finer_and_what_to_see_is_a_choice():
         assert f'["{key}", ' in CARD and f"l_{key}:" in CARD
     assert "vector-effect:non-scaling-stroke" in CARD  # the same line width on every floor
     assert "if (pr.iso) topL += lt; else h += lt;" in CARD  # lamps above walls and doors in 3D
-    assert 'fill="url(#${id}wg)"' in CARD and "ends.get(" in CARD  # wall gradient and side edges where a wall ends
+    assert "url(#${id}wg)" in CARD and "function wallSet(" in CARD  # wall gradient; 0.48: one solid wall body
     assert "X.noName.push(" in CARD  # room names keep off pool, jacuzzi and pergola
 
 
@@ -139,7 +139,7 @@ def test_furniture_shapes_light_idle_day_night_and_colours():
     # light on, nobody there: the room outline, the hint inside the room
     assert 'stroke-dasharray="7 5"' in CARD and 'tx("lightIdle"), c.alert, { left: right(p), within:' in CARD
     # day and night can be switched off
-    assert '["dayNight", "moon", "violet", true]' in CARD and "L.dayNight" in CARD
+    assert '["dayNight", "moon", "calm", true]' in CARD and "L.dayNight" in CARD
     assert 'l_dayNight: "Tag und Nacht"' in CARD and 'l_dayNight: "Day and night"' in CARD
     # map colours for light and dark together
     assert 'id="mcBoth"' in HTML and "V4.mapColBoth!==false" in HTML
@@ -263,7 +263,7 @@ def test_pool_and_jacuzzi_heating_cover_and_screen():
 
 
 def test_card_daytime_mode_motion_glow_window_frame():
-    assert '["daytime", "cDaytime"]' in CARD and "function daylight(hass, wc)" in CARD and '"auto", "light", "dark", "daytime"' in CARD
+    assert '["daytime", "cDaytime", ICO.daytime]' in CARD and "function daylight(hass, wc)" in CARD and '"auto", "light", "dark", "daytime"' in CARD
     assert "/fog|mist|haze/" in CARD  # fog: darker and a haze
     assert "no green room edge" in CARD and 'r.outl.forEach(g => { h += line(at(g[0], g[1]), at(g[2], g[3]), `stroke="${c.motionc}"' not in CARD
     assert "the frame in the wall stays" in CARD and "the window is a real gap in the wall" in CARD  # 0.47.1: gap + jambs
@@ -272,7 +272,7 @@ def test_card_daytime_mode_motion_glow_window_frame():
 
 def test_people_do_not_push_labels_and_doors_without_sensor_are_passages():
     assert "people walk through the house – they never push room names" in CARD and "X.occ.length = Math.min(X.occ.length, occN)" in CARD
-    assert '["doorPass", "door", "blue", true]' in CARD and 'l_doorPass: "Türen ohne Sensor als Durchgang"' in CARD and 'l_doorPass: "Doors without a sensor as a passage"' in CARD
+    assert '["doorPass", "door", "open", true]' in CARD and 'l_doorPass: "Türen ohne Sensor offen zeigen"' in CARD and 'l_doorPass: "Show doors without a sensor open"' in CARD
     assert 'isDoor && !m.eid && L.doorPass && m.k !== "gate"' in CARD
 
 
@@ -321,7 +321,7 @@ def test_editor_keeps_scroll_and_furniture_sorted_with_walls():
     assert "pageY:V4.armY!=null?V4.armY:window.scrollY" in HTML and "window.scrollTo({top:b0.pageY" in HTML
     assert "'<div class=\"pe-detail has-sel\">'+(E.backTray?" in HTML
     # 3D: a piece of furniture is drawn just before the first wall in front of it
-    assert "X.furnIso[F.fi] = []" in CARD and "before.get(si)" in CARD and "furniture no wall covers" in CARD
+    assert 'X.furnIso[id + "|" + F.fi] = []' in CARD and "function depthOrder(" in CARD  # 0.48: one depth order
 
 
 def test_searchable_lists_room_value_none_pergola_colour_and_real_metres():

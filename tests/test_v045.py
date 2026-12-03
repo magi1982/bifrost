@@ -32,13 +32,13 @@ def js_list(t):
 
 # ---------- lists in sync ----------
 def test_lists_are_the_same_in_app_card_and_bridge():
-    assert housemap.MAP_STYLES[:2] == ("signal", "glass") and housemap.DEFAULT_MAP_STYLE == "signal"  # 0.46 adds the 3D styles
+    assert housemap.MAP_STYLES[0] == "standard" and housemap.DEFAULT_MAP_STYLE == "standard"  # 0.48: three styles
     assert card.MAP_STYLE_IDS == housemap.MAP_STYLES
     assert card.STATUS_IDS == housemap.STATUS_KEYS
     assert f"const MAP_STYLES = {js_list(housemap.MAP_STYLES)};" in CARD
     assert f"const STATUS_KEYS = {js_list(housemap.STATUS_KEYS)};" in CARD
     assert f"const STATUS_DEFAULT = {js_list(housemap.STATUS_DEFAULT)};" in CARD
-    assert 'var MAP_STYLES=["signal","glass"' in HTML
+    assert 'var MAP_STYLES=["standard",' in HTML
     assert "var STATUS_KEYS=[" + ",".join(f'"{k}"' for k in housemap.STATUS_KEYS) + "]" in HTML
     assert 'STATUS_DEFAULT=["people","light","open"]' in HTML
     assert housemap.MAX_STATUS == 3 and set(housemap.STATUS_DEFAULT) <= set(housemap.STATUS_KEYS)
@@ -46,32 +46,33 @@ def test_lists_are_the_same_in_app_card_and_bridge():
 
 # ---------- map style: app, card feed, bridge ----------
 def test_map_style_is_validated_and_stored_only_when_not_default():
-    st = housemap.validate_color_settings({"preset": "neon", "map_style": "glass"}, None)
-    assert st["map_style"] == "glass"
-    assert housemap.validate_color_settings({"preset": "white"}, st)["map_style"] == "glass"  # another change keeps it
-    assert "map_style" not in housemap.validate_color_settings({"preset": "neon", "map_style": "signal"}, st)
+    st = housemap.validate_color_settings({"preset": "neon", "map_style": "clay"}, None)
+    assert st["map_style"] == "clay"
+    assert housemap.validate_color_settings({"preset": "white"}, st)["map_style"] == "clay"  # another change keeps it
+    assert "map_style" not in housemap.validate_color_settings({"preset": "neon", "map_style": "standard"}, st)
     assert "map_style" not in housemap.validate_color_settings({"preset": "neon", "map_style": None}, st)
-    for bad in ("aurora", "glas", "Glass", "<b>", 3, ["glass"], "modell"):
+    assert "map_style" not in housemap.validate_color_settings({"preset": "neon", "map_style": "glass"}, st)  # 0.48: old name = standard
+    for bad in ("Clay", "<b>", 3, ["clay"], "nonsense"):
         with pytest.raises(ValueError):
             housemap.validate_color_settings({"preset": "neon", "map_style": bad}, None)
-    assert housemap.color_settings({"preset": "neon", "map_style": "glass"})["map_style"] == "glass"
+    assert housemap.color_settings({"preset": "neon", "map_style": "clay"})["map_style"] == "clay"
     assert "map_style" not in housemap.color_settings({"preset": "neon", "map_style": "evil"})
-    assert housemap.effective_colors({"preset": "neon", "own": {}})["map_style"] == "signal"
-    assert housemap.effective_colors({"preset": "grey", "own": {}, "map_style": "glass"})["map_style"] == "glass"
+    assert housemap.effective_colors({"preset": "neon", "own": {}})["map_style"] == "standard"
+    assert housemap.effective_colors({"preset": "grey", "own": {}, "map_style": "clay"})["map_style"] == "clay"
 
 
 def test_service_card_feed_and_bridge(tmp_path):
     from demo import build
 
     svc = build(str(tmp_path / "s.db"))
-    svc.set_map_colors({"preset": "neon", "map_style": "glass"})
-    assert svc.map_colors()["map_style"] == "glass"
-    assert svc.card_map()["colors"]["map_style"] == "glass"
-    svc.set_map_colors({"preset": "neon", "map_style": "signal"})
-    assert svc.map_colors()["map_style"] == "signal"
+    svc.set_map_colors({"preset": "neon", "map_style": "clay"})
+    assert svc.map_colors()["map_style"] == "clay"
+    assert svc.card_map()["colors"]["map_style"] == "clay"
+    svc.set_map_colors({"preset": "neon", "map_style": "standard"})
+    assert svc.map_colors()["map_style"] == "standard"
     assert "map_style" not in (svc.card_map().get("colors") or {})
-    assert card._colors({"preset": "neon", "map_style": "glass"}) == {"preset": "neon", "map_style": "glass"}
-    assert card._colors({"preset": "neon", "map_style": "aurora"}) == {"preset": "neon"}
+    assert card._colors({"preset": "neon", "map_style": "clay"}) == {"preset": "neon", "map_style": "clay"}
+    assert card._colors({"preset": "neon", "map_style": "glass"}) == {"preset": "neon", "map_style": "standard"}  # 0.48
 
 
 # ---------- status line ----------
@@ -118,17 +119,14 @@ def test_app_builder_has_a_status_picker():
 
 # ---------- card: style names, YAML keys, map bar ----------
 def test_card_accepts_old_and_new_style_names():
-    m = re.search(r"const CFG2INT = \{([^}]*)\};", CARD).group(1)
-    names = dict(re.findall(r'(\w+): "(\w+)"', m))
-    assert names["signal"] == names["aurora"] == "aurora" and names["glass"] == names["glas"] == "glas"
-    for old in ("modell", "stockwerke", "rueckblick"):
-        assert old in names
-    assert 'const INT2CFG = { aurora: "signal", glas: "glass",' in CARD
-    assert CARD.count("Allowed: signal, glass, diorama, clay, modell, stockwerke, rueckblick") == 1
-    assert CARD.count("Erlaubt: signal, glass, diorama, clay, modell, stockwerke, rueckblick") == 1
+    # 0.48: old names load as Standard (see test_v048_card)
+    for old in ("signal", "glass", "aurora", "modell", "stockwerke", "rueckblick"):
+        assert f'"{old}"' in CARD[CARD.index("const OLD_STYLES = ") :][:200]
+    assert CARD.count("Allowed: standard, clay, diorama") == 1
+    assert CARD.count("Erlaubt: standard, clay, diorama") == 1
     # no YAML style = the map style of the app
-    assert '(this._map && this._map.colors && this._map.colors.map_style) || "signal"' in CARD
-    assert 'cols.map_style = MAP_STYLES.includes(cm.map_style) ? cm.map_style : "signal";' in CARD
+    assert 'styleOf(this._map && this._map.colors && this._map.colors.map_style) || "standard"' in CARD
+    assert 'cols.map_style = styleOf(cm.map_style) || "standard";' in CARD
 
 
 def test_card_shadow_and_glow_keys():
@@ -138,18 +136,17 @@ def test_card_shadow_and_glow_keys():
     assert "if (own(SHADOW_K, o.shadow)) ov.shadow = o.shadow;" in CARD and 'if (typeof o.glow === "boolean") ov.glow = o.glow;' in CARD
     for key in ("errShadow:", "errGlow:", "hView:", "hShadow:", "lGlow:", "dGlow:", "blindsN:"):
         assert CARD.count(key) == 2, key  # DE and EN
-    assert 'id="dseg"' in CARD and 'id="shseg"' in CARD and 'id="glowsw"' in CARD
+    assert 'seg("dseg"' in CARD and 'seg("shseg"' in CARD and 'id="glowsw"' in CARD
 
 
 def test_glow_off_leaves_no_blur_filter_in_the_card():
     assert "const glowOn = () => pf().glow && !(X && X.glowOff);" in CARD
     assert "pf().glow &&" not in CARD.replace("const glowOn = () => pf().glow &&", "")
-    for target in ('this.$("#gS").innerHTML = noGlow(', 'this.$("#gD").innerHTML = noGlow(', "sv.innerHTML = noGlow("):
+    for target in ('this.$("#gS").innerHTML = noGlow(', "sv.innerHTML = noGlow("):
         assert target in CARD
     # every blur filter that is not a shadow is one of the removed ones
     ids = set(re.findall(r'<filter id="\$\{id\}(\w+)"[^>]*><feGaussianBlur', CARD))
-    assert ids <= {"bl", "bl2", "blob", "ao", "hs"}, ids
-    assert 'if (st.glassy && !X.glowOff) h += `<filter id="${id}blob"' in CARD
+    assert ids <= {"bl", "ao", "hs"}, ids  # 0.48: bl2 and blob are gone
 
 
 def test_noglow_regex_strips_blur_elements():
@@ -203,8 +200,7 @@ def test_texts_de_en():
         assert HTML.count(f"stk_{k}:") == 2, k
     for k in ("people", "light", "motion", "open", "media", "air", "power", "blinds"):
         assert HTML.count(f"hst_{k}:") == 2, k
-    assert 'ms_glass:"Glass & Aurora"' in HTML and 'ms_glass:"Glas & Aurora"' in HTML
-    assert 'st_aurora: "Signal"' in CARD and 'st_glas: "Glass & Aurora"' in CARD and 'st_glas: "Glas & Aurora"' in CARD
+    assert 'st_standard: "Standard"' in CARD and 'st_clay: "Ton-Modell"' in CARD and 'st_clay: "Clay model"' in CARD  # 0.48
 
 
 def test_version_and_changelog():

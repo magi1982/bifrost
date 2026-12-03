@@ -40,6 +40,23 @@ If a rule must change, change it here first (and say so in the changelog).
 
 ## 3. Sizes – dashboard card (px at zoom 100 %, all scale with the zoom factor `ICS`)
 
+**0.48 (card):** exactly 3 styles – Standard, Clay model, Diorama (`MAP_STYLES` = `housemap.MAP_STYLES`); each opens in 3D,
+the 2D / 3D switch (`.vseg`, 38 px) sits in the card head left of full screen and the gear. Old names load as Standard.
+Settings = 2 tabs (Look, Content). Look: View · Style (3 cards with a preview in the current view) · Walls (flat, half, ¾,
+high; walls toward the viewer stay half) + Stand · Doors and windows (cut = gap, shown = whole wall with the door frame /
+window glass on its face) · Symbols (auto + 5 designs) · Shadow · Glow · Colour · Orientation. Content: quick choice, then
+groups (h5 + one-line note + rows); the row symbol (32 px tile) has its state colour (`--c-st-*`). No Floors tab, no replay.
+Floor maps: higher floors near the top-left corner of the house, lower floors near its bottom-left corner (2D: left of the
+house, the map moves right; 3D: in the empty corners of the model, else left of it), 3D maps in 3D, never over the zoom bar.
+Walls in 3D: one body per floor – lines merged and split at joints, outer 0.2 m / inner 0.12 m; at a joint the higher (then
+thicker, then through-going) wall fills the corner, the other ends at its face; one top colour, a line only on the outer
+edges of the merged top (`wallSet`). Depth: walls, doors, windows, furniture, stairs and symbol stands are boxes in one depth
+order (`depthOrder`: a box after every box it is in front of along one view axis); symbol heads stay on top.
+Light in 3D without blur filters: spot = narrow cone (gradient) + bright pool + spot symbol; ceiling lamp = flat round light
+at the ceiling + wide soft volume + room tint; pendant = cord + volume; LED strip = core line + soft band (ceiling: down the
+wall, wall: up and down, floor: floor band + wall foot + foot of furniture within 0.9 m); RGB = the real colour everywhere.
+Drawing: 24 fps only while something moves, else 8; nothing off screen; the DOM is written only on change.
+
 **0.47 (floor switch, every style, app + card):** the current floor big; its short name top right on the card only (0.47.1: the app shows it in the heading; bold, 15 px card, glass plate,
 13–14 px at 390 px). The other floors as previews in a column on the left: higher floors at the top, a spacer, lower floors at the bottom;
 the nearest floor next to the middle (one rule: `floorSwitchOrder` in the card = `fswOrder` in the app, outside-only floors = level −0.5).

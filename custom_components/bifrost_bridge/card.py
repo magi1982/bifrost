@@ -36,7 +36,8 @@ DEV_KINDS = ("scanner", "sensor", "ble", "thing")  # 0.35: thing = media player,
 PRESET_IDS = ("neon", "white", "grey")  # 0.40
 SHADOW_IDS = ("off", "soft", "strong")  # 0.40
 ICON_STYLE_IDS = ("auto", "chip", "bubble", "drop", "clay", "cube")  # 0.44: same list as housemap.ICON_STYLES
-MAP_STYLE_IDS = ("signal", "glass", "diorama", "clay")  # 0.45/0.46: same list as housemap.MAP_STYLES
+MAP_STYLE_IDS = ("standard", "clay", "diorama")  # 0.48: same list as housemap.MAP_STYLES
+LEGACY_STYLE_IDS = ("signal", "glass", "aurora", "glas", "modell", "stockwerke", "rueckblick")  # 0.48: old names mean "standard"
 STATUS_IDS = ("people", "temp", "hum", "light", "motion", "open", "media", "air", "power", "blinds")  # 0.45: housemap.STATUS_KEYS
 COLOR_KEYS = ("walls", "floors", "doors", "windows", "outside", "furniture", "stairs", "glow", "motion", "people", "pergola")  # 0.36.6: pergola
 _HEX = re.compile(r"^#[0-9a-f]{6}$")
@@ -307,6 +308,8 @@ def _colors(c: object) -> dict | None:
         out["icon_style"] = c["icon_style"]  # 0.44: how devices and people look
     if c.get("map_style") in MAP_STYLE_IDS:
         out["map_style"] = c["map_style"]  # 0.45: the form of the map
+    elif c.get("map_style") in LEGACY_STYLE_IDS:
+        out["map_style"] = "standard"  # 0.48
     return out or None
 
 
@@ -320,6 +323,8 @@ def clean_map(m: object) -> dict:
     cols = _colors(m.get("colors"))
     if cols:
         out["colors"] = cols
+    if m.get("lang") in ("de", "en"):
+        out["lang"] = m["lang"]  # 0.48: the language of the app
     w = m.get("weather")  # 0.36.4: weather and outdoor light entities, as the app checks them
     if isinstance(w, dict):
         ok = {k: v for k, v in w.items() if k in _WEATHER and isinstance(v, str) and _ENTITY.match(v) and v.split(".")[0] in _WEATHER[k]}
