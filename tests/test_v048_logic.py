@@ -36,6 +36,7 @@ def test_asleep_when_the_learned_scale_is_less_sure_somebody_is_home():
 def _brain(tmp_path, meta=None):
     b = Brain(Store(str(tmp_path / "b.db")), {})
     b.meta = meta or {}
+    b.started_at = datetime.now(UTC) - timedelta(days=1)  # 0.50: the app runs for a while – the quiet hold counts from the start
     return b
 
 
