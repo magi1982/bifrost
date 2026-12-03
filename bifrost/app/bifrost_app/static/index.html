@@ -950,7 +950,7 @@ function heroMini(st,d){var ph=d.people_home||[],la=d.last_activity,al=(st.alarm
     box("shield",al==="off"?"var(--sec)":"var(--n-orange)",t("al_rec"),t(ALARM_TXT[al]||"al_off"),"")+'</div>';}
 function viewStatus(){
   var st=S.status;if(!st)return '<div class="empty">Loading…</div>';
-  var h=st.shadow_mode?'<div class="banner">🕶️ Shadow mode – Bifrost only observes and learns. Nothing is triggered.</div>':'';
+  var h=st.shadow_mode?'<div class="banner">Shadow mode – Bifrost only observes and learns. Nothing is triggered.</div>':'';
   h+=linkBanner(st.bridge_link)||bridgeBanner(st.bridge);
   h+=visitBanner(st.visit);
   if(st.error)h+='<div class="banner err">⏳ '+esc(fmtK("ha_waiting",{t:st.error_since?new Date(st.error_since).toLocaleTimeString(LANG==="de"?"de-CH":"en-GB",{hour:"2-digit",minute:"2-digit"}):"–"}))+'<div class="meta">'+esc(st.error)+'</div></div>';
@@ -1237,7 +1237,7 @@ viewStatus=function(){
   var st=S.status,h="";
   if(!st)return _viewStatus();
   var g=st.guard||{},L=g.learning;
-  if(g.suspicion)h+='<div class="card qcard" style="--c:var(--err)"><div class="prow">'+ic("warn","l")+'<div class="grow"><h3>'+t("suspicion")+'</h3><div class="meta">'+esc(nm(g.suspicion.door,S.ents&&S.ents.names))+' · '+new Date(g.suspicion.ts).toLocaleTimeString()+' – '+t("suspicion_hint")+'</div></div>'+btn(t("questions"),'data-go="questions"','p sm')+'</div></div>';
+  if(g.suspicion)h+='<div class="card qcard" style="--c:var(--err)"><div class="prow">'+ic("warn","l")+'<div class="grow"><h3>'+t("suspicion")+'</h3><div class="meta">'+esc(nm(g.suspicion.door,S.ents&&S.ents.names))+' · '+new Date(g.suspicion.ts).toLocaleTimeString(LANG==="de"?"de-CH":"en-GB")+' – '+t("suspicion_hint")+'</div></div>'+btn(t("questions"),'data-go="questions"','p sm')+'</div></div>';
   if(st.new_entities)h+='<div class="card newban"><div class="prow"><div class="grow"><h3>'+t("new_banner").replace("{n}",st.new_entities)+'</h3></div>'+btn(t("new_go"),'data-gonew="1"','sm p')+'</div></div>';
   var learnH="";if(L&&L.active)learnH+='<div class="card"><div class="prow">'+ic("bulb","l")+'<div class="grow"><h3>'+t("learning")+'</h3><div class="meta">'+t("learning_hint")+'</div>'+L.items.map(function(it){var v=Math.min(1,it.value/Math.max(1,it.need));return '<div style="margin-top:8px"><div class="meta">'+it.value+' / '+it.need+' '+t("l_"+it.id)+'</div><div class="prog" style="--c:'+(v>=1?"var(--in)":"var(--pri)")+'"><i style="width:'+Math.round(v*100)+'%"></i></div></div>';}).join("")+'</div></div></div>';
   var base=_viewStatus();
@@ -1316,7 +1316,7 @@ function viewIncidents(){var d=V4.dev;if(!d)return '<div class="empty2">…</div
     var q=x.question&&qs.filter(function(y){return y.id===x.question;})[0];if(q)used[q.id]=1;
     var chainKinds=x.kinds.some(function(k){return k==="unexplained"||k==="contradiction";});
     var rows=!chainKinds?"":x.stages.map(function(s2,i){var name=t("st_"+s2.stage)+(s2.entity?" · "+nm(s2.entity,d.names):s2.who?" · "+s2.who:"");
-      var node=s2.ok?'<div class="cn" style="--nc:var('+INC_C[s2.stage]+')"><span class="ci">'+ic(INC_IC[s2.stage])+'</span><div class="cb"><div class="cnm">'+esc(name)+'</div>'+(s2.ts?'<div class="csb">'+new Date(s2.ts).toLocaleTimeString()+'</div>':"")+'</div></div>'
+      var node=s2.ok?'<div class="cn" style="--nc:var('+INC_C[s2.stage]+')"><span class="ci">'+ic(INC_IC[s2.stage])+'</span><div class="cb"><div class="cnm">'+esc(name)+'</div>'+(s2.ts?'<div class="csb">'+new Date(s2.ts).toLocaleTimeString(LANG==="de"?"de-CH":"en-GB")+'</div>':"")+'</div></div>'
         :'<div class="cn opt" style="--nc:var(--n-red)"><span class="ci">'+ic("q")+'</span><div class="cb"><div class="cnm">'+esc(t("st_"+s2.stage))+'</div><div class="csb">'+t("inc_missing")+'</div></div></div>';
       return (i?'<div class="cgap"><span>'+t("inc_then")+'</span></div>':"")+'<div class="crow">'+node+'</div>';}).join("");
     return '<div class="card cwrap simple"><div class="chd" style="--hc:var('+col+')"><div class="cey">'+t("inc_ey")+' · '+t("inc_score")+' '+x.score+'</div><div class="ctt">'+esc(x.kinds.map(function(k){return t("d_"+k);}).join(" + "))+'</div><p class="cds">'+new Date(x.ts).toLocaleString()+' · '+t(x.status==="open"?"inc_open":"inc_explained")+(x.label?" · "+esc(x.label):"")+'</p>'+(x.looks_like?'<p class="cds inc-like">'+esc(fmtK("inc_like",{n:x.looks_like.name,c:x.looks_like.n}))+'</p>':"")+'</div>'+
@@ -1375,9 +1375,9 @@ function laneCard(d){var L=d.lane;if(!L)return "";var a=new Date(L.from).getTime
   order.sort(function(p,q){return p==="people"?-1:q==="people"?1:p===""?1:q===""?-1:p.localeCompare(q);});
   h+='<div class="lane">'+order.slice(0,14).map(function(k){var nm2=k==="people"?t("ln_people"):k===""?t("ln_noarea"):k;
     return '<div class="lrow"><span class="llab">'+esc(nm2)+'</span><span class="ltrack">'+lanes[k].map(function(e){var c="var("+(LN_C[e.category]||"--n-cyan")+")";
-      return '<i class="ldot'+(e.kind==="auto"?" auto":"")+(e.kind==="away"?" away":"")+'" style="left:'+x(e.ts).toFixed(2)+'%;--c:'+c+'" title="'+esc(nm(e.entity_id,d.names)+" · "+e.state+" · "+new Date(e.ts).toLocaleTimeString())+'"></i>';}).join("")+'</span></div>';}).join("")+
+      return '<i class="ldot'+(e.kind==="auto"?" auto":"")+(e.kind==="away"?" away":"")+'" style="left:'+x(e.ts).toFixed(2)+'%;--c:'+c+'" title="'+esc(nm(e.entity_id,d.names)+" · "+e.state+" · "+new Date(e.ts).toLocaleTimeString(LANG==="de"?"de-CH":"en-GB"))+'"></i>';}).join("")+'</span></div>';}).join("")+
    '<div class="lrow lmarks"><span class="llab"></span><span class="ltrack">'+marks.map(function(m){var c=m.result==="entry"?"--n-lime":m.result==="exit"?"--n-orange":"--sec";
-      return '<b class="lmark'+(x(m.ts)>70?" lr":"")+'" style="left:'+x(m.ts).toFixed(2)+'%;--c:var('+c+')" title="'+esc(nm(m.entity_id,d.names)+" · "+new Date(m.ts).toLocaleTimeString())+'"><span>'+t("ln_"+m.result)+'</span></b>';}).join("")+'</span></div>'+
+      return '<b class="lmark'+(x(m.ts)>70?" lr":"")+'" style="left:'+x(m.ts).toFixed(2)+'%;--c:var('+c+')" title="'+esc(nm(m.entity_id,d.names)+" · "+new Date(m.ts).toLocaleTimeString(LANG==="de"?"de-CH":"en-GB"))+'"><span>'+t("ln_"+m.result)+'</span></b>';}).join("")+'</span></div>'+
    '<div class="lrow laxis"><span class="llab"></span><span class="ltrack"><em style="left:0">'+fmtK("ln_ago",{n:60})+'</em><em style="left:50%">'+fmtK("ln_ago",{n:30})+'</em><em style="left:100%">'+t("ln_now")+'</em></span></div></div></div>';
   return h;}
 
@@ -2846,14 +2846,14 @@ function dtChart(hist){var nums=hist.map(function(h){return parseFloat(h[1]);}),
     var pts=hist.map(function(h,i){return ((new Date(h[0]).getTime()-a)/(b-a)*W).toFixed(1)+","+(H-8-(nums[i]-mn)/rg*(H-16)).toFixed(1);}).join(" ");
     return '<svg class="dtc" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" role="img" aria-label="'+esc(t("dt_hist"))+'"><polyline points="'+pts+'" fill="none" stroke="var(--n-cyan)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="meta">'+t("dt_min")+' '+mn+' · '+t("dt_max")+' '+mx+'</div>';}
   var states=[],segs="";hist.forEach(function(h,i){var s1=h[1];if(states.indexOf(s1)<0)states.push(s1);var t0=new Date(h[0]).getTime(),t1=i+1<hist.length?new Date(hist[i+1][0]).getTime():b;
-    segs+='<i style="left:'+(100*(t0-a)/(b-a)).toFixed(2)+'%;width:'+Math.max(.3,100*(t1-t0)/(b-a)).toFixed(2)+'%;background:var('+HG_PAL[states.indexOf(s1)%HG_PAL.length]+')" title="'+esc(trText(s1)+" · "+new Date(t0).toLocaleTimeString())+'"></i>';});
+    segs+='<i style="left:'+(100*(t0-a)/(b-a)).toFixed(2)+'%;width:'+Math.max(.3,100*(t1-t0)/(b-a)).toFixed(2)+'%;background:var('+HG_PAL[states.indexOf(s1)%HG_PAL.length]+')" title="'+esc(trText(s1)+" · "+new Date(t0).toLocaleTimeString(LANG==="de"?"de-CH":"en-GB"))+'"></i>';});
   return '<div class="dtbar">'+segs+'</div><div class="chips">'+states.map(function(s1,i){return '<span class="pill" style="--c:var('+HG_PAL[i%HG_PAL.length]+')">'+esc(trText(s1))+'</span>';}).join("")+'</div>';}
 function showDetail(eid){var ov=document.createElement("div");ov.className="dtov";ov.innerHTML='<div class="dtbox card" role="dialog" aria-modal="true"><div class="empty2">…</div></div>';document.body.appendChild(ov);
   function close(){ov.remove();document.removeEventListener("keydown",esc1);}function esc1(e){if(e.key==="Escape")close();}
   document.addEventListener("keydown",esc1);ov.addEventListener("click",function(e){if(e.target===ov)close();});
   api("api/entity_detail?entity_id="+encodeURIComponent(eid)).then(function(d){var e=d.entity,box=ov.querySelector(".dtbox");
     var attrs=Object.keys(d.attributes||{}).map(function(k){return '<tr><th>'+esc(k)+'</th><td>'+esc(typeof d.attributes[k]==="object"?JSON.stringify(d.attributes[k]):String(d.attributes[k]))+'</td></tr>';}).join("");
-    var ch=(d.history||[]).slice(-10).reverse().map(function(h){return '<div class="meta">'+new Date(h[0]).toLocaleTimeString()+' · <b>'+esc(trText(h[1]))+'</b></div>';}).join("");
+    var ch=(d.history||[]).slice(-10).reverse().map(function(h){return '<div class="meta">'+new Date(h[0]).toLocaleTimeString(LANG==="de"?"de-CH":"en-GB")+' · <b>'+esc(trText(h[1]))+'</b></div>';}).join("");
     var w=d.weight,wv=w?(w.active!=null?w.active:w.home):null;
     box.innerHTML='<div class="prow"><div class="grow"><h2>'+esc(e.name)+'</h2><div class="meta"><code>'+esc(e.entity_id)+'</code>'+(e.area?' · '+esc(e.area):"")+(e.integration?' · '+esc(e.integration):"")+'</div></div><button type="button" class="ch" id="dtClose">'+t("dt_close")+'</button></div>'+
       '<div class="sec">'+t("dt_state")+'</div><div><b style="font-size:20px">'+esc(trText(String(d.state)))+'</b>'+(d.last_changed?' <span class="meta">'+t("dt_since")+' '+new Date(d.last_changed).toLocaleString()+'</span>':"")+'</div>'+
@@ -3291,7 +3291,7 @@ function viewHouse(){
     h+='<div class="card"><h3>'+ic("routine")+' '+t("last_path")+'</h3><div class="mchain" style="margin-top:8px">'+path.map(function(p,i){var gap=i?Math.round((Date.parse(p.ts)-Date.parse(path[i-1].ts))/1000):null;
       return (i?arrow(gap+" s"):"")+chip(nm(p.entity_id,d.names),p.category==="openings"?"door":(d.sides&&d.sides[p.entity_id]&&d.sides[p.entity_id].side==="outside")?"out":"in",CATI[p.category]);}).join("")+'</div>'+
       '<div class="meta" style="margin-top:6px">'+ago(path[path.length-1].ts)+(ip?' · '+t("fits")+' „'+goalName(ip.goal==="departure"?"leaving":ip.goal==="arrival"?"arriving":"sleep")+'“ · '+Math.round(ip.progress*100)+' %':"")+'</div>'+
-      '<div class="tech" style="margin-top:4px">'+path.map(function(p){return new Date(p.ts).toLocaleTimeString()+" "+esc(p.entity_id)+" "+esc(p.state)+(p.origin&&p.origin!=="sensor"?" ("+esc(p.origin)+")":"");}).join(" → ")+'</div></div>';}
+      '<div class="tech" style="margin-top:4px">'+path.map(function(p){return new Date(p.ts).toLocaleTimeString(LANG==="de"?"de-CH":"en-GB")+" "+esc(p.entity_id)+" "+esc(p.state)+(p.origin&&p.origin!=="sensor"?" ("+esc(p.origin)+")":"");}).join(" → ")+'</div></div>';}
   var nArch=0;d.floors.forEach(function(f){f.areas.forEach(function(a){(a.signals||[]).forEach(function(x){if(x.archived)nArch++;});});});
   if(nArch)h+='<div class="frow"><span class="meta">'+t("arch_hint")+'</span><button type="button" class="ch'+(V4.showArch?" on":"")+'" id="archBtn">'+t(V4.showArch?"arch_hide":"arch_show")+' <span class="cnt">'+nArch+'</span></button></div>';
   d.floors.forEach(function(f){h+='<div class="sec">'+esc(f.name||t("areas"))+'</div><div class="areas">'+f.areas.map(function(a){return areaCard(a,d);}).join("")+'</div>';});
@@ -3516,7 +3516,7 @@ function viewBalance(){var d=V4.bal;if(!d)return '<div class="empty2">…</div>'
     h+='<div class="pstack" aria-hidden="true"><i style="width:'+(100*hs.stats.home_h/tot)+'%;background:var(--n-lime)"></i><i style="width:'+(100*hs.stats.empty_h/tot)+'%;background:var(--n-cyan)"></i><i style="width:'+(100*hs.stats.unclear_h/tot)+'%;background:var(--unc)"></i></div>'+
       '<div class="chips">'+pill(hs.stats.home_h+" h "+t("hs_home"),"var(--n-lime)")+pill(hs.stats.empty_h+" h "+t("hs_empty"),"var(--n-cyan)")+pill(hs.stats.unclear_h+" h "+t("hs_unclear"),"var(--unc)")+pill((hs.departures||0)+" "+t("hs_deps"),"var(--sec)")+'</div>';
     var we=hs.wrong_empty||[];
-    h+='<div class="check"><span class="dot" style="--c:'+(we.length?"var(--err)":"var(--in)")+'">'+(we.length?"!":"✓")+'</span><div class="grow"><div>'+we.length+' · '+t("hs_wrong")+'</div><div class="meta">'+t("hs_wrong_hint")+'</div>'+we.slice(-5).map(function(w){return '<div class="meta">'+new Date(w.from).toLocaleString()+' – '+new Date(w.to).toLocaleTimeString()+'</div>';}).join("")+'</div></div>';}
+    h+='<div class="check"><span class="dot" style="--c:'+(we.length?"var(--err)":"var(--in)")+'">'+(we.length?"!":"✓")+'</span><div class="grow"><div>'+we.length+' · '+t("hs_wrong")+'</div><div class="meta">'+t("hs_wrong_hint")+'</div>'+we.slice(-5).map(function(w){return '<div class="meta">'+new Date(w.from).toLocaleString()+' – '+new Date(w.to).toLocaleTimeString(LANG==="de"?"de-CH":"en-GB")+'</div>';}).join("")+'</div></div>';}
   h+='<div class="meta" style="margin-top:8px">'+(ev.ready?t("ev_ready"):fmtK("ev_learning",{h:(ev.samples||{}).home||0,e:(ev.samples||{}).empty||0,n:ev.min||60}))+'</div></div>';
   var cal=(hs.calibration||[]).filter(function(b){return b.n;});
   h+='<div class="card"><h2><span class="cic">'+ic("scale")+'</span>'+t("cal_title")+'</h2><div class="hint">'+t("cal_hint")+'</div>'+(cal.length?calChart(hs.calibration):'<div class="meta">'+t("cal_none")+'</div>')+'</div>';

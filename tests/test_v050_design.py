@@ -160,3 +160,11 @@ def test_12_dead_code_removed():
     assert 'class="hmfloorname glass"' not in HTML
     assert HTML.count("function viewPeople(") == 0 and "viewPeople=function(){" in HTML
     assert "function personForm(p,d){" in HTML  # still used by the 0.48 people page
+
+
+def test_times_follow_the_ui_language_and_no_emoji_in_shadow_banner():
+    from pathlib import Path
+
+    html = (Path(__file__).resolve().parent.parent / "bifrost/app/bifrost_app/static/index.html").read_text(encoding="utf-8")
+    assert "toLocaleTimeString()" not in html  # a German UI never shows "1:01:47 PM"
+    assert "🕶" not in html
