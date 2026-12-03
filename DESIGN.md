@@ -95,6 +95,7 @@ The map keeps its neon glow in dark mode.
 - Long choice lists (> 8 entries) open with a search field at the top that filters at once (`comboAll`).
 - Choices for a value start with "automatic" and "none" where both make sense.
 - The editor keeps the page and list scroll position; "Back to the list" returns to the same place.
+- Map editor (0.43): 5 steps as tabs with a blue line in the order of the work (floors & size, rooms, doors/windows/stairs, devices, furnish); each step shows only its tools; "View" sits right of the tabs; on a phone the other steps show only their number.
 - Every object moves with the arrow keys (Shift = bigger steps); drag moves in fine steps.
 - A new feature that changes behaviour gets a setting with a short description (on or off, sensible default).
 - Every UI change: check light, dark and 390 px in the browser; no text overflow; every button works (`tools/gui_check.py`).

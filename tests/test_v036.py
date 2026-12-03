@@ -125,7 +125,7 @@ def test_single_walls_inside_rooms():
     f0 = cardfeed.map_payload([{"name": "Ground", "level": 0, "map": m}], None, datetime(2026, 12, 2, tzinfo=UTC))["floors"][0]
     assert f0["walls"] == [[2.0, 1.0, 2.0, 4.5]]
     assert card.clean_map({"floors": [f0]})["floors"][0]["walls"] == [[2.0, 1.0, 2.0, 4.5]]
-    assert '["iwall","edit",["iwall"]]' in HTML and "function hmIwallSvg(m,k,E)" in HTML and "walls:m.walls||[]" in HTML
+    assert '["iwall","edit","hmt"]' in HTML and "function hmIwallSvg(m,k,E)" in HTML and "walls:m.walls||[]" in HTML
     assert "...F.roomSegs, ...F.iw]" in CARD
 
 

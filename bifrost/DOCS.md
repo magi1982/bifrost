@@ -110,6 +110,12 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. Locating → Receivers shows the state and a *Check again* button.
 
+### New in 0.43
+- Map → Edit has 5 steps: Floors & size, Rooms, Doors, windows & stairs, Devices, Furnish.
+- Do the steps in this order. You can go back to each step.
+- Each step shows only its tools. "Next step" opens the next tab.
+- "View" shows the 3D preview, see-through, colours and names.
+
 ### New in 0.42
 - The map uses 6 colours. Each colour has one meaning: teal = people, green = motion, orange = open, amber = light on, blue = radio and locating, magenta = attention.
 - Everything calm is grey: furniture, stairs, closed doors and sensors without an event.
@@ -462,6 +468,12 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Ortung → Empfänger zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.43
+- Karte → Bearbeiten hat 5 Schritte: Stockwerke & Grösse, Räume, Türen, Fenster & Treppen, Geräte, Einrichten.
+- Mache die Schritte in dieser Reihenfolge. Du kannst zu jedem Schritt zurück.
+- Jeder Schritt zeigt nur seine Werkzeuge. „Nächster Schritt“ öffnet den nächsten Tab.
+- „Ansicht“ zeigt 3D-Vorschau, Durchscheinen, Farben und Namen.
 
 ### Neu in 0.42
 - Die Karte nutzt 6 Farben. Jede Farbe hat eine Bedeutung: Türkis = Personen, Grün = Bewegung, Orange = offen, Bernstein = Licht an, Blau = Funk und Ortung, Magenta = Achtung.

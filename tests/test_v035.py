@@ -169,9 +169,9 @@ def test_editor_zoom_and_more_without_doubles():
     assert "z=Math.round(clamp(z,1,8)*100)/100" in HTML and 'hmPref("peWheelScroll","0")==="1"' in HTML
     more = HTML[HTML.index('if(E.sheet==="more"){var it=') :]
     more = more[: more.index("];")]
-    for gone in ('["zone",', '["outside",', '["stairs",', '["hull",', '["plan",', '["walls",', '["erase",'):
+    for gone in ('["zone",', '["outside",', '["stairs",', '["hull",', '["plan",', '["walls",', '["erase",', '["size",', '["align",'):
         assert gone not in more
-    for kept in ('["size",', '["align",', '["suggest",', '["versions",'):
+    for kept in ('["suggest",', '["versions",'):  # 0.43: size and floor position are in step 1 "Floors & size"
         assert kept in more
 
 

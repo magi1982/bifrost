@@ -2,6 +2,17 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.43.0] – 2026-12-03
+
+### Changed
+- **Map editor in the order of the work.** A step bar with 5 tabs: 1 Floors & size, 2 Rooms, 3 Doors, windows & stairs, 4 Devices, 5 Furnish.
+- Each step shows only its tools. "Delete" and "More" are in every step. You can go back to each step at any time.
+- A "Next step" button goes to the next tab. A short hint under the tabs says what to do in this step.
+- A house without rooms starts at step 1. The editor remembers the last step on this device.
+- A step that is done shows a check mark. The old setup box above the map is gone; its checks are now on the tabs.
+- **View** (right of the tabs): 3D preview, see-through, colours and names. Map size and floor position moved from "More" to step 1.
+- On the phone, the other steps show only their number.
+
 ## [0.42.0] – 2026-12-02
 
 ### Changed

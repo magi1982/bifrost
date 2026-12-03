@@ -113,6 +113,7 @@ Steps (the same order as tabs, free to jump back):
 5. **Furnish** – furniture, lamps, LED strips.
 "View" (3D, see-through, colours, grid) is not a step: a small menu on the right of the step bar.
 Inspector on the right, context menu with 6 entries, mini toolbar at the selection – as in the HTML concept.
+**Built in 0.43.0:** step bar with 5 tabs (`PE_STEPS`), tools per step, "Delete" and "More" in every step, "Next step", hint per step, last step per device, check marks from the old setup guide (the guide box is gone), "View" menu (3D, see-through, colours, names). Defaults chosen: lamps are placed in step 5 with the device list; "grid" has no switch yet, so "View" shows names instead; inspector, context menu and mini toolbar stay as they were (no new 6-entry menu, no plan check with "Fix" beyond the motion warning).
 Decision (03.12., maintainer away – default chosen): the steps are always tabs; a house without floors starts at step 1, and each step has a "Next step" button. No separate wizard.
 **Version numbers (03.12.):** 0.42.0 is already out, so the next steps must have higher numbers (HA offers no update to a lower one): map editor = 0.43, icon designs = 0.44, 2D map styles = 0.45, 3D map styles = 0.46, floor switch = 0.47.
 
