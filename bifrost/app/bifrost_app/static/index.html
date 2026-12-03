@@ -3761,6 +3761,28 @@ function bindHouseIo(){
   var fi=document.getElementById("hioFile");if(fi)fi.onchange=function(){var file=fi.files[0];if(!file)return;if(file.size>15*1024*1024){toast(t("hio_too_big"),true);return;}
     var rd=new FileReader();rd.onload=function(){var body;try{body=JSON.parse(String(rd.result));}catch(e){V4.hio={error:t("hio_bad")};render();return;}
       api("api/house/import",body).then(function(r){V4.hio=r;V4.house=null;render();toast(t("hio_imported"));}).catch(function(e){V4.hio={error:trText(e.message)};render();});};rd.readAsText(file);};}
+/* 0.50: backup of map and settings as one file, and restore */
+Object.assign(TX.de,{bk50_title:"Sicherung von Karte und Einstellungen",bk50_hint:"Eine Datei mit Karten, Grundrissen, Personen, Sensor-Status und Einstellungen. Gelerntes ist nicht dabei – Bifrost lernt es neu.",
+  bk50_dl:"Sicherung",bk50_dl_d:"Lädt alles als eine JSON-Datei herunter.",bk50_dl_b:"Herunterladen",bk50_up:"Wiederherstellen",bk50_up_d:"Bifrost prüft die ganze Datei zuerst. Die alten Einstellungen bleiben als Kopie.",bk50_up_b:"Datei wählen",
+  bk50_done:"Wiederhergestellt: {f} Stockwerke, {o} Einträge, {s} Sensoren. Starte die App neu, damit alles gilt.",bk50_done_house:"Karten wiederhergestellt: {f}.",bk50_bad:"Die Datei ist keine Bifrost-Sicherung.",bk50_big:"Die Datei ist zu gross (höchstens 23 MB).",bk50_saved:"Sicherung gespeichert ✓"});
+Object.assign(TX.en,{bk50_title:"Backup of map and settings",bk50_hint:"One file with maps, floor plans, people, sensor status and settings. Learned data is not in it – Bifrost learns it again.",
+  bk50_dl:"Backup",bk50_dl_d:"Downloads everything as one JSON file.",bk50_dl_b:"Download",bk50_up:"Restore",bk50_up_d:"Bifrost checks the whole file first. The old settings stay as a copy.",bk50_up_b:"Choose file",
+  bk50_done:"Restored: {f} floors, {o} entries, {s} sensors. Restart the app so that everything applies.",bk50_done_house:"Maps restored: {f}.",bk50_bad:"The file is not a Bifrost backup.",bk50_big:"The file is too large (at most 23 MB).",bk50_saved:"Backup saved ✓"});
+function backupCard(){var R=V4.bk50,res="";
+  if(R)res='<div class="meta" style="margin:8px 2px">'+(R.error?'<span style="color:var(--n-mag)">'+esc(R.error)+'</span>':R.settings?esc(fmtK("bk50_done",{f:((R.house||{}).floors||[]).length,o:R.settings.objects,s:R.settings.sensors})):esc(fmtK("bk50_done_house",{f:((R.house||{}).floors||[]).join(", ")||"–"})))+'</div>';
+  return '<div class="card" id="bkCard">'+u48Head("check",t("bk50_title"),t("bk50_hint"))+'<div class="lgroup">'+
+    u48Row(ic("check"),"var(--n-cyan)",t("bk50_dl"),esc(t("bk50_dl_d")),btn(t("bk50_dl_b"),'id="bkExport"','sm'))+
+    u48Row(ic("upload"),"var(--n-violet)",t("bk50_up"),esc(t("bk50_up_d")),'<label class="b sm"><span>'+esc(t("bk50_up_b"))+'</span><input id="bkFile" type="file" accept="application/json,.json" style="display:none" aria-label="'+esc(t("bk50_up"))+'"></label>')+'</div>'+res+'</div>';}
+function bindBackup(){
+  var ex=document.getElementById("bkExport");if(ex)ex.onclick=function(){ex.disabled=true;api("api/backup").then(function(d){
+    var blob=new Blob([JSON.stringify(d)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="bifrost-backup-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1000);ex.disabled=false;toast(t("bk50_saved"));}).catch(function(e){ex.disabled=false;toast("✗ "+trText(e.message),true);});};
+  var fi=document.getElementById("bkFile");if(fi)fi.onchange=function(){var file=fi.files[0];if(!file)return;if(file.size>23*1024*1024){toast(t("bk50_big"),true);return;}
+    var rd=new FileReader();rd.onload=function(){var body;try{body=JSON.parse(String(rd.result));}catch(e){V4.bk50={error:t("bk50_bad")};render();return;}
+      api("api/backup/import",body).then(function(r){V4.bk50=r;V4.house=null;render();toast("✓");}).catch(function(e){V4.bk50={error:trText(e.message)};render();});};rd.readAsText(file);};}
+var _hio50=houseIoCard,_bhio50=bindHouseIo;
+houseIoCard=function(){return backupCard()+_hio50();};
+bindHouseIo=function(){_bhio50();bindBackup();};
 /* ---------- pets (0.22.1): motion only where pets get is "unclear", never "home" for sure, never "empty" ---------- */
 function petsLoad(){if(V4.pets||V4.petsLoading)return;V4.petsLoading=true;api("api/pets").then(function(d){V4.pets=d;V4.petsLoading=false;render();}).catch(function(){V4.petsLoading=false;});}
 function petsCard(){petsLoad();var P=V4.pets,on=!!(P&&P.kind!=="none");
@@ -4567,7 +4589,7 @@ Object.assign(TX.de,{sub_cal:"Kalender",gw48_title:"Gateways",gw48_hint:"Geräte
   gw48_enable:"Sendet kein Bluetooth – schalte in Home Assistant den Bluetooth-Scanner des Geräts ein.",gw48_esphome:"ESPHome ohne Bluetooth-Proxy – ergänze „bluetooth_proxy:“ in der Konfiguration.",
   gw48_noble:"Ohne Bluetooth ({n})",gw48_noble_hint:"Diese Geräte haben kein Bluetooth (Gen1 oder Batterie). Sie können kein Gateway sein.",gw48_heard:"zuletzt gehört vor {t}",gw48_details:"Details",
   gw48_chart:"Wie viel hört jedes Gateway?",gw48_x:"Bluetooth-Meldungen pro Minute",gw48_read:"Ein langer Balken heisst: das Gateway hört viele Geräte. Ein Gateway ohne Balken hört nichts – prüfe es. Sehr ungleiche Balken: ein Gateway steht weit weg oder hinter Metall.",
-  gw48_how:"So liest du es",gw48_legend_used:"genutzt",gw48_legend_unplaced:"nicht auf der Karte",gw48_legend_silent:"still",
+  gw48_how:"So liest du es",gw50_week:"Gateways in den letzten 7 Tagen",gw50_x:"Tag (heute rechts)",gw50_tip:"{p} % gehört · {g} Lücken · längste {l} min",gw50_l_good:"fast immer gehört",gw50_l_gaps:"Lücken",gw50_l_bad:"oft still",gw50_l_none:"keine Daten",gw50_read:"Jede Zeile ist ein Gateway, jedes Feld ein Tag. Grün heisst: das Gateway hörte fast immer etwas. Orange und Magenta zeigen Lücken. Tippe auf ein Feld für die Werte.",gw50_close:"{a} und {b} hören fast dasselbe. Sie stehen wohl am gleichen Ort. Stelle eines in einen anderen Raum – das verbessert die Ortung.",gw50_passive:"{n} erhält kaum Gerätenamen. Der Bluetooth-Scan ist wohl passiv. Stelle in Home Assistant unter Geräte & Dienste → Shelly → Gerät → Konfigurieren den Bluetooth-Scan auf „Aktiv“. Home Assistant zeigt diesen Modus nicht als Entität – das ist eine Vermutung aus den Daten.",gw48_legend_used:"genutzt",gw48_legend_unplaced:"nicht auf der Karte",gw48_legend_silent:"still",
   nb48_title:"Geräte in der Nähe",nb48_hint:"Bluetooth-Geräte, die deine Gateways gerade hören. Bifrost erkennt die Art aus öffentlichen Daten. Wechselnde Adressen werden nie gespeichert.",
   nb48_f_all:"Alle",nb48_f_family:"Familie",nb48_f_known:"Bekannt",nb48_f_unknown:"Unbekannt",nb48_f_hidden:"Ausgeblendet",nb48_search:"Gerät, Art oder Raum suchen",
   nb48_none:"Keine Geräte in diesem Filter.",nb48_set:"Einstellungen",nb48_rec:"Bluetooth aufzeichnen",nb48_rec_hint:"Aus: Bifrost hört kein Bluetooth. Ortung und Geräteliste sind dann leer.",
@@ -4599,7 +4621,7 @@ Object.assign(TX.de,{sub_cal:"Kalender",gw48_title:"Gateways",gw48_hint:"Geräte
   nt48_patterns:"Ungewöhnliche Muster",nt48_patterns_d:"Etwas passt zu keinem bekannten Muster: unerklärter Eintritt, Widerspruch, seltene Zeit, fehlender Ablauf. Höchstens {n} pro Tag, Seltenes nicht nachts.",
   nt48_windows:"Fenster offen gelassen",nt48_windows_d:"Alle sind weg, aber ein Fenster ist noch offen.",nt48_doorbell:"Türklingel",nt48_doorbell_d:"Es klingelt, während niemand daheim ist.",
   nt48_visitors:"Besuch",nt48_visitors_d:"Ein Besuch kommt an oder geht wieder (Ferien-Modus, Besucher mit Push).",nt48_bluetooth:"Bluetooth bei Abwesenheit",nt48_bluetooth_d:"Ein Handy oder ein unbekanntes Gerät bewegt sich im Haus, während alle weg sind.",
-  nt48_signals:"Neue Sensoren",nt48_signals_d:"Home Assistant hat neue Sensoren. Du entscheidest, ob Bifrost sie nutzt.",nt48_sources:"Ausfall einer Quelle",nt48_sources_d:"Das Zutrittssystem ist lange nicht erreichbar.",
+  nt48_signals:"Neue Sensoren",nt48_signals_d:"Home Assistant hat neue Sensoren. Du entscheidest, ob Bifrost sie nutzt.",nt48_sources:"Ausfall einer Quelle",nt48_sources_d:"Das Zutrittssystem ist lange nicht erreichbar.",nt48_gateways:"Gateway still",nt48_gateways_d:"Ein Gateway hört seit über 30 Minuten nichts. Eine Meldung pro Ausfall.",
   nt48_need:"Wähle zuerst ein Handy – sonst schickt Bifrost keine Push-Nachricht."});
 Object.assign(TX.en,{sub_cal:"Calendar",gw48_title:"Gateways",gw48_hint:"Devices that hear Bluetooth and report to Bifrost – Shellys, ESPHome, displays like Awtrix. Only gateways on the map help locating.",
   gw48_list:"Overview",gw48_col_data:"Sends data",gw48_col_used:"Used",gw48_none:"No gateways yet. Switch on “Bluetooth gateway” on a Shelly (Gen2+) or use an ESP32 with ESPHome.",
@@ -4607,7 +4629,7 @@ Object.assign(TX.en,{sub_cal:"Calendar",gw48_title:"Gateways",gw48_hint:"Devices
   gw48_enable:"Sends no Bluetooth – switch on the Bluetooth scanner of the device in Home Assistant.",gw48_esphome:"ESPHome without a Bluetooth proxy – add “bluetooth_proxy:” to its configuration.",
   gw48_noble:"Without Bluetooth ({n})",gw48_noble_hint:"These devices have no Bluetooth (Gen1 or battery). They cannot be a gateway.",gw48_heard:"last heard {t} ago",gw48_details:"Details",
   gw48_chart:"How much does each gateway hear?",gw48_x:"Bluetooth messages per minute",gw48_read:"A long bar means: the gateway hears many devices. A gateway without a bar hears nothing – check it. Very different bars: a gateway stands far away or behind metal.",
-  gw48_how:"How to read",gw48_legend_used:"used",gw48_legend_unplaced:"not on the map",gw48_legend_silent:"silent",
+  gw48_how:"How to read",gw50_week:"Gateways in the last 7 days",gw50_x:"Day (today on the right)",gw50_tip:"{p} % heard · {g} gaps · longest {l} min",gw50_l_good:"heard almost always",gw50_l_gaps:"gaps",gw50_l_bad:"often silent",gw50_l_none:"no data",gw50_read:"Each row is a gateway, each field a day. Green means: the gateway heard something almost all the time. Orange and magenta show gaps. Tap a field for the values.",gw50_close:"{a} and {b} hear almost the same. They probably stand at one place. Move one to another room – this makes locating better.",gw50_passive:"{n} gets hardly any device names. Its Bluetooth scan is probably passive. In Home Assistant set Devices & services → Shelly → device → Configure → Bluetooth scanning mode to “Active”. Home Assistant shows this mode as no entity – this is a guess from the data.",gw48_legend_used:"used",gw48_legend_unplaced:"not on the map",gw48_legend_silent:"silent",
   nb48_title:"Devices nearby",nb48_hint:"Bluetooth devices your gateways hear right now. Bifrost finds the kind from public data. Changing addresses are never stored.",
   nb48_f_all:"All",nb48_f_family:"Family",nb48_f_known:"Known",nb48_f_unknown:"Unknown",nb48_f_hidden:"Hidden",nb48_search:"Search device, kind or room",
   nb48_none:"No devices in this filter.",nb48_set:"Settings",nb48_rec:"Record Bluetooth",nb48_rec_hint:"Off: Bifrost hears no Bluetooth. Locating and the device list are then empty.",
@@ -4639,7 +4661,7 @@ Object.assign(TX.en,{sub_cal:"Calendar",gw48_title:"Gateways",gw48_hint:"Devices
   nt48_patterns:"Unusual patterns",nt48_patterns_d:"Something fits no known pattern: unexplained entry, contradiction, rare time, missing sequence. At most {n} a day, rare things not at night.",
   nt48_windows:"Window left open",nt48_windows_d:"Everybody is away, but a window is still open.",nt48_doorbell:"Doorbell",nt48_doorbell_d:"Somebody rings while nobody is home.",
   nt48_visitors:"Visitors",nt48_visitors_d:"A visitor arrives or leaves (holiday mode, visitors with push).",nt48_bluetooth:"Bluetooth while away",nt48_bluetooth_d:"A phone or an unknown device moves inside while everybody is away.",
-  nt48_signals:"New sensors",nt48_signals_d:"Home Assistant has new sensors. You decide whether Bifrost uses them.",nt48_sources:"Outage of a source",nt48_sources_d:"The access system is unreachable for a long time.",
+  nt48_signals:"New sensors",nt48_signals_d:"Home Assistant has new sensors. You decide whether Bifrost uses them.",nt48_sources:"Outage of a source",nt48_sources_d:"The access system is unreachable for a long time.",nt48_gateways:"Gateway silent",nt48_gateways_d:"A gateway has heard nothing for more than 30 minutes. One message per outage.",
   nt48_need:"Pick a phone first – otherwise Bifrost sends no push."});
 /* 0.48 D: map builder texts */
 Object.assign(TX.de,{pe_title:"Karte bearbeiten",pe_sd_floors:"Grundriss und Grösse",pe_sd_rooms:"Räume zeichnen",pe_sd_openings:"Türen, Fenster, Durchgänge",pe_sd_devices:"Gateways, Lichter, Sensoren",pe_sd_furnish:"Möbel stellen",pe_sh_openings:"Setze Türen und Fenster auf die Wände. „Wand öffnen“ macht einen Durchgang ohne Tür. Setze dann die Treppen.",pe_sh_devices:"Wähle unten eine Art. Ziehe dann ein Gerät aus der Liste rechts in die Karte.",pe_sh_furnish:"Stelle Möbel in die Räume. Lampen und LED-Streifen setzt du in Schritt 4 unter „Lichter“.",pe_t_suggest:"Vorschlag",pe_k_gateway:"Gateways",pe_k_light:"Lichter",pe_k_sensor:"Sensoren",pe_k_media:"Medien",pe_k_climate:"Klima & Storen",pe_k_other:"Weitere",pe_kh_gateway:"Jedes Gerät, das Bluetooth meldet: Shelly, ESP32 oder ein Display wie Awtrix. Setze sie zuerst, denn die Ortung braucht ihren Platz.",pe_kh_light:"Lampen, Spots und LED-Streifen. Ihr Licht leuchtet auf der Karte und auf der Dashboard-Karte.",pe_kh_sensor:"Bewegungsmelder, Tür- und Fensterkontakte und Zutritt. Sie zeigen, wo im Haus etwas geschieht.",pe_kh_media:"Fernseher, Lautsprecher und Beamer.",pe_kh_climate:"Heizung, Klima, Storen und Schalter.",pe_kh_other:"Feste Bluetooth-Geräte und alles ohne Art. Du kannst ein Gerät auch einzeln setzen.",pe_auto_gateway:"Alle Gateways in ihren Raum setzen",pe_auto_sensor:"Alle Kontakte auf ihre Tür oder ihr Fenster setzen",pe_auto_climate:"Alle Storen auf ihr Fenster setzen",pe_auto_hint:"Bifrost setzt nur, was einen Bereich hat. Du kannst danach alles verschieben.",pe_auto_btn:"Setzen ({n})",pe_tab_todo:"Nicht platziert · {n}",pe_tab_placed:"Platziert · {n}",pe_search_kind:"In dieser Liste suchen",pe_todo_none_k:"Alles von dieser Art ist platziert.",pe_placed_none:"Auf diesem Stockwerk ist noch nichts von dieser Art.",pe_manual_hint:"Wähle ein Gerät. Tippe dann in die Karte.",pe_v_show:"Anzeigen",pe_v_draw:"Zeichnen",pe_colors_both:"Diese Farben gelten für die Karte in der App und für die Dashboard-Karte in Home Assistant.",pe_colors_open:"Farben bearbeiten",pe_colors_close:"Farben schliessen",hm_how_walls:"Tippe auf eine Wand zwischen zwei Räumen. Sie wird ein Durchgang (gestrichelt). Tippe nochmals, um sie zu schliessen."});
@@ -4676,6 +4698,23 @@ function gw48Chart(sc){var rows=sc.slice().sort(function(a,b){return (b.rate||0)
   svg+='<text class="axl" x="'+(lw+pw/2)+'" y="'+(H-2)+'" text-anchor="middle">'+esc(t("gw48_x"))+'</text></svg>';
   var leg='<div class="legend">'+[["used","gw48_legend_used"],["unplaced","gw48_legend_unplaced"],["silent","gw48_legend_silent"]].map(function(x){return '<span style="--c:'+GW_COL[x[0]]+'">'+esc(t(x[1]))+'</span>';}).join("")+'</div>';
   return u48Sect(t("gw48_chart"))+'<div class="chart">'+svg+'</div>'+leg+u48How(t("gw48_read"));}
+/* 0.50: gateway health over 7 days – one row per gateway, one field per day (today on the right) */
+var GW50_C={good:"var(--n-lime)",gaps:"var(--n-orange)",bad:"var(--n-mag)",none:"var(--calm)"};
+function gw50Lvl(p){return p==null?"none":p>=95?"good":p>=70?"gaps":"bad";}
+function gw50Week(sc){var rows=sc.filter(function(s){return (s.week||[]).some(function(d){return d.pct!=null;});});if(!rows.length)return "";
+  var W=chartW(720),lw=Math.min(W*0.34,140),cw=(W-lw)/7,ch=16,gap=6,top=4,y0=top+rows.length*(ch+gap),H=y0+34;
+  var svg='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(t("gw50_week")+" – "+t("gw50_x"))+'">';
+  rows[0].week.forEach(function(d,j){var lb=new Date(d.day+"T12:00:00Z").toLocaleDateString(LANG==="de"?"de-CH":"en-GB",{weekday:"short"});svg+='<text class="al" x="'+(lw+cw*j+cw/2).toFixed(1)+'" y="'+(y0+14)+'" text-anchor="middle">'+esc(lb)+'</text>';});
+  rows.forEach(function(s,i){var y=top+i*(ch+gap),nm2=s.name.length>18?s.name.slice(0,17)+"…":s.name;svg+='<text class="al" x="0" y="'+(y+ch-4)+'">'+esc(nm2)+'</text>';
+    s.week.forEach(function(d,j){var tip=s.name+" · "+d.day+" · "+(d.pct==null?t("gw50_l_none"):fmtK("gw50_tip",{p:d.pct,g:d.gaps,l:d.long}));
+      svg+='<g data-tip="'+esc(tip)+'"><rect x="'+(lw+cw*j+2).toFixed(1)+'" y="'+y+'" width="'+(cw-4).toFixed(1)+'" height="'+ch+'" rx="4" fill="'+GW50_C[gw50Lvl(d.pct)]+'"/></g>';});});
+  svg+='<text class="axl" x="'+(lw+(W-lw)/2)+'" y="'+(H-2)+'" text-anchor="middle">'+esc(t("gw50_x"))+'</text></svg>';
+  var leg='<div class="legend">'+["good","gaps","bad","none"].map(function(k){return '<span style="--c:'+GW50_C[k]+'">'+esc(t("gw50_l_"+k))+'</span>';}).join("")+'</div>';
+  return u48Sect(t("gw50_week"))+'<div class="chart">'+svg+'</div>'+leg+u48How(t("gw50_read"));}
+function gw50Hints(b){var h="";
+  (b.close||[]).forEach(function(c){h+='<div class="banner gwsilent">'+ic("info")+' '+esc(fmtK("gw50_close",{a:c.a,b:c.b}))+'</div>';});
+  (b.scanners||[]).filter(function(s){return s.passive;}).forEach(function(s){h+='<div class="banner gwsilent">'+ic("warn")+' '+esc(fmtK("gw50_passive",{n:s.name}))+'</div>';});
+  return h;}
 rxCard=function(){var b=V4.ble;if(!b)return "";var st=b.status||{};
   if(b.settings.on&&(st.bridge||{}).state!=="ok")return bridgeCard(st);
   var stat=!b.settings.on?['var(--sec)',t("ble_off")]:st.connected?['var(--n-lime)',fmtK("ble_on",{n:(b.scanners||[]).filter(function(s){return s.recent;}).length})+" · "+fmtK("br_ok",{v:(st.bridge||{}).version||""})]:['var(--n-orange)',t("ble_waiting")];
@@ -4684,7 +4723,7 @@ rxCard=function(){var b=V4.ble;if(!b)return "";var st=b.status||{};
   var h='<div class="card" id="rxCard">'+u48Head("wifi",t("gw48_title"),t("gw48_hint"))+
     '<div class="check"><span class="dot" style="--c:'+stat[0]+'"></span><div class="grow"><div>'+esc(stat[1])+'</div>'+bridgeDiag(b)+'</div></div>';
   if((b.silent||[]).length)h+='<div class="banner gwsilent">⚠️ '+esc(fmtK("gw_silent",{n:b.silent.length,m:Math.max.apply(null,b.silent.map(function(x){return x.minutes;})),names:b.silent.slice(0,4).map(function(x){return x.name;}).join(", ")+(b.silent.length>4?" …":"")}))+'</div>';
-  h+=u48Sect(t("gw48_list"));
+  h+=gw50Hints(b)+u48Sect(t("gw48_list"));
   if(!main.length)h+='<div class="meta">'+esc(t("gw48_none"))+'</div>';
   else{h+='<div class="lgroup" id="gwList">'+u48Row("",null,t("gw48_title")+" · "+main.length,"",'<span class="stc">'+esc(t("gw48_col_data"))+'</span><span class="stc">'+esc(t("gw48_col_used"))+'</span><span style="width:30px"></span>',"head gwh");
     main.forEach(function(r,i){var key="gw"+i+":"+r.name,open=!!(V4.gw48o||{})[key],s=r.s;
@@ -4697,7 +4736,7 @@ rxCard=function(){var b=V4.ble;if(!b)return "";var st=b.status||{};
       if(open)h+='<div class="lmore">'+(s?'<div class="meta"><code>'+esc(s.source)+'</code>'+(s.offset!=null&&s.offset!==0?' · '+esc(fmtK("ble_offset",{o:(s.offset>0?"+":"")+fmtNum(s.offset)})):"")+((s.same||[]).length?' · '+esc(fmtK("gw_same",{n:s.same.join(", ")})):"")+'</div>'+(s.drift||[]).map(function(x){return '<div class="meta" style="color:var(--n-orange)">'+esc(fmtK("gw_drift",{r:x.room,db:(x.db>0?"+":"")+fmtNum(x.db)}))+'</div>';}).join(""):'<div class="meta">'+esc((r.m&&r.m.model)||"")+'</div>')+'</div>';});
     h+='</div>';}
   if(noble.length)h+='<details class="phow"><summary>'+esc(fmtK("gw48_noble",{n:noble.length}))+'</summary><div class="hint">'+esc(t("gw48_noble_hint"))+'</div>'+noble.map(function(r){return '<div class="meta">'+esc(r.name)+(r.m&&r.m.model?" · "+esc(r.m.model):"")+'</div>';}).join("")+'</details>';
-  if((b.scanners||[]).length)h+=gw48Chart(b.scanners);
+  if((b.scanners||[]).length)h+=gw48Chart(b.scanners)+gw50Week(b.scanners);
   h+=u48Sect(t("rx_more"))+miniBlock();
   return h+'</div>';};
 /* ---- Devices nearby (Bluetooth library groups) ---- */
@@ -4862,7 +4901,7 @@ bindSetup=function(){_bindSetup48();var el=document.getElementById("elist");if(!
     var x=ev.target.closest("[data-ex48]");if(x){S.eopen=S.eopen||{};var id=x.dataset.ex48,o=!S.eopen[id];S.eopen[id]=o;x.setAttribute("aria-expanded",o);var p=x.closest(".erow").querySelector(".ex48");if(p)p.hidden=!o;}});
   var mb=document.getElementById("se48more");if(mb)mb.onclick=function(){S.fmore=!S.fmore;render();};};
 /* ---- Settings → Notifications: where to, and one switch per kind of push ---- */
-var NT48=["security","patterns","windows","doorbell","visitors","bluetooth","signals","sources"],NT48_IC={security:"shield",patterns:"routine",windows:"open",doorbell:"bolt",visitors:"people",bluetooth:"wifi",signals:"plus",sources:"warn"};
+var NT48=["security","patterns","windows","doorbell","visitors","bluetooth","signals","sources","gateways"],NT48_IC={security:"shield",patterns:"routine",windows:"open",doorbell:"bolt",visitors:"people",bluetooth:"wifi",signals:"plus",sources:"warn",gateways:"wifi"};
 notifyCard=function(){var n=V4.nt;if(!n)return "";var tp=n.topics||{};
   var h='<div class="card" id="ntCard">'+u48Head("phone",t("nt_title"),t("nt_hint"));
   h+=u48Sect(t("nt48_where"))+'<div class="lgroup">'+u48Row(ic("phone"),"var(--pri)",t("nt48_target"),esc(n.targets.length?t("nt48_target_hint"):t("nt_empty")),n.targets.length?'<select id="ntSel" class="inp" aria-label="'+esc(t("nt48_target"))+'"><option value="">'+t("nt_none")+'</option>'+n.targets.map(function(x){return '<option value="'+esc(x)+'"'+(x===n.current?" selected":"")+'>'+esc(x)+'</option>';}).join("")+'</select>'+(n.current?btn(t("nt_test"),'id="ntTest"','sm'):""):"","lwrap")+'</div>';
@@ -4892,7 +4931,10 @@ Object.assign(TX.de,{tr49_title:"Datenverkehr",tr49_hint:"Was Bifrost von Home A
   tr49_s_set:"Einstellungen",tr49_read_sug:"Vorgeschlagene live lesen",tr49_read_sug_d:"Gilt für Sensoren mit dem Status „vorgeschlagen“. Aus: Bifrost liest sie wie neue nur einmal.",
   tr49_sync_time:"Zeit für den nächtlichen Abgleich",tr49_sync_time_d:"Bifrost liest dann die Register und findet verpasste Sensoren.",
   tr49_full_mode:"Kein Live-Stream: Bifrost liest alle Zustände.",f49_new:"Neu",se49_dis_by:"Deaktiviert von {by}",
-  dis49_user:"Benutzer",dis49_integration:"Integration",dis49_config_entry:"Konfiguration",dis49_device:"Gerät"});
+  dis49_user:"Benutzer",dis49_integration:"Integration",dis49_config_entry:"Konfiguration",dis49_device:"Gerät",
+  tr50_week:"Meldungen in den letzten 7 Tagen",tr50_x:"Tag (heute rechts)",tr50_y:"Meldungen pro Stunde",tr50_read:"Jeder Balken ist eine Stunde. Hohe Balken heissen: viele Meldungen von Home Assistant. Ein plötzlich hoher Balken zeigt oft einen gesprächigen Sensor.",tr50_tip:"{t}: {n} Meldungen",tr50_none:"Noch keine volle Stunde gemessen.",
+  tr50_rise:"In der letzten Stunde kamen {n} Meldungen – sonst etwa {u}. Prüfe die gesprächigen Sensoren unten.",tr50_chatty:"Gesprächige Sensoren",tr50_chatty_d:"{n} Meldungen pro Minute – sonst {u}.",tr50_chatty_new:"{n} Meldungen pro Minute.",tr50_chatty_hint:"Setze den Sensor auf „Aus“, wenn Bifrost ihn nicht braucht. Oder ändere in Home Assistant, wie oft er meldet.",
+  tr50_sweep:"Wochen-Abgleich",tr50_sweep_d:"Einmal pro Woche in der Nacht: findet Sensoren ohne Registereintrag (YAML ohne unique_id). Sie erscheinen als Neu.",tr50_sweep_n:"{n} gefunden"});
 Object.assign(TX.en,{tr49_title:"Data traffic",tr49_hint:"What Bifrost reads from Home Assistant. Bifrost reads only used and suggested sensors live.",
   tr49_s_read:"Sensors read",tr49_active:"{n} used",tr49_active_d:"Read live.",tr49_sug:"{n} suggested",tr49_sug_d:"Read live. The setting is below.",tr49_sug_off:"Not read live. The setting is below.",
   tr49_ref:"{n} for people and map",tr49_ref_d:"Read live, because people, the map or settings need them.",tr49_not:"{n} not read",tr49_not_d:"New: one snapshot. Off and unclear: nothing. Disabled in HA: never.",
@@ -4901,7 +4943,26 @@ Object.assign(TX.en,{tr49_title:"Data traffic",tr49_hint:"What Bifrost reads fro
   tr49_s_set:"Settings",tr49_read_sug:"Read suggested live",tr49_read_sug_d:"For sensors with the status “suggested”. Off: Bifrost reads them only once, like new ones.",
   tr49_sync_time:"Time of the nightly sync",tr49_sync_time_d:"Bifrost then reads the registries and finds missed sensors.",
   tr49_full_mode:"No live stream: Bifrost reads all states.",f49_new:"New",se49_dis_by:"Disabled by {by}",
-  dis49_user:"user",dis49_integration:"integration",dis49_config_entry:"config entry",dis49_device:"device"});
+  dis49_user:"user",dis49_integration:"integration",dis49_config_entry:"config entry",dis49_device:"device",
+  tr50_week:"Messages in the last 7 days",tr50_x:"Day (today on the right)",tr50_y:"Messages per hour",tr50_read:"Each bar is one hour. A high bar means: many messages from Home Assistant. A bar that is suddenly high often shows a chatty sensor.",tr50_tip:"{t}: {n} messages",tr50_none:"No full hour measured yet.",
+  tr50_rise:"{n} messages came in the last hour – usually about {u}. Check the chatty sensors below.",tr50_chatty:"Chatty sensors",tr50_chatty_d:"{n} messages per minute – usually {u}.",tr50_chatty_new:"{n} messages per minute.",tr50_chatty_hint:"Set the sensor to “Off” when Bifrost does not need it. Or change in Home Assistant how often it reports.",
+  tr50_sweep:"Weekly sync",tr50_sweep_d:"Once a week at night: finds sensors without a registry entry (YAML without unique_id). They show as New.",tr50_sweep_n:"{n} found"});
+/* 0.50: week chart of the data traffic – one bar per hour, 7 days */
+function tr50Week(w){var hs=(w&&w.hours)||[];if(!hs.length)return u48Sect(t("tr50_week"))+'<div class="meta">'+esc(t("tr50_none"))+'</div>';
+  var W=chartW(720),lw=44,top=6,ph=110,H=top+ph+40,pw=W-lw-6,now=Date.now()/1000,t0=now-now%3600-167*3600,bw=pw/168;
+  var mx=Math.max.apply(null,hs.map(function(h){return h.events;}).concat([10])),step=Math.pow(10,Math.floor(Math.log10(mx))),top2=Math.ceil(mx/step)*step;
+  var Y=function(v){return top+ph-ph*v/top2;},X=function(ts){return lw+(ts-t0)/3600*bw;};
+  var svg='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(t("tr50_week")+" – "+t("tr50_y"))+'">';
+  [0,top2/2,top2].forEach(function(v){svg+='<line class="gl" x1="'+lw+'" x2="'+(W-6)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'"/><text class="al" x="'+(lw-4)+'" y="'+(Y(v)+4).toFixed(1)+'" text-anchor="end">'+esc(String(Math.round(v)))+'</text>';});
+  for(var d=0;d<7;d++){var ts=t0+d*86400+12*3600,lb=new Date(ts*1000).toLocaleDateString(LANG==="de"?"de-CH":"en-GB",{weekday:"short"});svg+='<text class="al" x="'+X(ts).toFixed(1)+'" y="'+(top+ph+14)+'" text-anchor="middle">'+esc(lb)+'</text>';}
+  hs.forEach(function(h){if(h.t<t0)return;var x=X(h.t),y=Y(h.events),tip=fmtK("tr50_tip",{t:new Date(h.t*1000).toLocaleString(LANG==="de"?"de-CH":"en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"}),n:h.events})+(h.kb!=null?" · "+h.kb+" KB":"");
+    svg+='<g data-tip="'+esc(tip)+'"><rect class="hit" x="'+x.toFixed(1)+'" y="'+top+'" width="'+Math.max(bw,2).toFixed(1)+'" height="'+ph+'"/><rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+Math.max(bw-0.5,1).toFixed(1)+'" height="'+(top+ph-y).toFixed(1)+'" fill="var(--n-blue)"/></g>';});
+  svg+='<text class="axl" x="'+(lw+pw/2)+'" y="'+(H-2)+'" text-anchor="middle">'+esc(t("tr50_x")+" · "+t("tr50_y"))+'</text></svg>';
+  return u48Sect(t("tr50_week"))+'<div class="chart">'+svg+'</div>'+u48How(t("tr50_read"));}
+function tr50Warn(w){var h="";if(!w)return h;
+  if(w.rise)h+='<div class="banner gwsilent">'+ic("warn")+' '+esc(fmtK("tr50_rise",{n:w.rise.events,u:w.rise.usual}))+'</div>';
+  if((w.chatty||[]).length)h+=u48Sect(t("tr50_chatty"))+'<div class="lgroup">'+w.chatty.map(function(c){return u48Row(ic("bolt"),"var(--n-orange)",c.entity_id,esc(c.usual!=null?fmtK("tr50_chatty_d",{n:fmtNum(c.per_min),u:fmtNum(c.usual)}):fmtK("tr50_chatty_new",{n:fmtNum(c.per_min)})));}).join("")+'</div><div class="meta">'+esc(t("tr50_chatty_hint"))+'</div>';
+  return h;}
 function disBy49(by){var w=t("dis49_"+by);return fmtK("se49_dis_by",{by:w==="dis49_"+by?(by||"HA"):w});}
 function trafficCard(){var d=V4.traffic;if(!d)return "";var r=d.read||{};
   var dt=function(s){return s?new Date(s).toLocaleString(LANG==="de"?"de-CH":"en-GB",{dateStyle:"short",timeStyle:"short"}):t("tr49_never");};
@@ -4914,7 +4975,8 @@ function trafficCard(){var d=V4.traffic;if(!d)return "";var r=d.read||{};
   h+=u48Sect(t("tr49_s_min"))+'<div class="lgroup">'+
     u48Row(ic("bolt"),"var(--n-blue)",fmtK("tr49_ev",{n:fmtNum(d.events_per_min||0)}),esc(fmtK("tr49_kb",{n:fmtNum(d.kb_per_min||0)})))+
     u48Row(ic("clock"),"var(--n-violet)",t("tr49_last"),esc(dt(d.last_full_sync)))+
-    u48Row(ic("clock"),"var(--n-violet)",t("tr49_next"),esc(dt(d.next_full_sync)))+'</div>';
+    u48Row(ic("clock"),"var(--n-violet)",t("tr49_next"),esc(dt(d.next_full_sync)))+
+    u48Row(ic("clock"),"var(--n-violet)",t("tr50_sweep"),esc(t("tr50_sweep_d")),'<span class="meta">'+esc(dt(d.last_sweep)+(d.sweep_added?" · "+fmtK("tr50_sweep_n",{n:d.sweep_added}):""))+'</span>')+'</div>'+tr50Warn(d.week)+tr50Week(d.week);
   if(d.mode!=="live")h+='<div class="meta">'+esc(t("tr49_full_mode"))+'</div>';
   h+=u48Sect(t("tr49_s_set"))+'<div class="lgroup">'+
     u48Row(ic("eye"),"var(--n-cyan)",t("tr49_read_sug"),esc(t("tr49_read_sug_d")),u48Sw('id="trSug"',d.read_suggested,t("tr49_read_sug")))+

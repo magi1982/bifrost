@@ -11,6 +11,7 @@ from datetime import datetime
 
 from . import bluetooth as bt
 from . import gridloc as gl
+from . import gwhealth as gwh
 from . import reference as ref
 from .bleicons import group_of
 from .housemap import open_pairs, room_at
@@ -105,6 +106,7 @@ class BleHub:
         self._tx_learned = 0.0
         self._restore_fixed()
         self._saved = 0.0
+        self.health = gwh.GatewayHealth(self._load("gw_health", {}))  # 0.50: 7 days per gateway, pairs at one place
 
     # --- storage ---------------------------------------------------------------------
     def _load(self, key: str, default):  # noqa: ANN001, ANN202
@@ -154,6 +156,16 @@ class BleHub:
         }
         self._save("ble_fixed", fixed)
         self._save("ble_refs", self.refs.to_json())
+        self._save("gw_health", self.health.data())
+
+    def health_tick(self, now: float | None = None) -> list[str]:
+        """0.50: one step of gateway health. Returns the names of gateways silent for more than 30 minutes (once per gap)."""
+        now = time.time() if now is None else now
+        with self.tracker._lock:
+            sources = {k: dict(v) for k, v in self.tracker.sources.items()}
+            devices = list(self.tracker.devices.values())
+        self.health.pair_tick(devices, now)
+        return [sources[s].get("name") or s for s in self.health.tick(sources, now)]
 
     # --- settings ------------------------------------------------------------------------
     def set_settings(self, body: dict) -> dict:
@@ -741,6 +753,13 @@ class BleHub:
         off = self.offsets(scanners)
         lbl = self.labels(candidates or [])
         place = bt.groups(scanners)  # 0.25.3: gateways at the same place
+        passive = set(gwh.passive_scanners(self.tracker.sources))
+        known = {frozenset((a, b)) for a in place for b in place if a != b and place[a] == place[b]}
+
+        def _nm(x: str) -> str:
+            return lbl.get(x, {}).get("name") or self.tracker.sources.get(x, {}).get("name", x)
+
+        close = [{"a": _nm(a), "b": _nm(b)} for a, b in self.health.same_place(known)]
         srcs = [
             {
                 "source": s,
@@ -754,6 +773,8 @@ class BleHub:
                 "offset": off.get(s),
                 "ago": round(now - v["last"]) if v.get("last") else None,  # seconds since it last heard anything
                 "rate": v.get("rate") if now - v.get("last", 0) < 120 else 0,  # 0.50 review: a silent gateway does not keep its old rate
+                "week": self.health.strip(s, now),  # 0.50: share heard per day, gaps, longest gap
+                "passive": s in passive,  # 0.50: few names – the scan is probably passive
             }
             for s, v in sorted(self.tracker.sources.items())
         ]
@@ -766,6 +787,7 @@ class BleHub:
             "locating": self.locating_view(),
             "scanners": srcs,
             "silent": [{"name": x["name"], "minutes": round(x["ago"] / 60)} for x in silent],
+            "close": close,  # 0.50: two gateways that hear almost the same – one can probably move
             "moves": list(getattr(self, "move_log", []))[:10],
             "devices": rows,
             "missing": self.missing(candidates or []),

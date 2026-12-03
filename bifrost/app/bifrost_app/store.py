@@ -144,6 +144,12 @@ class Store:
             row = self._db.execute("SELECT data FROM objects WHERE kind=? AND id=?", (kind, oid)).fetchone()
         return json.loads(row[0]) if row else None
 
+    def list_items(self, kind: str) -> list[tuple[str, dict]]:
+        """0.50: (id, data) of every object of one kind – for the backup."""
+        with self._lock:
+            rows = self._db.execute("SELECT id, data FROM objects WHERE kind=? ORDER BY id", (kind,)).fetchall()
+        return [(r[0], json.loads(r[1])) for r in rows]
+
     def list_objs(self, kind: str) -> list[dict]:
         with self._lock:
             rows = self._db.execute("SELECT data FROM objects WHERE kind=? ORDER BY id", (kind,)).fetchall()

@@ -50,6 +50,7 @@ from .people import public as person_public
 from .preprocess import DuplicateDetector, Edge, EdgeFilter
 from .routines import outcomes_from_decisions
 from .store import Store
+from .svc_backup import BackupMixin
 from .svc_ble import BleMixin
 from .svc_blefresh import BleFreshMixin
 from .svc_bridge import LinkMixin
@@ -110,7 +111,7 @@ DEV_PUSH_KINDS = ("unexplained", "contradiction", "rare", "expected_missing")
 DEV_PUSH_MAX = 5  # pushes for strange moments per day
 # 0.48: push topics the owner can switch off one by one (Settings → Notifications); all on by default.
 # "patterns" = unusual moments (the old "dev_push" switch), the others group the pushes below.
-PUSH_TOPICS = ("security", "patterns", "windows", "doorbell", "visitors", "bluetooth", "signals", "sources")
+PUSH_TOPICS = ("security", "patterns", "windows", "doorbell", "visitors", "bluetooth", "signals", "sources", "gateways")
 RETRY_S = 10  # seconds between tries while Home Assistant does not answer
 
 
@@ -191,7 +192,7 @@ def _age_days(iso: object, now: datetime) -> float:
         return 1e9
 
 
-class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixin, LinkMixin, TrafficMixin):
+class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixin, LinkMixin, TrafficMixin, BackupMixin):
     def __init__(self, client: HAClient, store: Store, options: dict) -> None:
         self.client, self.store, self.options = client, store, options
         self.settings = Settings(
@@ -2273,6 +2274,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         return self.hotwater_view()
 
     def on_state_changed(self, entity_id: str, state: str | None, ts: datetime, origin: str = "device", attrs: dict | None = None) -> None:
+        self.note_traffic(entity_id)  # 0.50: week chart and chatty sensors
         try:
             self._hw_feed(entity_id, state, ts)  # 0.32: also sensors Bifrost does not use as signals
         except Exception:  # noqa: BLE001 – a help only
@@ -2521,8 +2523,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 # 0.49: a full sync at start, each night (setting, default 03:30) and with "Scan now" –
                 # registry events in between change only their entry (svc_traffic)
                 if self._scan_requested.is_set() or not self.snap.entities or self.sync_due():
+                    self._sweep_ok = self.sync_due() and self._last_sync is not None  # 0.50: the weekly full read only at night
                     self._scan_requested.clear()
                     self.scan()
+                    self._sweep_ok = False
                     self._mark_synced()
                     self.store.prune()
                 if not stream_started:
@@ -2534,6 +2538,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                     self.want.touch()  # the map, people and settings can name new entities to read
                 self.out.tick()  # 0.27.4: entities the bridge could not take yet are sent again
                 self.evaluate()
+                self.traffic_tick()  # 0.50: traffic per hour for the week chart
                 now = datetime.now(UTC)
                 try:
                     self.window_tick(now)

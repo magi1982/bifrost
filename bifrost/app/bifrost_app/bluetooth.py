@@ -327,6 +327,8 @@ class Tracker:
                 name = clean_name(a.get("name"))
                 if name and name != d.name and not d.name.startswith(name):
                     d.name = name  # 0.25.2: a renamed device shows its new name; a shortened advert never replaces the full one
+                if d.name:  # 0.50: names from devices whose name is known – a passive scan gets few (gwhealth.passive_scanners)
+                    s["kn"], s["nm"] = s.get("kn", 0) + 1, s.get("nm", 0) + (1 if name else 0)
                 label, kind, guess = classify({**a, "name": d.name})
                 if label != "Bluetooth" or d.label == "Bluetooth":  # 0.31: a vague advert never replaces a known label
                     d.label, d.kind, d.guess = label, kind, guess

@@ -33,6 +33,7 @@ FLOORPLAN_BODY = 3_000_000  # base64 of a 2 MB picture
 LAYOUT_BODY = 32_768  # up to 864 painted cells
 MAP_BODY = 65_536  # house map 2.0: rectangles, marks and placed devices
 IMPORT_BODY = 16_000_000  # house export: maps of all floors + up to 4 plan pictures per floor (base64)
+BACKUP_BODY = 24_000_000  # 0.50: house export + settings (people, sensor status, answers)
 FLOOR_KEY_RE = re.compile(r"^[a-z0-9_]{1,40}$")
 MAX_THREADS = 16
 REQUEST_TIMEOUT = 10  # seconds per connection
@@ -83,6 +84,7 @@ VIEWS = {
     "/api/sources": "sources_view",
     "/api/people": "people_view",
     "/api/traffic": "traffic_view",
+    "/api/backup": "export_backup",  # 0.50: map + settings as one file
     "/api/house": "house_view",
     "/api/recognition": "recognition_view",
     "/api/questions": "questions_view",
@@ -160,6 +162,7 @@ ACTIONS = {
     "/api/alarm": lambda svc, b: svc.set_alarm(b),
     "/api/outages/settings": lambda svc, b: svc.set_outage_settings(b),
     "/api/traffic": lambda svc, b: svc.set_traffic(b),
+    "/api/backup/import": lambda svc, b: svc.import_backup(b),
     "/api/sensorcheck/dismiss": lambda svc, b: svc.dismiss_sensorcheck(b),
     "/api/sensorcheck/test": lambda svc, b: svc.sensorcheck_test(b),
 }
@@ -323,6 +326,8 @@ def make_handler(service, dev: bool = False):  # noqa: ANN001
                     if route in ("/api/map", "/api/map/pin", "/api/map/suggest", "/api/map/place")
                     else IMPORT_BODY
                     if route == "/api/house/import"
+                    else BACKUP_BODY
+                    if route == "/api/backup/import"
                     else MAX_BODY
                 )
             except ValueError:
