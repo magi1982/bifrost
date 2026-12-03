@@ -52,6 +52,33 @@ EXTRA = [
     ("switch.garden_plug", "Garden plug", "off", {"device_class": "outlet"}),
     ("light.reading_lamp", "Reading lamp", "off", {}),
 ]
+# 0.50: room and floor names in the language of the demo. BIFROST_DEMO_LANG=de|en (tools/demo_server.py sets "de");
+# unset (tests): English names and a German UI, as before. The area ids stay English.
+DEMO_LANG = os.environ.get("BIFROST_DEMO_LANG", "")
+NAMES_DE = {
+    "Outside": "Aussen",
+    "Driveway": "Einfahrt",
+    "Entrance": "Eingang",
+    "Garage": "Garage",
+    "Hallway": "Flur",
+    "Cloakroom": "Garderobe",
+    "Living": "Wohnzimmer",
+    "Kitchen": "Küche",
+    "Upstairs": "Galerie",
+    "Bathroom": "Bad",
+    "Attic": "Estrich",
+    "Office": "Büro",
+    "Outside area": "Aussenbereich",
+    "Ground floor": "Erdgeschoss",
+    "Upper floor": "Obergeschoss",
+}
+
+
+def tr(name: str | None) -> str | None:
+    """A room or floor name in the demo language."""
+    return NAMES_DE.get(name, name) if DEMO_LANG == "de" and name else name
+
+
 EXTRA_AREA = {
     "binary_sensor.living_window_garden": "Living",
     "sensor.front_door_last_user": "Entrance",
@@ -117,7 +144,7 @@ class DemoClient:
         return {"version": __version__, "protocol": 1, "ha_version": "2026.11.3", "scanners": 3, "interval": 0.5, "error": None}
 
     def get_config(self):
-        return {"language": "de"}
+        return {"language": DEMO_LANG or "de"}
 
     def get_states(self):
         return self.states
@@ -141,8 +168,12 @@ class DemoClient:
                 {"id": "shelly1bath", "name": "Shelly 1 Bath", "manufacturer": "Shelly", "model": "SHSW-1", "area_id": "bathroom", "connections": [["mac", "aa:bb:cc:00:00:30"]]},
                 {"id": "plugs01", "name": "Plug S Kitchen", "manufacturer": "Shelly", "model": "Shelly Plus Plug S", "area_id": "kitchen", "connections": [["mac", "aa:bb:cc:00:00:40"]]},
             ],
-            "areas": [{"area_id": a.lower(), "name": a, "floor_id": FLOOR_OF.get(a)} for a in areas],
-            "floors": [{"floor_id": "outside", "name": "Outside", "level": -1}, {"floor_id": "ground", "name": "Ground floor", "level": 0}, {"floor_id": "upper", "name": "Upper floor", "level": 1}],
+            "areas": [{"area_id": a.lower(), "name": tr(a), "floor_id": FLOOR_OF.get(a)} for a in areas],
+            "floors": [
+                {"floor_id": "outside", "name": tr("Outside area") if DEMO_LANG == "de" else "Outside", "level": -1},
+                {"floor_id": "ground", "name": tr("Ground floor"), "level": 0},
+                {"floor_id": "upper", "name": tr("Upper floor"), "level": 1},
+            ],
         }
 
     def get_calendar(self, eid, start, end):
@@ -187,8 +218,12 @@ class DemoClient:
 
 
 def build(path: str) -> BifrostService:
-    sim = household(28, start=datetime.now(UTC) - timedelta(days=29))
     now = datetime.now(UTC)
+    # 0.50: 15 simulated days cover about 4 weeks and end before "now" – no history in the future
+    sim = household(15, start=(now - timedelta(days=30)).replace(hour=6, minute=0, second=0, microsecond=0))
+    cut = (now - timedelta(seconds=60)).isoformat()
+    sim.events = [e for e in sim.events if e["ts"] <= cut]
+    sim.decisions = [d for d in sim.decisions if d["ts"] <= cut]
     client = DemoClient(now)
     store = Store(path)
     svc = BifrostService(client, store, {"shadow_mode": True, "publish_entities": True, "suspicious_entry_level": 2})
@@ -201,7 +236,7 @@ def build(path: str) -> BifrostService:
         if eid == "vacuum.robot":
             e.category, e.role = "vehicles", "Noise"
     svc.scan_meta = None
-    svc.brain.set_meta({eid: {**META[eid], "integration": PLATFORM.get(eid, "zha")} for eid in META})
+    svc.brain.set_meta({eid: {**META[eid], "area": tr(META[eid].get("area")), "integration": PLATFORM.get(eid, "zha")} for eid in META})
     for ev in sim.events:
         store.add_event(datetime.fromisoformat(ev["ts"]), ev["entity_id"], META[ev["entity_id"]]["name"], ev["category"], "Evidence", ev["state"], kind=ev["kind"])
     for d in sim.decisions:
@@ -282,8 +317,8 @@ def demo_bluetooth(svc):
         if st["entity_id"] == "device_tracker.phone_a":
             st.setdefault("attributes", {})["current_address"] = IRK_ADDR
     v = svc.live_view()
-    floor = next(f for f in v["floors"] if f["name"] == "Ground floor")
-    m = v["layouts"]["Ground floor"]["map"]
+    floor = next(f for f in v["floors"] if f["name"] == tr("Ground floor"))
+    m = v["layouts"][floor["name"]]["map"]
     scs = {c["name"]: c["id"] for c in v["placeable"]["scanners"]}
     m["devices"] = [
         {"id": scs["Shelly Plus 1 Hall"], "kind": "scanner", "x": 2.0, "y": 2.0},
@@ -291,7 +326,7 @@ def demo_bluetooth(svc):
         {"id": scs["BT proxy office"], "kind": "scanner", "x": 15.0, "y": 9.0},
     ]
     m["zones"] = [{"name": "Sofa", "rects": [[1.0, 1.0, 4.0, 3.0]]}]
-    hall = next((r for r in m["rooms"] if "hall" in r["area"].lower()), None)  # 0.32: a motion sensor with its coverage
+    hall = next((r for r in m["rooms"] if r["area"] == tr("Hallway")), None)  # 0.32: a motion sensor with its coverage
     if hall:
         q = hall["rects"][0]
         m["devices"].append({"id": "binary_sensor.motion_hallway", "kind": "sensor", "x": round(q[0] + q[2] / 2, 2), "y": round(q[1] + q[3] / 2, 2), "mount": "ceiling", "range": 4.0})

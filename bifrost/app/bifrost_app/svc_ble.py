@@ -59,6 +59,10 @@ class BleMixin:
                     )
             self._ble_zones = []
             return
+        for name in self.ble.health_tick():  # 0.50: a gateway silent for more than 30 minutes – one push per gap
+            de = f"Gateway {name} hört seit über 30 Minuten nichts mehr. Prüfe Strom und WLAN."
+            en = f"Gateway {name} has heard nothing for more than 30 minutes. Check power and Wi-Fi."
+            self.send_notification(de if self.language == "de" else en, topic="gateways")
         maps = self._maps()
         with self._lock:
             cands = list(self.scanners)
