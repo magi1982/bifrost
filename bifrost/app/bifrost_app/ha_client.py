@@ -21,12 +21,13 @@ from datetime import UTC, datetime
 from typing import Any
 
 from .live import origin_of
+from .statecache import StateCache, TrafficMeter, WantSet, origin_of_ctx
 
 LOG = logging.getLogger(__name__)
 MAX_FRAME = 64 * 1024 * 1024  # registries of large installations are a few MB
 
 
-REGISTRY_EVENTS = ("device_registry_updated", "entity_registry_updated", "area_registry_updated")
+REGISTRY_EVENTS = ("device_registry_updated", "entity_registry_updated", "area_registry_updated", "floor_registry_updated")
 ACTION_EVENTS = ("mobile_app_notification_action", "bifrost_rate_incident")
 
 
@@ -52,6 +53,7 @@ class HAClient:
         self.base_url = (base_url or os.environ.get("HA_URL") or ("http://supervisor/core" if sup else "http://localhost:8123")).rstrip("/")
         self._token = token or os.environ.get("HA_TOKEN") or sup or ""
         self.timeout = timeout
+        self.meter = TrafficMeter()  # 0.49: what Bifrost reads from Home Assistant
         if not self._token:
             raise HAError("No Home Assistant token available")
 
@@ -69,6 +71,8 @@ class HAClient:
                 raw = resp.read()
         except Exception as err:  # noqa: BLE001
             raise HAError(f"{method} {path} failed: {type(err).__name__}") from None
+        if method == "GET":
+            self.meter.add("rest", len(raw))
         ctype = resp.headers.get("Content-Type", "")
         return json.loads(raw) if "json" in ctype else raw.decode()
 
@@ -76,7 +80,19 @@ class HAClient:
         return self._request("GET", "config")
 
     def get_states(self) -> list[dict]:
+        """All states (~1 KB per entity). 0.49: only the very first start (no snapshot yet) and the fallback
+        without a live stream use it – the stream and the state cache replace it."""
         return self._request("GET", "states")
+
+    def get_state(self, entity_id: str) -> dict | None:
+        """0.49: the state of one entity (the one snapshot of a new entity). None when HA has no state."""
+        if not isinstance(entity_id, str) or not entity_id.replace("_", "a").replace(".", "a", 1).isalnum():
+            raise HAError("invalid entity id")
+        try:
+            res = self._request("GET", f"states/{urllib.parse.quote(entity_id)}")
+        except HAError:
+            return None
+        return res if isinstance(res, dict) else None
 
     def set_state(self, entity_id: str, state: str, attributes: dict) -> None:
         self._request("POST", f"states/{urllib.parse.quote(entity_id)}", {"state": state, "attributes": attributes})
@@ -140,6 +156,7 @@ class HAClient:
             ):
                 ws.send_json({"id": i, "type": cmd})
                 msg = ws.recv_json()
+                self.meter.add("registry", getattr(ws, "last_size", 0))
                 if not msg.get("success"):
                     if key == "floors":  # floors exist since HA 2024.4 – optional
                         out[key] = []
@@ -150,11 +167,55 @@ class HAClient:
         finally:
             ws.close()
 
-    def stream_state_changes(self, on_change, stop, on_connected=None, idle_seconds: float = 30, on_registry=None, on_action=None) -> None:  # noqa: ANN001, C901
-        """Subscribe to state_changed and call on_change(entity_id, state, ts) until stop is set.
+    def registry_parts(self, keys: tuple[str, ...]) -> dict[str, list[dict]]:
+        """0.49: read only some registries again (devices, areas, floors) after a change event."""
+        cmds = {"entities": "config/entity_registry/list", "devices": "config/device_registry/list", "areas": "config/area_registry/list", "floors": "config/floor_registry/list"}
+        ws = self._ws_open()
+        try:
+            out: dict[str, list[dict]] = {}
+            for i, key in enumerate(keys, start=1):
+                ws.send_json({"id": i, "type": cmds[key]})
+                msg = ws.recv_json()
+                self.meter.add("registry", getattr(ws, "last_size", 0))
+                out[key] = (msg.get("result") or []) if msg.get("success") else []
+            return out
+        finally:
+            ws.close()
 
+    def entity_entries(self, entity_ids: list[str]) -> dict[str, dict | None]:
+        """0.49: the registry entries of some entities (create / update events) – {eid: entry or None}."""
+        ws = self._ws_open()
+        try:
+            ws.send_json({"id": 1, "type": "config/entity_registry/get_entries", "entity_ids": list(entity_ids)[:500]})
+            msg = ws.recv_json()
+            self.meter.add("registry", getattr(ws, "last_size", 0))
+            if not msg.get("success"):
+                raise HAError("get_entries failed")
+            res = msg.get("result")
+            return res if isinstance(res, dict) else {}
+        finally:
+            ws.close()
+
+    def stream_state_changes(  # noqa: C901
+        self,
+        on_change,
+        stop,
+        on_connected=None,
+        idle_seconds: float = 30,
+        on_registry=None,
+        on_action=None,  # noqa: ANN001
+        want: WantSet | None = None,
+        cache: StateCache | None = None,
+        on_seed=None,  # noqa: ANN001
+    ) -> None:
+        """Subscribe to state changes and call on_change(entity_id, state, ts, origin=…, attrs=…) until stop is set.
+
+        0.49: with ``want`` and ``cache`` the stream reads only the wanted entities (``subscribe_entities``
+        with ``entity_ids``); without them it subscribes to every ``state_changed`` event (old mode).
         Returns when stop is set; raises HAError/OSError on connection problems (the caller reconnects).
         """
+        if want is not None and cache is not None:
+            return self._stream_entities(on_change, stop, on_connected, idle_seconds, on_registry, on_action, want, cache, on_seed)
         ws = _SimpleWebSocket(self._ws_url(), self.timeout)
         try:
             hello = ws.recv_json()
@@ -191,11 +252,120 @@ class HAClient:
                     on_action(ev["event_type"], ev.get("data") if isinstance(ev.get("data"), dict) else {})
                     continue
                 if on_registry and isinstance(ev, dict) and ev.get("event_type") in REGISTRY_EVENTS:
-                    on_registry(ev["event_type"])
+                    on_registry(ev["event_type"], ev.get("data") if isinstance(ev.get("data"), dict) else {})
                     continue
                 change = parse_state_changed(msg)
                 if change:
                     on_change(*change, origin=origin_of(msg), attrs=identity_attrs(msg))
+        finally:
+            ws.close()
+
+    def _stream_entities(self, on_change, stop, on_connected, idle_seconds, on_registry, on_action, want: WantSet, cache: StateCache, on_seed) -> None:  # noqa: ANN001, C901, PLR0912, PLR0915
+        """0.49: ``subscribe_entities`` for the wanted entities only.
+
+        A new list (want.due) gives a new subscription; the old one ends only after the new one sent its full
+        answer, so no change is lost. The same change from both counts once (StateCache.diff)."""
+        ws = self._ws_open()
+        cache.clear()  # a new connection: the first full answer gives seeds, never edges (like the old _seed_edges)
+        try:
+            next_id = 1
+            for evt in (REGISTRY_EVENTS if on_registry else ()) + (ACTION_EVENTS if on_action else ()):
+                ws.send_json({"id": next_id, "type": "subscribe_events", "event_type": evt})
+                next_id += 1
+            event_ids = set(range(1, next_id))
+            cur_id: int | None = None
+            pend: tuple[int, set[str], float] | None = None
+            connected = False
+
+            def subscribe(ids: set[str]) -> None:
+                nonlocal next_id, pend
+                if not ids:  # an empty list would mean "all entities" in HA
+                    pend = (0, set(), time.monotonic())
+                    return
+                ws.send_json({"id": next_id, "type": "subscribe_entities", "entity_ids": sorted(ids)})
+                pend = (next_id, set(ids), time.monotonic())
+                next_id += 1
+
+            def switch() -> None:
+                """The pending subscription is complete: end the old one, keep only the wanted entities."""
+                nonlocal cur_id, pend, next_id, connected
+                if pend is None:
+                    return
+                pid, ids, _ = pend
+                if cur_id is not None:
+                    ws.send_json({"id": next_id, "type": "unsubscribe_events", "subscription": cur_id})
+                    next_id += 1
+                cur_id, pend = (pid or None), None
+                want.current = ids
+                cache.keep_only(ids)
+                cache.ready = True
+                if not connected:
+                    connected = True
+                    if on_connected:
+                        on_connected()
+
+            subscribe(want.force())
+            ws.sock.settimeout(min(2.0, idle_seconds))
+            quiet = time.monotonic()
+            while not stop.is_set():
+                if pend is not None and (pend[0] == 0 or time.monotonic() - pend[2] > 20):
+                    if pend[0] == 0 or connected:
+                        switch()  # an empty list, or a full answer that never came – go on with the new list
+                    else:
+                        raise HAError("no answer to subscribe_entities")
+                if pend is None:
+                    ids = want.due()
+                    if ids is not None:
+                        subscribe(ids)
+                try:
+                    msg = ws.recv_json()
+                except TimeoutError:
+                    if time.monotonic() - quiet >= idle_seconds:
+                        ws.send_json({"id": next_id, "type": "ping"})  # keep the connection alive
+                        next_id += 1
+                        quiet = time.monotonic()
+                    continue
+                quiet = time.monotonic()
+                self.meter.add("stream", getattr(ws, "last_size", 0))
+                mid = msg.get("id")
+                if msg.get("type") == "result":
+                    if pend is not None and mid == pend[0] and not msg.get("success"):
+                        raise HAError("subscribe_entities failed")
+                    continue
+                if msg.get("type") != "event":
+                    continue
+                ev = msg.get("event")
+                if not isinstance(ev, dict):
+                    continue
+                if mid in event_ids:
+                    if on_action and ev.get("event_type") in ACTION_EVENTS:
+                        on_action(ev["event_type"], ev.get("data") if isinstance(ev.get("data"), dict) else {})
+                    elif on_registry and ev.get("event_type") in REGISTRY_EVENTS:
+                        on_registry(ev["event_type"], ev.get("data") if isinstance(ev.get("data"), dict) else {})
+                    continue
+                if mid != cur_id and (pend is None or mid != pend[0]):
+                    continue  # an old subscription that is ending
+                wanted = pend[1] if pend is not None and mid == pend[0] else want.current
+                for eid, comp in (ev.get("a") or {}).items():
+                    if eid not in wanted:
+                        continue
+                    kind = cache.add(eid, comp)
+                    st = cache.get(eid) or {}
+                    ts = _ts(st.get("last_changed"))
+                    if kind == "seed":
+                        if on_seed:
+                            on_seed(eid, st.get("state"), ts)
+                    elif kind == "change":
+                        on_change(eid, st.get("state"), ts, origin=origin_of_ctx(st.get("context")), attrs=_identity(st.get("attributes")))
+                for eid, d in (ev.get("c") or {}).items():
+                    new = cache.diff(eid, d)
+                    if new is not None:
+                        on_change(eid, new.get("state"), _ts(new.get("last_changed")), origin=origin_of_ctx(new.get("context")), attrs=_identity(new.get("attributes")))
+                for eid in ev.get("r") or []:
+                    if cache.remove(eid):
+                        on_change(eid, None, datetime.now(UTC), origin="device", attrs={})
+                if pend is not None and mid == pend[0] and "a" in ev:
+                    switch()
         finally:
             ws.close()
 
@@ -390,6 +560,7 @@ class _SimpleWebSocket:
             payload += data
             if fin:
                 self._in_frame = False
+                self.last_size = len(payload)  # 0.49: for the traffic meter
                 return json.loads(payload)
 
     def close(self) -> None:
@@ -407,6 +578,19 @@ def identity_attrs(msg: dict) -> dict:
     """Only the few attributes that can say who unlocked (smart locks, keypads) – nothing else is kept."""
     attrs = (((msg.get("event") or {}).get("data") or {}).get("new_state") or {}).get("attributes") or {}
     return {k: str(attrs[k])[:40] for k in IDENTITY_ATTRS if attrs.get(k) not in (None, "")}
+
+
+def _identity(attrs: dict | None) -> dict:
+    attrs = attrs or {}
+    return {k: str(attrs[k])[:40] for k in IDENTITY_ATTRS if attrs.get(k) not in (None, "")}
+
+
+def _ts(raw: str | None) -> datetime:
+    try:
+        ts = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    except ValueError:
+        return datetime.now(UTC)
+    return ts if ts.tzinfo else ts.replace(tzinfo=UTC)
 
 
 def parse_state_changed(msg: dict) -> tuple[str, str | None, datetime] | None:

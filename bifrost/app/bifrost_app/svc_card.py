@@ -31,7 +31,7 @@ class CardMixin:
         cfg = self._alarm_cfg() if hasattr(self, "_alarm_cfg") else {}
         cols = self.map_colors() if hasattr(self, "map_colors") else None
         wcfg = self.weather_cfg() if hasattr(self, "weather_cfg") else None
-        return cardfeed.map_payload(self._card_floors(), (cfg or {}).get("state_entity"), now or datetime.now(UTC), cols, wcfg)
+        return cardfeed.map_payload(self._card_floors(), (cfg or {}).get("state_entity"), now or datetime.now(UTC), cols, wcfg, getattr(self, "language", None))
 
     def card_live(self, now: datetime | None = None) -> dict:
         now = now or datetime.now(UTC)

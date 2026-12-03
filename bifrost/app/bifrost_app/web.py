@@ -14,7 +14,6 @@ import logging
 import os
 import re
 import threading
-from datetime import UTC, datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -59,12 +58,6 @@ def validate_entity_update(body: object) -> tuple[str, str, str | None, str | No
     return eid, status, category, role
 
 
-def validate_guest(body: object) -> bool:
-    if not isinstance(body, dict) or not isinstance(body.get("on"), bool):
-        raise ValueError("on must be true or false")
-    return body["on"]
-
-
 def _entity(body: dict, key: str = "entity_id") -> str:
     v = body.get(key)
     if not isinstance(v, str) or not ENTITY_RE.match(v):
@@ -85,6 +78,7 @@ VIEWS = {
     "/api/optimizations": "optimizations_view",
     "/api/sources": "sources_view",
     "/api/people": "people_view",
+    "/api/traffic": "traffic_view",
     "/api/house": "house_view",
     "/api/recognition": "recognition_view",
     "/api/questions": "questions_view",
@@ -153,6 +147,7 @@ ACTIONS = {
     "/api/notify/test": lambda svc, b: svc.test_notification(),
     "/api/pets": lambda svc, b: svc.set_pets(b),
     "/api/notify/deviations": lambda svc, b: svc.set_dev_push(b.get("on")),
+    "/api/notify/topics": lambda svc, b: svc.set_push_topic(b),
     "/api/proof": lambda svc, b: svc.set_proof(b),
     "/api/pets/mark": lambda svc, b: svc.mark_pet(),
     "/api/floor_group": lambda svc, b: svc.set_floor_group(b),
@@ -160,6 +155,7 @@ ACTIONS = {
     "/api/numbers": lambda svc, b: svc.set_numbers(b),
     "/api/alarm": lambda svc, b: svc.set_alarm(b),
     "/api/outages/settings": lambda svc, b: svc.set_outage_settings(b),
+    "/api/traffic": lambda svc, b: svc.set_traffic(b),
     "/api/sensorcheck/dismiss": lambda svc, b: svc.dismiss_sensorcheck(b),
     "/api/sensorcheck/test": lambda svc, b: svc.sensorcheck_test(b),
 }
@@ -308,17 +304,9 @@ def make_handler(service, dev: bool = False):  # noqa: ANN001
             if route == "/api/scan":
                 service.request_scan()
                 return self._send(HTTPStatus.ACCEPTED, {"ok": True})
-            if route == "/api/learn":
-                started = service.request_learn(datetime.now(UTC))
-                return self._send(HTTPStatus.ACCEPTED, {"ok": True, "started": started, "running": True})
             if route == "/api/language":
                 try:
                     return self._send(HTTPStatus.OK, service.set_language(_str(body, "language", 2)))
-                except ValueError as err:
-                    return self._send(HTTPStatus.BAD_REQUEST, {"error": str(err)})
-            if route == "/api/guest":
-                try:
-                    return self._send(HTTPStatus.OK, service.set_guest_mode(validate_guest(body)))
                 except ValueError as err:
                     return self._send(HTTPStatus.BAD_REQUEST, {"error": str(err)})
             if route in ACTIONS:

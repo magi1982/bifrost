@@ -10,7 +10,7 @@ HTML = (Path(__file__).parent.parent / "bifrost/app/bifrost_app/static/index.htm
 
 def _nav():
     block = HTML.split("var NAV=[", 1)[1].split("];", 1)[0]
-    areas = re.findall(r'\["(\w+)","--[\w-]+",\[(.*?)\]\]', block)
+    areas = re.findall(r'\["(\w+)","--[\w-]+",\[((?:\["\w+","\w+"\],?)*)\]\]', block)
     return [(a, re.findall(r'\["(\w+)","(\w+)"\]', subs)) for a, subs in areas]
 
 

@@ -36,19 +36,14 @@ def js_obj(text: str) -> dict:
 
 # ---------- lists in sync ----------
 def test_style_lists_are_the_same_in_app_card_and_bridge():
-    assert housemap.MAP_STYLES == ("signal", "glass", "diorama", "clay")
+    assert housemap.MAP_STYLES == ("standard", "clay", "diorama")  # 0.48
     assert housemap.MAP_STYLES_3D == ("diorama", "clay")
     assert card.MAP_STYLE_IDS == housemap.MAP_STYLES
     assert f"const MAP_STYLES = {js_list(housemap.MAP_STYLES)};" in CARD
     assert "var MAP_STYLES=[" + ",".join(f'"{s}"' for s in housemap.MAP_STYLES) + "]" in HTML
     assert 'MAP_STYLES_3D=["diorama","clay"]' in HTML
     assert f"const WALL_MODES = {js_list(housemap.WALL_MODES)};" in CARD
-    assert 'WALL_MODES=["flat","half","high"]' in HTML
-    # the card maps both 3D looks to the 3D model; "modell" stays (the model in the preset colours)
-    m = re.search(r"const CFG2INT = \{([^}]*)\};", CARD).group(1)
-    names = dict(re.findall(r'(\w+): "(\w+)"', m))
-    assert names["diorama"] == names["clay"] == names["modell"] == "iso"
-    assert 'const STYLE_CARDS = ["signal", "glass", "diorama", "clay", "modell", "stockwerke", "rueckblick"];' in CARD
+    assert 'WALL_MODES=["flat","half","three_quarter","high"]' in HTML  # 0.48: ¾
     assert 'data-style="diorama"' in DEMO and 'data-style="clay"' in DEMO
 
 
@@ -65,16 +60,16 @@ def test_furniture_heights_and_pin_constants_match():
 
 # ---------- the 3D options ----------
 def test_view_options_validate_stand_and_walls():
-    assert housemap.view_options(None) == {"stand": True, "walls": "half"}
-    assert housemap.view_options({"stand": False, "walls": "high"}) == {"stand": False, "walls": "high"}
+    assert housemap.view_options(None) == {"stand": True, "walls": "half", "openings": "cut"}  # 0.48: openings
+    assert housemap.view_options({"stand": False, "walls": "high"}) == {"stand": False, "walls": "high", "openings": "cut"}
     for bad in ({"stand": "no"}, {"stand": 0}, {"walls": "tall"}, {"walls": "<b>"}, {"walls": 2}, [], "x"):
         with pytest.raises(ValueError):
             housemap.view_options(bad)
     # card YAML: the same checks, clear errors in both languages
     assert 'if (config.stand != null) { if (typeof config.stand !== "boolean") fail("errStand");' in CARD
     assert 'if (config.walls != null) { if (!WALL_MODES.includes(config.walls)) fail("errWalls");' in CARD
-    assert 'errStand: "stand must be true or false", errWalls: "walls must be flat, half or high"' in CARD
-    assert 'errStand: "stand muss true oder false sein", errWalls: "walls muss flat, half oder high sein"' in CARD
+    assert 'errStand: "stand must be true or false", errWalls: "walls must be flat, half, three_quarter or high"' in CARD
+    assert 'errStand: "stand muss true oder false sein", errWalls: "walls muss flat, half, three_quarter oder high sein"' in CARD
     # stored view: only valid values come back from local storage
     assert 'if (typeof o.stand === "boolean") ov.stand = o.stand;' in CARD and "if (WALL_MODES.includes(o.walls)) ov.walls = o.walls;" in CARD
     assert 'k.stand = e.stand !== false; k.walls = WALL_MODES.includes(e.walls) ? e.walls : "half";' in CARD
@@ -90,9 +85,9 @@ def test_wall_heights_flat_half_high():
     assert housemap.wall_top("high", False) == 2.5
     assert housemap.wall_top("high", True) == pytest.approx(1.05)  # a wall toward the viewer stays half
     assert housemap.wall_top("high", False, 2.7) == 2.7
-    assert 'const wallTop = (mode, front, wh) => mode === "flat" ? 0.2 : mode === "high" && !front ? wh : wh * 0.42;' in CARD
-    assert 'function h3WallTop(mode,front,wh){return mode==="flat"?0.2:mode==="high"&&!front?wh:wh*0.42;}' in HTML
-    assert "h += lowWall(g, P, F, c, wz)" in CARD and "bt = P(g[2], g[3], wz), atp = P(g[0], g[1], wz)" in CARD
+    assert 'const wallTop = (mode, front, wh) => mode === "flat" ? 0.2 : front ? wh * 0.42 : mode === "high" ? wh' in CARD  # 0.48: ¾
+    assert 'function h3WallTop(mode,front,wh){return mode==="flat"?0.2:mode==="high"&&!front?wh:' in HTML
+    assert "h += lowWall(g, P, F, c, " in CARD  # 0.48: stairs go into the depth order
 
 
 # ---------- pin rule ----------
@@ -166,7 +161,7 @@ def test_pins_use_the_rule_at_every_device_in_3d():
         "[sp, ps] = pin3(q[0], q[1]);",  # music
         "const [p, ps] = pin3(g.x, g.y);",  # receivers
         ": pin3(d.x, d.y);",  # Bluetooth devices
-        "const [hd, ps] = pin3(w.x, w.y, 0, true);",  # people
+        "const [hd, ps] = pplPin.get(w) || pin3(w.x, w.y, 0, true);",  # people
     ):
         assert snip in CARD, snip
     assert 'h += topL; topL = ""; h += pinL; pinL = "";' in CARD  # pins after the walls
@@ -177,14 +172,14 @@ def test_pins_use_the_rule_at_every_device_in_3d():
 def test_looks_and_icon_designs():
     assert "const LOOKS = { diorama: { tint: true, glow: false, solid: true, simple: true }, clay: { tint: false, glow: false, solid: true, simple: true } };" in CARD
     assert 'const LOOK_ICON = { diorama: "drop", clay: "clay" };' in CARD
-    assert 'if (X && X.look && X.style === "iso" && LOOK_ICON[X.look]) return LOOK_ICON[X.look];' in CARD
+    assert "if (X && X.look && LOOK_ICON[X.look]) return LOOK_ICON[X.look];" in CARD  # 0.48: in 2D too
     assert 'var ist=look==="diorama"?"drop":"clay";' in HTML
     # Clay model: matt white, no room colours – only states have colour
-    assert 'if (X && X.look === "clay" && style === "iso") Object.assign(c, CLAY[mode]);' in CARD
+    assert 'if (X && X.look === "clay") Object.assign(c, CLAY[mode]);' in CARD
     assert 'act?"color-mix(in srgb,"+sc+" 32%,var(--h3clay))":"var(--h3clay)"' in HTML
     assert 'sv==="open"?"var(--open)":sv==="light"?"var(--lightc)":"var(--motion)"' in HTML  # the 0.42 state colours
     # Diorama: strong room colours, white walls, real openings
-    assert 'X && X.look === "diorama" && X.style === "iso" ? (c.mode === "dark" ? .62 : .58)' in CARD
+    assert 'X && X.look === "diorama" ? (c.mode === "dark" ? .62 : .58)' in CARD
     assert ".h3f polygon.h3gl.open{fill:var(--open)" in HTML and ".h3f .h3th{stroke:var(--open)" in HTML
     assert 'if(u.kind==="bed")' in HTML  # beds with pillows
 
@@ -200,7 +195,7 @@ def test_texts_de_and_en():
 
 def test_yaml_shows_the_3d_keys():
     assert "y += `stand: ${this._k.stand}\\nwalls: ${this._k.walls}\\n`;" in CARD
-    assert "style: ${this._k.look || INT2CFG[this._k.style]" in CARD
+    assert 'style: ${this._k.sname || "standard"}' in CARD  # 0.48
 
 
 def test_version_and_changelog():

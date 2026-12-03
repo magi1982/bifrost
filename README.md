@@ -12,7 +12,7 @@
 ## English
 
 ### What Bifrost does
-1. **Scans** your Home Assistant: every entity, device and area – including disabled and unavailable ones.
+1. **Scans** your Home Assistant: every entity, device and area – including disabled and unavailable ones. Since 0.49 it reads only used and suggested sensors live; new sensors get one snapshot, disabled ones are never read.
 2. **Sorts** every entity into one of 15 categories (Motion, Doors & windows, Manual use, People & devices, Network, Media, Climate, Energy, Vehicles & tags, Operating mode: someone home, Operating mode: away, Operating mode: other, Calendar, Security, Access). You only decide **on/off**, the **category** and, for phones and calendars, who it **belongs to**. There are no roles to set: Bifrost derives by itself how a signal counts – from the category, the name and what it learned (for example which door is really an entrance). A switched-off signal is simply not used.
 
 3. **Decides**: Home · Asleep · Leaving · Away · Arriving · Unknown – with a confidence (0–100 %) and plain-language reasons.
@@ -189,7 +189,7 @@ Backtests on real data and the release gate on real data, then the signal to the
 ## Deutsch
 
 ### Was Bifrost macht
-1. **Scannt** dein Home Assistant: alle Entitäten, Geräte und Bereiche – auch deaktivierte und nicht verfügbare.
+1. **Scannt** dein Home Assistant: alle Entitäten, Geräte und Bereiche – auch deaktivierte und nicht verfügbare. Ab 0.49 liest es nur genutzte und vorgeschlagene Sensoren live; neue Sensoren bekommen einen Schnappschuss, deaktivierte liest es nie.
 2. **Sortiert** jede Entität in eine von 15 Kategorien (Bewegung, Türen & Fenster, Manuelle Bedienung, Personen & Geräte, Netzwerk, Medien, Klima, Energie, Fahrzeuge & Tags, Betriebsmodus: jemand daheim, Betriebsmodus: abwesend, Betriebsmodus: Sonstige, Kalender, Sicherheit, Zutritt). Du entscheidest nur **ein/aus**, die **Kategorie** und bei Handys und Kalendern, wem sie **gehören**. Rollen gibt es nicht mehr: Bifrost leitet selbst ab, wie ein Signal zählt – aus Kategorie, Name und Gelerntem (z. B. welche Tür wirklich ein Eingang ist). Ein ausgeschaltetes Signal wird einfach nicht genutzt.
 
 3. **Entscheidet**: Home · Asleep · Leaving · Away · Arriving · Unknown – mit Sicherheit in Prozent und verständlichen Gründen.

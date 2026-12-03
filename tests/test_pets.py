@@ -42,17 +42,22 @@ def test_pet_settings_are_validated_and_stored(tmp_path):
 
     svc = build(str(tmp_path / "p.db"))
     assert svc.pets_view()["kind"] == "none"
-    v = svc.set_pets({"kind": "dog"})
-    assert v["kind"] == "dog" and svc.settings.pets == "dog"
+    v = svc.set_pets({"kind": "dog"})  # 0.48: an old kind of pet means "yes"
+    assert v["kind"] == "yes" and svc.settings.pets == "yes"
+    assert svc.set_pets({"on": False})["kind"] == "none"
+    assert svc.set_pets({"on": True})["kind"] == "yes"
     v = svc.set_pets({"entity_id": "binary_sensor.motion_stairs", "reach": False})
     assert "binary_sensor.motion_stairs" in v["pet_free"] and "binary_sensor.motion_stairs" in svc.settings.pet_free
     svc.set_pets({"entity_id": "binary_sensor.motion_stairs", "reach": True})
     assert svc.settings.pet_free == frozenset()
-    for bad in ({"kind": "horse"}, {"entity_id": "light.x", "reach": True}, {"entity_id": "binary_sensor.x", "reach": "yes"}, []):
+    for bad in ({"kind": "horse"}, {"on": "yes"}, {"entity_id": "light.x", "reach": True}, {"entity_id": "binary_sensor.x", "reach": "yes"}, []):
         with pytest.raises(ValueError):
             svc.set_pets(bad)
     svc._load_pets()
-    assert svc.settings.pets == "dog"  # kept in the store
+    assert svc.settings.pets == "yes"  # kept in the store
+    svc.store.set_value("pets", '{"kind": "cat", "pet_free": []}')  # stored before 0.48
+    svc._load_pets()
+    assert svc.settings.pets == "yes"
 
 
 def test_pet_chip_blames_the_motion_sensors_of_the_last_correction(tmp_path):

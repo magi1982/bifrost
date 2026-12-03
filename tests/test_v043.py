@@ -20,21 +20,18 @@ def test_five_steps_in_the_order_of_the_work():
 def test_every_step_has_german_and_english_texts():
     for k in STEPS:
         for key in (f"pe_s_{k}:", f"pe_sh_{k}:"):
-            assert HTML.count(key) == 2, key  # DE and EN
+            assert HTML.count(key) >= 2, key  # DE and EN (0.48 overrides some texts in a later block)
     for key in ("pe_steps:", "pe_next:", "pe_view:", "pe_v_see:", "pe_v_colors:", "pe_t_lamps:"):
         assert HTML.count(key) == 2, key
 
 
 def test_every_old_tool_has_a_step():
-    tools = set(re.findall(r'\["(\w+)","[\w]+","(?:hmt|sheet|furn)"', _steps()))
-    tools |= {"erase", "more"}  # PE_ALWAYS: in every step
-    for old in ("select", "room", "outside", "stairs", "hull", "zone", "iwall", "door", "walls", "furn", "dev", "plan", "erase", "more", "size", "align"):
+    tools = set(re.findall(r'\["(\w+)","[\w]+","(?:hmt|sheet|furn|kind)"', _steps()))
+    tools |= {"erase"}  # PE_ALWAYS: in every step
+    # 0.48: "dev" became the kinds (gateway, light …); "More" is gone
+    for old in ("select", "room", "outside", "stairs", "hull", "zone", "iwall", "door", "walls", "furn", "gateway", "light", "plan", "erase", "size", "align"):
         assert old in tools, old
-    assert 'PE_ALWAYS=[["erase","trash","hmt"],["more","more","sheet"]]' in HTML
-    # size and floor position live in step 1, not twice in "More"
-    more = HTML[HTML.index('if(E.sheet==="more"){var it=') :]
-    more = more[: more.index("];")]
-    assert '["size",' not in more and '["align",' not in more
+    assert 'PE_ALWAYS=[["erase","trash","hmt"]]' in HTML and 'E.sheet==="more"' not in HTML
 
 
 def test_last_step_is_stored_safely_and_a_new_house_starts_at_step_1():
@@ -48,7 +45,7 @@ def test_last_step_is_stored_safely_and_a_new_house_starts_at_step_1():
 def test_step_bar_view_menu_and_next_button():
     assert 'role="tablist" aria-label="\'+esc(t("pe_steps"))' in HTML and 'role="tab" class="pe-ws' in HTML
     assert 'document.querySelectorAll("[data-pews]")' in HTML  # own attribute: data-pestep is the grid step
-    assert 'id="peView" aria-label="' in HTML and 'id="pe3d"' in HTML and 'id="peSee"' in HTML and 'id="peViewNames"' in HTML
+    assert 'id="peView" aria-expanded="' in HTML and 'id="pe3d"' in HTML and 'id="peSee"' in HTML and 'id="peViewNames"' in HTML
     assert HTML.count('id="pe3d"') == 1 and HTML.count('id="peSee"') == 1  # moved, not doubled
     assert "pe-next" in HTML and 't("pe_next")' in HTML
     assert "function peStepsDone(E,m,count,names,lay)" in HTML and "peGuide(d,fl,m,E,count,names,lay)+" not in HTML

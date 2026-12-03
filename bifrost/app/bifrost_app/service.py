@@ -8,6 +8,7 @@ import logging
 import math
 import re
 import threading
+import time
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -34,7 +35,7 @@ from . import visit as _visit
 from . import windowwatch as _ww
 from .blehub import BleHub
 from .brain import Brain
-from .categories import CATEGORIES, STATUS_IGNORED, STATUS_INCLUDED, derive_role
+from .categories import CATEGORIES, STATUS_IGNORED, STATUS_INCLUDED, STATUS_SUGGESTED, STATUS_UNKNOWN, derive_role
 from .classifier import KW_DOORBELL, Classification, EntityInfo, classify, is_window
 from .engine import ACTIVITY_CATEGORIES, AWAY, HOME, UNKNOWN, Decision, Settings, Signal, decide, parse_time
 from .ha_client import HAClient, HAError
@@ -56,6 +57,7 @@ from .svc_card import CardMixin
 from .svc_const import REGISTRY_WAIT_S, STATE_LABEL
 from .svc_house import HouseMixin
 from .svc_publish import PublishMixin
+from .svc_traffic import TrafficMixin
 
 LOG = logging.getLogger(__name__)
 
@@ -106,6 +108,9 @@ class Snapshot:
 RECENT_CATEGORIES = ("motion", "openings", "manual", "media", "devices", "energy", "climate", "mode_home", "mode_away", "mode_learn", "access", "noise", "proof", "vehicles")
 DEV_PUSH_KINDS = ("unexplained", "contradiction", "rare", "expected_missing")
 DEV_PUSH_MAX = 5  # pushes for strange moments per day
+# 0.48: push topics the owner can switch off one by one (Settings → Notifications); all on by default.
+# "patterns" = unusual moments (the old "dev_push" switch), the others group the pushes below.
+PUSH_TOPICS = ("security", "patterns", "windows", "doorbell", "visitors", "bluetooth", "signals", "sources")
 RETRY_S = 10  # seconds between tries while Home Assistant does not answer
 
 
@@ -186,13 +191,12 @@ def _age_days(iso: object, now: datetime) -> float:
         return 1e9
 
 
-class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixin, LinkMixin):
+class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixin, LinkMixin, TrafficMixin):
     def __init__(self, client: HAClient, store: Store, options: dict) -> None:
         self.client, self.store, self.options = client, store, options
         self.settings = Settings(
             int(options.get("phone_away_minutes", 10)),
             int(options.get("no_motion_minutes", 15)),
-            guest_mode=store.get_value("guest_mode") == "on",
             use_learning=True,  # 0.27.1: the option is gone – Bifrost always learns (an old value is ignored)
         )
         self._load_pets()
@@ -260,16 +264,42 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         self.brain.pets, self.brain.pet_free = self.settings.pets, self.settings.pet_free  # 0.26.2
         self.brain.inbox.on_new_deviation = self._dev_push  # 0.24: push for strange moments
         self.extra: dict = {}
+        self._traffic_init()  # 0.49: state cache, wanted entities, registry events, nightly sync
 
     # --- scanning --------------------------------------------------------------
     def scan(self) -> None:
-        """Read registries + states and classify every entity."""
-        states = {s["entity_id"]: s for s in self.client.get_states()}
-        try:
-            reg = self.client.registries()
-        except HAError as err:
-            LOG.warning("Registries not available (%s) – using states only", err)
-            reg = {"entities": [], "devices": [], "areas": [], "floors": []}
+        """Read registries + states and classify every entity.
+
+        0.49: with the live stream the states come from the cache and the last snapshot; only entities that are
+        not known yet get one single read (svc_traffic). Old clients and test doubles read all states."""
+        with self._scan_lock:
+            live = self._stream_mode()
+            states = None
+            if not live:
+                states = {s["entity_id"]: s for s in self.client.get_states()}
+                self._full_reads += 1
+            try:
+                reg = self.client.registries()
+            except HAError as err:
+                LOG.warning("Registries not available (%s) – using states only", err)
+                reg = self._reg or {"entities": [], "devices": [], "areas": [], "floors": []}
+            if states is None:
+                states = self._scan_states(reg)
+            self._reg = reg
+            self._classify(reg, states)
+            if live:
+                self._save_snapshot(states)
+        self.want.touch()
+
+    def _rebuild(self) -> None:
+        """0.49: classify again with what Bifrost already has (an answer changed a status) – no read from HA."""
+        if self._reg is None:
+            return
+        with self._scan_lock:
+            self._classify(self._reg, self._all_states())
+        self.want.touch()
+
+    def _classify(self, reg: dict, states: dict[str, dict]) -> None:
         areas = {a["area_id"]: a.get("name") for a in reg["areas"]}
         floors = {f["floor_id"]: f for f in reg.get("floors") or [] if f.get("floor_id")}
         area_floor: dict[str, dict] = {}
@@ -392,17 +422,22 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             quiet = (e.info.device_class or "") == "data_rate" or (e.info.unit or "").lower().endswith(("bit/s", "b/s"))  # rx/tx per client come and go
             if eid not in known:
                 known[eid] = {"first": now, "ack": first or quiet}
+                if not first:
+                    known[eid]["late"] = True  # 0.49: found after the first scan
                 if not first and not quiet and not e.info.disabled and e.status != STATUS_IGNORED:
                     fresh.append(e)
+            # 0.49: a new entity never becomes Suggested or Active by itself – only "Activate" or a person does that
+            if known[eid].get("late") and not e.user_set and e.status in (STATUS_INCLUDED, STATUS_SUGGESTED):
+                e.status = STATUS_UNKNOWN
             # only what is worth a look counts as new – the same rule as the notification (not disabled, not ignored)
             e.new = not known[eid].get("ack", True) and not e.info.disabled and e.status != STATUS_IGNORED
         self.store.put_obj("entities", "seen", {"first_scan": seen.get("first_scan") or now, "ids": known})
-        new_ids = sorted(eid for eid, e in result.items() if e.new)
-        if new_ids:
-            LOG.info("New entities waiting for a look in Setup: %s", ", ".join(new_ids[:20]) + (f" (+{len(new_ids) - 20})" if len(new_ids) > 20 else ""))
+        if fresh:  # 0.49: the log names only entities found for the first time, not every waiting one at each scan
+            ids = sorted(e.info.entity_id for e in fresh)
+            LOG.info("New entities waiting for a look in Setup: %s", ", ".join(ids[:20]) + (f" (+{len(ids) - 20})" if len(ids) > 20 else ""))
         if fresh:
             names = ", ".join((e.info.name or e.info.entity_id) for e in fresh[:5]) + (f" (+{len(fresh) - 5})" if len(fresh) > 5 else "")
-            self.send_notification(self._new_text(len(fresh), names))
+            self.send_notification(self._new_text(len(fresh), names), topic="signals")
 
     def _new_text(self, n: int, names: str) -> str:
         if self.language == "de":
@@ -431,7 +466,33 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             targets = self.client.notify_services()
         except Exception:  # noqa: BLE001 – no notify services is fine
             targets = []
-        return {"targets": targets, "current": self.store.get_value("notify_target") or "", "deviations": self.store.get_value("dev_push") != "off", "dev_max": DEV_PUSH_MAX}
+        return {
+            "targets": targets,
+            "current": self.store.get_value("notify_target") or "",
+            "deviations": self.store.get_value("dev_push") != "off",
+            "dev_max": DEV_PUSH_MAX,
+            "topics": self.push_topics(),
+        }
+
+    def push_topics(self) -> dict:
+        """0.48: which kinds of push are on – every topic is on unless the owner switched it off."""
+        saved = self.store.get_obj("push", "topics") or {}
+        out = {k: saved.get(k) is not False for k in PUSH_TOPICS}
+        out["patterns"] = self.store.get_value("dev_push") != "off"  # one switch, kept where 0.20 stored it
+        return out
+
+    def set_push_topic(self, body: object) -> dict:
+        """0.48: switch one kind of push on or off. Only the fixed topics; the value must be true or false."""
+        if not isinstance(body, dict) or body.get("topic") not in PUSH_TOPICS or not isinstance(body.get("on"), bool):
+            raise ValueError("topic: one of " + ", ".join(PUSH_TOPICS) + "; on: true/false")
+        topic, on = body["topic"], body["on"]
+        if topic == "patterns":
+            self.store.set_value("dev_push", "on" if on else "off")
+        else:
+            saved = {k: v for k, v in (self.store.get_obj("push", "topics") or {}).items() if k in PUSH_TOPICS and isinstance(v, bool)}
+            saved[topic] = on
+            self.store.put_obj("push", "topics", saved)
+        return {"topics": self.push_topics()}
 
     def set_dev_push(self, on: object) -> dict:
         """Push for strange moments (deviations) – a setting, on by default."""
@@ -471,7 +532,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             "rare": f"Rare: {what} at {at} – hardly ever at this time.",
             "expected_missing": f"Something that usually happens at this time is missing today ({what}).",
         }
-        if self.send_notification((de if self.language == "de" else en)[d["kind"]]):
+        if self.send_notification((de if self.language == "de" else en)[d["kind"]], topic="patterns"):
             self.store.put_obj("dev_push", day, {"n": cnt["n"] + 1})
 
     def set_notify(self, target: object) -> dict:
@@ -483,10 +544,12 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         self.store.set_value("notify_target", target)
         return {"current": target}
 
-    def send_notification(self, message: str, test: bool = False, actions: list[dict] | None = None) -> bool:
+    def send_notification(self, message: str, test: bool = False, actions: list[dict] | None = None, topic: str | None = None) -> bool:
         target = self.store.get_value("notify_target") or ""
         if not target:
             return False
+        if topic and not test and not self.push_topics().get(topic, True):
+            return False  # 0.48: the owner switched this kind of push off
         try:
             if actions:
                 self.client.notify(target, "Bifrost", message, actions=actions)
@@ -534,7 +597,11 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
     # --- deciding ----------------------------------------------------------------
     def evaluate(self) -> Decision:
         now = datetime.now(UTC)
-        states = {s["entity_id"]: s for s in self.client.get_states()}
+        if self._cache_live():
+            states = self._all_states()  # 0.49: the live cache – never GET /api/states
+        else:
+            states = {s["entity_id"]: s for s in self.client.get_states()}  # no live stream: the old full read
+            self._full_reads += 1
         self._states = states
         try:
             states, foreign = self._ble_fresh(states, now)
@@ -598,7 +665,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         except Exception:  # noqa: BLE001 – a help only
             LOG.exception("Awake hints failed")
         try:
-            d, self.extra = self.brain.tick(d, states, now, self.settings.guest_mode)
+            d, self.extra = self.brain.tick(d, states, now)
         except Exception:  # noqa: BLE001 – the guard failed: never fall back to an unchecked "empty"
             LOG.exception("Guard/recognition step failed")
             d, checks = guard.failed(d)
@@ -881,14 +948,16 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
     def tr(self, text: str) -> str:
         return i18n.tr(text, self.language)
 
-    PETS = ("none", "cat", "dog", "other")
+    PETS = ("none", "yes")  # 0.48: pets yes or no – the kind of pet makes no difference
+    PETS_OLD = ("cat", "dog", "other")  # stored before 0.48: means "yes"
 
     def _load_pets(self) -> None:
         try:
             v = json.loads(self.store.get_value("pets") or "{}")
         except ValueError:
             v = {}
-        kind = v.get("kind") if isinstance(v, dict) and v.get("kind") in self.PETS else "none"
+        old = v.get("kind") if isinstance(v, dict) else None
+        kind = "yes" if old in self.PETS_OLD else old if old in self.PETS else "none"
         free = [x for x in (v.get("pet_free") or []) if isinstance(x, str)] if isinstance(v, dict) else []
         self.settings.pets, self.settings.pet_free = kind, frozenset(free[:500])
         if hasattr(self, "brain"):  # at start the brain is built later and reads the settings itself
@@ -911,15 +980,19 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         return {"kind": self.settings.pets, "pet_free": sorted(self.settings.pet_free), "marks": marks, "floors": floors}
 
     def set_pets(self, body: object) -> dict:
-        """{kind} and/or {entity_id, reach: true/false} – whether pets reach a motion sensor."""
+        """{on: true/false} (pets yes or no) and/or {entity_id, reach: true/false} – whether pets reach a motion sensor."""
         if not isinstance(body, dict):
             raise ValueError("expected an object")
         free = set(self.settings.pet_free)
         kind = self.settings.pets
-        if "kind" in body:
-            if body["kind"] not in self.PETS:
-                raise ValueError("kind: none, cat, dog or other")
-            kind = body["kind"]
+        if "on" in body:
+            if not isinstance(body["on"], bool):
+                raise ValueError("on: true or false")
+            kind = "yes" if body["on"] else "none"
+        if "kind" in body:  # before 0.48 – a kind of pet still means "yes"
+            if body["kind"] not in (*self.PETS, *self.PETS_OLD):
+                raise ValueError("kind: none or yes")
+            kind = "none" if body["kind"] == "none" else "yes"
         if "entity_id" in body:
             eid = body.get("entity_id")
             if not isinstance(eid, str) or not re.match(r"^binary_sensor\.[a-z0-9_]{1,200}$", eid) or not isinstance(body.get("reach"), bool):
@@ -1093,7 +1166,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                     if self.language == "de"
                     else f"Alarm: {w} opened at {at} while everyone sleeps – then motion inside ({names.get(ev['sensor'], ev['sensor'])})."
                 )
-                self.send_notification(txt, actions=self._rate_actions(dev["id"]))
+                self.send_notification(txt, actions=self._rate_actions(dev["id"]), topic="security")
             elif ev["kind"] == "empty_open":
                 LOG.warning("Window opened while the house is empty: %s at %s", ev["window"], at)
                 self.brain.inbox.deviation(
@@ -1103,10 +1176,10 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                     ev["ts"],
                 )
                 txt = f"Vorfall: {w} wurde um {at} geöffnet, während niemand daheim ist." if self.language == "de" else f"Incident: {w} opened at {at} while nobody is home."
-                self.send_notification(txt)
+                self.send_notification(txt, topic="security")
             elif ev["kind"] == "quiet_open":
                 txt = f"{w} wurde um {at} geöffnet, während alle schlafen." if self.language == "de" else f"{w} opened at {at} while everyone sleeps."
-                self.send_notification(txt)
+                self.send_notification(txt, topic="security")
 
     def window_tick(self, now: datetime) -> None:
         self._window_events(self.windows.tick(now))
@@ -1125,11 +1198,6 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             },
         )
 
-    def set_guest_mode(self, on: bool) -> dict:
-        self.store.set_value("guest_mode", "on" if on else "off")
-        self.settings.guest_mode = on
-        return {"guest_mode": on}
-
     # --- user changes ----------------------------------------------------------
     def update_entity(self, entity_id: str, status: str, category: str | None, role: str | None) -> dict:
         with self._lock:
@@ -1141,7 +1209,9 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             e.status, e.user_set = status, True
             e.category = category or e.guess.category
             self._apply_roles({entity_id: e})
-            return e.to_dict()
+            out = e.to_dict()
+        self.want.touch()  # 0.49: Activate → read live, Off → no longer read (after 2 s of quiet)
+        return out
 
     # --- views for the web UI ------------------------------------------------------
     def status_view(self) -> dict:
@@ -1160,7 +1230,8 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             "error": err,
             "decision": None if not d else {**asdict(d), "label": STATE_LABEL.get(d.state, d.state), "last_activity": d.last_activity.isoformat() if d.last_activity else None},
             "history": self.store.history(24),
-            "guest_mode": self.settings.guest_mode,
+            "moves": self.moves_24h(),  # 0.48: doors used and people who left or came, for the 24 h bar
+            "unassigned_home": list(getattr(self.brain, "unassigned_home", []))[:10],
             "stream": self.stream_view(),
             "guard": {k: (self.extra or {}).get(k) for k in ("checks", "suspicion", "unknown_min", "people_inside_min", "in_progress", "learning", "questions")},
             "ledger": (self.extra or {}).get("ledger"),
@@ -1172,6 +1243,22 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             "work": self._work(),
             "capability": self.brain.detector.model.get("capability", {}),
         }
+
+    def moves_24h(self) -> list[dict]:
+        """0.48: who left or came in the last 24 h (a person's phone or tracker) and every door the house map knows
+        was used to go out or come in – also by people without a phone, so a child that left shows on the bar."""
+        now = datetime.now(UTC)
+        owners = self.brain._tracker_owner()
+        out: list[dict] = []
+        for e in self.store.events_of([*owners, "bifrost.block"], now - timedelta(hours=24), limit=400):
+            if e["entity_id"] == "bifrost.block":
+                kind, _, door = (e.get("state") or "").partition(":")
+                if kind in ("exit", "entry", "door_used") and door:
+                    name = (self.brain.meta.get(door) or {}).get("name") or door
+                    out.append({"ts": e["ts"], "kind": "out" if kind != "entry" else "in", "door": name, "who": None})
+            elif e.get("kind") in ("home", "away"):
+                out.append({"ts": e["ts"], "kind": "in" if e["kind"] == "home" else "out", "door": None, "who": owners[e["entity_id"]][1]})
+        return sorted(out, key=lambda x: x["ts"])[-200:]
 
     def _work(self) -> dict:
         """What Bifrost processes: events per hour/day, live stream, learning runs."""
@@ -1402,7 +1489,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         if e is None:
             raise KeyError(entity_id)
         now = datetime.now(UTC)
-        st = self._states.get(entity_id) or next((x for x in self._safe_states() if x.get("entity_id") == entity_id), {})
+        st = self.state_of(entity_id)  # 0.49: cache or snapshot, else one single read
         attrs = {}
         for k, v in (st.get("attributes") or {}).items():
             if any(w in str(k).lower() for w in self.SECRET_KEYS):
@@ -1475,7 +1562,6 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 "calendar_names": [_pretty(names.get(e, e)) for e in p.calendars],
                 "irks": [k["label"] for k in irks if k.get("owner") == p.id],
                 "unlocks": stats.get(p.id, 0),
-                "moves": self.ble.moves.get(p.name, []),
             })  # fmt: skip
         return {
             "people": out,
@@ -1824,6 +1910,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
 
     def answer(self, qid: str, answer: str, label: str | None) -> dict:
         q = self.brain.answer(qid, answer, label, datetime.now(UTC), self.store.set_override)
+        self._rebuild()  # 0.49: an answer can switch a signal on or off – no scan from HA needed
         if q.get("type") == "ble_moved" and answer == "yes":
             # 0.25.4: the placed device was moved – no longer a reference until it is placed again
             self.ble.set_reference({"address": (q.get("facts") or {}).get("address", ""), "on": False})
@@ -1882,10 +1969,13 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
     def _seed_edges(self) -> None:
         """After (re)connecting: learn the current state of every used signal without creating edges."""
         inc = self._included()
-        try:
-            states = self.client.get_states()
-        except HAError:
-            states = []
+        if self.cache.ready:
+            states = list(self.cache.all().values())  # 0.49: the first full answer of the stream – no GET /api/states
+        else:
+            try:
+                states = self.client.get_states()
+            except HAError:
+                states = []
         now = datetime.now(UTC)
         with self._stream_lock:
             for st in states:
@@ -2017,7 +2107,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         d = self.snap.decision
         if d is not None and d.state == AWAY and self.options.get("doorbell_push", True):
             at = ts.astimezone().strftime("%H:%M")
-            self.send_notification(f"Es hat um {at} an der Tür geklingelt – niemand ist daheim." if self.language == "de" else f"Somebody rang at the door at {at} – nobody is home.")
+            self.send_notification(f"Es hat um {at} an der Tür geklingelt – niemand ist daheim." if self.language == "de" else f"Somebody rang at the door at {at} – nobody is home.", topic="doorbell")
 
     def _on_identity(self, ent: ScannedEntity, state: str | None, ts: datetime, attrs: dict | None) -> None:
         eid, domain = ent.info.entity_id, ent.info.domain
@@ -2273,7 +2363,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             else:
                 de = f"{who or 'Der Besuch'} ist seit {hhmm} im Haus – noch da?"
                 en = f"{who or 'The visitor'} has been in the house since {hhmm} – still there?"
-            self.send_notification(de if self.language == "de" else en)
+            self.send_notification(de if self.language == "de" else en, topic="visitors")
         self._visitor_push()
         if self.visit.since is not None and d.state in (AWAY, UNKNOWN):
             since = self.visit.since.astimezone().strftime("%H:%M")
@@ -2294,7 +2384,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             return  # after a start: who is already here is no arrival
         for p in self.brain.people.all():
             if p.id in home and p.id not in before and p.kind == "visitor" and p.push_arrive:
-                self.send_notification(f"{p.name} ist angekommen." if self.language == "de" else f"{p.name} has arrived.")
+                self.send_notification(f"{p.name} ist angekommen." if self.language == "de" else f"{p.name} has arrived.", topic="visitors")
 
     def _air_tick(self, states: dict, d: Decision, now: datetime) -> None:
         """0.29: rooms that need fresh air (CO₂ / eCO₂ ≥ 1000 ppm) and windows left open when the house turns away or asleep."""
@@ -2314,7 +2404,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         left = self.air.windows(d.state, wins)
         if left and d.state == AWAY and self.options.get("window_left_push", True):
             names = ", ".join(left[:5])
-            self.send_notification(f"Fenster offen gelassen: {names}." if self.language == "de" else f"Windows left open: {names}.")
+            self.send_notification(f"Fenster offen gelassen: {names}." if self.language == "de" else f"Windows left open: {names}.", topic="windows")
         if not self.options.get("publish_entities", True):
             return
         common = {"updated_at": now.isoformat(timespec="seconds")}
@@ -2329,7 +2419,9 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         open_ = self.outages.any_open(now)
         for o in self.outages.long_access(now):
             mins = round((now - o.start).total_seconds() / 60)
-            self.send_notification(f"Zutrittssystem ({o.source}) seit {mins} min nicht verfügbar." if self.language == "de" else f"Access system ({o.source}) unavailable for {mins} min.")
+            de = f"Zutrittssystem ({o.source}) seit {mins} min nicht verfügbar."
+            en = f"Access system ({o.source}) unavailable for {mins} min."
+            self.send_notification(de if self.language == "de" else en, topic="sources")
         if not open_:
             return d
         prev = self.snap.decision
@@ -2362,9 +2454,19 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
                 LOG.exception("An event from the live stream could not be processed")
                 return None
 
+        def on_seed(eid: str, state: str | None, ts: datetime) -> None:
+            # 0.49: the first full answer of a subscription – learn the state without an edge
+            if eid in self._included():
+                with self._stream_lock:
+                    self.edges.feed(eid, state, ts)
+
         while not self._stop.is_set():
             try:
-                self.client.stream_state_changes(on_change, self._stop, on_connected=connected, on_registry=self.registry_changed, **self._action_kw())
+                if self._stream_mode():
+                    live = {"want": self.want, "cache": self.cache, "on_seed": on_seed}  # 0.49: only the wanted entities
+                    self.client.stream_state_changes(on_change, self._stop, on_connected=connected, on_registry=self.registry_event, **live, **self._action_kw())
+                else:
+                    self.client.stream_state_changes(on_change, self._stop, on_connected=connected, on_registry=self.registry_changed, **self._action_kw())
                 backoff = 5
             except Exception as err:  # noqa: BLE001 – reconnect on any connection problem
                 with self._stream_lock:
@@ -2407,8 +2509,8 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
 
     def run_forever(self) -> None:
         interval = int(self.options.get("update_interval", 30))
-        last_scan_day = None
         stream_started = False
+        touched = time.monotonic()
         self.start_outlet()
         self.start_link()  # 0.27.4: one link for Bluetooth, the card and the entities – checked at once
         self.start_ble()
@@ -2416,15 +2518,20 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         threading.Thread(target=self._watchdog, args=(interval,), name="bifrost-watchdog", daemon=True).start()
         while not self._stop.is_set():
             try:
-                today = datetime.now(UTC).date()
-                if self._scan_requested.is_set() or not self.snap.entities or last_scan_day != today:
+                # 0.49: a full sync at start, each night (setting, default 03:30) and with "Scan now" –
+                # registry events in between change only their entry (svc_traffic)
+                if self._scan_requested.is_set() or not self.snap.entities or self.sync_due():
                     self._scan_requested.clear()
                     self.scan()
-                    last_scan_day = today
+                    self._mark_synced()
                     self.store.prune()
                 if not stream_started:
                     stream_started = True
-                    self.start_stream()
+                    if self.start_stream() is not None and self._stream_mode():
+                        self._wait_cache(20)
+                if time.monotonic() - touched >= 60:
+                    touched = time.monotonic()
+                    self.want.touch()  # the map, people and settings can name new entities to read
                 self.out.tick()  # 0.27.4: entities the bridge could not take yet are sent again
                 self.evaluate()
                 now = datetime.now(UTC)
@@ -2456,7 +2563,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
 
     # --- own entities (Setup card) ----------------------------------------------------
     def own_entities_view(self) -> dict:
-        return {**self.out.view(), "leftovers": self.out.leftovers() if self.out.mode == "bridge" else []}
+        return {**self.out.view(), "leftovers": self.leftovers_cached() if self.out.mode == "bridge" else []}
 
     def set_own_entity(self, body: object) -> dict:
         if not isinstance(body, dict) or not isinstance(body.get("on"), bool):

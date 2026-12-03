@@ -110,6 +110,28 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. Locating → Receivers shows the state and a *Check again* button.
 
+### New in 0.49
+- **Read only what Bifrost needs:** Bifrost reads used and suggested sensors live. It no longer reads all states every 30 s.
+- **New sensors** get one snapshot. They wait under the filter chip "New" until you switch them on or assign them to a person.
+- **Off** stops the reading at once. Learned data stays. Sensors disabled in Home Assistant are never read ("Disabled by …").
+- **Registry changes** update only the changed entry. One full sync runs each night (default 03:30) and with "Scan now".
+- **Experts → Raw data → Data traffic** shows what Bifrost reads and about how many KB per minute. Set "Read suggested live" and the sync time there.
+
+### New in 0.48
+- **Home:** "Asleep" works again at night. The share of the people at home who sleep counts. An open window and long presence zones no longer keep the night awake.
+- **Home:** "People at home" counts persons, not devices. The ring and the bar show the same number. One bar shows awake at home, asleep and away.
+- **Home:** the 24 h bar shows arrows when somebody left or came and which door was used.
+- **Removed:** guest mode, the "Learn now" button (Bifrost always learns), the house type (damping is learned), the kind of pet, the page "Ways", the card replay.
+- **Safety → Events:** "New" is the default; handled events go to the "Archive".
+- **Pets:** one switch yes/no; with yes, one switch per motion sensor.
+- **App:** the banner goes over the full width, the menu is below it. Every page follows one design (DESIGN.md §6).
+- **Gateways:** every device that reports Bluetooth is a gateway (also displays like Awtrix). The overview shows "Sends data" ✓/✗ and "Used" ✓/✗ per gateway. Charts have axis words and a "How to read" line.
+- **Devices nearby:** groups from the Bluetooth library, a search and filter chips.
+- **Experts:** "Our day" and "Calendar" are own pages. Plain sentences explain "0 detected departures" and "0 wrong empty". "Fine locating" says what it is and what you can do.
+- **Settings:** sensors in groups with a search; one switch per kind of push in Notifications.
+- **Map editor:** five big steps at the top; one tool per kind of device (Gateways, Lights, Sensors, Media, Climate & blinds, Other); "Furnish" is furniture only; walls have a real thickness; "More" is gone (its parts are in "View", the top bar and step "Rooms"). "Map colours" sets the app map and the dashboard card.
+- **Dashboard card:** 3 styles (Standard, Clay model, Diorama), each opens in 3D, a 2D/3D switch at the top. Walls flat, half, ¾ or high. Doors and windows cut out or in the wall. Icon style selectable. Lights light the room (spot cones, floor LED strips). Floor maps next to the house. Settings in German or English. Old styles load as Standard.
+
 ### New in 0.47.1
 - On the dashboard card, doors and windows are real gaps in the wall. Closed is grey; open is orange.
 - In Diorama and Clay model, windows have a sill, glass and a lintel. An open door has an orange threshold.
@@ -508,6 +530,28 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Ortung → Empfänger zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.49
+- **Nur lesen, was Bifrost braucht:** Bifrost liest genutzte und vorgeschlagene Sensoren live. Es liest nicht mehr alle 30 s alle Zustände.
+- **Neue Sensoren** bekommen einen Schnappschuss. Sie warten unter dem Filter „Neu“, bis du sie einschaltest oder einer Person zuordnest.
+- **Aus** beendet das Lesen sofort. Gelerntes bleibt. In Home Assistant deaktivierte Sensoren liest Bifrost nie („Deaktiviert von …“).
+- **Änderungen in den Registern** ändern nur den geänderten Eintrag. Ein voller Abgleich läuft jede Nacht (Standard 03:30) und mit „Jetzt scannen“.
+- **Experten → Rohdaten → Datenverkehr** zeigt, was Bifrost liest und etwa wie viele KB pro Minute. Dort stellst du „Vorgeschlagene live lesen“ und die Zeit des Abgleichs ein.
+
+### Neu in 0.48
+- **Zuhause:** „Schläft“ geht nachts wieder. Es zählt der Anteil der Personen daheim, die schlafen. Ein offenes Fenster und lange Präsenz-Zonen halten die Nacht nicht mehr wach.
+- **Zuhause:** „Personen daheim“ zählt Personen, nicht Geräte. Ring und Balken zeigen dieselbe Zahl. Ein Balken zeigt wach daheim, schläft und weg.
+- **Zuhause:** Der 24-h-Balken zeigt Pfeile, wenn jemand ging oder kam, und durch welche Tür.
+- **Entfernt:** Gästemodus, der Knopf „Jetzt lernen“ (Bifrost lernt immer), die Bauweise (die Dämpfung wird gelernt), die Art des Haustiers, die Seite „Wege“, der Rückblick der Karte.
+- **Sicherheit → Ereignisse:** Standard ist „Neu“; bearbeitete Ereignisse liegen im „Archiv“.
+- **Haustiere:** ein Schalter ja/nein; bei ja ein Schalter pro Bewegungsmelder.
+- **App:** Das Banner geht über die ganze Breite, das Menü steht darunter. Jede Seite folgt einem Design (DESIGN.md §6).
+- **Gateways:** Jedes Gerät, das Bluetooth meldet, ist ein Gateway (auch Anzeigen wie Awtrix). Die Übersicht zeigt pro Gateway „Liefert Daten“ ✓/✗ und „Genutzt“ ✓/✗. Diagramme haben Achsenwörter und eine Zeile „So liest du es“.
+- **Geräte in der Nähe:** Gruppen aus der Bluetooth-Bibliothek, Suche und Filter-Chips.
+- **Experten:** „Unser Alltag“ und „Kalender“ sind eigene Seiten. Einfache Sätze erklären „0 erkannte Abfahrten“ und „0 falsch leer“. „Ortung fein“ sagt, was es ist und was du tun kannst.
+- **Einstellungen:** Sensoren in Gruppen mit Suche; in Mitteilungen ein Schalter pro Push-Art.
+- **Karten-Editor:** fünf grosse Schritte oben; ein Werkzeug pro Geräteart (Gateways, Lichter, Sensoren, Medien, Klima & Storen, Andere); „Einrichten“ nur für Möbel; Wände mit echter Dicke; „Mehr“ ist weg (die Teile sind unter „Ansicht“, in der oberen Leiste und im Schritt „Räume“). „Farben der Karte“ gilt für die App-Karte und die Dashboard-Karte.
+- **Dashboard-Karte:** 3 Stile (Standard, Ton-Modell, Diorama), jeder öffnet in 3D, oben ein Schalter 2D/3D. Wände flach, halb, ¾ oder hoch. Türen und Fenster ausgeschnitten oder in der Wand. Icon-Stil wählbar. Lichter beleuchten den Raum (Spot-Kegel, LED-Streifen am Boden). Stockwerk-Karten neben dem Haus. Einstellungen auf Deutsch oder Englisch. Alte Stile laden als Standard.
 
 ### Neu in 0.47.1
 - Auf der Dashboard-Karte sind Türen und Fenster echte Lücken in der Wand. Geschlossen ist grau, offen ist orange.

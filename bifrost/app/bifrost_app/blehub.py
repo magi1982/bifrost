@@ -7,15 +7,15 @@ import logging
 import re
 import threading
 import time
-from datetime import UTC, datetime
+from datetime import datetime
 
 from . import bluetooth as bt
 from . import gridloc as gl
 from . import reference as ref
+from .bleicons import group_of
 from .housemap import open_pairs, room_at
 
 LOG = logging.getLogger(__name__)
-MAX_MOVES = 10
 HOUSE_KINDS = ("tv", "sensor", "pc", "audio", "device")
 MOVING_KINDS = ("phone", "watch", "tag", "wearable", "band", "tablet")  # 0.35: devices people carry
 
@@ -91,7 +91,6 @@ class BleHub:
         self.settings = {"on": True, "hide_house": False, "calm": "normal", **self._load("ble_settings", {})}
         self.samples: list[dict] = self._load("calib_samples", [])
         self.cal_device: str | None = self.store.get_value("calib_device")
-        self.moves: dict[str, list[dict]] = self._load("ble_moves", {})
         self.loc = gl.Locator()  # 0.32: locating as a probability map
         self.loc.tx.off = {k: float(v) for k, v in (self._load("ble_txoff", {}) or {}).items() if isinstance(v, (int, float))}
         # 0.37: the weak points from motion sensors stay after a restart; the learned damping comes from all points
@@ -104,7 +103,6 @@ class BleHub:
         self._eval: dict = {"key": None, "res": None}
         self._mini: dict = {"key": None, "res": None}
         self._tx_learned = 0.0
-        self._where: dict[str, str] = {}
         self._restore_fixed()
         self._saved = 0.0
 
@@ -175,10 +173,8 @@ class BleHub:
             if body["method"] not in gl.METHODS:
                 raise ValueError("method: auto, classic or grid")
             self.settings["method"] = body["method"]
-        if "build" in body:
-            if body["build"] not in gl.BUILD:
-                raise ValueError("build: wood or solid")
-            self.settings["build"] = body["build"]
+        if "build" in body:  # 0.48: the house type is gone – damping is learned; an old client is not refused
+            self.settings.pop("build", None)
         for key, lo, hi in (("cell", 0.5, 2.0), ("garden", 0.0, 40.0)):
             if key in body:
                 v = body[key]
@@ -388,7 +384,6 @@ class BleHub:
         return {
             "method": self.settings.get("method", "auto"),
             "used": getattr(self, "_used", "classic"),
-            "build": self.settings.get("build", "wood"),
             "cell": self.settings.get("cell", gl.CELL_M),
             "garden": self.settings.get("garden", gl.GARDEN_M),
             "cells": len(g.cf) if g else 0,
@@ -396,7 +391,7 @@ class BleHub:
             "dominant": [{**x, "name": lbl.get(x["id"], {}).get("name", x["id"])} for x in self.loc.dominant()],
             "tx": [{"key": k[-12:], "db": v, "n": self.loc.tx.n.get(k, 0)} for k, v in sorted(self.loc.tx.off.items(), key=lambda kv: -abs(kv[1]))[:12]],
             "anchor_points": len(self.loc.anchor_samples),
-            "loss": {**gl.BUILD.get(self.settings.get("build", "wood"), gl.BUILD["wood"]), **{k: v for k, v in (self._loss or {}).items() if k in ("ceiling", "wall")}},
+            "loss": {**gl.LOSS_START, **{k: v for k, v in (self._loss or {}).items() if k in ("ceiling", "wall")}},
             "loss_learned": self._loss,  # 0.37: learned damping (None = fixed values)
             "anchors": [{"floor": a["floor"], "x": a["x"], "y": a["y"], "scanners": len(a.get("vec") or {})} for a in list(self.loc.anchor_samples)[-200:]],
         }
@@ -609,12 +604,6 @@ class BleHub:
             mine = [r for r in rows if r["person"] == p.name and r["pos"]]
             where = (mine[0]["room"] or mine[0]["pos"]["floor"]) if mine else "unknown"
             locs[p.name] = {"slug": _slug(p.name), "where": where, "floor": mine[0]["pos"]["floor"] if mine else None}
-            if mine and self._where.get(p.name) != where:
-                self._where[p.name] = where
-                mv = self.moves.setdefault(p.name, [])
-                mv.insert(0, {"to": where, "at": datetime.fromtimestamp(now, UTC).isoformat(timespec="seconds")})
-                del mv[MAX_MOVES:]
-                self._save("ble_moves", self.moves)
         return {"zones": zones, "people": locs}
 
     def shift_samples(self, floor: str, dx: float, dy: float) -> int:
@@ -747,7 +736,8 @@ class BleHub:
     def view(self, rows: list[dict], scanners: dict[str, dict], now: float | None = None, candidates: list[dict] | None = None) -> dict:
         now = time.time() if now is None else now
         hide_house = bool(self.settings.get("hide_house"))
-        rows = [{**r, "hidden": r["address"] in self.hidden or (r["house"] and hide_house)} for r in rows]  # switches apply at once
+        # switches apply at once; 0.48: the group of the symbol library (personal, entertainment, tags …) for the list
+        rows = [{**r, "hidden": r["address"] in self.hidden or (r["house"] and hide_house), "group": group_of(str(r.get("icon") or "bt"))} for r in rows]
         off = self.offsets(scanners)
         lbl = self.labels(candidates or [])
         place = bt.groups(scanners)  # 0.25.3: gateways at the same place
@@ -763,7 +753,7 @@ class BleHub:
                 "placed": s in scanners,
                 "offset": off.get(s),
                 "ago": round(now - v["last"]) if v.get("last") else None,  # seconds since it last heard anything
-                "rate": v.get("rate"),
+                "rate": v.get("rate") if now - v.get("last", 0) < 120 else 0,  # 0.50 review: a silent gateway does not keep its old rate
             }
             for s, v in sorted(self.tracker.sources.items())
         ]

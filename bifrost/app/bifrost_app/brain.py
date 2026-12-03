@@ -2,7 +2,7 @@
 
 The service stays the HA/HTTP adapter; the brain holds the learned house model and runs the three
 questions every minute:
-  1. facts (entries, indoor motion, sleep/guest) → somebody is home
+  1. facts (entries, indoor motion, sleep mode) → somebody is home
   2. guard (people accounted, unknowns, last out, data) → may it be empty?
   3. engine/patterns → how sure
 """
@@ -64,7 +64,9 @@ class Brain:
         self.identity: deque = deque(maxlen=200)  # recent identity events for explaining entries
         self.motion_last: datetime | None = None
         self.motion_last_eid: str | None = None
+        self.auto_zones: frozenset = frozenset((store.get_obj("model", "auto_zones") or {}).get("ids", []))  # 0.48
         self._motion_restored = False  # 0.33: after a restart the last inside motion comes from the stored events
+        self.unassigned_home: list[str] = []  # 0.48: devices at home that belong to no person
         self.manual_on: dict[str, datetime] = {}  # 0.33: lights/devices a person switched on that are still on (set by the service)
         self.outside: dict | None = None  # 0.33: somebody went out from inside and is not back yet (set by the service)
         self.pet_motion: deque = deque(maxlen=50)  # 0.33: motion at sensors pets reach (counts only with a manual action)
@@ -114,6 +116,18 @@ class Brain:
             for t in p.sources:
                 out[t] = (p.id, p.name)
         return out
+
+    def people_home(self, tracker_names: list[str], led: dict) -> list[str]:
+        """0.48: people at home, not devices – three phones or sensors of one person are one person. A device that
+        belongs to nobody still counts once with its own name."""
+        rows = (led or {}).get("people", [])
+        persons = [r["name"] for r in rows if r.get("state") == HOME]
+        owned = {(self.meta.get(t) or {}).get("name") or t for t in self._tracker_owner()} | set(self._tracker_owner())
+        rest = [n for n in tracker_names if n not in owned and n not in persons]
+        self.unassigned_home = list(dict.fromkeys(rest))  # shown as "devices without a person", never as people
+        if not rows:
+            return list(dict.fromkeys(tracker_names))  # no people set up yet: the devices are all Bifrost knows
+        return list(dict.fromkeys(persons))
 
     def strength(self, entity_id: str) -> str:
         wrong = self.corrections_effective()["trackers"].get(entity_id, 0)
@@ -166,12 +180,12 @@ class Brain:
             m = self.meta.get(eid, {})
             self._watch(edge, m)
             # 0.26.2: a pet at night, or a whole-floor presence group that stays on for minutes, does not wake the house
-            pet = (self.pets != "none" and eid not in self.pet_free) or eid in self.floor_groups
+            pet = (self.pets != "none" and eid not in self.pet_free) or eid in self.floor_groups or eid in self.auto_zones
             side = self.detector.model.get("sides", {}).get(eid, {}).get("side")
             if kind == "on" and m.get("category") == "motion" and side not in ("outside", "transition"):
                 if not pet:
                     self.motion_last, self.motion_last_eid = _p(edge["ts"]), eid
-                elif eid not in self.floor_groups:
+                elif eid not in self.floor_groups and eid not in self.auto_zones:
                     self.pet_motion.append((_p(edge["ts"]), eid))
             owner = self._tracker_owner().get(eid)
             if owner and kind in ("home", "away"):
@@ -213,7 +227,7 @@ class Brain:
             self.inbox.deviation("contradiction", f"{eid}|{ts.isoformat()[:16]}", {"sensor": eid, "ts": ts.isoformat(), "detail": "motion inside without entry"}, ts)
 
     # --- every minute ---------------------------------------------------------------------
-    def tick(self, d: Decision, states: dict[str, dict], now: datetime, guest_mode: bool) -> tuple[Decision, dict]:
+    def tick(self, d: Decision, states: dict[str, dict], now: datetime) -> tuple[Decision, dict]:
         with self._lock:
             openings = self.detector.tick(now)
             level = int(self.options.get("suspicious_entry_level", 2))
@@ -239,7 +253,7 @@ class Brain:
                         o["confirmed_by"] = "phone"
                 self.last_openings[o["door"]] = {"result": o["result"], "at": now}
                 if o["result"] == "entry":
-                    expl = guard.explain_entry(ts, ids, guest_mode, exc, night)
+                    expl = guard.explain_entry(ts, ids, exc, night)
                 elif o["result"] == "exit":
                     expl = guard.explain_exit(ts, ids)
                 else:
@@ -266,6 +280,7 @@ class Brain:
             d = self._apply_certainty(d, prob)
             warming = now - self.started_at < guard.STARTUP_HOLD
             d2, checks = guard.apply(d, led, self.gs, now, can_dir, warming_up=warming)
+            d2 = replace(d2, people_home=self.people_home(d2.people_home, led))
             self.store.put_obj("guard", "state", self.gs.to_dict())
             self._expected_missing(now)
             prog = self._in_progress(now)
@@ -323,7 +338,8 @@ class Brain:
 
     # --- 0.33: awake hints – somebody is up, the house is not asleep ----------------------------------
     AWAKE_MIN = 30
-    MANUAL_MAX_H = 2  # a light switched on by a person keeps the house awake for at most this long
+    MANUAL_MAX_MIN = 45  # 0.48 (was 2 h): a light switched on by hand keeps the house awake for at most this long
+    ZONE_HOLD_MIN = 10  # 0.48: a motion sensor that usually stays on this long is a presence zone, not a step
 
     def sleep_or_awake(self, d: Decision, prob: dict, states: dict[str, dict], now: datetime) -> Decision:
         """0.33: the derived "asleep" – unless somebody is awake (real case: light on, motion 4 min ago, out on the terrace)."""
@@ -369,7 +385,7 @@ class Brain:
         pet = self.pet_sensors() if self.pets != "none" else set()
         for e in self.store.events_since(now - timedelta(hours=2), limit=5000):
             eid = e["entity_id"]
-            if e.get("kind") == "on" and (self.meta.get(eid) or {}).get("category") == "motion" and eid not in pet and eid not in self.floor_groups:
+            if e.get("kind") == "on" and (self.meta.get(eid) or {}).get("category") == "motion" and eid not in pet and eid not in self.floor_groups and eid not in self.auto_zones:
                 if (sides.get(eid) or {}).get("side") not in ("outside", "transition"):
                     self.motion_last, self.motion_last_eid = _p(e["ts"]), eid
                     return
@@ -382,15 +398,26 @@ class Brain:
         hm = lambda t: t.astimezone().strftime("%H:%M")  # noqa: E731
         if self.motion_last is not None and now - self.motion_last <= timedelta(minutes=self.AWAKE_MIN):
             out.append(f"Motion inside at {hm(self.motion_last)} ({name(self.motion_last_eid or '?')})")
-        manual = {e: t for e, t in self.manual_on.items() if now - t <= timedelta(hours=self.MANUAL_MAX_H)}
+        manual = {e: t for e, t in self.manual_on.items() if now - t <= timedelta(minutes=self.MANUAL_MAX_MIN)}
         for e, t in sorted(manual.items(), key=lambda kv: kv[1], reverse=True)[:1]:
             out.append(f"{name(e)} switched on by hand at {hm(t)} and still on")
         if manual and any(now - t <= timedelta(minutes=self.AWAKE_MIN) for t, _ in self.pet_motion):
             out.append("Motion where pets go, together with a light switched by hand")
         for e, m in self.meta.items():
-            if m.get("category") == "openings" and ((states.get(e) or {}).get("state") or "").lower() in ("on", "open"):
-                out.append(f"{name(e)} is open")
-                break
+            # 0.48: a window open at night is normal (fresh air while asleep) – only a door opened in the last 30 min
+            # keeps the house awake; a door left open for hours says nothing about somebody being up
+            if m.get("category") != "openings" or m.get("window"):
+                continue
+            st = states.get(e) or {}
+            if (st.get("state") or "").lower() in ("on", "open"):
+                since = st.get("last_changed")
+                try:
+                    since_t = _p(since) if since else None
+                except (TypeError, ValueError):
+                    since_t = None
+                if since_t is None or now - since_t <= timedelta(minutes=self.AWAKE_MIN):
+                    out.append(f"{name(e)} is open")
+                    break
         if self.outside:
             out.append(f"Somebody went out at {hm(self.outside['since'])} through {name(self.outside['opening'])} – briefly outside")
         return out
@@ -451,8 +478,10 @@ class Brain:
         (the sleep probability drops), and a sleep switch still works as before."""
         if d.state != HOME or not prob:
             return d
+        # 0.48: the share of the people home that sleeps – not of the whole house. Before, "asleep" needed
+        # p(home) × p(sleep) ≥ 70 %, so a learned p(home) under 82 % at night never gave "asleep" (real night: all green)
         asleep, awake = prob.get("asleep", 0), prob.get("home", 0)
-        if asleep < cls.SURE or asleep <= awake:
+        if asleep + awake <= 0 or 100 * asleep / (asleep + awake) < cls.SURE:
             return d
         return replace(d, state=ASLEEP, reasons=["Night time and no motion inside for 30 min – everybody home is asleep", *d.reasons])
 
@@ -464,17 +493,18 @@ class Brain:
         if d.state not in (HOME, ASLEEP, AWAY) or not prob:
             return d
         if d.hard and d.state in (HOME, ASLEEP):
-            return d  # 0.26.2: a hard rule (sleep switch by a person, guest mode, proof) is never demoted to "unclear"
+            return d  # 0.26.2: a hard rule (sleep switch by a person, proof) is never demoted to "unclear"
         if prob.get("source") != "evidence" and d.state in (HOME, ASLEEP):
             return d  # 0.26.2: without the learned scale the rule decision stands; data health alone never makes "unclear"
-        sure = {HOME: prob.get("home", 0) + prob.get("asleep", 0), ASLEEP: prob.get("asleep", 0), AWAY: prob.get("away", 0)}[d.state]
+        # 0.48: for "asleep" too the certainty is that somebody is there – how sure the sleep is, _derive_sleep checks
+        sure = {HOME: prob.get("home", 0) + prob.get("asleep", 0), ASLEEP: prob.get("home", 0) + prob.get("asleep", 0), AWAY: prob.get("away", 0)}[d.state]
         if sure >= cls.SURE:
             return d
         return replace(d, state=UNKNOWN, confidence=min(d.confidence, sure), reasons=[f"Only {sure} % sure – below 70 % Bifrost says unclear", *d.reasons])
 
     def _store_block_event(self, o: dict, expl: dict) -> None:
         ts = _p(o["ts"])
-        if o["result"] in ("entry", "exit", "inside_only"):
+        if o["result"] in ("entry", "exit", "inside_only", blocks.DOOR_USED):  # 0.48: door used too (people without a phone)
             self.store.add_event(ts, "bifrost.block", f"{o['result']} {o['door']}", "blocks", "Evidence", f"{o['result']}:{o['door']}", kind="block")
         if o["result"] == "entry" and expl.get("explained") and expl.get("who"):
             pid = next((x["pid"] for x in reversed(self.identity) if x["who"] == expl["who"]), None)
@@ -634,7 +664,11 @@ class Brain:
                     return s["label"]
             return None
 
-        quiet_skip = self.pet_sensors() | set(self.floor_groups)
+        # 0.48: presence zones (Loxone presence, whole-floor groups) stay on for many minutes – they say "somebody is
+        # home", never "somebody is awake"; found from their own hold time, no switch needed
+        self.auto_zones = frozenset(blocks.presence_zones(events, self.meta, self.ZONE_HOLD_MIN))
+        self.store.put_obj("model", "auto_zones", {"ids": sorted(self.auto_zones)})
+        quiet_skip = self.pet_sensors() | set(self.floor_groups) | set(self.auto_zones)
         bedtimes = rt.bedtimes_from_events(events, label_at, quiet_skip) or [t for g, t in outcomes_from_decisions(decisions, _p) if g == "bedtime"]
         outs = [("departure", t) for t in hind["departures"]] + [("arrival", t) for t in hind["arrivals"]] + [("bedtime", t) for t in bedtimes]
         outs.sort(key=lambda x: x[1])

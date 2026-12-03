@@ -38,7 +38,7 @@ def _room(r: dict) -> dict:
     return out
 
 
-def map_payload(floors: list[dict], protection: str | None, now: datetime, colors: dict | None = None, weather: dict | None = None) -> dict:
+def map_payload(floors: list[dict], protection: str | None, now: datetime, colors: dict | None = None, weather: dict | None = None, lang: str | None = None) -> dict:
     """floors: [{name, level, map}] (maps already cleaned). Only the fields the card draws."""
     out = []
     for f in floors[:MAX_FLOORS]:
@@ -67,9 +67,11 @@ def map_payload(floors: list[dict], protection: str | None, now: datetime, color
         )
     out_map = {"v": MAP_VERSION, "ts": now.isoformat(timespec="seconds"), "protection": protection, "floors": out}
     own_icon = colors.get("icon_style") not in (None, "auto") if colors else False  # 0.44
-    own_icon = own_icon or (colors.get("map_style") not in (None, "signal") if colors else False)  # 0.45
+    own_icon = own_icon or (colors.get("map_style") not in (None, "standard") if colors else False)  # 0.45
     if colors and (colors.get("light") or colors.get("dark") or colors.get("preset") not in (None, "neon") or colors.get("shadow") not in (None, "off") or own_icon):
         out_map["colors"] = {k: colors[k] for k in ("preset", "light", "dark", "shadow", "icon_style", "map_style") if k in colors}  # 0.35 own colours, 0.40 preset + shadow, 0.44 icon style
+    if lang in ("de", "en"):
+        out_map["lang"] = lang  # 0.48: the card speaks the language of the app (YAML language: wins)
     if weather:
         out_map["weather"] = weather  # 0.36.4: weather and outdoor light entities for "time of day" and rain
     return out_map

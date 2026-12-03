@@ -143,11 +143,11 @@ class BleMixin:
                     self.moves.pushed_away.add(entry["name"])
                     de = f"{entry['name']}: Handy oder Uhr bewegt sich im Haus ({ev['from']} → {ev['to']}), obwohl alle weg sind."
                     en = f"{entry['name']}: a phone or watch moves inside ({ev['from']} → {ev['to']}) although everyone is away."
-                    self.send_notification(de if self.language == "de" else en)
+                    self.send_notification(de if self.language == "de" else en, topic="bluetooth")
             elif ev["kind"] == "unknown":
                 de = f"Unbekanntes Bluetooth-Gerät bewegt sich im Haus ({ev['from']} → {ev['to']}), obwohl alle weg sind."
                 en = f"Unknown Bluetooth device moves inside ({ev['from']} → {ev['to']}) although everyone is away."
-                self.send_notification(de if self.language == "de" else en)
+                self.send_notification(de if self.language == "de" else en, topic="bluetooth")
         self.settings.ble_home = tuple(n for n, until in self._ble_home_until.items() if until > now)
         # a device that stayed on one spot for 24 h: ask once whether it is fixed (recommend hiding it on the map)
         for a in sorted(self.ble.moved):  # 0.25.4: a placed device measured far from its spot for an hour

@@ -21,11 +21,9 @@ TABS = [
     "map/live",
     "map/config",
     "people/people",
-    "people/moves",
     "loc/rx",
     "loc/signal",
     "loc/near",
-    "recog/everyday",
     "recog/routines",
     "safety/incidents",
     "safety/questions",
@@ -38,10 +36,12 @@ TABS = [
     "xp/balance",
     "xp/learn",
     "xp/detect",
+    "xp/everyday",
+    "xp/cal",
     "xp/locfine",
     "xp/raw",
 ]
-CLICK_TABS = ("recog/routines", "recog/everyday", "people/people", "safety/incidents", "home/now", "home/happening", "loc/rx")
+CLICK_TABS = ("recog/routines", "xp/everyday", "people/people", "safety/incidents", "home/now", "home/happening", "loc/rx")
 GO = "v => go(v)"
 WHERE = "() => S.area + '/' + S.sub"
 

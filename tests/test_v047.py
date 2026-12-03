@@ -117,7 +117,6 @@ def test_card_previews_are_buttons_with_aria_label():
     key = _between(CARD, " _floorKey(e) {", "\n }\n")
     assert 'e.key !== "ArrowUp" && e.key !== "ArrowDown"' in key
     assert "INPUT|SELECT|TEXTAREA" in key and "e.preventDefault()" in key
-    assert 'k.style === "stack"' in key  # the stacked 3D view keeps its own look
 
 
 def test_app_previews_are_buttons_with_aria_label():
@@ -156,8 +155,8 @@ def test_app_animation_and_reduced_motion():
 # ---------- one floor: no switch ----------
 def test_no_switch_with_one_floor():
     assert 'mode==="live"&&FL.length>1&&cols===1' in HTML  # the option "side by side" keeps the grid
-    assert 'const on = k.layers.floors && k.floors.length > 1 && k.style !== "stack"' in CARD
-    assert 'bd.hidden = !(k.floors.length > 1 && k.style !== "stack")' in CARD
+    assert "const on = k.layers.floors && k.floors.length > 1," in CARD  # 0.48: the stacked view is gone
+    assert "bd.hidden = !(k.floors.length > 1);" in CARD
     assert "if (!k.F || k.floors.length < 2" in CARD
 
 
@@ -175,7 +174,7 @@ def test_texts_in_german_and_english():
     assert 'fsw_go:"Zu {f} wechseln"' in HTML and 'fsw_go:"Go to {f}"' in HTML
     assert CARD.count("floorGo: ") == 2
     assert 'floorGo: "Zu {f} wechseln"' in CARD and 'floorGo: "Go to {f}"' in CARD
-    assert "Other floors small on the left" in CARD and "Andere Stockwerke klein links" in CARD
+    assert 'l_floors: "Other floors"' in CARD and 'l_floors: "Andere Stockwerke"' in CARD  # 0.48: top and bottom left
 
 
 def test_demo_has_two_and_three_floors():

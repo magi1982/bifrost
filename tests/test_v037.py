@@ -52,7 +52,7 @@ def _points(true_ceiling, true_wall, n=24, seed=3):
 
 def test_damping_is_learned_from_calibration_points():
     pts = _points(true_ceiling=5, true_wall=9)
-    base = gl.Grid(MAPS, LEVELS, GW, garden=6, build="solid")  # starts with the wrong (solid) values
+    base = gl.Grid(MAPS, LEVELS, GW, garden=6, loss={"ceiling": 12.0, "wall": 12.0})  # starts with wrong (solid) values
     res = gl.fit_loss(base, pts)
     assert res and abs(res["ceiling"] - 5) <= 1 and abs(res["wall"] - 9) <= 1.5
     assert res["error_after"] < res["error_before"]
@@ -118,7 +118,7 @@ def test_echo_signal_can_stay_as_a_proof(tmp_path):
 def test_signal_map_beamer_and_light():
     assert 'class="hmcov"' in HTML and "loc_loss_learned:" in HTML and '"anchors": [' in (ROOT / "bifrost" / "app" / "bifrost_app" / "blehub.py").read_text()
     assert 'data-pethrow="0.25"' in HTML and 'pe_throw_near:"näher"' in HTML
-    assert 'filter="url(#${id}bl2)"' in CARD and 'stop-color="#ffffff" stop-opacity' in CARD
+    assert 'stop-color="#ffffff" stop-opacity' in CARD  # 0.48: no blur filter bl2 any more
     assert "cn.forEach(q => { h += line(o, q," in CARD  # the beam has edges
     assert math.isfinite(gl.LOSS_MAX)
 

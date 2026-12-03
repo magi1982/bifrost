@@ -193,7 +193,6 @@ class HouseMixin:
             "weather_opts": self._weather_opts(all_ents),
             "ble": [r for r in self._ble_rows if r["pos"] and not r["hidden"]],
             "ble_check": self.ble.check([r for r in self._ble_rows if not r["hidden"]]),  # 0.25.4
-            "ble_moves": self.ble.moves,
             "zones_state": self._ble_zones,
         }
 
