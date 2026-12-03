@@ -138,6 +138,7 @@ ACTIONS = {
     "/api/incidents/exception": lambda svc, b: svc.incident_exception(b),
     "/api/bluetooth/bridge/check": lambda svc, b: svc.bridge_recheck(b),
     "/api/bluetooth/reference": lambda svc, b: svc.set_ble_reference(b),
+    "/api/bluetooth/night": lambda svc, b: svc.ble_night(b),  # 0.50: night anchor
     "/api/everyday": lambda svc, b: svc.set_everyday(b),
     "/api/calib/start": lambda svc, b: svc.calib_start(b),
     "/api/calib/delete": lambda svc, b: svc.calib_delete(b),

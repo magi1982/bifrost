@@ -163,6 +163,7 @@ class TrafficMixin:
         active = {k for k in ok if ents[k].status == STATUS_INCLUDED}
         suggested = {k for k in ok if ents[k].status == STATUS_SUGGESTED} if rs else set()
         ref = self._referenced_ids() | {k for k in ok if k.split(".", 1)[0] in SMALL_DOMAINS}
+        ref |= {k for k in ok if k.startswith("sensor.") and k.endswith("_ble_transmitter")}  # 0.50: phone as iBeacon
         if (self._hw_cfg or {}).get("out"):
             ref |= set(self._bath_sensors())  # 0.32: showers – bathroom humidity, also when it is no signal
         ref &= ok

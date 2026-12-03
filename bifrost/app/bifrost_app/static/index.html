@@ -415,7 +415,8 @@ table.dtt{border-collapse:collapse;font-size:14px;width:100%}table.dtt th{text-a
 .verrow{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--div)}.verrow.on{background:color-mix(in srgb,var(--n-cyan) 6%,transparent)}.verrow .grow{min-width:0;flex:1 1 220px}.verlabel{margin-top:4px;max-width:260px}.verprev{width:100%;margin-top:4px}
 .undobar{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:10px;align-items:center;background:var(--card);color:var(--text);border:1px solid var(--n-cyan);box-shadow:0 4px 18px rgba(0,0,0,.25);border-radius:14px;padding:8px 10px 8px 14px;z-index:30;font-size:14px;max-width:calc(100vw - 32px)}
 .pdev{margin-top:12px;padding-top:10px;border-top:1px solid var(--div);display:grid;gap:6px}.pdevlist{display:grid;gap:2px;max-height:360px;overflow-y:auto}.pdevrow{cursor:pointer;align-items:flex-start}.pdevrow input{margin-top:3px}.pdevrow code{overflow-wrap:anywhere}
-.hmmov{will-change:transform}.hmerr{fill:var(--n-teal);fill-opacity:.08;stroke:var(--n-teal);stroke-opacity:.25;stroke-width:1}
+.hmmov{will-change:transform}.hmerr{fill:var(--radio);fill-opacity:.07;stroke:var(--radio);stroke-opacity:.35;stroke-width:1}.hmerr.fam{fill:var(--people);fill-opacity:.09;stroke:var(--people);stroke-opacity:.75;stroke-width:1.4;stroke-dasharray:4 3}
+[data-theme=dark] .hmerr.fam{filter:drop-shadow(0 0 3px var(--people))}.hmuq circle{fill:var(--card);stroke:var(--people);stroke-width:1.5}.hmuq text{fill:var(--people);font-size:12px;font-weight:800;text-anchor:middle}
 .hmmov.hmin{animation:hmIn .8s ease-out}.hmmov.hmghost{animation:hmOut .8s ease-in forwards;pointer-events:none}
 @keyframes hmIn{from{opacity:0}to{opacity:1}}@keyframes hmOut{from{opacity:1}to{opacity:0}}
 @media (prefers-reduced-motion:reduce){.hmmov.hmin,.hmmov.hmghost{animation:none}}
@@ -1691,8 +1692,10 @@ function hmSvg(d,F,fl,m,mode,E,px){HM_SHOWNAMES=!!(E&&E.names);var k=HM_PX,W=m.w
   var unk=[];
   if(mode==="live"&&!E)(d.ble||[]).forEach(function(r){if(!r.pos||r.pos.floor!==(fl.name||"")||!bleShown(r))return;
     if(!(r.irk&&r.person)&&!(BI[r.icon]||BI.bt)[0]){var cl=unk.filter(function(c){return Math.hypot(c.x-r.pos.x,c.y-r.pos.y)<0.6;})[0];if(cl){cl.n++;return;}unk.push({x:r.pos.x,y:r.pos.y,n:1});} /* 0.34: one disc with a number */
-    var errc=r.pos.err?'<circle class="hmerr" r="'+Math.round(r.pos.err*k)+'"/>':"";
     var fam=!!(r.irk&&r.person);if(fam)placedIrk[r.person]=1;
+    /* 0.50: the ring grows with the uncertainty (people colour for a person, radio colour for a device); "?" = two rooms almost equal */
+    var errc=r.pos.err?'<circle class="hmerr'+(fam?" fam":"")+'" r="'+Math.round(Math.min(8,r.pos.err)*k)+'"/>':"";
+    if(fam&&r.pos.unsure)errc+='<g class="hmuq" style="transform:scale(var(--u)) translate(-15px,-15px)"><circle r="8.5"/><text y="4">?</text></g>';
     bles+=hmMov(fam?"p:"+r.person:"b:"+(r.key||r.address),r.pos.x*k,r.pos.y*k,errc+biMark(r,fam,bleSeen));});
   unk.forEach(function(c){if(c.n>1)bles+='<g style="transform:translate('+c.x*k+'px,'+c.y*k+'px) scale(var(--u))"><text class="hmgwn unkn" x="13" y="-11">'+c.n+'×</text></g>';});
   if(mode==="live"&&!E){var byRoom={};av.forEach(function(v){if(v.place==="room"&&!placedIrk[v.name]&&!(d.ble||[]).some(function(r){return r.irk&&r.person===v.name&&r.pos;}))(byRoom[v.area]=byRoom[v.area]||[]).push(v);});
@@ -4792,7 +4795,7 @@ var BG48=["personal","entertainment","tags","health","household","sensors","mobi
 function nb48Kind(r){return r.person?"family":r.hidden?"hidden":(r.irk||(r.fixed&&!r.guess&&r.icon!=="bt"))?"known":"unknown";}
 function nb48Sig(v){var n=v==null?0:v>-60?4:v>-70?3:v>-80?2:v>-92?1:0,h='<span class="sigb" role="img" aria-label="'+(v==null?"–":v+" dBm")+'" title="'+(v==null?"–":v+" dBm")+'">';for(var i=1;i<=4;i++)h+='<i class="'+(i<=n?"on":"")+'"></i>';return h+'</span>';}
 var _bleCard48=bleCard;
-bleCard=function(part){part=part||"near";if(part!=="near")return part==="fine"?lf48Card():_bleCard48(part);
+bleCard=function(part){part=part||"near";if(part!=="near")return part==="fine"?lf48Card()+lf50Card():_bleCard48(part);
   var b=V4.ble;if(!b)return "";var st=b.status||{};
   if(b.settings.on&&(st.bridge||{}).state!=="ok")return "";
   var f=V4.nb48f||"all",q=(V4.nb48q||"").toLowerCase(),all=b.devices||[],cnt={all:0,family:0,known:0,unknown:0,hidden:0};
@@ -5034,6 +5037,31 @@ function bindTraffic(){
   var save=function(b,undo){api("api/traffic",b).then(function(d){V4.traffic=d;toast(t("bt_saved"));render();}).catch(function(e){if(undo)undo();toast("✗ "+trText(e.message),true);});};
   var s=document.getElementById("trSug");if(s)s.onchange=function(){save({read_suggested:s.checked},function(){s.checked=!s.checked;});};
   var tm=document.getElementById("trTime");if(tm)tm.onchange=function(){if(/^\d\d:\d\d$/.test(tm.value))save({full_sync_time:tm.value});};}
+
+/* ---- 0.50 (P4): locating help – damping per ceiling and wall, night spots, phone as iBeacon ---- */
+Object.assign(TX.de,{lf50_title:"Ortung: Hilfen",lf50_hint:"Dämpfung pro Decke, Nacht-Plätze und Handy als iBeacon.",lf50_damp:"Dämpfung pro Decke und Wand",lf50_damp_t:"Holzdecken dämpfen wenig, Betondecken viel. Bifrost lernt jede Decke einzeln.",lf50_pair:"Decke {a} ↔ {b}",lf50_inner:"Innenwand",lf50_outer:"Aussenwand",lf50_learned:"gelernt",lf50_start:"Startwert",lf50_night:"Nacht-Plätze",lf50_night_t:"Ein Handy liegt nachts still. Bifrost fragt einmal nach dem Zimmer. Danach gibt jede ruhige Nacht einen Messpunkt.",lf50_night_q:"{r} · {n}",lf50_night_qd:"Schläft {n} hier? Das Handy lag {k}× nachts still ({f}).",lf50_night_spot:"{n} · {r}",lf50_night_n:"{k} Nächte als Messpunkt",lf50_night_none:"Noch kein Vorschlag. Bifrost braucht eine ruhige Nacht.",lf50_yes:"Ja",lf50_no:"Nein",lf50_forget:"Vergessen",lf50_saved:"Gespeichert",lf50_beacon:"Handy als iBeacon",lf50_beacon_t:"Ein Android-Handy kann mit der HA-App ein iBeacon senden. Dann ortet Bifrost es sicherer.",lf50_b_heard:"Sendet · von Gateways gehört",lf50_b_quiet:"Sendet · noch von keinem Gateway gehört",lf50_b_off:"Sender ist aus",lf50_b_none:"Kein Sender gefunden.",lf50_how:"So schaltest du den Sender ein",lf50_s1:"Öffne auf dem Android-Handy die Home-Assistant-App.",lf50_s2:"Öffne Einstellungen → Companion App → Sensoren verwalten.",lf50_s3:"Öffne „BLE Transmitter“ und schalte den Sensor ein.",lf50_s4:"Setze den Sendemodus auf „Low latency“ und die Sendeleistung auf „High“.",lf50_s5:"Lass UUID, Major und Minor so. Bifrost liest sie selbst.",lf50_s6:"Ordne das Handy der Person zu (Personen → Geräte zuordnen).",lf50_ios:"iPhone: Die App kann kein iBeacon senden. Nutze „Private BLE Device“ mit dem IRK."});
+Object.assign(TX.en,{lf50_title:"Locating: help",lf50_hint:"Damping per ceiling, night spots and phone as iBeacon.",lf50_damp:"Damping per ceiling and wall",lf50_damp_t:"Wooden ceilings damp little, concrete ceilings damp much. Bifrost learns each ceiling alone.",lf50_pair:"Ceiling {a} ↔ {b}",lf50_inner:"Inner wall",lf50_outer:"Outer wall",lf50_learned:"learned",lf50_start:"Start value",lf50_night:"Night spots",lf50_night_t:"A phone lies still at night. Bifrost asks once for the room. Then each calm night gives one point.",lf50_night_q:"{r} · {n}",lf50_night_qd:"Does {n} sleep here? The phone lay still at night {k}× ({f}).",lf50_night_spot:"{n} · {r}",lf50_night_n:"{k} nights used as points",lf50_night_none:"No proposal yet. Bifrost needs one calm night.",lf50_yes:"Yes",lf50_no:"No",lf50_forget:"Forget",lf50_saved:"Saved",lf50_beacon:"Phone as iBeacon",lf50_beacon_t:"An Android phone can send an iBeacon with the HA app. Then Bifrost locates it better.",lf50_b_heard:"Sends · heard by gateways",lf50_b_quiet:"Sends · not heard by a gateway yet",lf50_b_off:"Transmitter is off",lf50_b_none:"No transmitter found.",lf50_how:"How to switch on the transmitter",lf50_s1:"Open the Home Assistant app on the Android phone.",lf50_s2:"Open Settings → Companion app → Manage sensors.",lf50_s3:"Open \"BLE Transmitter\" and switch the sensor on.",lf50_s4:"Set the advertise mode to \"Low latency\" and the transmit power to \"High\".",lf50_s5:"Keep UUID, major and minor. Bifrost reads them itself.",lf50_s6:"Give the phone to its person (People → Assign devices).",lf50_ios:"iPhone: the app cannot send an iBeacon. Use \"Private BLE Device\" with the IRK."});
+function lf50Card(){var b=V4.ble;if(!b||!b.locating)return "";var L=b.locating,lo=L.loss||{},ll=L.loss_learned||{},nt=L.night||{},pb=L.phone_beacons||[],f1=function(v){return v==null?"–":String(v).replace(".",LANG==="de"?",":".");};
+  var h='<div class="card" id="locHelpCard">'+u48Head("map",t("lf50_title"),t("lf50_hint"));
+  /* proposal 21: one value per ceiling (floor pair) and per wall kind */
+  var rows=Object.keys(lo.pairs||{}).sort().map(function(k){var ab=k.split("|");return u48Row(ic("home"),"var(--radio)",fmtK("lf50_pair",{a:ab[0],b:ab[1]||""}),esc(t((ll.pairs||{})[k]!=null?"lf50_learned":"lf50_start")),'<b>'+esc(f1(lo.pairs[k]))+' dB</b>');});
+  if(!rows.length)rows.push(u48Row(ic("home"),"var(--radio)",fmtK("lf50_pair",{a:"",b:""}).replace(/\s*↔\s*/,""),esc(t(ll.ceiling!=null?"lf50_learned":"lf50_start")),'<b>'+esc(f1(lo.ceiling))+' dB</b>'));
+  rows.push(u48Row(ic("block"),"var(--radio)",t("lf50_outer"),esc(t(ll.wall!=null?"lf50_learned":"lf50_start")),'<b>'+esc(f1(lo.wall))+' dB</b>'));
+  rows.push(u48Row(ic("block"),"var(--radio)",t("lf50_inner"),esc(t(ll.inner!=null?"lf50_learned":"lf50_start")),'<b>'+esc(f1(lo.inner))+' dB</b>'));
+  h+=u48Sect(t("lf50_damp"))+'<div class="meta">'+esc(t("lf50_damp_t"))+'</div><div class="lgroup">'+rows.join("")+'</div>';
+  /* proposal 22: night spots */
+  h+=u48Sect(t("lf50_night"))+'<div class="meta">'+esc(t("lf50_night_t"))+'</div>';
+  var nr=(nt.proposals||[]).map(function(p){return u48Row(ic("moon"),"var(--people)",fmtK("lf50_night_q",{n:p.name,r:p.room}),esc(fmtK("lf50_night_qd",{k:p.nights,n:p.name,f:p.floor})),'<span class="bs">'+btn(t("lf50_yes"),'data-night="'+esc(p.key)+'" data-ans="yes"','sm p')+btn(t("lf50_no"),'data-night="'+esc(p.key)+'" data-ans="no"','sm')+'</span>');})
+    .concat((nt.spots||[]).map(function(p){return u48Row(ic("moon"),"var(--people)",fmtK("lf50_night_spot",{n:p.name||(p.key.indexOf("beacon:")===0?"iBeacon":p.key.split(".").pop()),r:p.room}),esc(fmtK("lf50_night_n",{k:p.nights||0})),btn(t("lf50_forget"),'data-night="'+esc(p.key)+'" data-ans="forget"','sm'));}));
+  h+=nr.length?'<div class="lgroup">'+nr.join("")+'</div>':'<div class="meta">'+esc(t("lf50_night_none"))+'</div>';
+  /* proposal 25: phone as iBeacon (HA Companion app, Android) */
+  h+=u48Sect(t("lf50_beacon"))+'<div class="meta">'+esc(t("lf50_beacon_t"))+'</div>';
+  h+=pb.length?'<div class="lgroup">'+pb.map(function(x){var st=!x.on?"off":x.heard?"heard":"quiet";return u48Row(ic("phone"),st==="heard"?"var(--radio)":"var(--calm)",x.name,esc(t("lf50_b_"+st)),st==="heard"?u48Yn("y","✓"):st==="quiet"?u48Yn("a","!"):u48Yn("n","✕"));}).join("")+'</div>':'<div class="meta">'+esc(t("lf50_b_none"))+'</div>';
+  h+='<details class="phow" id="lf50how"'+(V4.lf50how?" open":"")+'><summary>'+esc(t("lf50_how"))+'</summary><ol class="meta">'+[1,2,3,4,5,6].map(function(i){return '<li>'+esc(t("lf50_s"+i))+'</li>';}).join("")+'</ol><div class="meta">'+esc(t("lf50_ios"))+'</div></details>';
+  return h+'</div>';}
+document.addEventListener("click",function(ev){var b=ev.target&&ev.target.closest&&ev.target.closest("[data-night]");if(!b)return;
+  api("api/bluetooth/night",{key:b.getAttribute("data-night"),answer:b.getAttribute("data-ans")}).then(function(r){if(V4.ble&&V4.ble.locating)V4.ble.locating.night=r;toast(t("lf50_saved"));render();}).catch(function(e){toast("✗ "+trText(e.message),true);});});
+document.addEventListener("toggle",function(ev){if(ev.target&&ev.target.id==="lf50how")V4.lf50how=ev.target.open;},true);
 
 navFromHash();
 

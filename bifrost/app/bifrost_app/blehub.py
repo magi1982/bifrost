@@ -7,17 +7,19 @@ import logging
 import re
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from . import bluetooth as bt
 from . import gridloc as gl
 from . import gwhealth as gwh
+from . import nightanchor as na
 from . import reference as ref
 from .bleicons import group_of
 from .housemap import open_pairs, room_at
 
 LOG = logging.getLogger(__name__)
 HOUSE_KINDS = ("tv", "sensor", "pc", "audio", "device")
+LOSS_KEYS = ("ceiling", "wall", "inner", "pairs")  # 0.50: damping per wall and per floor pair
 MOVING_KINDS = ("phone", "watch", "tag", "wearable", "band", "tablet")  # 0.35: devices people carry
 
 SILENT_S = 600  # a gateway quiet for 10 minutes is reported as silent
@@ -100,6 +102,9 @@ class BleHub:
                 self.loc.anchor_samples.append(a)
         self._anchors_saved = len(self.loc.anchor_samples)
         self._loss: dict | None = self._load("ble_loss", None) or None
+        self.night = na.NightWatch(self._load("ble_night", {}))  # 0.50: night anchor
+        self.beacons: dict[str, dict] = {}  # 0.50: phones that send an iBeacon (Companion app)
+        self._heard_beacons: set[str] = set()
         self._loss_key: tuple | None = None
         self._eval: dict = {"key": None, "res": None}
         self._mini: dict = {"key": None, "res": None}
@@ -367,8 +372,15 @@ class BleHub:
             self._eval = {"key": key, "res": gl.evaluate(grid, samples, scanners, lambda v, sc, o: bt.locate(v, sc, o, offsets))}
         return "grid" if gl.better(self._eval["res"]) else "classic"
 
+    def _txoff(self, key: str) -> float:
+        """0.50: a Companion app beacon says its power at 1 m – a start value until the offset is learned."""
+        comp = self.beacons.get(key)
+        if key not in self.loc.tx.off and comp and comp.get("measured") is not None:
+            return max(-15.0, min(15.0, comp["measured"] - gl.A0))
+        return self.loc.tx.get(key)
+
     def _loc_settings(self) -> dict:
-        return {**self.settings, "loss": {k: v for k, v in (self._loss or {}).items() if k in ("ceiling", "wall")} or None}
+        return {**self.settings, "loss": {k: v for k, v in (self._loss or {}).items() if k in LOSS_KEYS} or None}
 
     def _learn_loss(self, grid: gl.Grid, samples: list[dict]) -> None:
         """0.37 (maintainer): learn the wall and ceiling damping when a calibration point (or a motion point) is added."""
@@ -403,10 +415,41 @@ class BleHub:
             "dominant": [{**x, "name": lbl.get(x["id"], {}).get("name", x["id"])} for x in self.loc.dominant()],
             "tx": [{"key": k[-12:], "db": v, "n": self.loc.tx.n.get(k, 0)} for k, v in sorted(self.loc.tx.off.items(), key=lambda kv: -abs(kv[1]))[:12]],
             "anchor_points": len(self.loc.anchor_samples),
-            "loss": {**gl.LOSS_START, **{k: v for k, v in (self._loss or {}).items() if k in ("ceiling", "wall")}},
+            "loss": {**gl.LOSS_START, **{k: v for k, v in (self._loss or {}).items() if k in LOSS_KEYS}},  # 0.50: + inner, pairs
             "loss_learned": self._loss,  # 0.37: learned damping (None = fixed values)
-            "anchors": [{"floor": a["floor"], "x": a["x"], "y": a["y"], "scanners": len(a.get("vec") or {})} for a in list(self.loc.anchor_samples)[-200:]],
+            "anchors": [
+                {"floor": a["floor"], "x": a["x"], "y": a["y"], "scanners": len(a.get("vec") or {}), **({"src": "night"} if a.get("src") == "night" else {})}
+                for a in list(self.loc.anchor_samples)[-200:]
+            ],
+            "night": self.night.view(),  # 0.50: night anchor proposals and spots
+            "phone_beacons": [{"key": k, "name": v["name"], "on": v["on"], "heard": k in self._heard_beacons, "measured": v["measured"]} for k, v in sorted(self.beacons.items())][:12],
         }
+
+    def night_answer(self, body: object) -> dict:
+        """0.50: "Yes" / "No" to a night spot proposal, or "forget" a confirmed spot."""
+        if not isinstance(body, dict):
+            raise ValueError("body must be an object")
+        key, answer = str(body.get("key") or ""), body.get("answer")
+        if not na.KEY_RE.match(key) or answer not in ("yes", "no", "forget"):
+            raise ValueError("key or answer not valid")
+        ok = self.night.forget(key) if answer == "forget" else self.night.answer(key, answer == "yes")
+        if not ok:
+            raise ValueError("no such night spot")
+        self._save("ble_night", self.night.saved())
+        return self.night.view()
+
+    def _night_tick(self, maps: dict[str, dict], now: float) -> None:
+        """0.50: after the night, judge it once; confirmed spots give one calibration point each."""
+        if na.in_night(datetime.fromtimestamp(now).hour) or not self.night._looks:
+            return
+
+        def centre(floor: str, room: str):  # noqa: ANN202
+            return ref.room_centre(maps[floor].get("rooms", []), room) if floor in maps else None
+
+        pts = self.night.morning(centre)
+        for p in pts:
+            self.loc.anchor_samples.append({**p, "t": now})
+        self._save("ble_night", self.night.saved())
 
     def minimap(self, maps: dict[str, dict], levels: dict[str, int | None], candidates: list[dict]) -> dict:
         """0.32: uncertainty per cell and the top 3 places for one more gateway (cached until the map changes)."""
@@ -433,6 +476,9 @@ class BleHub:
         now = time.time() if now is None else now
         scanners = self.scanner_positions(maps, candidates)
         rc = self.references(maps, now)  # 0.25.4: living points, room fingerprints, outliers
+        self.beacons = na.companion_beacons(states)  # 0.50: phones that send an iBeacon
+        self._heard_beacons = set()
+        self._night_tick(maps, now)
         offsets = self.offsets(scanners, rc["living"], rc["weak"])
         samples_all = self.samples + rc["living"]
         irk = self.irk_addresses(states)
@@ -462,7 +508,7 @@ class BleHub:
                 if vec and (info or d.beacon or person_of.get(key) or (not d.rotating and d.kind in ("phone", "watch", "tag", "wearable"))):
                     live = {s: r for s, r in vec.items() if s in fresh}
                     self.loc.tx.feed(key, live, now)
-                    items.append({"key": key, "vec": live or vec, "live": live_gw, "txoff": self.loc.tx.get(key), "rssi": max(vec.values())})
+                    items.append({"key": key, "vec": live or vec, "live": live_gw, "txoff": self._txoff(key), "rssi": max(vec.values())})
             items = sorted(items, key=lambda i: -i["rssi"])[:16]
             gres = self.loc.step(items, self.anchors(maps, states, now, skip, weak), now)
             for res in gres.values():  # names instead of addresses for "why here?"
@@ -484,7 +530,10 @@ class BleHub:
             own = [p for p in samples_all if p.get("addr") != d.address]  # a placed device never locates itself by its own point
             raw0 = gres.get(key) or (bt.locate(vec, scanners, own, offsets, fresh) if vec else None)
             pos = self.smooth.update(key, raw0, now, self.settings.get("calm", "normal"), heard)
-            person = person_of.get(info["entity_id"]) if info else None
+            comp = self.beacons.get(key)  # 0.50: a phone that sends an iBeacon via the Companion app
+            if comp:
+                self._heard_beacons.add(key)
+            person = person_of.get(info["entity_id"]) if info else (person_of.get(key) or person_of.get(comp["tracker"])) if comp else None
             room, why = None, None
             if pos and pos["floor"] in maps:
                 fm = maps[pos["floor"]]
@@ -501,7 +550,10 @@ class BleHub:
                 seen_in = self.rooms_seen.setdefault(key, set())
                 if len(seen_in) < 3:
                     seen_in.add(room)
-            ha = self.ha_names.get(d.address)
+            ha = self.ha_names.get(d.address) or (comp["name"] if comp else None)
+            if person and live and pos:  # 0.50: night anchor – the looks of a person's phone at night
+                lt = datetime.fromtimestamp(now)
+                self.night.feed(key, person, live, pos.get("floor"), room, lt.hour, (lt + timedelta(hours=24 - na.NIGHT[0])).toordinal(), now)
             # 0.37 (maintainer): the strongest gateway is close but not on the map – locating cannot use it
             near_up = lbl.get(best[0], {}).get("name", best[0]) if best[0] and best[0] not in scanners and (best[1] or -200) > -68 else None
             rows.append(
@@ -511,11 +563,12 @@ class BleHub:
                     "key": key,
                     "short": d.address[-5:],
                     "label": info["name"] if info else ha or d.label,
-                    "kind": "phone" if info else d.kind,
+                    "kind": "phone" if (info or comp) else d.kind,
+                    "companion": bool(comp),
                     "guess": False if (info or ha) else d.guess,
                     "beacon": bool(d.beacon),
                     # map symbol and names: a phone known by its IRK is a phone unless its adverts say more
-                    "icon": d.icon if (d.icon not in ("bt", "brand") or not info) else "iphone",
+                    "icon": d.icon if (d.icon not in ("bt", "brand") or not (info or comp)) else "iphone" if info else "android",
                     "brand": d.brand,
                     # a short model: from the advertised name, or a sure type label without one ("AirPods")
                     "model": bt.model_name(d.name, d.brand) or (d.label if not d.name and not d.guess and len(d.label) <= 12 else None),
