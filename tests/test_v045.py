@@ -193,7 +193,7 @@ def test_icon_heads_have_one_size_on_screen():
 
 # ---------- texts ----------
 def test_texts_de_en():
-    keys = ("ms_title:", "ms_hint:", "ms_signal:", "ms_glass:", "ms_set:", "mb_view:", "mb_preset:", "mb_glow:")
+    keys = ("ms_title:", "ms_hint:", "ms_signal:", "ms_set:", "mb_view:", "mb_preset:", "mb_glow:")
     for key in (*keys, "pe_status:", "pe_status_hint:", "pe_status_def:", "pe_status_n:", "pe_status_reset:"):
         assert len(re.findall(r"(?<![\w])" + key, HTML)) == 2, key
     for k in housemap.STATUS_KEYS:

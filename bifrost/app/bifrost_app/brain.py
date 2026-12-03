@@ -25,7 +25,7 @@ from . import sides as _sides
 from .classifier import is_sleep_text
 from .engine import ASLEEP, AWAY, HOME, LEAVING, PROBABLY_AWAY, UNKNOWN, Decision, parse_time
 from .floorplan import validate_floorplan
-from .people import WEAK, PeopleStore, ledger, source_strength, visibility
+from .people import WEAK, PeopleStore, estimate_no_device, ledger, source_strength, visibility
 from .questions import Inbox, qid
 from .routines import outcomes_from_decisions
 
@@ -275,6 +275,8 @@ class Brain:
                 row["visibility"] = vis.get(row["id"])
             can_dir = any(e.get("direction") for e in self.detector.model.get("entrances", []))
             prob = self.probabilities(d, states, now)
+            mage = (now - self.motion_last).total_seconds() / 60 if self.motion_last else None
+            estimate_no_device(led, prob.get("p_home"), mage)  # 0.50 (8): display only, the guard reads "state"
             d = self._apply_evidence(d, prob)
             d = self.sleep_or_awake(d, prob, states, now)
             d = self._apply_certainty(d, prob)
