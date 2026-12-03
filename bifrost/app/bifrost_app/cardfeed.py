@@ -31,6 +31,13 @@ def _r(v: object) -> float | None:
     return round(float(v), 2) if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v else None  # noqa: PLR0124
 
 
+def _room(r: dict) -> dict:
+    out = {"area": r["area"], "rects": r["rects"], **({"outside": True} if r.get("outside") else {}), **{k: r[k] for k in ("temp", "hum", "values") if r.get(k)}}
+    if isinstance(r.get("status"), list):
+        out["status"] = r["status"]  # 0.45: the status line of the room
+    return out
+
+
 def map_payload(floors: list[dict], protection: str | None, now: datetime, colors: dict | None = None, weather: dict | None = None) -> dict:
     """floors: [{name, level, map}] (maps already cleaned). Only the fields the card draws."""
     out = []
@@ -43,7 +50,7 @@ def map_payload(floors: list[dict], protection: str | None, now: datetime, color
                 "level": f.get("level") if isinstance(f.get("level"), int) and not isinstance(f.get("level"), bool) else None,
                 "w": m.get("w"),
                 "h": m.get("h"),
-                "rooms": [{"area": r["area"], "rects": r["rects"], **({"outside": True} if r.get("outside") else {}), **{k: r[k] for k in ("temp", "hum", "values") if r.get(k)}} for r in rooms],
+                "rooms": [_room(r) for r in rooms],
                 "stairs": m.get("stairs") or [],
                 "marks": [{**mk, "len": mark_len(mk)} for mk in m.get("marks") or []],  # every mark with its width
                 "devices": [d for d in m.get("devices") or [] if d.get("kind") in ("scanner", "sensor", "ble", "thing")],
@@ -59,8 +66,10 @@ def map_payload(floors: list[dict], protection: str | None, now: datetime, color
             }
         )
     out_map = {"v": MAP_VERSION, "ts": now.isoformat(timespec="seconds"), "protection": protection, "floors": out}
-    if colors and (colors.get("light") or colors.get("dark") or colors.get("preset") not in (None, "neon") or colors.get("shadow") not in (None, "off")):
-        out_map["colors"] = {k: colors[k] for k in ("preset", "light", "dark", "shadow") if k in colors}  # 0.35 own colours, 0.40 preset + shadow
+    own_icon = colors.get("icon_style") not in (None, "auto") if colors else False  # 0.44
+    own_icon = own_icon or (colors.get("map_style") not in (None, "signal") if colors else False)  # 0.45
+    if colors and (colors.get("light") or colors.get("dark") or colors.get("preset") not in (None, "neon") or colors.get("shadow") not in (None, "off") or own_icon):
+        out_map["colors"] = {k: colors[k] for k in ("preset", "light", "dark", "shadow", "icon_style", "map_style") if k in colors}  # 0.35 own colours, 0.40 preset + shadow, 0.44 icon style
     if weather:
         out_map["weather"] = weather  # 0.36.4: weather and outdoor light entities for "time of day" and rain
     return out_map

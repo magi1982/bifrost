@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.42.0";
+const CARD_VERSION = "0.47.1";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -19,13 +19,13 @@ const TX = {
   waiting: "Warte auf Bifrost …", waitingSub: "Die Bifrost-App hat die Hauskarte noch nicht gesendet. Öffne das Haus in der App, dann erscheint die Karte hier.",
   missing: "Bifrost Bridge 0.27 fehlt", missingSub: "Diese Karte braucht die Integration Bifrost Bridge ab Version 0.27. Bitte aktualisieren und Home Assistant neu starten.",
   failed: "Keine Verbindung zu Bifrost", failedSub: "Neuer Versuch in Kürze …", noFloors: "Die Hauskarte hat noch keine Stockwerke.",
-  errConfig: "Ungültige Konfiguration", errType: "Falscher Typ für „{k}“", errStyle: "Unbekannter Stil „{v}“. Erlaubt: aurora, glas, modell, stockwerke, rueckblick",
+  errConfig: "Ungültige Konfiguration", errType: "Falscher Typ für „{k}“", errStyle: "Unbekannter Stil „{v}“. Erlaubt: signal, glass, diorama, clay, modell, stockwerke, rueckblick", errStand: "stand muss true oder false sein", errWalls: "walls muss flat, half oder high sein", errIcon: "icon_style muss auto, chip, bubble, drop, clay oder cube sein", errShadow: "shadow muss off, soft oder strong sein", errGlow: "glow muss true oder false sein",
   errColor: "color muss auto, light, dark oder daytime sein", errRotate: "rotate muss 0 oder 90 sein", errEntity: "protection muss eine Entitäts-ID sein", errZoom: "zoom muss eine Zahl von 1 bis 6 sein", errLights: "lights muss all oder on_only sein",
   zoomIn: "Vergrössern", zoomOut: "Verkleinern", zoomFit: "Ganze Karte zeigen ({v} %)",
   person1: "{n} Person", personN: "{n} Personen", light1: "{n} Licht", lightN: "{n} Lichter", openN: "{n} offen", allClosed: "Alles zu", kw: "{v} kW", stale: "Daten veraltet",
   alarmIn: "Alarm: {a} · {r}", alarmOnly: "Alarm: {a}", prot1: "Hülle geschützt", prot2: "Scharf · weg", trig: "Alarm ausgelöst",
   fire: "Feuer", water: "Wasser", gas: "Gas", burglar: "Einbruch",
-  fullscreen: "Vollbild", settings: "Karte einstellen", close: "Schliessen", floorsAria: "Stockwerke", mapLabel: "Live-Karte {f}",
+  fullscreen: "Vollbild", settings: "Karte einstellen", close: "Schliessen", floorsAria: "Stockwerke", floorGo: "Zu {f} wechseln", mapLabel: "Live-Karte {f}",
   tabLook: "Aussehen", tabLay: "Inhalt", tabFl: "Stockwerke", hStyle: "Stil", hColor: "Farbe", hRot: "Ausrichtung", hPresets: "Schnellwahl",
   cAuto: "Auto", cLight: "Hell", cDark: "Dunkel", cDaytime: "Tageszeit", rNormal: "Normal", r90: "Gedreht 90°",
   rotNote: "Gedreht hilft bei schmalen, langen Häusern im breiten Dashboard.",
@@ -49,7 +49,7 @@ const TX = {
   evLightOn: "Licht {r} an", evLightOff: "Licht {r} aus", evMotion: "Bewegung {r}", evPresence: "Präsenz {r}", evOpen: "{k} {r} offen", evClosed: "{k} {r} zu", evTilt: "{k} {r} gekippt",
   evPerson: "{n} → {r}", evAlarm: "Alarm: {a} · {r}", evProt0: "Alarmanlage aus", evProt1: "Hülle geschützt", evProt2: "Alarmanlage scharf", evTrig: "Alarm ausgelöst",
   lights: "Licht", temp: "Temperatur", hum: "Feuchte", power: "Strom", people: "Personen", media: "Medien",
-  st_aurora: "Aurora", sub_aurora: "Licht im Dunkeln, wohnlich", st_glas: "Glas", sub_glas: "Schwebende Glasräume", st_iso: "Modell", sub_iso: "Schräg von oben, mit Wänden",
+  st_aurora: "Signal", sub_aurora: "Graue Platten, Licht und Status je Raum", st_glas: "Glas & Aurora", sub_glas: "Mattglas über einem Farbverlauf", hView: "Ansicht", v2d: "2D", v3d: "3D", hShadow: "Schatten", shPreset: "Vorlage", shOff: "Aus", shSoft: "Weich", shStrong: "Stark", lGlow: "Leuchten", dGlow: "Licht und Schein. Aus = ruhige Karte ohne Weichzeichner.", blindsN: "Storen {n} %", st_iso: "Modell", sub_iso: "Schräg von oben, mit Wänden", st_diorama: "Diorama", sub_diorama: "3D in kräftigen Raumfarben, weisse Wände", st_clay: "Ton-Modell", sub_clay: "Mattweisses Modell, nur Zustände farbig", hStand: "Ständer", dStand: "Symbole stehen auf Ständern. Aus = sie schweben mit Schattenpunkt.", hWalls: "Wände", wFlat: "Flach", wHalf: "Halb", wHigh: "Hoch",
   st_stack: "Stockwerke", sub_stack: "3D mit Stockwerk darunter", st_replay: "Rückblick", sub_replay: "Zeit zurückspulen und abspielen",
   grp_people: "Menschen", grp_house: "Haus", grp_tech: "Technik", grp_display: "Anzeige",
   l_people: "Personen", d_people: "Handy oder Uhr aus Bifrost, mit Name",
@@ -76,7 +76,7 @@ const TX = {
   l_grid: "Raster", d_grid: "Linien alle 1 m und 0,5 m",
   l_chips: "Raum-Infos", d_chips: "Unter dem Raumnamen: °C, kW und Bluetooth; Hinweise für Personen, offene Fenster, TV",
   l_outdoor: "Aussenbereiche", d_outdoor: "Terrasse, Garten, Einfahrt",
-  l_floors: "Stockwerk-Leiste", d_floors: "Andere Stockwerke klein rechts, zum Antippen",
+  l_floors: "Stockwerk-Leiste", d_floors: "Andere Stockwerke klein links, oben die höheren, unten die tieferen. Tippen wechselt das Stockwerk.",
   l_areaLines: "Bereichsgrenzen", d_areaLines: "Feine Punktlinie, wo eine Wand offen ist",
   p_home: "Wohnlich", p_safe: "Sicherheit", p_all: "Alles", p_tech: "Technik"
  },
@@ -84,13 +84,13 @@ const TX = {
   waiting: "Waiting for Bifrost …", waitingSub: "The Bifrost app has not sent the house map yet. Open the house in the app and the map appears here.",
   missing: "Bifrost Bridge 0.27 is missing", missingSub: "This card needs the Bifrost Bridge integration 0.27 or newer. Please update it and restart Home Assistant.",
   failed: "No connection to Bifrost", failedSub: "Trying again shortly …", noFloors: "The house map has no floors yet.",
-  errConfig: "Invalid configuration", errType: "Wrong type for \"{k}\"", errStyle: "Unknown style \"{v}\". Allowed: aurora, glas, modell, stockwerke, rueckblick",
+  errConfig: "Invalid configuration", errType: "Wrong type for \"{k}\"", errStyle: "Unknown style \"{v}\". Allowed: signal, glass, diorama, clay, modell, stockwerke, rueckblick", errStand: "stand must be true or false", errWalls: "walls must be flat, half or high", errIcon: "icon_style must be auto, chip, bubble, drop, clay or cube", errShadow: "shadow must be off, soft or strong", errGlow: "glow must be true or false",
   errColor: "color must be auto, light, dark or daytime", errRotate: "rotate must be 0 or 90", errEntity: "protection must be an entity ID", errZoom: "zoom must be a number from 1 to 6", errLights: "lights must be all or on_only",
   zoomIn: "Zoom in", zoomOut: "Zoom out", zoomFit: "Show the whole map ({v} %)",
   person1: "{n} person", personN: "{n} people", light1: "{n} light", lightN: "{n} lights", openN: "{n} open", allClosed: "All closed", kw: "{v} kW", stale: "Data is stale",
   alarmIn: "Alarm: {a} · {r}", alarmOnly: "Alarm: {a}", prot1: "Perimeter armed", prot2: "Armed · away", trig: "Alarm triggered",
   fire: "Fire", water: "Water", gas: "Gas", burglar: "Break-in",
-  fullscreen: "Full screen", settings: "Card settings", close: "Close", floorsAria: "Floors", mapLabel: "Live map {f}",
+  fullscreen: "Full screen", settings: "Card settings", close: "Close", floorsAria: "Floors", floorGo: "Go to {f}", mapLabel: "Live map {f}",
   tabLook: "Look", tabLay: "Content", tabFl: "Floors", hStyle: "Style", hColor: "Colour", hRot: "Orientation", hPresets: "Quick choice",
   cAuto: "Auto", cLight: "Light", cDark: "Dark", cDaytime: "Time of day", rNormal: "Normal", r90: "Turned 90°",
   rotNote: "Turning helps with long, narrow houses on a wide dashboard.",
@@ -114,7 +114,7 @@ const TX = {
   evLightOn: "Light {r} on", evLightOff: "Light {r} off", evMotion: "Motion {r}", evPresence: "Presence {r}", evOpen: "{k} {r} open", evClosed: "{k} {r} closed", evTilt: "{k} {r} tilted",
   evPerson: "{n} → {r}", evAlarm: "Alarm: {a} · {r}", evProt0: "Alarm system off", evProt1: "Perimeter armed", evProt2: "Alarm system armed", evTrig: "Alarm triggered",
   lights: "Light", temp: "Temperature", hum: "Humidity", power: "Power", people: "People", media: "Media",
-  st_aurora: "Aurora", sub_aurora: "Light in the dark, homely", st_glas: "Glass", sub_glas: "Floating glass rooms", st_iso: "Model", sub_iso: "Angled from above, with walls",
+  st_aurora: "Signal", sub_aurora: "Grey plates, light and status per room", st_glas: "Glass & Aurora", sub_glas: "Frosted glass over a colour gradient", hView: "View", v2d: "2D", v3d: "3D", hShadow: "Shadow", shPreset: "Preset", shOff: "Off", shSoft: "Soft", shStrong: "Strong", lGlow: "Glow", dGlow: "Light and shine. Off = a calm map without blur.", blindsN: "Blinds {n} %", st_iso: "Model", sub_iso: "Angled from above, with walls", st_diorama: "Diorama", sub_diorama: "3D in strong room colours, white walls", st_clay: "Clay model", sub_clay: "Matt white model, only states have colour", hStand: "Stand", dStand: "Symbols stand on a pole. Off = they float with a shadow dot.", hWalls: "Walls", wFlat: "Flat", wHalf: "Half", wHigh: "High",
   st_stack: "Floors", sub_stack: "3D with the floor below", st_replay: "Replay", sub_replay: "Rewind and play back time",
   grp_people: "People", grp_house: "House", grp_tech: "Technology", grp_display: "Display",
   l_people: "People", d_people: "Phone or watch from Bifrost, with name",
@@ -141,7 +141,7 @@ const TX = {
   l_grid: "Grid", d_grid: "Lines every 1 m and 0.5 m",
   l_chips: "Room info", d_chips: "Under the room name: °C, kW and Bluetooth; notes for people, open windows, TV",
   l_outdoor: "Outdoor areas", d_outdoor: "Terrace, garden, driveway",
-  l_floors: "Floor rail", d_floors: "Other floors small on the right, tap to switch",
+  l_floors: "Floor rail", d_floors: "Other floors small on the left, higher ones at the top, lower ones at the bottom. Tap to change the floor.",
   l_areaLines: "Area borders", d_areaLines: "Fine dotted line where a wall is open",
   p_home: "Homely", p_safe: "Security", p_all: "Everything", p_tech: "Technology"
  }
@@ -274,8 +274,40 @@ const STYLES = {
   light: { card: "#ffffff", ground: "#e9ecf5", floor: "#fbfcff", out: "#edf3ea", wall: "#2b3352", wallHi: "#2b3352", text: "#141826", sec: "#5d6478", chip: "rgba(20,24,38,.05)", line: "rgba(20,24,38,.1)", glass: "rgba(255,255,255,.78)", glassline: "rgba(20,24,38,.12)", pop: "#ffffff", grid: "rgba(47,107,255,.05)", tint: .08, shade: "rgba(30,40,80,.18)" } }
 };
 const STYLE_ORDER = ["aurora", "glas", "iso", "stack", "replay"];
-const CFG2INT = { aurora: "aurora", glas: "glas", modell: "iso", stockwerke: "stack", rueckblick: "replay" };
-const INT2CFG = { aurora: "aurora", glas: "glas", iso: "modell", stack: "stockwerke", replay: "rueckblick" };
+/* 0.46: the style cards in the sheet, by their YAML names (Diorama and Clay model are 3D looks) */
+const STYLE_CARDS = ["signal", "glass", "diorama", "clay", "modell", "stockwerke", "rueckblick"];
+const stKey = n => LOOKS[n] ? n : CFG2INT[n];
+/* 0.45: the 2D map styles have new names (signal, glass) – the old names aurora and glas keep working.
+   MAP_STYLES = housemap.MAP_STYLES, STATUS_KEYS = housemap.STATUS_KEYS (a test checks this) */
+const MAP_STYLES = ["signal", "glass", "diorama", "clay"];
+/* 0.46: the 3D styles Diorama and Clay model are the 3D model with a look of their own; "modell" stays = the 3D model in the
+   colours of the preset. WALL_MODES = housemap.WALL_MODES, FURN_H = housemap.FURN_H, PIN_* = housemap.PIN_* (a test checks this) */
+const LOOKS = { diorama: { tint: true, glow: false, solid: true, simple: true }, clay: { tint: false, glow: false, solid: true, simple: true } };
+const LOOK_ICON = { diorama: "drop", clay: "clay" };
+const WALL_MODES = ["flat", "half", "high"];
+/* furniture heights in metres (cupboard = the wall height); pool, pergola, jacuzzi and car are no furniture for a pin */
+const FURN_H = { sideboard: 0.8, shelf: 1.9, kitchen: 0.92, island: 0.92, table: 0.75, sofa: 0.8, sofa_corner: 0.8, bed: 0.5, wardrobe: 2, desk: 0.75, bath: 0.55, shower: 0.25, wc: 0.4, sink: 0.85, tv: 0.5, nightstand: 0.5, mirror: 0.6 };
+const PIN_HEAD = 1.55, PIN_PERSON = 1.75, PIN_MIN = 0.45;
+/* 0.46: wall top in metres – flat 0.2 m, half = the cut height (0.42 × wall), high = the full wall; walls toward the viewer stay half */
+const wallTop = (mode, front, wh) => mode === "flat" ? 0.2 : mode === "high" && !front ? wh : wh * 0.42;
+/* 0.46: pin rule – the foot stands on the furniture under the point; every head is at one height, at least 0.45 m above the foot */
+function furnTop(F, x, y) {
+ let z = 0; (F.furn || []).forEach(u => { const r = u.r, hm = u.kind === "cupboard" ? F.wh / 0.42 : FURN_H[u.kind]; if (!hm) return;
+  if (x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]) z = Math.max(z, hm); });
+ return z;
+}
+const pinHead = (foot, person) => Math.max(person ? PIN_PERSON : PIN_HEAD, foot + PIN_MIN);
+/* a pin is never in a wall: a point closer than 0.25 m to a wall moves away from it, into the room */
+const PIN_GAP = 0.25;
+function pinNudge(walls, x, y) {
+ walls.forEach(g => { const dx = g[2] - g[0], dy = g[3] - g[1], L2 = dx * dx + dy * dy || 1e-9, u = Math.max(0, Math.min(1, ((x - g[0]) * dx + (y - g[1]) * dy) / L2)), cx = g[0] + u * dx, cy = g[1] + u * dy, d = Math.hypot(x - cx, y - cy);
+  if (d >= PIN_GAP) return; const nx = d > 1e-6 ? (x - cx) / d : -dy / Math.sqrt(L2), ny = d > 1e-6 ? (y - cy) / d : dx / Math.sqrt(L2); x = cx + nx * PIN_GAP; y = cy + ny * PIN_GAP; });
+ return [x, y];
+}
+const STATUS_KEYS = ["people", "temp", "hum", "light", "motion", "open", "media", "air", "power", "blinds"];
+const STATUS_DEFAULT = ["people", "light", "open"];
+const CFG2INT = { signal: "aurora", glass: "glas", aurora: "aurora", glas: "glas", modell: "iso", diorama: "iso", clay: "iso", stockwerke: "stack", rueckblick: "replay" };
+const INT2CFG = { aurora: "signal", glas: "glass", iso: "modell", stack: "stockwerke", replay: "rueckblick" };
 const tok = (style, mode) => {
  const c = Object.assign({}, NEON[mode], STYLES[style][mode], { mode });
  /* 0.35: the owner's colours; tokens of their own so the neon palette stays for everything else */
@@ -292,19 +324,36 @@ const tok = (style, mode) => {
  if (o.motion) c.motionc = o.motion;
  if (o.people) c.peoplec = o.people;
  if (o.pergola) c.perg = o.pergola; /* 0.36.6 */
+ if (X && X.look === "clay" && style === "iso") Object.assign(c, CLAY[mode]); /* 0.46: Clay model – matt white, only states have colour */
+ if (X && X.look === "diorama" && style === "iso") Object.assign(c, mode === "dark" ? { wall: "#e8ecf2", wallHi: "#e8ecf2" } : { wall: "#ffffff", wallHi: "#ffffff" }); /* 0.46: Diorama – white walls */
  return c;
 };
 /* 0.40: map presets (Bifrost app → Map → Colours) – the same three looks as the app, in every style incl. 3D "Model" */
+const CLAY = { light: { floor: "#f3f1ec", wall: "#ffffff", wallHi: "#ffffff", furn: "#e4e1da", stair: "#e4e1da", perg: "#e4e1da", door: "#d8d4cc", win: "#cfd6dc", out: "#ebe8e1", grey: "#b9b5ad" },
+ dark: { floor: "#3a3d44", wall: "#575b63", wallHi: "#6a6e77", furn: "#4a4e56", stair: "#4a4e56", perg: "#4a4e56", door: "#5d6169", win: "#5f6873", out: "#30333a", grey: "#767a83" } };
 const PRESET_FLAGS = { neon: { tint: false, glow: true, solid: false, simple: false }, white: { tint: true, glow: false, solid: true, simple: true }, grey: { tint: false, glow: false, solid: true, simple: true } };
-const pf = () => PRESET_FLAGS[(X && X.colors && X.colors.preset) || "neon"] || PRESET_FLAGS.neon;
+const pf = () => (X && X.look && X.style === "iso" && LOOKS[X.look]) || PRESET_FLAGS[(X && X.colors && X.colors.preset) || "neon"] || PRESET_FLAGS.neon; /* 0.46: a 3D look wins over the preset */
+/* 0.44: icon designs – the same lists as housemap.ICON_STYLES / ICON_AUTO (a test checks this).
+   The card YAML icon_style wins; then the app setting (Map → Colours → Icon style); "auto" follows the look. */
+const ICON_STYLES = ["auto", "chip", "bubble", "drop", "clay", "cube"];
+const ICON_AUTO = { neon: "chip", white: "drop", grey: "clay" };
+const icStyle = () => { const y = X && X.iconYaml, m = X && X.colors && X.colors.icon_style;
+ if (y && y !== "auto" && ICON_STYLES.includes(y)) return y;
+ if (m && m !== "auto" && ICON_STYLES.includes(m)) return m;
+ if (X && X.look && X.style === "iso" && LOOK_ICON[X.look]) return LOOK_ICON[X.look]; /* 0.46: Diorama = drop, Clay model = clay pin */
+ return ICON_AUTO[(X && X.colors && X.colors.preset) || "neon"] || "chip"; };
 /* 0.40: soft shadows like a model house (Bifrost app → Map → Colours): 0 = off, 1 = soft, 1.7 = strong */
 const SHADOW_K = { off: 0, soft: 1, strong: 1.7 };
-const shK = () => SHADOW_K[(X && X.colors && X.colors.shadow) || "off"] || 0;
+/* 0.45: the card can set its own shadow (map bar / YAML shadow:); else the preset of the app */
+const shK = () => SHADOW_K[(X && X.shadowOv) || (X && X.colors && X.colors.shadow) || "off"] || 0;
+/* 0.45: "Glow" off = no blur and no shine: elements with the blur filter are left out */
+const glowOn = () => pf().glow && !(X && X.glowOff);
+const noGlow = h => X && X.glowOff ? h.replace(/<filter id="[A-Za-z0-9]*(?:bl|bl2|blob)"[^>]*>.*?<\/filter>/g, "").replace(/<(?:line|path|polygon|circle|ellipse|rect)\b[^>]*filter="url\(#[A-Za-z0-9]*bl2?\)"[^>]*\/>/g, "") : h;
 /* 0.40: "simple" looks (Light, Grey) – calm like a picture book: no technical layers, no weather, no values;
    everything in a room takes the room colour (Light) or one grey (Grey); devices are white pins */
 const SIMPLE_OFF = { chips: false, covers: false, devices: false, unknownBle: false, gateways: false, grid: false, areaLines: false, climate: false, roomValues: false, waterValues: false, lampPct: false, energy: false };
 const lay = L => pf().simple ? Object.assign({}, L, SIMPLE_OFF) : L;
-const floorTint = (c, col) => mixHex(c.mode === "dark" ? "#1e222a" : "#ffffff", col, c.mode === "dark" ? .34 : .26);
+const floorTint = (c, col) => mixHex(c.mode === "dark" ? "#1e222a" : "#ffffff", col, X && X.look === "diorama" && X.style === "iso" ? (c.mode === "dark" ? .62 : .58) : c.mode === "dark" ? .34 : .26); /* 0.46: Diorama = strong room colours */
 /* the colour of things in a room: Light = a deeper tone of the room colour, Grey = one grey */
 function roomTone(c, F, x, y) {
  if (!pf().tint) return c.furn;
@@ -347,7 +396,9 @@ function cleanFloor(f) {
   const rects = (Array.isArray(r.rects) ? r.rects : []).filter(q => Array.isArray(q) && q.length >= 4).slice(0, budget).map(q => [CO(q[0]), CO(q[1]), SZ(q[2]), SZ(q[3])]);
   if (!rects.length) continue;
   budget -= rects.length;
-  rooms.push({ area: str(r.area, 80), rects, out: r.outside === true, temp: r.temp === "none" ? "none" : validEid(r.temp), hum: r.hum === "none" ? "none" : validEid(r.hum), /* 0.36.6: "none" = show nothing */ vals: (Array.isArray(r.values) ? r.values : []).slice(0, 6).map(validEid).filter(Boolean) });
+  rooms.push({ area: str(r.area, 80), rects, out: r.outside === true, temp: r.temp === "none" ? "none" : validEid(r.temp), hum: r.hum === "none" ? "none" : validEid(r.hum), /* 0.36.6: "none" = show nothing */ vals: (Array.isArray(r.values) ? r.values : []).slice(0, 6).map(validEid).filter(Boolean),
+   /* 0.45: up to 3 values of the status line (none = the default line) */
+   status: Array.isArray(r.status) ? [...new Set(r.status.filter(k0 => STATUS_KEYS.includes(k0)))].slice(0, 3) : null });
  }
  const al = f.align && typeof f.align === "object" ? f.align : {};
  const turn = ((Math.round(num(al.turn, -3600, 3600, 0) / 90) * 90) % 360 + 360) % 360;
@@ -401,6 +452,8 @@ function cleanMap(m) {
  ["light", "dark"].forEach(sc => { const o = cm[sc] && typeof cm[sc] === "object" ? cm[sc] : {}; COLOR_KEYS.forEach(k0 => { if (typeof o[k0] === "string" && HEX_RE.test(o[k0])) cols[sc][k0] = o[k0]; }); });
  cols.preset = PRESET_FLAGS[cm.preset] ? cm.preset : "neon"; /* 0.40 */
  cols.shadow = own(SHADOW_K, cm.shadow) ? cm.shadow : "off";
+ cols.icon_style = ICON_STYLES.includes(cm.icon_style) ? cm.icon_style : "auto"; /* 0.44 */
+ cols.map_style = MAP_STYLES.includes(cm.map_style) ? cm.map_style : "signal"; /* 0.45 */
  return { protection: validEid(m.protection), floors, ts: Date.parse(str(m.ts, 40)) || 0, colors: cols };
 }
 function cleanLive(l) {
@@ -440,6 +493,40 @@ function outline(rects, hid) {
  return segs;
 }
 const corners = q => [[q[0], q[1]], [q[0] + q[2], q[1]], [q[0] + q[2], q[1] + q[3]], [q[0], q[1] + q[3]]];
+/* 0.47.1: walls with real gaps – every wall piece is cut where a door or a window sits in it (within 0.15 m, parallel) */
+function cutWalls(segs, marks, ext) {
+ const out = [];
+ segs.forEach(g => {
+  const L0 = Math.hypot(g[2] - g[0], g[3] - g[1]); if (L0 < 1e-6) return;
+  const dx = (g[2] - g[0]) / L0, dy = (g[3] - g[1]) / L0, cuts = [];
+  marks.forEach(m => {
+   if (Math.abs(m.d[0] * dy - m.d[1] * dx) > 0.2 || Math.abs((m.x - g[0]) * dy - (m.y - g[1]) * dx) > 0.15) return;
+   const u = (m.x - g[0]) * dx + (m.y - g[1]) * dy, hl = m.len / 2; if (u + hl <= 0 || u - hl >= L0) return;
+   cuts.push([Math.max(0, u - hl), Math.min(L0, u + hl)]);
+  });
+  const push = (a, b) => { if (b - a < 0.02) return; const q = [g[0] + dx * a, g[1] + dy * a, g[0] + dx * b, g[1] + dy * b]; if (ext) q.ext = 1; out.push(q); };
+  let at = 0; cuts.sort((a, b) => a[0] - b[0]).forEach(c0 => { push(at, c0[0]); at = Math.max(at, c0[1]); }); push(at, L0);
+ });
+ return out;
+}
+/* 0.47.1: a frosted glass tile – the room rectangle 0.1 m inside its walls; a corner is round (22 px) where both of its sides are free */
+const GLASS_R = 22;
+function tilePath(P, q, r) {
+ const e = 0.1, x0 = q[0], y0 = q[1], x1 = q[0] + q[2], y1 = q[1] + q[3], o = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0) > 0.05;
+ const near = (a, b) => Math.abs(a - b) < 0.05, rs = r.rects.filter(k => k !== q);
+ const free = [!rs.some(k => near(k[1] + k[3], y0) && o(x0, x1, k[0], k[0] + k[2])), !rs.some(k => near(k[0], x1) && o(y0, y1, k[1], k[1] + k[3])),
+  !rs.some(k => near(k[1], y1) && o(x0, x1, k[0], k[0] + k[2])), !rs.some(k => near(k[0] + k[2], x0) && o(y0, y1, k[1], k[1] + k[3]))];
+ const ins = free.map(f => f ? e : -0.01), cs = [[x0 + ins[3], y0 + ins[0]], [x1 - ins[1], y0 + ins[0]], [x1 - ins[1], y1 - ins[2]], [x0 + ins[3], y1 - ins[2]]].map(p => P(p[0], p[1], 0));
+ const rad = [free[3] && free[0], free[0] && free[1], free[1] && free[2], free[2] && free[3]].map(f => f ? GLASS_R : 0); let d = "";
+ cs.forEach((p, i) => {
+  const a = cs[(i + 3) % 4], b = cs[(i + 1) % 4], la = Math.hypot(a[0] - p[0], a[1] - p[1]) || 1, lb = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1, rr = Math.min(rad[i], la / 2, lb / 2);
+  const s0 = [p[0] + (a[0] - p[0]) / la * rr, p[1] + (a[1] - p[1]) / la * rr], s1 = [p[0] + (b[0] - p[0]) / lb * rr, p[1] + (b[1] - p[1]) / lb * rr];
+  d += (i ? "L" : "M") + s0[0].toFixed(1) + " " + s0[1].toFixed(1) + (rr > 0 ? "Q" + p[0].toFixed(1) + " " + p[1].toFixed(1) + " " + s1[0].toFixed(1) + " " + s1[1].toFixed(1) : "");
+ });
+ return d + "Z";
+}
+/* "rgba(255,255,255,.22)" → ["rgb(255,255,255)", .22]: a tile group gets the alpha once, so the pieces of one room do not add up */
+function rgbaSplit(v) { const m = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(String(v)); return m ? [`rgb(${m[1]},${m[2]},${m[3]})`, +m[4]] : [v, 1]; }
 function shortName(n) {
  const k = lc(n);
  const known = { erdgeschoss: "EG", obergeschoss: "OG", untergeschoss: "UG", dachgeschoss: "DG", kellergeschoss: "KG", keller: "KG", dach: "Dach", aussen: "Aussen", "ground floor": "GF", "first floor": "1F", "second floor": "2F", basement: "B", attic: "Attic", outside: "Out", outdoor: "Out" };
@@ -451,7 +538,7 @@ function shortName(n) {
 }
 function buildFloor(fd, fi) {
  const rooms = fd.rooms.map((t, ri) => {
-  const r = { id: "f" + fi + "r" + ri, name: t.area || "?", area: t.area, col: ROOM_COLS[ri % ROOM_COLS.length], rects: t.rects, out: t.out, pick: { temp: t.temp || null, hum: t.hum || null, vals: t.vals || [] } };
+  const r = { id: "f" + fi + "r" + ri, name: t.area || "?", area: t.area, col: ROOM_COLS[ri % ROOM_COLS.length], rects: t.rects, out: t.out, pick: { temp: t.temp || null, hum: t.hum || null, vals: t.vals || [] }, status: t.status || null };
   r.big = r.rects.reduce((a, b) => a[2] * a[3] >= b[2] * b[3] ? a : b);
   r.c = [r.big[0] + r.big[2] / 2, r.big[1] + r.big[3] / 2];
   return r;
@@ -485,8 +572,10 @@ function buildFloor(fd, fi) {
   m.a = [m.x - d[0] * m.len / 2, m.y - d[1] * m.len / 2]; m.b = [m.x + d[0] * m.len / 2, m.y + d[1] * m.len / 2];
   m.room = (f.inside.find(r => r.rects.some(q => inRe(m.x + m.n[0] * 0.3, m.y + m.n[1] * 0.3, q))) || {}).id || null;
   m.front = mk.kind === "door" && mk.contact === "door" && f.ext.some(g => segDist(m.x, m.y, g) < 0.2);
+  m.onExt = f.ext.some(g => segDist(m.x, m.y, g) < 0.2);
   return m;
  });
+ f.cut = { ext: cutWalls(f.ext, f.marks, true), room: cutWalls(f.roomSegs, f.marks), iw: cutWalls(f.iw, f.marks) }; /* 0.47.1: real gaps */
  return f;
 }
 /* room of a point while the floor is still being built (same rule as roomAtF) */
@@ -683,10 +772,36 @@ function placeLabels() {
  }
  return out;
 }
-const disc = (x, y, r, f, g, extra) => { r *= ICS; occAdd([x - r, y - r, 2 * r, 2 * r]);
- if (pf().simple) { /* 0.40: a white pin with the symbol in its colour; grey while off */ const gc = /^#(c9cedb|2a2f45)$/i.test(f) ? "#8b91a1" : f;
-  return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"${(extra || "").replace(/opacity="[.0-9]+"/, "")}><circle r="${(r + 1.5).toFixed(1)}" cy="1.2" fill="#000" fill-opacity=".16"/><circle r="${(r + 1).toFixed(1)}" fill="#ffffff"/>${g ? glyph(g, r * 1.3, gc) : ""}</g>`; }
- return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"${extra || ""}><circle r="${r.toFixed(1)}" fill="${f}"/>${g ? glyph(g, r * 1.25) : ""}</g>`; };
+/* 0.44: one icon in the chosen design. Colour = state (0.42); grey = calm. The head is centred on the point, so names,
+   badges and taps stay where they were; drop, clay and cube draw a short tip or stand below the head.
+   chip: ring, active = coloured ring + halo · bubble: glass ball, active = filled · drop: white drop, active = filled
+   clay: white disc on a stand, active = coloured ring + symbol · cube: rounded square on a stand, active = filled */
+const IC_OFF = /^#(c9cedb|2a2f45|8b91a1|5d6478)$/i;
+const disc = (x, y, r, f, g, extra) => { r = X && X.pxk ? 12 * clamp(r / 12.5, 0.85, 1.12) / X.pxk : r * ICS; /* 0.45: head 20–28 px on screen */ const st = icStyle(), dk = !!(X && X.icDark), calm = dk ? "#5d6478" : "#8b91a1";
+ const act = !IC_OFF.test(String(f)), col = act ? f : calm, u = r / 12.5, bg = dk ? "#141829" : "#ffffff", wh = dk ? "#e9edf5" : "#ffffff";
+ /* 0.47.1: on a narrow card (< 560 px) a calm thing is a small grey dot – the symbols (20–28 px) are kept for what is active */
+ if (!act && X && X.small && X.pxk && !(extra && /data-keep/.test(extra))) { const rd = 4.5 / X.pxk; occAdd([x - rd, y - rd, 2 * rd, 2 * rd]); return `<circle class="calmdot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rd.toFixed(1)}" fill="${dk ? "#2a2f45" : "#ffffff"}" stroke="${calm}" stroke-width="${(1.4 / X.pxk).toFixed(2)}"/>`; }
+ const tail = st === "drop" ? 0.75 : st === "clay" || st === "cube" ? 1.0 : 0;
+ occAdd([x - r, y - r, 2 * r, (2 + tail) * r]);
+ const ex = st === "chip" || st === "bubble" ? (extra || "") : (extra || "").replace(/opacity="[.0-9]+"/, "");
+ const gl = c0 => g ? glyph(g, r * 1.28, c0) : "", foot = (rx, yy) => `<ellipse cy="${yy.toFixed(1)}" rx="${(rx * u).toFixed(1)}" ry="${(rx * u * 0.48).toFixed(1)}" fill="#000" fill-opacity=".2"/>`;
+ let h = "";
+ if (st === "bubble") {
+  if (act) h += `<circle r="${(r * 1.45).toFixed(1)}" fill="${f}" opacity=".35"/>`;
+  h += `<circle r="${r.toFixed(1)}" fill="${act ? f : bg}" stroke="${act ? (dk ? "rgba(255,255,255,.2)" : "rgba(20,24,38,.18)") : calm}" stroke-width="${act ? 1 : (1.5 * u).toFixed(1)}"/><ellipse cx="${(-4 * u).toFixed(1)}" cy="${(-6 * u).toFixed(1)}" rx="${(6.5 * u).toFixed(1)}" ry="${(3.6 * u).toFixed(1)}" fill="#fff" opacity=".55"/>${gl(act ? "#fff" : calm)}`;
+ } else if (st === "drop") {
+  const t0 = r * 1.75;
+  h += foot(5, t0) + `<path d="M0 ${t0.toFixed(1)}C${(-3 * u).toFixed(1)} ${(t0 - 5 * u).toFixed(1)} ${(-r).toFixed(1)} ${(r * 0.75).toFixed(1)} ${(-r).toFixed(1)} 0A${r.toFixed(1)} ${r.toFixed(1)} 0 1 1 ${r.toFixed(1)} 0C${r.toFixed(1)} ${(r * 0.75).toFixed(1)} ${(3 * u).toFixed(1)} ${(t0 - 5 * u).toFixed(1)} 0 ${t0.toFixed(1)}z" fill="${act ? f : wh}" stroke="rgba(30,40,70,.18)" stroke-width="1"/>${gl(act ? "#fff" : calm)}`;
+ } else if (st === "clay" || st === "cube") {
+  const t0 = r * 2;
+  h += foot(5.5, t0) + `<line y1="${r.toFixed(1)}" y2="${t0.toFixed(1)}" stroke="${col}" stroke-width="${(1.6 * u).toFixed(1)}" stroke-linecap="round" opacity=".8"/><circle r="${(r + 1.2).toFixed(1)}" cy="${(1.6 * u).toFixed(1)}" fill="#000" fill-opacity=".14"/>`;
+  if (st === "clay") h += `<circle r="${r.toFixed(1)}" fill="${wh}" stroke="${col}" stroke-width="${act ? (2.4 * u).toFixed(1) : 1}"/>${gl(col)}`;
+  else h += `<rect x="${(-r).toFixed(1)}" y="${(-r).toFixed(1)}" width="${(2 * r).toFixed(1)}" height="${(2 * r).toFixed(1)}" rx="${(r * 0.7).toFixed(1)}" fill="${act ? f : wh}" stroke="rgba(30,40,70,.18)" stroke-width="1"/>${gl(act ? "#fff" : calm)}`;
+ } else { /* chip */
+  if (act) h += `<circle r="${(r * 1.36).toFixed(1)}" fill="${f}" opacity="${dk ? ".24" : ".16"}"/>`;
+  h += `<circle r="${r.toFixed(1)}" fill="${bg}" stroke="${col}" stroke-width="${((act ? 1.8 : 1.2) * u).toFixed(1)}"/>${gl(col)}`;
+ }
+ return `<g class="ic-${st}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"${ex}>${h}</g>`; };
 const T = (x, y, s, o) => { o = o || {}; return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="${o.f || FONT}" font-size="${((o.s || 12) * ICS).toFixed(1)}" font-weight="${o.w || 600}" fill="${o.c}"${o.a ? ` text-anchor="${o.a}"` : ""}>${esc(s)}</text>`; };
 const tempCol = (v, c) => c.text; /* 0.42: a value is not a state – no colour scale on the map */
 const quad = (P, q, z) => [P(q[0], q[1], z), P(q[0] + q[2], q[1], z), P(q[0] + q[2], q[1] + q[3], z), P(q[0], q[1] + q[3], z)];
@@ -718,13 +833,14 @@ function coverMap(F, V) {
 /* ================= doors, windows, covers ================= */
 function doorSVG(m, wa, col, pr, c) {
  const P = pr.P, iso = pr.iso, L0 = m.len, a = m.a, b = m.b, d = m.d; let h = "";
- if (!iso) h += line(P(a[0], a[1]), P(b[0], b[1]), `stroke="${c.ground}" stroke-width="12"`);
+ /* 0.47.1: the wall has a real gap here – no fake gap line */
  const nn = m.swing === "out" ? [-m.n[0], -m.n[1]] : m.n, tipAt = (hg, dir, len, th) => [hg[0] + (Math.cos(th) * dir[0] + Math.sin(th) * nn[0]) * len, hg[1] + (Math.cos(th) * dir[1] + Math.sin(th) * nn[1]) * len];
  const leaf = (hg, dir, len) => {
   const tip = tipAt(hg, dir, len, wa * 1.35);
   if (iso) return `<polygon points="${pts([P(hg[0], hg[1], 0), P(tip[0], tip[1], 0), P(tip[0], tip[1], 0.95), P(hg[0], hg[1], 0.95)])}" fill="${col}" fill-opacity=".7" stroke="${col}" stroke-width="1.5"/>`;
   const arc = []; for (let k = 0; k <= 8; k++) arc.push(P(...tipAt(hg, dir, len, k / 8 * 1.35)));
-  return `<polyline points="${pts(arc)}" fill="none" stroke="${c.sec}" stroke-opacity=".4" stroke-dasharray="3 4"/>` + line(P(hg[0], hg[1]), P(tip[0], tip[1]), `stroke="${col}" stroke-width="6" stroke-linecap="round"`);
+  const opn = wa > 0.05; /* 0.47.1: open = orange arc, closed = calm */
+  return `<polyline points="${pts(arc)}" fill="none" stroke="${opn ? col : c.calm}" stroke-opacity="${opn ? .85 : .45}" stroke-width="${opn ? 1.8 : 1.2}" stroke-dasharray="${opn ? "0" : "3 4"}"/>` + line(P(hg[0], hg[1]), P(tip[0], tip[1]), `stroke="${col}" stroke-width="${opn ? 5 : 4}" stroke-linecap="round"`);
  };
  if (m.k === "slide") {
   const sh = wa * L0 * 0.85, o = [m.n[0] * 0.1, m.n[1] * 0.1], p1 = [a[0] + d[0] * sh + o[0], a[1] + d[1] * sh + o[1]], p2 = [b[0] + d[0] * sh + o[0], b[1] + d[1] * sh + o[1]];
@@ -750,11 +866,11 @@ function doorReal(m, wa, col, pr, c, t) {
  const fr = mixHex(c.wallHi || "#ffffff", "#000000", dk ? .25 : .1), floorC = dk ? "#2a2f38" : "#e9ecef";
  let h = "";
  /* the opening: the wall is cut, a threshold lies in it */
- if (!iso) { h += line(P(a[0], a[1]), P(b[0], b[1]), `stroke="${floorC}" stroke-width="10" stroke-linecap="butt"`) + line(P(a[0], a[1]), P(b[0], b[1]), `stroke="${fr}" stroke-width="2"`); }
+ if (!iso) { h += line(P(a[0], a[1]), P(b[0], b[1]), `stroke="${floorC}" stroke-width="10" stroke-linecap="butt"`) + line(P(a[0], a[1]), P(b[0], b[1]), `stroke="${wa > 0.02 ? col : fr}" stroke-width="${wa > 0.02 ? 3 : 2}"`); } /* 0.47.1: open = orange threshold */
  const leaf = (hg, dir, len) => {
   const th = wa * 1.45, tip = [hg[0] + (Math.cos(th) * dir[0] + Math.sin(th) * nn[0]) * len, hg[1] + (Math.cos(th) * dir[1] + Math.sin(th) * nn[1]) * len];
   if (iso) {
-   const hz = Math.max(z, 0.35), thk = 0.05, nrm = [-(tip[1] - hg[1]) / len * thk, (tip[0] - hg[0]) / len * thk];
+   const hz = Math.min(2 * 0.42, Math.max(X.mz ? X.mz(m) : z, 0.35)), thk = 0.05, /* 0.47.1: as high as the wall, at most 2 m */ nrm = [-(tip[1] - hg[1]) / len * thk, (tip[0] - hg[0]) / len * thk];
    const A = hg, B = tip, A2 = [A[0] + nrm[0], A[1] + nrm[1]], B2 = [B[0] + nrm[0], B[1] + nrm[1]];
    return `<polygon points="${pts([P(A[0], A[1], 0), P(B[0], B[1], 0), P(B[0], B[1], hz), P(A[0], A[1], hz)])}" fill="${wood}" stroke="${edge}" stroke-width=".8"/>` +
     `<polygon points="${pts([P(A[0], A[1], hz), P(B[0], B[1], hz), P(B2[0], B2[1], hz), P(A2[0], A2[1], hz)])}" fill="${mixHex(wood, "#ffffff", .3)}" stroke="${edge}" stroke-width=".6"/>`;
@@ -787,9 +903,31 @@ function windowReal(m, wa, col, tilt, pr, c) {
   return h;
  }
  /* 3D: a window frame on top of the low wall (glass between two white frame bars); open = the sash turns in */
- const z0 = F.wh * 0.42, z1 = z0 + (m.tall ? 0.42 : 0.3), q = (p0, p1, za, zb) => pts([P(p0[0], p0[1], za), P(p1[0], p1[1], za), P(p1[0], p1[1], zb), P(p0[0], p0[1], zb)]);
- let h = `<polygon points="${q(a, b, z0, z1)}" fill="${g2}" fill-opacity="${lit ? .85 : .45}" stroke="${fr}" stroke-width="2.4" stroke-linejoin="round"/>` + line(P(a[0], a[1], z1), P(b[0], b[1], z1), `stroke="${edge}" stroke-width=".8"`);
+ /* 0.47.1: the window sits in the wall – sill, glass and lintel come with the wall pieces (markWall); here only the open sash */
+ const wz = winZ(m, X.mz ? X.mz(m) : F.wh * 0.42), z0 = wz[0], z1 = wz[1], q = (p0, p1, za, zb) => pts([P(p0[0], p0[1], za), P(p1[0], p1[1], za), P(p1[0], p1[1], zb), P(p0[0], p0[1], zb)]);
+ let h = ""; void g2; void fr; void edge;
  if (wa > 0.02) { const nn = m.swing === "out" ? [-m.n[0], -m.n[1]] : m.n, th = (tilt ? 0.3 : 1.1) * wa, tip = tipAt(a, m.d, m.len, th, nn); h += `<polygon points="${q(a, tip, z0, z1)}" fill="${col}" fill-opacity=".35" stroke="${col}" stroke-width="1.6"/>`; }
+ return h;
+}
+/* 0.47.1: window heights in a wall of height z (units): sill at 0.9 m (at most half the wall; 0 for a floor-length window), glass up to 2.1 m */
+function winZ(m, z) { const M = 0.42, sill = m.tall ? 0 : Math.min(0.9 * M, z * 0.5); return [sill, Math.max(sill + 0.05, Math.min(2.1 * M, z))]; }
+/* 0.47.1: the wall piece at a door or window in the 3D looks – sill + glass + lintel, or a threshold + lintel; open = orange */
+function markWall(m, g, P, F, c, z, wa, show) {
+ if (!show) return lowWall(g, P, F, c, z);
+ const M = 0.42, th = (g.ext ? 0.2 : 0.12) / 2, n = [m.n[0] * th, m.n[1] * th], a = m.a, b = m.b, col = mixHex(c.calm, c.open, Math.min(1, wa));
+ const q = (za, zb) => pts([P(a[0], a[1], za), P(b[0], b[1], za), P(b[0], b[1], zb), P(a[0], a[1], zb)]); let h = "";
+ if (m.k === "window") {
+  const [s0, s1] = winZ(m, z), dk = c.mode === "dark", fr = dk ? "#d9dee6" : "#ffffff", lit = X.nite && m.room && X.nite.lit.has(m.room);
+  if (s0 > 0.01) h += lowWall(g, P, F, c, s0);
+  const gl = lit ? "#ffd38a" : mixHex(c.cyan, c.open, Math.min(1, wa) * .8);
+  h += `<polygon points="${q(s0, s1)}" fill="${gl}" fill-opacity="${(lit ? .85 : .4 + .35 * Math.min(1, wa)).toFixed(2)}" stroke="${wa > 0.02 ? col : fr}" stroke-width="${wa > 0.02 ? 2.4 : 1.8}" stroke-linejoin="round"/>`;
+  if (z > s1 + 0.01) h += lowWall(g, P, F, c, z, s1);
+  return h;
+ }
+ /* door: a threshold across the wall (calm, open = orange) and a lintel above 2 m when the wall is higher */
+ const A = [a[0] + n[0], a[1] + n[1]], B = [b[0] + n[0], b[1] + n[1]], C = [b[0] - n[0], b[1] - n[1]], D = [a[0] - n[0], a[1] - n[1]];
+ h += `<polygon points="${pts([A, B, C, D].map(p => P(p[0], p[1], 0.01)))}" fill="${col}" fill-opacity="${wa > 0.02 ? .95 : .7}"/>`;
+ if (z > 2 * M + 0.01) h += lowWall(g, P, F, c, z, 2 * M);
  return h;
 }
 function paneSVG(m, wa, col, tilt, pr, fc) {
@@ -838,17 +976,13 @@ function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
    } else if (pf().simple) { h += windowReal(m, wa, col, tilt, pr, c); if (wa > 0.5) { const o = ic(0.5, pr.iso ? 0.6 : 0); h += disc(o[0], o[1], 10, col, "window"); hit(o, 14, "mark", m); } }
    else if (pr.iso) { h += paneSVG(m, wa, col, tilt, pr, { glass: c.cyan, edge: mixHex(c.shut, "#000000", 0.35) }); if (wa > 0.5) { const o = ic(0, 1.4); h += disc(o[0], o[1], 11, col, "window"); hit(o, 14, "mark", m); } }
    else {
-    const a = at(A[0], A[1]), b = at(B[0], B[1]);
-    h += line(a, b, `stroke="${gap}" stroke-width="9" stroke-linecap="round"`) + line(a, b, `stroke="${col}" stroke-width="8" stroke-linecap="round"`);
-    if (wa > 0.02) {
-     const sp = tilt ? 9 : 26;
-     if (STYLES[X.style].glow && pf().glow && c.mode === "dark") h += line(a, b, `stroke="${col}" stroke-width="18" opacity="${(wa * (0.25 + 0.15 * Math.sin(t * 3))).toFixed(2)}" filter="url(#${id}bl)"`);
-     h += line(a, b, `stroke="${gap}" stroke-width="8.5" stroke-dasharray="12 14" stroke-dashoffset="${(-(t * sp) % 26).toFixed(1)}" opacity="${wa.toFixed(2)}"`);
-     /* 0.36.4: the frame stays in the wall – two jambs and the glass line */
-     const nx = -(b[1] - a[1]), ny = b[0] - a[0], nl = Math.hypot(nx, ny) || 1, j = 6 / nl;
-     const fe = mixHex(c.shut, "#000000", 0.35);
-     [a, b].forEach(p0 => { h += line([p0[0] - nx * j, p0[1] - ny * j], [p0[0] + nx * j, p0[1] + ny * j], `stroke="${fe}" stroke-width="5" stroke-linecap="round"`) + line([p0[0] - nx * j, p0[1] - ny * j], [p0[0] + nx * j, p0[1] + ny * j], `stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"`); });
-     h += line(a, b, `stroke="${c.cyan}" stroke-width="1.8" stroke-opacity=".9"`);
+    /* 0.47.1: the window is a real gap in the wall – two thin calm glass lines and the jambs; open = an orange line */
+    const a = at(A[0], A[1]), b = at(B[0], B[1]), nx = -(b[1] - a[1]), ny = b[0] - a[0], nl = Math.hypot(nx, ny) || 1, j = 5 / nl, o2 = 2.2 / nl, opn = wa > 0.02;
+    [a, b].forEach(p0 => { h += line([p0[0] - nx * j, p0[1] - ny * j], [p0[0] + nx * j, p0[1] + ny * j], `stroke="${c.calm}" stroke-width="2.4" stroke-linecap="round"`); });
+    [-1, 1].forEach(sg => { h += line([a[0] + nx * o2 * sg, a[1] + ny * o2 * sg], [b[0] + nx * o2 * sg, b[1] + ny * o2 * sg], `stroke="${opn ? col : c.calm}" stroke-width="1.4" stroke-opacity="${opn ? .6 : .9}"`); });
+    if (opn) {
+     if (STYLES[X.style].glow && glowOn() && c.mode === "dark") h += line(a, b, `stroke="${col}" stroke-width="14" opacity="${(wa * (0.25 + 0.15 * Math.sin(t * 3))).toFixed(2)}" filter="url(#${id}bl)"`);
+     h += line(a, b, `stroke="${col}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${tilt ? "4 4" : "0"}" opacity="${Math.max(.4, wa).toFixed(2)}"`);
      if (wa > 0.5) { const o = ic(0.5, 0); h += disc(o[0], o[1], 11, col, "window"); hit(o, 14, "mark", m); }
     }
    }
@@ -929,9 +1063,13 @@ function renderStatic(style, c, L, id) {
   h += `<filter id="${id}fs" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="${(s * 0.05).toFixed(1)}" dy="${(s * 0.1).toFixed(1)}" stdDeviation="${(s * 0.08).toFixed(1)}" flood-color="${shc}" flood-opacity="${Math.min(.9, (c.mode === "dark" ? .55 : .32) * sk).toFixed(2)}"/></filter>`;
   h += `<clipPath id="${id}inA">${F.inside.map(r => r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}"/>`).join("")).join("")}</clipPath>`;
  }
- if (st.glassy) h += `<filter id="${id}blob" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="80"/></filter>`;
+ if (st.glassy && !X.glowOff) h += `<filter id="${id}blob" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="80"/></filter>`;
  h += `</defs><rect x="${vb[0] - 4 * vb[2]}" y="${vb[1] - 4 * vb[3]}" width="${9 * vb[2]}" height="${9 * vb[3]}" fill="${c.ground}"/>`;
- if (st.glassy) { const cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2, R0 = Math.max(vb[2], vb[3]) * 0.3; h += `<g filter="url(#${id}blob)" opacity="${c.mode === "dark" ? .7 : .6}"><circle cx="${(cx - vb[2] * 0.28).toFixed(0)}" cy="${(cy - vb[3] * 0.2).toFixed(0)}" r="${R0.toFixed(0)}" fill="${c.blobA}"/><circle cx="${(cx + vb[2] * 0.3).toFixed(0)}" cy="${(cy - vb[3] * 0.1).toFixed(0)}" r="${(R0 * 0.9).toFixed(0)}" fill="${c.blobB}"/><circle cx="${cx.toFixed(0)}" cy="${(cy + vb[3] * 0.3).toFixed(0)}" r="${R0.toFixed(0)}" fill="${c.blobC}"/></g>`; }
+ if (st.glassy) { const cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2, R0 = Math.max(vb[2], vb[3]) * (X.glowOff ? 0.55 : 0.3);
+  /* 0.45: without glow the colour gradient comes from radial gradients (no blur filter) */
+  if (X.glowOff) h += `<defs>${["blobA", "blobB", "blobC"].map(n => `<radialGradient id="${id}g${n}"><stop offset="0" stop-color="${c[n]}" stop-opacity=".9"/><stop offset="1" stop-color="${c[n]}" stop-opacity="0"/></radialGradient>`).join("")}</defs>`;
+  const bf = n => X.glowOff ? `url(#${id}g${n})` : c[n];
+  h += `<g${X.glowOff ? "" : ` filter="url(#${id}blob)"`} opacity="${c.mode === "dark" ? .7 : .6}"><circle cx="${(cx - vb[2] * 0.28).toFixed(0)}" cy="${(cy - vb[3] * 0.2).toFixed(0)}" r="${R0.toFixed(0)}" fill="${bf("blobA")}"/><circle cx="${(cx + vb[2] * 0.3).toFixed(0)}" cy="${(cy - vb[3] * 0.1).toFixed(0)}" r="${(R0 * 0.9).toFixed(0)}" fill="${bf("blobB")}"/><circle cx="${cx.toFixed(0)}" cy="${(cy + vb[3] * 0.3).toFixed(0)}" r="${R0.toFixed(0)}" fill="${bf("blobC")}"/></g>`; }
  if (pr.stack) {
   const bf = belowOf(F);
   if (bf) { const cs = []; bf.inside.forEach(r => r.rects.forEach(q => { const qq = corners(q).map(p => P(...xfer(bf, F, p[0], p[1]), 0)); cs.push(...qq); h += `<polygon points="${pts(qq)}" fill="${c.floor}" fill-opacity=".3" stroke="${c.wallHi}" stroke-opacity=".5" stroke-dasharray="5 5"/>`; }));
@@ -942,20 +1080,24 @@ function renderStatic(style, c, L, id) {
   if (!pf().simple) r.outl.forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${c[r.col]}" stroke-opacity=".6" stroke-width="2" stroke-dasharray="8 6"`); });
  });
  if (sk) { h += `<g filter="url(#${id}hs)" opacity="${Math.min(.9, (c.mode === "dark" ? .55 : .26) * sk).toFixed(2)}" transform="translate(${(s * 0.15).toFixed(1)} ${(s * 0.3).toFixed(1)})">`; F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${shc}"/>`; })); h += "</g>"; }
- F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${pf().tint ? floorTint(c, c[r.col]) : c.floor}"${pr.iso ? ` filter="url(#${id}sh)"` : ""}/>`; }));
+ if (st.glassy && !pr.iso) { const [fc, fa] = rgbaSplit(c.floor); /* 0.47.1: frosted glass tiles, radius 22, over the colour gradient */
+  F.inside.forEach(r => { h += `<g opacity="${fa}">${r.rects.map(q => `<path d="${tilePath(P, q, r)}" fill="${fc}"/>`).join("")}</g><g opacity="${c.tint}">${r.rects.map(q => `<path d="${tilePath(P, q, r)}" fill="${c[r.col]}"/>`).join("")}</g>`;
+   if (r.rects.length === 1) h += `<path class="gtile" d="${tilePath(P, r.rects[0], r)}" fill="none" stroke="${c.glassline}" stroke-width="1.2"/>`; }); }
+ else F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${pf().tint ? floorTint(c, c[r.col]) : c.floor}"${pr.iso ? ` filter="url(#${id}sh)"` : ""}/>`; }));
  if (!pr.iso && st.mat && !pf().simple) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="url(#${id}wood)"/>`; }));
- if (!pf().simple) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c[r.col]}" fill-opacity="${c.tint}"/>`; }));
+ if (!pf().simple && !(st.glassy && !pr.iso)) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c[r.col]}" fill-opacity="${c.tint}"/>`; }));
  if (!pr.iso && L.grid) { const bb = F.bb, q = quad(P, [bb[0], bb[1], bb[2] - bb[0], bb[3] - bb[1]], 0), x0 = Math.min(...q.map(p => p[0])), y0 = Math.min(...q.map(p => p[1])), x1 = Math.max(...q.map(p => p[0])), y1 = Math.max(...q.map(p => p[1])); h += `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="url(#${id}g1)"/><rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="url(#${id}g2)"/>`; }
  if (sk) { h += `<g clip-path="url(#${id}inA)"><g filter="url(#${id}ao)" opacity="${Math.min(.9, (c.mode === "dark" ? .55 : .3) * sk).toFixed(2)}">`; F.roomSegs.concat(F.iw, F.ext).forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${shc}" stroke-width="${(s * 0.5).toFixed(1)}" stroke-linecap="round"`); }); h += "</g></g>"; }
  F.stairs.forEach((q, qi) => { h += stairSVG(q, F.sinfo[qi] || {}, pr, pf().tint ? Object.assign({}, c, { stair: roomTone(c, F, q[0] + q[2] / 2, q[1] + q[3] / 2) }) : c, F); });
  if (!pr.iso) {
-  if (st.glassy) { F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.glassline}" stroke-width="2.5" stroke-linecap="round"`); }); F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wallHi}" stroke-opacity=".95" stroke-width="5" stroke-linecap="square"`); }); }
+  if (st.glassy) { F.cut.iw.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.glassline}" stroke-width="2.5" stroke-linecap="round"`); }); } /* 0.47.1: the gaps between the glass tiles are the walls */
   else {
-   if (st.glow && pf().glow && c.mode === "dark") F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="none" stroke="${c[r.col]}" stroke-opacity=".2"/>`; }));
+   if (st.glow && glowOn() && c.mode === "dark") F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="none" stroke="${c[r.col]}" stroke-opacity=".2"/>`; }));
    const sm = pf().simple, wi = sm ? 5.5 : 4, we = sm ? 10 : 7.5;
-   if (sm) { const shc = c.mode === "dark" ? "#000000" : "#5a6474"; F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1] + 0.03), P(g[2], g[3] + 0.03), `stroke="${shc}" stroke-opacity=".22" stroke-width="${wi + 3}" stroke-linecap="square"`); }); F.ext.forEach(g => { h += line(P(g[0], g[1] + 0.04), P(g[2], g[3] + 0.04), `stroke="${shc}" stroke-opacity=".25" stroke-width="${we + 4}" stroke-linecap="square"`); }); }
-   F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="${wi}" stroke-linecap="square"`); });
-   F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="${we}" stroke-linecap="square"`); });
+   const cR = F.cut.room.concat(F.cut.iw), cE = F.cut.ext; /* 0.47.1: walls with real gaps at doors and windows */
+   if (sm) { const shc = c.mode === "dark" ? "#000000" : "#5a6474"; cR.forEach(g => { h += line(P(g[0], g[1] + 0.03), P(g[2], g[3] + 0.03), `stroke="${shc}" stroke-opacity=".22" stroke-width="${wi + 3}" stroke-linecap="square"`); }); cE.forEach(g => { h += line(P(g[0], g[1] + 0.04), P(g[2], g[3] + 0.04), `stroke="${shc}" stroke-opacity=".25" stroke-width="${we + 4}" stroke-linecap="square"`); }); }
+   cR.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="${wi}" stroke-linecap="square"`); });
+   cE.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="${we}" stroke-linecap="square"`); });
   }
  }
  /* 0.28: furniture – real heights in metres, the walls are 2.5 m (1.05 units) */
@@ -1272,17 +1414,36 @@ function split2(s) {
  return [s.slice(0, s[best] === "-" ? best + 1 : best).trim(), s.slice(best + 1).trim()];
 }
 /* every room name goes on a free place after the icons are drawn; no free place = no name */
+/* 0.45: the status line of a room in the Signal style – up to 3 values the owner picks in the app (map builder);
+   default people · light · open, where "light" shows motion when no light is on. Calm values are left out. */
+function statusItems(r, R0, V, c) {
+ const keys = r.status || STATUS_DEFAULT, out = [], D = V.D || {};
+ for (const k0 of keys) {
+  if (k0 === "people") { const n = (V.ppl || []).filter(w => w.rid === r.id).length; if (n) out.push([tx("persShort", { n }), c.people, k0]); }
+  else if (k0 === "temp") { if (R0.temp) out.push([f1(R0.temp.v) + "°", c.text, k0]); }
+  else if (k0 === "hum") { if (R0.hum) out.push([Math.round(R0.hum.v) + " %", c.text, k0]); }
+  else if (k0 === "light") { if (R0.lightOn) out.push([tx("lights"), c.lightc, k0]); else if (!r.status && (R0.motion || R0.presence)) out.push([tx("motion"), c.motion, "motion"]); }
+  else if (k0 === "motion") { if (R0.motion || R0.presence) out.push([tx("motion"), c.motion, k0]); }
+  else if (k0 === "open") { const n = (X.F.marks || []).filter(m => m.room === r.id && D.marks && D.marks[m.id] && D.marks[m.id].st && D.marks[m.id].st !== "closed").length; if (n) out.push([tx("openShort", { n }), c.open, k0]); }
+  else if (k0 === "media") { if ((R0.media || []).some(m => m.playing)) out.push([tx("running"), c.motion, k0]); }
+  else if (k0 === "air") { if (D.air && D.air.has && D.air.has(lc(r.area))) out.push([tx("air"), c.alert, k0]); }
+  else if (k0 === "power") { if (R0.kw >= 0.05) out.push([tx("kw", { v: f1(R0.kw) }), c.text, k0]); }
+  else if (k0 === "blinds") { const cv = (R0.covers || []).filter(x => typeof x.pos === "number"); if (cv.length) { const n = Math.round(cv.reduce((a, x) => a + (100 - x.pos), 0) / cv.length); if (n > 0) out.push([tx("blindsN", { n }), c.text, k0]); } }
+ }
+ return out.slice(0, X.small ? 1 : 3); /* 0.47.1: one value on a narrow card */
+}
 function roomNames(c, pr, vis, V, L) {
  const F = X.F, P = pr.P, px = 1 / X.pxk, dark = c.mode === "dark", res = { g: "", w: "", hits: [] }, W8 = 700;
  /* 0.35 (maintainer): the values of a room go under its name – temperature in its colour, kW in yellow, the number of
     Bluetooth devices (tap: the list); no value plate in the middle of the room */
  const vline = (r, o, u, d, off, fs) => {
-  if (dry || !V || !L || !L.chips || !L.roomValues) return "";
-  const R0 = RD(V, r.id), it = [];
-  if (R0.temp) it.push([f1(R0.temp.v) + "°", tempCol(R0.temp.v, c)]);
-  if (R0.hum && (L.climate || (r.pick && r.pick.hum))) it.push([Math.round(R0.hum.v) + " %", c.text]);
+  if (dry || !V || !L || ((!L.chips || !L.roomValues) && X.style !== "aurora")) return "";
+  const R0 = RD(V, r.id), it = [], sts = X.style === "aurora" ? statusItems(r, R0, V, c) : [], has = k0 => sts.some(x => x[2] === k0);
+  sts.forEach(x => it.push(x));
+  if (R0.temp && !has("temp")) it.push([f1(R0.temp.v) + "°", tempCol(R0.temp.v, c)]);
+  if (R0.hum && !has("hum") && (L.climate || (r.pick && r.pick.hum))) it.push([Math.round(R0.hum.v) + " %", c.text]);
   (R0.vals || []).forEach(x => it.push([f1(x.v) + (x.u ? " " + x.u : ""), c.text]));
-  if (L.energy && R0.kw >= 0.3) it.push([tx("kw", { v: f1(R0.kw) }), c.text]);
+  if (L.energy && R0.kw >= 0.3 && !has("power")) it.push([tx("kw", { v: f1(R0.kw) }), c.text]);
   const bl = L.devices ? (V.ble || []).filter(b => b.floor === F.name && (L.unknownBle || b.group !== "unknown") && roomAtF(F, b.x, b.y) === r.id) : [];
   if (bl.length) it.push([tx("bleN", { n: bl.length }), c.radio]);
   if (!it.length) return "";
@@ -1310,18 +1471,21 @@ function roomNames(c, pr, vis, V, L) {
   const q = quad(P, r.big, 0), xs = q.map(p => p[0]), ys = q.map(p => p[1]), e = (r.out ? 6 : 10) * px + (r.out ? 0 : 4);
   let x0 = Math.min(...xs) + e, x1 = Math.max(...xs) - e, y0 = Math.min(...ys) + e, y1 = Math.max(...ys) - e;
   if (X.vis) { const v = X.vis, g = 4 * px; x0 = Math.max(x0, v[0] + g); y0 = Math.max(y0, v[1] + g); x1 = Math.min(x1, v[0] + v[2] - g); y1 = Math.min(y1, v[1] + v[3] - g); }
-  const W = x1 - x0, H = y1 - y0, minF = 10 * px, maxF = (pf().simple ? (r.out ? 13 : 14) : (r.out ? 20 : 28)) * px;
+  const gls = !!STYLES[X.style].glassy && !r.out, W = x1 - x0, H = y1 - y0, minF = 10 * px, maxF = (gls ? 34 : pf().simple ? (r.out ? 13 : 14) : (r.out ? 20 : 28)) * px;
   if (W < minF * 2 || H < minF * 1.2) return;
   const lays = [[r.name]], two = split2(r.name); if (two) lays.push(two);
   const opts = lays.map(lines => { const lw = Math.max(...lines.map(l => tw1(l, W8))); return { lines, lw, fs: Math.min(maxF, W * 0.94 / lw, H / (lines.length * 1.15)) }; });
   if (opts[1] && opts[1].fs < opts[0].fs * 1.25) opts.pop(); else if (opts[1]) opts.reverse();
   if (dry) { got.push(Math.max(...opts.map(o => o.fs))); return; }
-  const col = nameTone(c, r), op = pf().simple ? ".85" : dark ? ".42" : ".48";
-  for (const o of opts) for (const fs of sizes(Math.min(o.fs, cap), minF)) {
-   const bw = o.lw * fs, bh = o.lines.length * fs * 1.12, ax = Math.max(0, W - bw), ay = Math.max(0, H - bh), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-   for (const [fx, fy] of [[0, 0], [0, -0.5], [0, 0.5], [-0.5, 0], [0.5, 0], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
-    const p = [mx + fx * ax, my + fy * ay];
-    if (put(p, [1, 0], [0, 1], o.lines, o.lw, fs, 1)) { res.g += svg(p, [1, 0], [0, 1], o.lines, fs, col, op) + vline(r, p, [1, 0], [0, 1], o.lines.length * fs * 0.56, fs); return; }
+  const col = gls ? c.text : nameTone(c, r), op = gls ? ".88" : pf().simple ? ".85" : dark ? ".42" : ".48";
+  /* 0.45 Glass & Aurora: the name sits bottom left; a green dot shows an active room */
+  const R0 = V ? RD(V, r.id) : ROOM0, act = gls && (R0.motion || R0.presence || (V && (V.ppl || []).some(w => w.rid === r.id)));
+  const spots = gls ? [[-0.5, 0.5], [-0.5, -0.5], [0, 0.5], [0, 0], [0.5, 0.5]] : [[0, 0], [0, -0.5], [0, 0.5], [-0.5, 0], [0.5, 0], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]];
+  for (const o of opts) for (const fs of sizes(Math.min(gls ? o.fs : o.fs, gls ? Infinity : cap), minF)) {
+   const bw = o.lw * fs + (act ? fs * 0.7 : 0), bh = o.lines.length * fs * 1.12, ax = Math.max(0, W - bw), ay = Math.max(0, H - bh), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+   for (const [fx, fy] of spots) {
+    const p = [mx + fx * ax + (act ? fs * 0.35 : 0), my + fy * ay];
+    if (put(p, [1, 0], [0, 1], o.lines, o.lw + (act ? 0.7 : 0), fs, 1)) { res.g += (act ? `<circle cx="${(p[0] - o.lw * fs / 2 - fs * 0.42).toFixed(1)}" cy="${(p[1] - (o.lines.length - 1) * fs * 0.56).toFixed(1)}" r="${(fs * 0.2).toFixed(1)}" fill="${c.motion}"/>` : "") + svg(p, [1, 0], [0, 1], o.lines, fs, col, op) + vline(r, p, [1, 0], [0, 1], o.lines.length * fs * 0.56, fs); return; }
    }
   }
  };
@@ -1393,11 +1557,16 @@ function roomNames(c, pr, vis, V, L) {
 
 /* ================= dynamic layer ================= */
 /* 0.40: a low, thick wall – two faces and a white top, so the rooms stay in view */
-function lowWall(g, P, F, c) {
- const ext = F.ext.includes(g), th = ext ? 0.2 : 0.12, z = F.wh * 0.42, L0 = Math.hypot(g[2] - g[0], g[3] - g[1]) || 1, n = [-(g[3] - g[1]) / L0 * th / 2, (g[2] - g[0]) / L0 * th / 2];
+/* 0.47.1: the radio cloud of a located person – three contour lines in the radio colour (outer one dotted), no blur */
+function cloudRings(p, c, sq) {
+ const k = X.small ? 0.6 : 1; /* 0.47.1: smaller on a narrow card */
+ return [44 * k, 32 * k, 20 * k].map((r, j) => `<ellipse class="rcloud" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${(r * ICS).toFixed(1)}" ry="${(r * ICS * (sq || 1)).toFixed(1)}" fill="${j === 2 ? c.radio : "none"}" fill-opacity="${j === 2 ? .12 : 0}" stroke="${c.radio}" stroke-opacity="${(.3 + j * .2).toFixed(2)}" stroke-width="1.2"${j === 0 ? ' stroke-dasharray="2 5"' : ""}/>`).join("");
+}
+function lowWall(g, P, F, c, z, z0) {
+ const ext = !!g.ext || F.ext.includes(g), th = ext ? 0.2 : 0.12; z = z == null ? F.wh * 0.42 : z; z0 = z0 || 0; /* 0.47.1: z0 > 0 = a lintel */ const L0 = Math.hypot(g[2] - g[0], g[3] - g[1]) || 1, n = [-(g[3] - g[1]) / L0 * th / 2, (g[2] - g[0]) / L0 * th / 2];
  const A = [g[0] + n[0], g[1] + n[1]], B = [g[2] + n[0], g[3] + n[1]], C = [g[2] - n[0], g[3] - n[1]], D = [g[0] - n[0], g[1] - n[1]];
  const top = c.wallHi || "#ffffff", side = mixHex(top, "#000000", c.mode === "dark" ? .35 : .13), side2 = mixHex(top, "#000000", c.mode === "dark" ? .45 : .2);
- const face = (p0, p1, col) => `<polygon points="${pts([P(p0[0], p0[1], 0), P(p1[0], p1[1], 0), P(p1[0], p1[1], z), P(p0[0], p0[1], z)])}" fill="${col}"/>`;
+ const face = (p0, p1, col) => `<polygon points="${pts([P(p0[0], p0[1], z0), P(p1[0], p1[1], z0), P(p1[0], p1[1], z), P(p0[0], p0[1], z)])}" fill="${col}"/>`;
  const fs = [[A, B, side], [D, C, side], [A, D, side2], [B, C, side2]].map(f => ({ f, k: P((f[0][0] + f[1][0]) / 2, (f[0][1] + f[1][1]) / 2, 0)[1] })).sort((p, q) => p.k - q.k);
  return fs.map(o => face(o.f[0], o.f[1], o.f[2])).join("") + `<polygon points="${pts([A, B, C, D].map(p => P(p[0], p[1], z)))}" fill="${top}" stroke="${side}" stroke-width=".6"/>`;
 }
@@ -1418,11 +1587,22 @@ function robotPos(r, t) {
  return r.c;
 }
 function renderDyn(style, c, L, id, V) {
- L = lay(L);
+ L = lay(L); X.icDark = c.mode === "dark"; /* 0.44: icon bodies follow light and dark */
  const F = X.F, st = STYLES[style], pr = proj(style, L), P = pr.P, s = pr.s, t = V.t, vb = pr.vb, now = V.now; let h = "";
  const vis = F.rooms.filter(r => !r.out || L.outdoor), visSet = new Set(vis.map(r => r.id)), shown = rid => visSet.has(rid), at = (x, y, z) => P(x, y, z || 0), sq = pr.iso ? 0.58 : 1, up = z => pr.iso ? z : 0;
  const off = c.mode === "dark" ? "#2a2f45" : "#c9cedb", bg = c.mode === "dark" ? "#0b0d17" : "#ffffff", vv = (id === "m" && X.vis) || vb, right = p => p[0] > vv[0] + vv[2] / 2;
- X.occ = id === "m" && X.seed ? X.seed.slice() : []; X.nite = null; X.labs = []; X.wallGlow = []; X.noName = []; X.mgDef = 0; let topL = "";
+ X.occ = id === "m" && X.seed ? X.seed.slice() : []; X.nite = null; X.labs = []; X.wallGlow = []; X.noName = []; X.mgDef = 0; let topL = "", pinL = "";
+ /* 0.46: pin rule in 3D – foot on the furniture, head at one height, a stand (or a floating head) and a shadow dot.
+    The pins are drawn after the walls, so a wall never cuts a head. */
+ const pinWalls = pr.iso ? [...F.ext, ...F.roomSegs, ...F.iw] : [];
+ const pin3 = (x, y, z2d, person) => {
+  if (!pr.iso) return [at(x, y, 0), ""];
+  const q = pinNudge(pinWalls, x, y), ft = furnTop(F, q[0], q[1]), hz = pinHead(ft, person), fo = at(q[0], q[1], ft * 0.42), hd = at(q[0], q[1], hz * 0.42);
+  let sv = `<ellipse cx="${fo[0].toFixed(1)}" cy="${fo[1].toFixed(1)}" rx="${(4.5 * ICS).toFixed(1)}" ry="${(2.2 * ICS).toFixed(1)}" fill="#000" fill-opacity="${c.mode === "dark" ? .4 : .22}"/>`;
+  if (X.stand !== false) sv += line(fo, hd, `stroke="${person ? c.peoplec : c.sec}" stroke-width="${person ? 2.4 : 1.6}" stroke-opacity=".8" stroke-linecap="round"`);
+  void z2d; return [hd, sv];
+ };
+ const put = sv => { if (pr.iso) pinL += sv; else h += sv; };
  const nSeed = X.occ.length;
  const hit = (p, r, kind, ref) => { if (id === "m" && X.hits.length < 600) X.hits.push({ x: p[0], y: p[1], r: Math.max(r, 12) * ICS, kind, ref }); };
  const inView = (x, y) => { const r = roomAtF(F, x, y); return r && shown(r); };
@@ -1507,26 +1687,30 @@ function renderDyn(style, c, L, id, V) {
  /* presence: calm glow + one dot per person */
  if (L.presence) vis.forEach(r => {
   const M = RD(V, r.id).presence; if (!M) return;
-  const q = posOf(F, M.eids, autoPos.radar(r.big)), p = at(q[0], q[1], up(1.2)), ok = M.on;
+  const q = posOf(F, M.eids, autoPos.radar(r.big)), [p, ps] = pin3(q[0], q[1]), ok = M.on;
   if (ok) {
    const br = 0.75 + 0.25 * Math.sin(t * 1.6), rd = Math.max(r.big[2], r.big[3]) * s;
    h += `<g clip-path="url(#${id}c${r.id})" opacity="${br.toFixed(2)}"><ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${rd.toFixed(0)}" ry="${(rd * sq).toFixed(0)}" fill="url(#${id}pres)"/></g>`;
    pplIn(r.id).forEach(w => { const qq = at(w.x, w.y); h += `<circle cx="${qq[0].toFixed(1)}" cy="${(qq[1] + (pr.iso ? 0 : 24 * ICS)).toFixed(1)}" r="${(4 * ICS).toFixed(1)}" fill="${c.people}"/>`; });
   }
-  h += disc(p[0], p[1], 11, ok ? c.motion : off, "presence"); hit(p, 14, "ent", { eid: M.eids[0], rid: r.id });
+  put(ps + disc(p[0], p[1], 11, ok ? c.motion : off, "presence")); hit(p, 14, "ent", { eid: M.eids[0], rid: r.id });
  });
  /* motion */
  if (L.motion) vis.forEach(r => {
   const M = RD(V, r.id).motion; if (!M) return;
-  const q = posOf(F, M.eids, autoPos.pir(r.big)), p = at(q[0], q[1], up(1.1)), age = motionAge(M, now), on = M.on;
+  const q = posOf(F, M.eids, autoPos.pir(r.big)), [p, ps] = pin3(q[0], q[1]), age = motionAge(M, now), on = M.on;
   /* 0.36.4 (maintainer): no green room edge – a soft glow around the sensor that fades in two minutes, waves while it sees motion */
   if (age < 120) { const a = Math.max(0.12, 1 - age / 120), fl = at(q[0], q[1], 0), R0 = Math.min(90, 26 + Math.min(r.big[2], r.big[3]) * 9);
    if (!X.mgDef) { X.mgDef = 1; h += `<defs><radialGradient id="${id}mg"><stop offset="0" stop-color="${c.motionc}" stop-opacity=".55"/><stop offset=".55" stop-color="${c.motionc}" stop-opacity=".18"/><stop offset="1" stop-color="${c.motionc}" stop-opacity="0"/></radialGradient></defs>`; }
    h += `<ellipse cx="${fl[0].toFixed(1)}" cy="${fl[1].toFixed(1)}" rx="${R0.toFixed(1)}" ry="${(R0 * sq).toFixed(1)}" fill="url(#${id}mg)" opacity="${(a * (on ? 1 : 0.8)).toFixed(2)}" clip-path="url(#${id}c${r.id})"/>`; }
   if (on && !pf().simple) [0, 0.5].forEach(o0 => { const a = (t * 0.8 + o0) % 1; h += `<ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${(12 + a * 48).toFixed(1)}" ry="${((12 + a * 48) * sq).toFixed(1)}" fill="none" stroke="${c.motionc}" stroke-width="2.5" opacity="${(0.8 * (1 - a)).toFixed(2)}" clip-path="url(#${id}c${r.id})"/>`; });
-  h += disc(p[0], p[1], 11, on ? c.motionc : off, "motion"); hit(p, 14, "ent", { eid: M.eids[0], rid: r.id });
+  put(ps + disc(p[0], p[1], 11, on ? c.motionc : off, "motion")); hit(p, 14, "ent", { eid: M.eids[0], rid: r.id });
   if (age < 120 && !pf().simple) lab(p, 11, agoTxt(age), c.motionc, { left: right(p) });
  });
+ /* 0.46: an outer wall whose middle is in front of the house centre faces the viewer – at "high" it stays half */
+ const ex = F.ext.flatMap(g => [[g[0], g[1]], [g[2], g[3]]]), hc = ex.length ? P(ex.reduce((a, q) => a + q[0], 0) / ex.length, ex.reduce((a, q) => a + q[1], 0) / ex.length, 0)[1] : 0;
+ const wallZ = g => wallTop(X.walls || "half", (!!g.ext || F.ext.includes(g)) && P((g[0] + g[2]) / 2, (g[1] + g[3]) / 2, 0)[1] > hc + 1, F.wh / 0.42) * 0.42;
+ X.mz = m => { const g = [m.a[0], m.a[1], m.b[0], m.b[1]]; if (m.onExt) g.ext = 1; return wallZ(g); }; /* 0.47.1: the wall height at a door or window */
  const covers = coverMap(F, V);
  const ops = openingsSVG(c, L, pr, t, id, bg, V, covers, hit); if (!pr.iso) h += ops;
  /* media */
@@ -1534,21 +1718,21 @@ function renderDyn(style, c, L, id, V) {
   const R = RD(V, r.id); if (!R.media.length) return;
   const tvm = R.media.find(m => m.kind === "tv"), mus = R.media.find(m => m.kind === "music");
   if (tvm) {
-   const q = posOf(F, [tvm.eid], autoPos.tv(r.big)), tvp = at(q[0], q[1], up(1)); /* 0.35: where the owner placed it */
+   const q = posOf(F, [tvm.eid], autoPos.tv(r.big)), [tvp, ps] = pin3(q[0], q[1]); /* 0.35: where the owner placed it; 0.46 pin rule */
    if (tvm.playing) { const fl = 0.45 + 0.55 * Math.abs(Math.sin(t * 6.1) * Math.sin(t * 1.7)), pp = at(q[0], q[1]), rd = Math.max(r.big[2], 3) * s * 0.5; h += `<g clip-path="url(#${id}c${r.id})" opacity="${(fl * 0.5).toFixed(2)}"><ellipse cx="${pp[0].toFixed(1)}" cy="${pp[1].toFixed(1)}" rx="${rd.toFixed(0)}" ry="${(rd * 0.6 * sq).toFixed(0)}" fill="url(#${id}tvg)"/></g>`; }
-   h += disc(tvp[0], tvp[1], 13, tvm.playing ? c.motion : off, "tv"); hit(tvp, 15, "ent", { eid: tvm.eid, rid: r.id });
+   put(ps + disc(tvp[0], tvp[1], 13, tvm.playing ? c.motion : off, "tv")); hit(tvp, 15, "ent", { eid: tvm.eid, rid: r.id });
    if (tvm.playing) { h += `<g transform="translate(${(tvp[0] + 12 * ICS).toFixed(1)},${(tvp[1] - 11 * ICS).toFixed(1)})"><circle r="${(7 * ICS).toFixed(1)}" fill="${bg}"/>${glyph("play", 9.5 * ICS, c.motion)}</g>`; occAdd([tvp[0] + 5 * ICS, tvp[1] - 18 * ICS, 14 * ICS, 14 * ICS]); lab(tvp, 19, tx("running"), c.motion, { left: right(tvp) }); }
   }
   if (mus) {
-   const q = posOf(F, [mus.eid], autoPos.spk(r.big)), sp = at(q[0], q[1], up(0.6));
-   h += disc(sp[0], sp[1], 12, mus.playing ? c.motion : off, "music"); hit(sp, 14, "ent", { eid: mus.eid, rid: r.id });
+   const q = posOf(F, [mus.eid], autoPos.spk(r.big)), [sp, ps] = pin3(q[0], q[1]);
+   put(ps + disc(sp[0], sp[1], 12, mus.playing ? c.motion : off, "music")); hit(sp, 14, "ent", { eid: mus.eid, rid: r.id });
    if (mus.playing) h += `<g transform="translate(${(sp[0] - 30 * ICS).toFixed(1)},${(sp[1] + 7 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})">${[0, 1, 2, 3].map(k => { const hh = 3 + 9 * Math.abs(Math.sin(t * 6.5 + k * 1.3)); return `<rect x="${k * 4.5}" y="${(-hh).toFixed(1)}" width="3.2" height="${hh.toFixed(1)}" rx="1" fill="${c.motion}"/>`; }).join("")}</g>`;
   }
  });
  /* energy: badge only while something draws at least 300 W */
  if (false) vis.forEach(r => { const kw = RD(V, r.id).kw; if (kw < 0.3) return; const q = autoPos.app(r.big), p = at(q[0], q[1], up(0.7)), rt = right(p); h += disc(p[0], p[1], 11, c.yellow, "bolt"); lab(p, 11, tx("kw", { v: f1(kw) }), c.yellow, { f: MONO, left: rt }); hit(p, 14, "room", r); });
  if (false) vis.forEach(r => { const tv = RD(V, r.id).temp; if (!tv) return; const b = r.big; if (b[2] < 1.6 || b[3] < 1.6) return; const q = posOf(F, [tv.eid], autoPos.thermo(b)), p = at(q[0], q[1], 0), col = tempCol(tv.v, c); h += disc(p[0], p[1], 10, col, "thermo"); lab(p, 10, f1(tv.v) + "°", col, { s: 11.5 }); hit(p, 14, "ent", { eid: tv.eid, rid: r.id }); });
- if (L.gateways) F.gw.forEach(g => { if (!inView(g.x, g.y) && !L.outdoor) return; const p = at(g.x, g.y, up(1.3)); h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(13.5 * ICS).toFixed(1)}" fill="none" stroke="${c.radio}" stroke-width="1.4" stroke-dasharray="3 3" opacity=".85"/>` + disc(p[0], p[1], 10, c.radio, "bt"); hit(p, 13, "gw", g); }); /* 0.36.4: a proxy has a radio ring */
+ if (L.gateways) F.gw.forEach(g => { if (!inView(g.x, g.y) && !L.outdoor) return; const [p, ps] = pin3(g.x, g.y); put(ps + `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(13.5 * ICS).toFixed(1)}" fill="none" stroke="${c.radio}" stroke-width="1.4" stroke-dasharray="3 3" opacity=".85"/>` + disc(p[0], p[1], 10, c.radio, "bt")); hit(p, 13, "gw", g); }); /* 0.36.4: a proxy has a radio ring */
  /* Bluetooth devices: close ones form one bubble with a number */
  const fade = V.stale ? ` opacity=".4"` : "";
  if (L.devices) {
@@ -1559,16 +1743,19 @@ function renderDyn(style, c, L, id, V) {
      devices only with the switch "unknown devices" (small white dots, no text); the room shows the number under its name */
   const dots = V.ble.filter(b => b.floor === F.name && inView(b.x, b.y) && (L.unknownBle || b.group !== "unknown")).slice(0, 200);
   dots.forEach(d => {
-   const p = at(d.x, d.y, up(0.8));
+   const [p, ps] = d.group === "unknown" ? [at(d.x, d.y, up(0.8)), ""] : pin3(d.x, d.y);
    if (d.group === "unknown" || !own(GL, d.icon)) { g0 += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(3.6 * ICS).toFixed(1)}" fill="#ffffff" stroke="${c.grey}" stroke-width="1"/>`; hit(p, 8, "ble", [d]); return; }
-   g0 += disc(p[0], p[1], 7.5, c.radio, d.icon); /* 0.42: the symbol shows the group, the colour says "radio" */ hit(p, 10, "ble", [d]);
+   g0 += ps + disc(p[0], p[1], 7.5, c.radio, d.icon); /* 0.42: the symbol shows the group, the colour says "radio" */ hit(p, 10, "ble", [d]);
   });
-  if (g0) h += `<g${fade}>${g0}</g>`;
+  if (g0) put(`<g${fade}>${g0}</g>`);
  }
  if (L.robot) vis.forEach(r => { const R = RD(V, r.id).robot; if (!R || !R.on) return; const q = robotPos(r, t), p = at(q[0], q[1]); h += disc(p[0], p[1], 12, c.motion, "robot"); hit(p, 14, "ent", { eid: R.eid, rid: r.id }); });
  /* iso walls, back to front */
  if (pr.iso) {
-  const segs = [...F.ext, ...F.roomSegs, ...F.iw].map(g => { const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0); return { g, k: (a[1] + b[1]) / 2 }; }).sort((p, q) => p.k - q.k);
+  const sm3 = pf().simple, wsrc = sm3 ? [...F.cut.ext, ...F.cut.room, ...F.cut.iw] : [...F.ext, ...F.roomSegs, ...F.iw];
+  const segs = wsrc.map(g => { const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0); return { g, k: (a[1] + b[1]) / 2 }; });
+  if (sm3) F.marks.forEach(m => { const g = [m.a[0], m.a[1], m.b[0], m.b[1]]; if (m.onExt) g.ext = 1; segs.push({ g, m, k: (P(m.a[0], m.a[1], 0)[1] + P(m.b[0], m.b[1], 0)[1]) / 2 }); }); /* 0.47.1 */
+  segs.sort((p, q) => p.k - q.k);
   /* 0.36.1: finer walls – a soft gradient (lighter at the top), the top line and, where a wall ends or is cut, its side edges */
   h += `<defs><linearGradient id="${id}wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.wallHi}" stop-opacity="${c.mode === "dark" ? .22 : .16}"/><stop offset="1" stop-color="${c.wallHi}" stop-opacity="0"/></linearGradient></defs>`;
   const ends = new Map(); segs.forEach(({ g }) => { [[g[0], g[1]], [g[2], g[3]]].forEach(p0 => { const kk = p0[0].toFixed(2) + "," + p0[1].toFixed(2); ends.set(kk, (ends.get(kk) || 0) + 1); }); });
@@ -1583,8 +1770,9 @@ function renderDyn(style, c, L, id, V) {
   const nf = f => { if (!X.nite) return f.svg; const rid = roomAtF(F, f.r[0] + f.r[2] / 2, f.r[1] + f.r[3] / 2); return `<g filter="url(#${id}${X.nite.lit.has(rid) ? "nw" : "nd"})">${f.svg}</g>`; };
   if (X.nite) h += `<g filter="url(#${id}nd)">`; let wOpen = !!X.nite;
   segs.forEach(({ g }, si) => { if (wOpen) { h += "</g>"; wOpen = false; } (before.get(si) || []).sort((p, q) => p.k - q.k).forEach(f => { h += nf(f); }); if (X.nite) { h += `<g filter="url(#${id}nd)">`; wOpen = true; }
-   if (pf().simple) { h += lowWall(g, P, F, c); return; }
-   const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0), bt = P(g[2], g[3], F.wh), atp = P(g[0], g[1], F.wh); h += `<polygon points="${pts([a, b, bt, atp])}" fill="${c.wall}"/><polygon points="${pts([a, b, bt, atp])}" fill="url(#${id}wg)"/>` + line(atp, bt, `stroke="${c.wallHi}" stroke-width="1.6" stroke-linecap="round"`);
+   const wz = wallZ(g); /* 0.46: walls flat, half or high */
+   if (sm3) { const mm = segs[si].m; if (mm) { const ms = V.D && V.D.marks[mm.id], wa = V.wa[mm.id] != null ? V.wa[mm.id] : (ms && ms.st !== "closed" ? 1 : 0); h += markWall(mm, g, P, F, c, wz, wa, L.openings); } else h += lowWall(g, P, F, c, wz); return; }
+   const a = P(g[0], g[1], 0), b = P(g[2], g[3], 0), bt = P(g[2], g[3], wz), atp = P(g[0], g[1], wz); h += `<polygon points="${pts([a, b, bt, atp])}" fill="${c.wall}"/><polygon points="${pts([a, b, bt, atp])}" fill="url(#${id}wg)"/>` + line(atp, bt, `stroke="${c.wallHi}" stroke-width="1.6" stroke-linecap="round"`);
    [[g[0], g[1], a, atp], [g[2], g[3], b, bt]].forEach(([x0, y0, p0, p1]) => { if ((ends.get(x0.toFixed(2) + "," + y0.toFixed(2)) || 0) < 2) h += line(p0, p1, `stroke="${c.wallHi}" stroke-width="1.2" stroke-opacity=".85" stroke-linecap="round"`); }); });
   if (wOpen) { h += "</g>"; wOpen = false; }
   last.sort((p, q) => p.k - q.k).forEach(f => { h += nf(f); }); /* 0.36.6: furniture no wall covers */
@@ -1602,7 +1790,7 @@ function renderDyn(style, c, L, id, V) {
     h += `<polygon points="${pts([P(A[0], A[1], 0), P(B[0], B[1], 0), P(B[0], B[1], F.wh * 0.85), P(A[0], A[1], F.wh * 0.85)])}" fill="${gl.col}" fill-opacity="${(gl.a * 0.55 * k0).toFixed(2)}" filter="url(#${id}bl)"/>`;
    });
   });
-  h += ops; mark1 = h.length; h += topL; topL = "";
+  h += ops; mark1 = h.length; h += topL; topL = ""; h += pinL; pinL = ""; /* 0.46 */
  }
  /* 0.29: devices on furniture, moons on the beds, rooms that need fresh air, a ring at the front door */
  F.furn.forEach(u => {
@@ -1718,10 +1906,11 @@ function renderDyn(style, c, L, id, V) {
   const occN = X.occ ? X.occ.length : 0;
   V.ppl.forEach(w => {
    if (!inView(w.x, w.y) && !(w.rid && shown(w.rid))) return;
-   const b = at(w.x, w.y), hd = pr.iso ? at(w.x, w.y, 1.05) : b;
-   if (pr.iso) g0 += `<ellipse cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" rx="14" ry="6.5" fill="${c.shade}"/>` + line(b, [hd[0], hd[1] + 16], `stroke="${c.peoplec}" stroke-width="3"`);
+   const [hd, ps] = pin3(w.x, w.y, 0, true); /* 0.46: pin rule – a person is a bit higher than the devices */
+   g0 += ps;
    const tr = w.trail || []; for (let i = 1; i < tr.length; i++) g0 += line(at(tr[i - 1][0], tr[i - 1][1]), at(tr[i][0], tr[i][1]), `stroke="${c.peoplec}" stroke-width="${(1 + i / 6).toFixed(1)}" stroke-linecap="round" opacity="${(i / tr.length * 0.4).toFixed(2)}"`);
-   if (st.glow && pf().glow) g0 += `<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="${(38 * ICS).toFixed(1)}" fill="url(#${id}halo)"/>`;
+   if (X.style === "aurora") g0 += cloudRings(hd, c, sq); /* 0.47.1: Signal – the radio cloud as contour lines */
+   else if (st.glow && glowOn()) g0 += `<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="${(38 * ICS).toFixed(1)}" fill="url(#${id}halo)"/>`;
    const dg = w.dev === "watch" ? "watch" : w.dev === "tablet" ? "tablet" : "phone", lw = clamp(w.name.length * 6.8 + 16, 36, 140);
    g0 += disc(hd[0], hd[1], 17, c.peoplec, "person") + `<g transform="translate(${(hd[0] + 14 * ICS).toFixed(1)},${(hd[1] - 13 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><circle r="9" fill="${bg}" stroke="${c.peoplec}" stroke-width="1.5"/>${glyph(dg, 12, c.peoplec)}</g>`;
    g0 += `<g transform="translate(${hd[0].toFixed(1)},${(hd[1] + 31 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><rect x="${(-lw / 2).toFixed(1)}" y="-10" width="${lw.toFixed(1)}" height="19" rx="9.5" fill="${c.glass}" stroke="${c.glassline}"/><text x="0" y="3.5" font-family="${FONT}" font-size="11.5" font-weight="700" fill="${c.text}" text-anchor="middle">${esc(w.name)}</text></g>`;
@@ -1789,6 +1978,15 @@ function chipsHTML(style, c, L, cw, ch, V, keep, vw) {
 }
 
 /* ================= floor rail and floor previews ================= */
+/* 0.47: floor switch – the other floors as small previews on the left: higher floors at the top, lower floors at the
+   bottom, the nearest floor next to the middle. Floors with only outside areas count as level -0.5. (same rule as the app) */
+function floorLevel(f) { return f.outOnly ? -0.5 : (typeof f.level === "number" ? f.level : 0); }
+function floorSwitchOrder(floors, cur) {
+ const lc0 = floorLevel(cur), rest = floors.filter(f => f !== cur).sort((a, b) => floorLevel(b) - floorLevel(a) || a.fi - b.fi);
+ return { up: rest.filter(f => floorLevel(f) > lc0), down: rest.filter(f => floorLevel(f) <= lc0) };
+}
+/* arrow up / down: the next floor above or below the current one (null at the top or bottom) */
+function floorStep(floors, cur, dir) { const o = floorSwitchOrder(floors, cur); return dir > 0 ? (o.up.length ? o.up[o.up.length - 1] : null) : (o.down.length ? o.down[0] : null); }
 function frameOf(fs, pad) {
  const pp = []; fs.forEach(f => f.rooms.forEach(r => r.rects.forEach(q => corners(q).forEach(cp => { const p = trn(f, cp[0], cp[1]); pp.push(X.rot ? [-p[1], p[0]] : p); }))));
  if (!pp.length) return [0, 0, 10, 10];
@@ -1859,14 +2057,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--c-cyan);outline
 .fcard[data-size="xs"] .fhead h3{font-size:16px}
 .fcard[data-size="xs"] .fhead{padding:10px 10px 4px 14px;gap:6px}
 .fcard[data-size="xs"] .mapbox{margin:4px 6px 8px}
-.rail{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:6px;z-index:3;max-height:calc(100% - 16px);overflow-y:auto}
+.rail{position:absolute;top:8px;left:8px;bottom:68px;display:flex;flex-direction:column;gap:6px;z-index:3;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}.rail .rsp{flex:1 1 auto;min-height:4px}.fbadge{position:absolute;top:8px;right:8px;z-index:3;min-width:34px;padding:4px 10px;border-radius:12px;font-weight:700;font-size:15px;text-align:center;background:var(--c-glass);border:1px solid var(--c-glassline);color:var(--c-text);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);pointer-events:none}.fbadge[hidden]{display:none}
 .rail[hidden]{display:none}
 .rail button{min-height:0;height:auto;width:92px;padding:4px 4px 5px;border-radius:12px;flex-direction:column;gap:3px;background:var(--c-glass);border:1px solid var(--c-glassline);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--c-text);font:700 11px/1.1 var(--body)}
 .rail button[aria-pressed="true"]{border:2px solid var(--c-cyan);box-shadow:0 0 14px var(--c-cyan)}
 .rail svg{width:100%;height:auto;display:block;max-height:70px}
 .rail .rb{display:flex;gap:4px;justify-content:center;align-items:center;flex-wrap:wrap;max-width:100%;overflow:hidden}
 .rail .rb em{font-style:normal;padding:1px 5px;border-radius:6px;font-size:10px}
-.fcard[data-size="xs"] .rail button{width:58px}
+.fcard[data-size="xs"] .rail button{width:46px;padding:4px 2px}.fcard[data-size="xs"] .rail svg{display:none}.fcard[data-size="xs"] .fbadge{font-size:13px;padding:3px 8px}
 .fcard[data-size="xs"] .rail .rb em{display:none}
 .pop{position:absolute;z-index:5;min-width:160px;max-width:min(260px,calc(100% - 16px));padding:10px 12px 11px;border-radius:14px;background:var(--c-pop);color:var(--c-text);border:1px solid var(--c-line);box-shadow:0 14px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:3px;font:500 13px/1.35 var(--body)}
 .pop[hidden]{display:none}
@@ -1918,6 +2116,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--c-cyan);outline
 .scard[aria-pressed="true"] .ck{display:flex}
 .mseg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:var(--c-chip)}
 .mseg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mseg.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .mseg button{min-height:40px;border:0;border-radius:11px;background:transparent;color:var(--c-sec);font-size:13.5px;padding:0 6px}
 .mseg button svg{width:16px;height:16px}
 .mseg button[aria-pressed="true"]{background:var(--c-card);color:var(--c-text);box-shadow:0 2px 8px rgba(0,0,0,.15)}
@@ -1975,7 +2174,7 @@ class BifrostFloorCard extends HTMLElement {
   this._onVis = () => { if (!document.hidden) this._startLoop(); };
   this._onKey = e => { if (e.key === "Escape") { if (this.$ && !this.$("#sheet").hidden) this._openSheet(false); else this._closePop(); } };
  }
- static getStubConfig() { return { style: "aurora" }; }
+ static getStubConfig() { return { style: "signal" }; }
  getCardSize() { return 8; }
  getGridOptions() { return { columns: 12, min_columns: 6, min_rows: 4 }; }
  getLayoutOptions() { return { grid_columns: 4, grid_min_columns: 2, grid_min_rows: 4 }; }
@@ -1988,8 +2187,13 @@ class BifrostFloorCard extends HTMLElement {
    if (!config || typeof config !== "object" || Array.isArray(config)) fail("errConfig");
    const c = {};
    if (config.floor != null) { if (typeof config.floor !== "string") fail("errType", { k: "floor" }); c.floor = config.floor.slice(0, 60); }
-   if (config.style != null) { if (typeof config.style !== "string" || !own(CFG2INT, config.style)) fail("errStyle", { v: String(config.style).slice(0, 30) }); c.style = config.style; } else c.style = "aurora";
+   if (config.style != null) { if (typeof config.style !== "string" || !own(CFG2INT, config.style)) fail("errStyle", { v: String(config.style).slice(0, 30) }); c.style = config.style; } /* 0.45: none = the map style of the app */
+   if (config.shadow != null) { if (!own(SHADOW_K, config.shadow)) fail("errShadow"); c.shadow = config.shadow; } /* 0.45 */
+   if (config.glow != null) { if (typeof config.glow !== "boolean") fail("errGlow"); c.glow = config.glow; }
+   if (config.stand != null) { if (typeof config.stand !== "boolean") fail("errStand"); c.stand = config.stand; } /* 0.46 */
+   if (config.walls != null) { if (!WALL_MODES.includes(config.walls)) fail("errWalls"); c.walls = config.walls; } /* 0.46 */
    if (config.color != null) { if (!["auto", "light", "dark", "daytime"].includes(config.color)) fail("errColor"); c.color = config.color; } else c.color = "auto";
+   if (config.icon_style != null) { if (!ICON_STYLES.includes(config.icon_style)) fail("errIcon"); c.icon_style = config.icon_style; } /* 0.44 */
    if (config.rotate != null) { if (config.rotate !== 0 && config.rotate !== 90) fail("errRotate"); c.rotate = config.rotate; } else c.rotate = 0;
    if (config.lights != null) { if (!["all", "on_only"].includes(config.lights)) fail("errLights"); c.lights = config.lights; } else c.lights = "all";
    if (config.hide != null) { if (!Array.isArray(config.hide) || config.hide.some(h => typeof h !== "string")) fail("errType", { k: "hide" }); c.hide = config.hide.filter(h => LAYKEYS.includes(h)); } else c.hide = DEF_HIDE.slice();
@@ -2016,6 +2220,10 @@ class BifrostFloorCard extends HTMLElement {
    const o = JSON.parse(raw || "null"); if (!o || typeof o !== "object") return;
    const ov = {};
    if (own(CFG2INT, o.style)) ov.style = o.style;
+   if (own(SHADOW_K, o.shadow)) ov.shadow = o.shadow; /* 0.45 */
+   if (typeof o.glow === "boolean") ov.glow = o.glow;
+   if (typeof o.stand === "boolean") ov.stand = o.stand; /* 0.46 */
+   if (WALL_MODES.includes(o.walls)) ov.walls = o.walls;
    if (["auto", "light", "dark", "daytime"].includes(o.color)) ov.color = o.color;
    if (o.rotate === 0 || o.rotate === 90) ov.rotate = o.rotate;
    if (o.lights === "all" || o.lights === "on_only") ov.lights = o.lights;
@@ -2027,7 +2235,10 @@ class BifrostFloorCard extends HTMLElement {
  _eff() { return Object.assign({}, this._yaml, this._ov || {}); }
  _applyCfg() {
   const e = this._eff(), k = this._k, oldRot = k.rot;
-  k.style = CFG2INT[e.style] || "aurora"; k.color = e.color || "auto"; k.rot = e.rotate === 90 ? 90 : 0; k.lightsOn = e.lights === "on_only";
+  const sn = e.style || (this._map && this._map.colors && this._map.colors.map_style) || "signal";
+  k.style = CFG2INT[sn] || "aurora"; /* 0.45: no YAML style = the map style of the app */
+  k.look = LOOKS[sn] ? sn : null; k.stand = e.stand !== false; k.walls = WALL_MODES.includes(e.walls) ? e.walls : "half"; /* 0.46 */
+  k.shadowOv = own(SHADOW_K, e.shadow) ? e.shadow : null; k.glowOff = e.glow === false; k.color = e.color || "auto"; k.rot = e.rotate === 90 ? 90 : 0; k.lightsOn = e.lights === "on_only"; k.iconYaml = ICON_STYLES.includes(e.icon_style) ? e.icon_style : "auto"; /* 0.44 */
   k.layers = {}; LAYKEYS.forEach(l => { k.layers[l] = !(e.hide || []).includes(l); });
   if (oldRot !== k.rot) k.pc = {};
   const pe = this._yaml.protection || (this._map && this._map.protection) || null;
@@ -2037,7 +2248,8 @@ class BifrostFloorCard extends HTMLElement {
  _setOv(patch) {
   const e = this._eff(), ov = Object.assign({}, this._ov || {}, patch);
   /* only keep what differs from the YAML */
-  for (const n of ["style", "color", "rotate", "lights"]) if (ov[n] === this._yaml[n]) delete ov[n];
+  for (const n of ["style", "color", "rotate", "lights", "shadow", "glow", "stand", "walls"]) if (ov[n] === this._yaml[n]) delete ov[n];
+  if (ov.shadow === null) delete ov.shadow;
   if (ov.hide && JSON.stringify(ov.hide.slice().sort()) === JSON.stringify((this._yaml.hide || []).slice().sort())) delete ov.hide;
   this._ov = Object.keys(ov).length ? ov : null; void e;
   this._saveOv(); this._applyCfg(); this._full(); this._syncSheet();
@@ -2124,6 +2336,7 @@ class BifrostFloorCard extends HTMLElement {
   try {
    const curName = k.F ? k.F.name : null;
    k.floors = m.floors.map(buildFloor); k.mapv++; k.pc = {}; k.colors = m.colors || null;
+   if (!this._eff().style) { const sn0 = (m.colors && m.colors.map_style) || "signal", st0 = CFG2INT[sn0] || "aurora"; k.look = LOOKS[sn0] ? sn0 : null; if (st0 !== k.style) { k.style = st0; k.pc = {}; } } /* 0.45; 0.46 look */
    /* 0.36.4: the owner's weather and outdoor light entities (Bifrost → House → Weather) */
    k.wcfg = {}; if (m.weather && typeof m.weather === "object") ["weather", "lux", "radiation", "pv", "rain", "hail", "wind", "temp"].forEach(n => { const e = validEid(m.weather[n]); if (e) k.wcfg[n] = e; });
    const def = k.floors.find(f => f.level === 0 && !f.outOnly && m.floors[f.fi].level === 0) || k.floors[0] || null;
@@ -2379,7 +2592,7 @@ class BifrostFloorCard extends HTMLElement {
   <button type="button" class="ibtn" id="fs" aria-label="${esc(tx("fullscreen"))}" title="${esc(tx("fullscreen"))}">${ICO.fs}</button>
   <button type="button" class="ibtn" id="gear" aria-label="${esc(tx("settings"))}" title="${esc(tx("settings"))}" aria-expanded="false" aria-controls="sheet">${ICO.gear}</button></div>
  <div class="msg" id="msg" hidden><b id="msgT"></b><span id="msgS"></span></div>
- <div class="mapbox" id="mapbox"><svg class="map" id="map" role="img" xmlns="http://www.w3.org/2000/svg"><g id="gS"></g><g id="gD"></g></svg><div class="over" id="over"></div><div class="zbar" id="zbar"><button type="button" id="zout" aria-label="${esc(tx("zoomOut"))}" title="${esc(tx("zoomOut"))}">−</button><button type="button" class="zfit" id="zfit" aria-label="${esc(tx("zoomFit", { v: 100 }))}" title="${esc(tx("zoomFit", { v: 100 }))}">100 %</button><button type="button" id="zin" aria-label="${esc(tx("zoomIn"))}" title="${esc(tx("zoomIn"))}">+</button></div><div class="rail" id="rail" role="group" aria-label="${esc(tx("floorsAria"))}" hidden></div><div class="pop" id="pop" role="dialog" hidden></div></div>
+ <div class="mapbox" id="mapbox" tabindex="0" aria-keyshortcuts="ArrowUp ArrowDown"><svg class="map" id="map" role="img" xmlns="http://www.w3.org/2000/svg"><g id="gS"></g><g id="gD"></g></svg><div class="over" id="over"></div><div class="zbar" id="zbar"><button type="button" id="zout" aria-label="${esc(tx("zoomOut"))}" title="${esc(tx("zoomOut"))}">−</button><button type="button" class="zfit" id="zfit" aria-label="${esc(tx("zoomFit", { v: 100 }))}" title="${esc(tx("zoomFit", { v: 100 }))}">100 %</button><button type="button" id="zin" aria-label="${esc(tx("zoomIn"))}" title="${esc(tx("zoomIn"))}">+</button></div><div class="rail" id="rail" role="group" aria-label="${esc(tx("floorsAria"))}" hidden></div><div class="fbadge" id="fbadge" aria-hidden="true" hidden></div><div class="pop" id="pop" role="dialog" hidden></div></div>
  <div class="tline" id="tline" hidden>
   <div class="trow"><button type="button" class="tbtn" id="rplay" aria-pressed="false">${esc(tx("play"))}</button><input type="range" id="scrub" min="0" max="1000" value="1000" aria-label="${esc(tx("scrubAria"))}"><span class="lbl2" id="scrubLbl">${esc(tx("live"))}</span></div>
   <div class="ticks" id="ticks" aria-hidden="true"></div>
@@ -2390,7 +2603,12 @@ class BifrostFloorCard extends HTMLElement {
   <div class="shead"><h4>${esc(tx("settings"))}</h4><button type="button" class="ibtn" id="sclose" aria-label="${esc(tx("close"))}">${ICO.x}</button></div>
   <div class="stabs" role="tablist"><button type="button" role="tab" id="tab-look" aria-selected="true">${esc(tx("tabLook"))}</button><button type="button" role="tab" id="tab-lay" aria-selected="false">${esc(tx("tabLay"))}</button><button type="button" role="tab" id="tab-fl" aria-selected="false">${esc(tx("tabFl"))}</button></div>
   <div class="sbody" id="pane-look" role="tabpanel">
-   <h5>${esc(tx("hStyle"))}</h5><div class="scards" id="scards">${STYLE_ORDER.map(s => `<button type="button" class="scard" data-s="${s}" aria-pressed="false"><svg class="prev" viewBox="0 0 10 10" aria-hidden="true"></svg><span>${esc(tx("st_" + s))}<small>${esc(tx("sub_" + s))}</small></span><i class="ck" aria-hidden="true">${ICO.ck}</i></button>`).join("")}</div>
+   <h5>${esc(tx("hView"))}</h5><div class="mseg two" id="dseg"><button type="button" data-d="2d" aria-pressed="false">${esc(tx("v2d"))}</button><button type="button" data-d="3d" aria-pressed="false">${esc(tx("v3d"))}</button></div>
+   <h5>${esc(tx("hShadow"))}</h5><div class="mseg" id="shseg">${[["", "shPreset"], ["off", "shOff"], ["soft", "shSoft"], ["strong", "shStrong"]].map(([v, n]) => `<button type="button" data-sh="${v}" aria-pressed="false">${esc(tx(n))}</button>`).join("")}</div>
+   <label class="lrow" for="glowsw"><span class="tx"><b>${esc(tx("lGlow"))}</b><small>${esc(tx("dGlow"))}</small></span><input type="checkbox" role="switch" class="sw" id="glowsw"></label>
+   <div id="d3opts"><label class="lrow" for="standsw"><span class="tx"><b>${esc(tx("hStand"))}</b><small>${esc(tx("dStand"))}</small></span><input type="checkbox" role="switch" class="sw" id="standsw"></label>
+   <h5>${esc(tx("hWalls"))}</h5><div class="mseg three" id="wseg">${[["flat", "wFlat"], ["half", "wHalf"], ["high", "wHigh"]].map(([v, n]) => `<button type="button" data-w="${v}" aria-pressed="false">${esc(tx(n))}</button>`).join("")}</div></div>
+   <h5>${esc(tx("hStyle"))}</h5><div class="scards" id="scards">${STYLE_CARDS.map(s => `<button type="button" class="scard" data-s="${s}" aria-pressed="false"><svg class="prev" viewBox="0 0 10 10" aria-hidden="true"></svg><span>${esc(tx("st_" + stKey(s)))}<small>${esc(tx("sub_" + stKey(s)))}</small></span><i class="ck" aria-hidden="true">${ICO.ck}</i></button>`).join("")}</div>
    <h5>${esc(tx("hColor"))}</h5><div class="mseg" id="mseg">${[["auto", "cAuto"], ["light", "cLight"], ["dark", "cDark"], ["daytime", "cDaytime"]].map(([m, n]) => `<button type="button" data-m="${m}" aria-pressed="false">${ICO[m]}${esc(tx(n))}</button>`).join("")}</div>
    <h5>${esc(tx("hRot"))}</h5><div class="mseg two" id="rseg"><button type="button" data-r="0" aria-pressed="false">${esc(tx("rNormal"))}</button><button type="button" data-r="90" aria-pressed="false">${esc(tx("r90"))}</button></div>
    <p class="note">${esc(tx("rotNote"))}</p>
@@ -2415,9 +2633,15 @@ class BifrostFloorCard extends HTMLElement {
   $("#sdone").onclick = () => this._openSheet(false);
   $("#sreset").onclick = () => { this._ov = null; this._saveOv(); this._applyCfg(); this._full(); this._syncSheet(); };
   ["look", "lay", "fl"].forEach(t => { $("#tab-" + t).onclick = () => this._setTab(t); });
-  this.shadowRoot.querySelectorAll(".scard").forEach(b => { b.onclick = () => this._setOv({ style: INT2CFG[b.dataset.s] }); });
+  this.shadowRoot.querySelectorAll(".scard").forEach(b => { b.onclick = () => this._setOv({ style: b.dataset.s }); });
   this.shadowRoot.querySelectorAll("#mseg button").forEach(b => { b.onclick = () => this._setOv({ color: b.dataset.m }); });
   this.shadowRoot.querySelectorAll("#rseg button").forEach(b => { b.onclick = () => this._setOv({ rotate: +b.dataset.r }); });
+  /* 0.45: map bar – 2D/3D, shadow (empty = the preset of the app), glow */
+  this.shadowRoot.querySelectorAll("#dseg button").forEach(b => { b.onclick = () => { const d3 = b.dataset.d === "3d", cur3 = ["iso", "stack"].includes(this._k.style); if (d3 === cur3) return; const ms = (this._map && this._map.colors && this._map.colors.map_style) || "signal"; this._setOv({ style: d3 ? (LOOKS[ms] ? ms : "modell") : (LOOKS[ms] ? "signal" : ms) }); }; });
+  this.shadowRoot.querySelectorAll("#shseg button").forEach(b => { b.onclick = () => this._setOv({ shadow: b.dataset.sh || null }); });
+  $("#glowsw").onchange = e => this._setOv({ glow: e.target.checked });
+  $("#standsw").onchange = e => this._setOv({ stand: e.target.checked }); /* 0.46 */
+  this.shadowRoot.querySelectorAll("#wseg button").forEach(b => { b.onclick = () => this._setOv({ walls: b.dataset.w }); });
   this.shadowRoot.querySelectorAll("#presets button").forEach(b => { b.onclick = () => { const on = PRESETS[+b.dataset.p][1]; this._setOv({ hide: LAYKEYS.filter(l => !on.includes(l)) }); }; });
   $("#lay-lightsOn").onchange = e => this._setOv({ lights: e.target.checked ? "on_only" : "all" });
   this.shadowRoot.querySelectorAll(".sw[data-l]").forEach(sw => { sw.onchange = () => { const hide = LAYKEYS.filter(l => l === sw.dataset.l ? !sw.checked : !this._k.layers[l]); this._setOv({ hide }); }; });
@@ -2425,7 +2649,8 @@ class BifrostFloorCard extends HTMLElement {
   $("#scrub").oninput = e => { k.scrub = clamp(+e.target.value, 0, 1000); k.playing = false; this._syncTline(); this._frame(true); };
   $("#rplay").onclick = () => { k.playing = !k.playing; if (k.playing && k.scrub >= 1000) k.scrub = 0; this._syncTline(); this._syncScrub(); if (this._reduced && k.playing) this._reducedPlay(); this._frame(true); };
   $("#evlist").onclick = e => { const b = e.target.closest("button[data-t]"); if (!b) return; const T = +b.dataset.t; k.scrub = clamp(1000 - (Date.now() - T) / REPLAY_MS * 1000, 0, 999); k.playing = false; this._syncTline(); this._syncScrub(); this._frame(true); };
-  $("#rail").onclick = e => { const b = e.target.closest("button[data-f]"); if (b) this._setFloor(+b.dataset.f); };
+  $("#rail").onclick = e => { const b = e.target.closest("button[data-f]"); if (b) this._setFloor(+b.dataset.f, b); };
+  $("#mapbox").addEventListener("keydown", e => this._floorKey(e));
   $("#ftabs").onclick = e => { const b = e.target.closest("button[data-f]"); if (b) this._setFloor(+b.dataset.f); };
   $("#map").addEventListener("click", e => this._tap(e));
   this._zoomEvents();
@@ -2447,7 +2672,10 @@ class BifrostFloorCard extends HTMLElement {
   const e = this._eff(), hide = LAYKEYS.filter(l => !this._k.layers[l]), q = s => JSON.stringify(String(s));
   let y = `type: custom:${CARD_TAG}\n`;
   const fl = this._yaml.floor || this._defFloorName; if (fl) y += `floor: ${q(fl)}\n`;
-  y += `style: ${e.style || "aurora"}\ncolor: ${e.color || "auto"}\n`;
+  y += `style: ${this._k.look || INT2CFG[this._k.style] || "signal"}\ncolor: ${e.color || "auto"}\n`;
+  if (["iso", "stack"].includes(this._k.style)) y += `stand: ${this._k.stand}\nwalls: ${this._k.walls}\n`; /* 0.46 */
+  if (own(SHADOW_K, e.shadow)) y += `shadow: ${e.shadow}\n`;
+  if (e.glow === false) y += `glow: false\n`;
   if (e.rotate === 90) y += `rotate: 90\n`;
   y += `lights: ${e.lights === "on_only" ? "on_only" : "all"}\n`;
   y += hide.length ? `hide:\n${hide.map(l => "  - " + l).join("\n")}\n` : `hide: []\n`;
@@ -2488,11 +2716,32 @@ class BifrostFloorCard extends HTMLElement {
  }
  _mode() { const k = this._k; if (k.color === "light" || k.color === "dark") return k.color;
   if (k.color === "daytime") return daylight(this._hass, k.wcfg) < 0.45 ? "dark" : "light"; /* 0.36.4: by the sun and the weather */ const h = this._hass; if (h && h.themes && typeof h.themes.darkMode === "boolean") return h.themes.darkMode ? "dark" : "light"; return window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
- _setFloor(fi) {
-  const k = this._k; if (!k.floors[fi] || (k.F && k.F.fi === fi)) return;
-  const up = k.F && k.floors[fi].level > k.F.level; this._flushZoom(); k.F = k.floors[fi]; this._closePop(); this._lastRail = ""; this._full();
-  /* 0.29: a short flight to the next floor instead of a jump */
-  const st = this.shadowRoot && this.shadowRoot.querySelector("#mapbox"); if (st && st.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) st.animate([{ opacity: 0.2, transform: `translateY(${up ? 24 : -24}px) scale(.97)` }, { opacity: 1, transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+ _setFloor(fi, from) {
+  const k = this._k; if (!k.floors[fi] || (k.F && k.F.fi === fi) || this._fsBusy) return;
+  const mb = this.shadowRoot && this.shadowRoot.querySelector("#mapbox"), svg = this.$("#map"), red = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const go = () => { this._flushZoom(); k.F = k.floors[fi]; this._closePop(); this._lastRail = ""; this._full(); };
+  if (!svg || !svg.animate) { go(); return; }
+  /* 0.47: the map fades and shrinks a little (300 ms); the new floor grows out of its preview (500 ms, ease-out) */
+  let ox = "50%", oy = "50%";
+  if (from && mb) { const a = from.getBoundingClientRect(), m = mb.getBoundingClientRect(); ox = Math.round(a.left + a.width / 2 - m.left) + "px"; oy = Math.round(a.top + a.height / 2 - m.top) + "px"; }
+  this._fsBusy = true;
+  const out = red ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.94)" }];
+  const a1 = svg.animate(out, { duration: red ? 150 : 300, easing: "ease-in", fill: "forwards" });
+  a1.onfinish = () => {
+   go(); svg.style.transformOrigin = ox + " " + oy;
+   const inn = red ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: "scale(.18)" }, { opacity: 1, transform: "none" }];
+   const a2 = svg.animate(inn, { duration: red ? 150 : 500, easing: "cubic-bezier(.2,.8,.2,1)" });
+   a1.cancel(); this._fsBusy = false;
+   a2.onfinish = () => { svg.style.transformOrigin = ""; };
+  };
+ }
+ /* 0.47: arrow up / down change the floor while the map has the focus (never inside a text field) */
+ _floorKey(e) {
+  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+  const t0 = e.composedPath ? e.composedPath()[0] : e.target; if (t0 && /^(INPUT|SELECT|TEXTAREA)$/.test(t0.tagName || "")) return;
+  const k = this._k; if (!k.F || k.floors.length < 2 || k.style === "stack") return;
+  const f = floorStep(k.floors, k.F, e.key === "ArrowUp" ? 1 : -1); if (!f) return;
+  e.preventDefault(); this._setFloor(f.fi);
  }
  _full() {
   this._lastMode = this._mode(); /* 0.36.4: "time of day" switches light/dark when the daylight changes */
@@ -2504,7 +2753,7 @@ class BifrostFloorCard extends HTMLElement {
    const pr = proj(k.style, k.layers), svg = this.$("#map"), vb = pr.vb;
    svg.setAttribute("preserveAspectRatio", "xMidYMid meet"); void vb;
    svg.setAttribute("aria-label", tx("mapLabel", { f: k.F.name }));
-   this.$("#gS").innerHTML = renderStatic(k.style, c, k.layers, "m");
+   this.$("#gS").innerHTML = noGlow(renderStatic(k.style, c, k.layers, "m"));
    this.$("#ftitle").textContent = this._yaml.title || k.F.name;
    const railOn = k.layers.floors && k.floors.length > 1, ft = this.$("#ftabs");
    ft.hidden = railOn || k.floors.length < 2;
@@ -2525,14 +2774,14 @@ class BifrostFloorCard extends HTMLElement {
    if (due) this._renderRail();
    const vw = this._layout(pr);
    const toMap = bs => bs.map(b => [vw.vx + b[0] / vw.k, vw.vy + b[1] / vw.k, b[2] / vw.k, b[3] / vw.k]);
-   ICS = clamp(0.75 / vw.k0, 1, 2.6) / Math.sqrt(vw.z); k.hits = [];
+   ICS = clamp(1 / vw.k, 0.3, 4); k.hits = []; /* 0.45: 1 icon unit = 1 px on screen, at every width and zoom */
    X.vis = [vw.vx, vw.vy, vw.cw / vw.k, vw.ch / vw.k]; X.small = vw.cw < 560; X.pxk = vw.k; X.nmDue = due;
    try {
     if (due) {
      this._lastChip = now;
      /* rail, zoom buttons and the replay pill stay free of chips and labels */
      const m = mb.getBoundingClientRect(), keep = [];
-     ["#rail", "#zbar"].forEach(sel => { const el = this.$(sel); if (el.hidden) return; const r = el.getBoundingClientRect(); keep.push([r.left - m.left, r.top - m.top, r.width, r.height]); });
+     ["#rail", "#zbar", "#fbadge"].forEach(sel => { const el = this.$(sel); if (el.hidden) return; const r = el.getBoundingClientRect(); keep.push([r.left - m.left, r.top - m.top, r.width, r.height]); });
      let pill = "";
      if (k.style === "replay" && k.scrub < 1000) { pill = `<div class="rpill">${esc(tx("replay"))} · ${esc(V.noRec ? tx("noRec") : this._scrubText())}</div>`; keep.push([vw.cw / 2 - 110, 4, 220, 36]); }
      /* the room info avoids the icons of the last frame; after a change of style, floor or turn, draw once to learn them */
@@ -2544,7 +2793,7 @@ class BifrostFloorCard extends HTMLElement {
      this._keepPx = keep.concat([...this.$("#over").querySelectorAll(".rchip")].map(el => { const r = el.getBoundingClientRect(); return [r.left - m.left - 2, r.top - m.top - 2, r.width + 4, r.height + 4]; }));
     }
     X.seed = toMap(this._keepPx || []);
-    this.$("#gD").innerHTML = renderDyn(k.style, k.C, L, "m", V);
+    this.$("#gD").innerHTML = noGlow(renderDyn(k.style, k.C, L, "m", V));
    } finally { ICS = 1; X.seed = null; X.vis = null; X.small = true; X.occ = null; X.labs = null; X.pxk = null; X.nmDue = false; }
    if (due) {
     this._headChips(V);
@@ -2580,15 +2829,17 @@ class BifrostFloorCard extends HTMLElement {
  }
  _renderRail() {
   const k = this._k, el = this.$("#rail"), c = k.C;
-  const on = k.layers.floors && k.floors.length > 1;
+  const on = k.layers.floors && k.floors.length > 1 && k.style !== "stack", bd = this.$("#fbadge");
+  if (bd) { bd.hidden = !(k.floors.length > 1 && k.style !== "stack"); bd.textContent = bd.hidden ? "" : k.F.short; }
   if (!on) { el.hidden = true; if (this._lastRail !== "off") { el.innerHTML = ""; this._lastRail = "off"; } return; }
   el.hidden = false;
-  const fr = frameOf(k.floors.filter(f => !f.outOnly), 0.6);
-  const html = k.floors.slice().sort((a, b) => (b.outOnly ? -0.5 : b.level) - (a.outOnly ? -0.5 : a.level)).map(f => {
-   const cur = f === k.F, ppl = this._peopleOf(f.fi), n = ppl.filter(w => { const r = w.rid && f.byId[w.rid]; return !r || !r.out; }).length, o = f.marks.filter(m => k.D && k.D.marks[m.id] && k.D.marks[m.id].st !== "closed").length;
-   const ffr = f.outOnly ? frameOf([f], 0.6) : fr;
-   return `<button type="button" data-f="${f.fi}" aria-pressed="${cur}" aria-label="${esc(f.name)}" title="${esc(f.name)}"><svg viewBox="${ffr.map(v => v.toFixed(2)).join(" ")}" aria-hidden="true">${miniFloor(f, ffr, cur, c, null, ppl)}</svg><span class="rb">${esc(f.short)}${n ? `<em style="background:${c.teal};color:#041018">${n}</em>` : ""}${o ? `<em style="background:${c.red};color:#fff">${esc(tx("openShort", { n: o }))}</em>` : ""}</span></button>`;
-  }).join("");
+  const fr = frameOf(k.floors.filter(f => !f.outOnly), 0.6), ord = floorSwitchOrder(k.floors, k.F);
+  const btn = f => {
+   const ppl = this._peopleOf(f.fi), n = ppl.filter(w => { const r = w.rid && f.byId[w.rid]; return !r || !r.out; }).length, o = f.marks.filter(m => k.D && k.D.marks[m.id] && k.D.marks[m.id].st !== "closed").length;
+   const ffr = f.outOnly ? frameOf([f], 0.6) : fr, lb = tx("floorGo", { f: f.name });
+   return `<button type="button" data-f="${f.fi}" aria-pressed="false" aria-label="${esc(lb)}" title="${esc(lb)}"><svg viewBox="${ffr.map(v => v.toFixed(2)).join(" ")}" aria-hidden="true">${miniFloor(f, ffr, false, c, null, ppl)}</svg><span class="rb">${esc(f.short)}${n ? `<em style="background:${c.people};color:#041018">${n}</em>` : ""}${o ? `<em style="background:${c.open};color:#fff">${esc(tx("openShort", { n: o }))}</em>` : ""}</span></button>`;
+  };
+  const html = ord.up.map(btn).join("") + '<i class="rsp" aria-hidden="true"></i>' + ord.down.map(btn).join("");
   if (html !== this._lastRail) { el.innerHTML = html; this._lastRail = html; }
  }
  _scrubText() { const ago = Math.max(0, Math.round((Date.now() - this._replayT()) / 1000)); return tx("agoClock", { m: Math.floor(ago / 60), s: String(ago % 60).padStart(2, "0") }); }
@@ -2641,7 +2892,7 @@ class BifrostFloorCard extends HTMLElement {
  /* fit: the whole drawing into the map box, minus the floor rail and the zoom buttons; sets the SVG viewBox */
  _layout(pr) {
   const mb = this.$("#mapbox"), svg = this.$("#map"), card = this.$("#card"), cw = Math.max(200, mb.clientWidth || 600);
-  const railOn = !this.$("#rail").hidden, rr = railOn ? (card.dataset.size === "xs" ? 58 : 92) + 16 : 0, bb = 56, pad = 10;
+  const railOn = !this.$("#rail").hidden, rr = railOn ? (card.dataset.size === "xs" ? 46 : 92) + 16 : 0, bb = 56, pad = 10;
   const cb = pr.cb, cbw = Math.max(1, cb[2]), cbh = Math.max(1, cb[3]);
   if (document.fullscreenElement !== this) {
    const want = (cw - rr - 2 * pad) * cbh / cbw + bb + 2 * pad, maxH = Math.min(cw / 0.75, Math.max(320, (window.innerHeight || 800) * 0.85));
@@ -2650,7 +2901,7 @@ class BifrostFloorCard extends HTMLElement {
   }
   const ch = Math.max(160, mb.clientHeight || 320), aw = cw - rr, ah = ch - bb;
   const k0 = Math.max(1e-4, Math.min(Math.max(20, aw - 2 * pad) / cbw, Math.max(20, ah - 2 * pad) / cbh));
-  const Z = this._zoom(pr), kk = k0 * Z.z, A = [aw / 2, ah / 2];
+  const Z = this._zoom(pr), kk = k0 * Z.z, A = [rr + aw / 2, ah / 2]; /* 0.47: the floor rail is on the left */
   const vx = Z.cx - A[0] / kk, vy = Z.cy - A[1] / kk, vbs = [vx, vy, cw / kk, ch / kk].map(v => v.toFixed(2)).join(" ");
   if (svg.getAttribute("viewBox") !== vbs) svg.setAttribute("viewBox", vbs);
   svg.classList.toggle("zoomed", Z.z > 1.001);
@@ -2810,9 +3061,14 @@ class BifrostFloorCard extends HTMLElement {
  _syncSheet() {
   if (!this._built) return;
   const k = this._k, e = this._eff();
-  this.shadowRoot.querySelectorAll(".scard").forEach(b => b.setAttribute("aria-pressed", b.dataset.s === k.style ? "true" : "false"));
+  this.shadowRoot.querySelectorAll(".scard").forEach(b => b.setAttribute("aria-pressed", CFG2INT[b.dataset.s] === k.style && (LOOKS[b.dataset.s] ? k.look === b.dataset.s : !k.look) ? "true" : "false"));
   this.shadowRoot.querySelectorAll("#mseg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === k.color ? "true" : "false"));
   this.shadowRoot.querySelectorAll("#rseg button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.r === k.rot ? "true" : "false"));
+  this.shadowRoot.querySelectorAll("#dseg button").forEach(b => b.setAttribute("aria-pressed", (b.dataset.d === "3d") === ["iso", "stack"].includes(k.style) ? "true" : "false"));
+  this.shadowRoot.querySelectorAll("#shseg button").forEach(b => b.setAttribute("aria-pressed", (b.dataset.sh || null) === (k.shadowOv || null) ? "true" : "false"));
+  this.$("#glowsw").checked = !k.glowOff;
+  this.$("#standsw").checked = k.stand; this.$("#d3opts").hidden = !["iso", "stack"].includes(k.style); /* 0.46: only in 3D */
+  this.shadowRoot.querySelectorAll("#wseg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.w === k.walls ? "true" : "false"));
   this.shadowRoot.querySelectorAll(".sw[data-l]").forEach(sw => { sw.checked = !!k.layers[sw.dataset.l]; });
   const lo = this.$("#lay-lightsOn"); lo.checked = !!k.lightsOn; lo.disabled = !k.layers.lights; this.$("#row-lightsOn").classList.toggle("off", !k.layers.lights);
   const y = this._yamlText(); this.shadowRoot.querySelectorAll("pre.yaml").forEach(p => { p.textContent = y; });
@@ -2821,13 +3077,14 @@ class BifrostFloorCard extends HTMLElement {
  }
  _renderPreviews() {
   if (!this._ok()) return;
-  const k = this._k, mode = this._mode(), V = this._liveView();
+  const k = this._k, mode = this._mode(), V = this._liveView(), st0 = k.style, lk0 = k.look;
   this.shadowRoot.querySelectorAll(".scard").forEach(b => {
-   const s = b.dataset.s, c = tok(s, mode), L = Object.assign({}, k.layers, { chips: false }), sv = b.querySelector("svg"), vb = proj(s, L).vb;
+   const s = CFG2INT[b.dataset.s]; k.style = s; k.look = LOOKS[b.dataset.s] ? b.dataset.s : null; const c = tok(s, mode), L = Object.assign({}, k.layers, { chips: false }), sv = b.querySelector("svg"), vb = proj(s, L).vb;
    sv.setAttribute("viewBox", vb.join(" ")); sv.setAttribute("preserveAspectRatio", "xMidYMid meet"); sv.style.background = c.ground;
    const pv = s === "replay" ? Object.assign({}, V) : Object.assign({}, V, { trails: null });
-   sv.innerHTML = renderStatic(s, c, L, "p" + s) + renderDyn(s, c, L, "p" + s, pv);
+   sv.innerHTML = noGlow(renderStatic(s, c, L, "p" + b.dataset.s) + renderDyn(s, c, L, "p" + b.dataset.s, pv));
   });
+  k.style = st0; k.look = lk0;
  }
  _renderAlign() {
   if (!this._ok()) return;

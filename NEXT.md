@@ -103,7 +103,7 @@ Exception to the neon rule in CLAUDE.md, wished by the maintainer: preset 3 is g
 **Tests**: presets set all keys light and dark; card and app use the same preset; menu in light/dark/390 px (gui_check); old links still work.
 Mockup: presets.html (02.12.).
 
-### 0.41 · Map editor in the order of the work (maintainer 02.12.) – to discuss before building
+### 0.41 → 0.43 · Map editor in the order of the work (maintainer 02.12.; "mach es" for 0.41–0.46 on 03.12.) – built as 0.43.0
 The maintainer: first sizes and rooms, then one thing after the other; put all floors on top of each other right at the start.
 Steps (the same order as tabs, free to jump back):
 1. **Floors & sizes** – all floors at once: outer size per floor (measure one wall), floor height, plan picture per floor; **stack the floors** (stairs over stairs, see-through) before any room is drawn.
@@ -113,9 +113,11 @@ Steps (the same order as tabs, free to jump back):
 5. **Furnish** – furniture, lamps, LED strips.
 "View" (3D, see-through, colours, grid) is not a step: a small menu on the right of the step bar.
 Inspector on the right, context menu with 6 entries, mini toolbar at the selection – as in the HTML concept.
-Open question: show steps 1–3 as a one-time wizard for a new house and as tabs afterwards?
+**Built in 0.43.0:** step bar with 5 tabs (`PE_STEPS`), tools per step, "Delete" and "More" in every step, "Next step", hint per step, last step per device, check marks from the old setup guide (the guide box is gone), "View" menu (3D, see-through, colours, names). Defaults chosen: lamps are placed in step 5 with the device list; "grid" has no switch yet, so "View" shows names instead; inspector, context menu and mini toolbar stay as they were (no new 6-entry menu, no plan check with "Fix" beyond the motion warning).
+Decision (03.12., maintainer away – default chosen): the steps are always tabs; a house without floors starts at step 1, and each step has a "Next step" button. No separate wizard.
+**Version numbers (03.12.):** 0.42.0 is already out, so the next steps must have higher numbers (HA offers no update to a lower one): map editor = 0.43, icon designs = 0.44, 2D map styles = 0.45, 3D map styles = 0.46, floor switch = 0.47.
 
-### 0.42–0.46 · New map design: colours, icons, house styles, floor switch (maintainer 02.12.) – step 0.42 built in 0.42.0 (colours, line symbol set, CLAUDE.md, design file); 0.43–0.46 open
+### 0.42–0.47 · New map design: colours, icons, house styles, floor switch (maintainer 02.12.) – built in 0.42.0–0.47.0
 Source: the design file `bifrost-kartendesign-final.html` (example data only; goes to `docs/design/kartendesign-final.html` in step 0.42) and the prompt "neues Kartendesign".
 Wish of the maintainer: closer to what the map already does today, and split into **colours**, **icons** and **house (map styles)**, plus the floor switch.
 
@@ -136,7 +138,7 @@ Wish of the maintainer: closer to what the map already does today, and split int
 
 **Part B · Icons (steps 0.42 + 0.43)**
 - 0.42 – **one line symbol set**: 24 px grid, 1.8 px stroke, round ends, `currentColor` (person, phone, receiver, motion, door, window, garage door, lamp, LED, spot, thermostat, speaker, TV, socket, blind, access, Bluetooth, tag, unknown, alarm, stairs, car). The 100 Bluetooth symbols of `bleicons.py` are redrawn in the same stroke. Same set in the app, the card and lists.
-- 0.43 – **five icon designs**, each with the states calm / motion / light on / open / attention / person + name:
+- 0.43 (built in 0.44.0) – **five icon designs**, each with the states calm / motion / light on / open / attention / person + name:
   1. Signal chip (circle; calm grey; active = coloured ring + halo; motion pulses; name as a chip),
   2. Glass bubble (glass ball with a highlight; active = filled; glow can be off),
   3. Drop pin (white drop like SmartThings; active = filled; the tip is on the place) – this replaces today's white disc pins of Light,
@@ -157,7 +159,7 @@ Wish of the maintainer: closer to what the map already does today, and split int
   - **Pin rule (all 3D styles)**: a device on furniture stands on the furniture (foot at furniture height); all pin heads at the same height (≈ 1.55 m, people a bit higher); the stand is only as long as needed (at least 0.45 m above the top); never in a wall; pool and pergola do not count as furniture. Stand off: the head floats, with a small shadow dot on the place. Drop pins stand with the tip on the top or the floor.
   - **Map bar switches**: "Stand" (3D), "Glow" (light glow, aurora, icon glow, LED glow; without glow the map stays fully readable; no blur/glow element in the SVG), "Walls: flat · half · high" (default half; flat ≈ 0.2 m, half = today's cut height, high ≈ 2.5 m but the walls towards the viewer stay half-high). Stored per device / dashboard. Must fit at 390 px.
 
-**Part D · Floor switch (step 0.46, every style)**
+**Part D · Floor switch (step 0.47, every style) – built in 0.47.0**
 - The current floor big in the middle, its short name (EG/OG/UG) top right; the other floors as small previews on the left: higher ones top left, lower ones bottom left, the nearest closest to the middle; works with 2, 3, 4+ floors (stack, scroll when there is little space).
 - Click on a preview: the map fades and shrinks a little (≈ 300 ms), the new floor grows out of its preview (≈ 500 ms, ease-out); `prefers-reduced-motion`: fade only.
 - Keyboard: previews are buttons with `aria-label`; arrow up/down changes the floor. The stacked 3D view ("Floors") stays as its own view.
@@ -195,10 +197,41 @@ Wish of the maintainer: closer to what the map already does today, and split int
 
 **Steps (each one testable and releasable)**
 - 0.42 Colours + line symbol set + CLAUDE.md + design file in `docs/design/`.
-- 0.43 Icon designs + setting "Icon style" + same size on screen.
-- 0.44 Map styles 2D: Signal (status line chosen per room) + Glass & Aurora; setting "Map style"; map bar: 2D/3D switch, shadow slider, "Glow".
-- 0.45 Map styles 3D: Diorama + Ton-Modell, pin rule, switches "Stand" and "Walls"; then optional 3D Glass.
-- 0.46 Floor switch for every style.
+- 0.44 (was 0.43) Icon designs + setting "Icon style" + same size on screen. – **built in 0.44.0**, defaults chosen while the maintainer was away:
+  - Auto: Neon → chip, Light → drop, Grey → clay. Bubble and cube only by choice (cube is for the later 3D Glass).
+  - One global setting (not per preset), stored with the map colours; `api/map/colors` takes `icon_style`; card YAML `icon_style:` wins for one card.
+  - App map: drop, clay and cube stand on the place (the head is lifted); the name sits under the foot. Motion pulses (CSS, off with reduced motion).
+  - Card: the head stays on the point (names, badges and taps keep their place); drop/clay/cube draw a short tip or stand below. No pulse in the card (it draws per frame).
+  - Lists (live list, devices) keep the round disc with the group colour. The 3D pin rule (foot on furniture, same head height) stays for 0.46.
+- 0.45 (was 0.44) Map styles 2D: Signal (status line chosen per room) + Glass & Aurora; setting "Map style"; map bar: 2D/3D switch, shadow slider, "Glow". – **built in 0.45.0**, defaults chosen while the maintainer was away:
+  - Setting "Map style" with the map colours (`api/map/colors` takes `map_style`): `signal` (default, stored only when it differs) or `glass`. 0.46 adds `diorama` and `clay` to the same list (`housemap.MAP_STYLES` = bridge `MAP_STYLE_IDS` = card/app `MAP_STYLES`).
+  - Card YAML `style:` = `signal` | `glass` | `modell` | `stockwerke` | `rueckblick`; old `aurora`/`glas` still work. No `style:` = the map style of the app. Time travel and stacked floors stay their own views.
+  - Status line: per room `status` (max 3 of people, temp, hum, light, motion, open, media, air, power, blinds), validated in the app and the bridge. No `status` = default people · light · open; in the default line "light" shows motion when no light is on. Calm values are left out (an empty line shows nothing). In the card the status line shows in Signal only, followed by the 0.35 values (without doubles).
+  - App status values come from the room signals (people from the avatars; temperature, humidity, CO2 ≥ 1000, power ≥ 50 W found by name). Picker: map builder → room → "Status line" (chips, max 3, "Default").
+  - Signal (app, Neon preset): grey plates, white/dark joint, active room in its state colour (glow in dark mode), furniture as fine grey lines, the radio cloud as rings. White/Grey presets keep their plates.
+  - Glass & Aurora (app): aurora from radial gradients (no blur), frosted tiles radius 22, light spot per active room (people teal, motion green, light amber), big name bottom left with a green dot. Card: the existing Glass style plus name bottom left + green dot.
+  - Map bar (app, live map): 2D | 3D, Shadow (Preset/Off/Soft/Strong) and Glow, stored per device in localStorage `bifrost.map.shadow` / `bifrost.map.glow` (try/catch). Card: same in the settings (look tab) and as YAML `shadow:` / `glow:`.
+  - Glow off: no blur filter in the SVG (app: no `hmblur`, no lamp halos; card: `bl`, `bl2`, `blob` and their elements removed). Shadow filters only exist when a shadow is on.
+  - Icons: card heads 20–28 px at every width (radius 12 px × 0.85…1.12 per kind, 1 icon unit = 1 screen px); app heads 25 px; app person names 12 px. Calm glass bubble with a grey rim.
+  - ~~Open for later: doors/windows as real wall gaps and contour-line clouds in the card Signal style; frosted radius-22 tiles in the card Glass style.~~ **Done in 0.47.1.**
+- 0.46 (was 0.45) Map styles 3D: Diorama + Ton-Modell, pin rule, switches "Stand" and "Walls"; then optional 3D Glass. – **built in 0.46.0**, defaults chosen while the maintainer was away:
+  - Map style list = `signal`, `glass`, `diorama`, `clay` (app, bridge, card; a test checks it). Diorama and Clay model are 3D looks of the card style "Model" (`iso`); the old card style `modell` stays as the 3D model in the colours of the preset (not an alias of a new look).
+  - The app setting Diorama/Clay opens the app live map in 3D (stacked floors as a model). The 2D map keeps its look; editing stays 2D.
+  - Diorama: floor in the room colour (58 % light / 62 % dark), white walls, furniture in the room tone, drop pins. Clay model: matt white, colour only for active rooms (motion green, light warm, open orange), clay pins. Icon style Automatic follows the look.
+  - Pin rule (card, app, `housemap.pin_place` for the tests): foot on furniture (`FURN_H` like the design file; cupboard = wall height; pool/pergola/jacuzzi/car do not count), head 1.55 m, people 1.75 m, stand ≥ 0.45 m, 0.25 m from every wall. Pins are drawn after the walls (card) and after all floors (app).
+  - Stand: on by default; off = the head floats with a shadow dot. Walls: half by default (0.42 × wall); flat 0.2 m; high = full wall, but outer walls in front of the house centre stay half. Also for the old "Model".
+  - Stored: app per device (`bifrost.map.stand` / `bifrost.map.walls`, try/catch); card per view (local storage) and YAML `stand:` / `walls:` (validated, clear error).
+  - App 3D: room edges as walls with door gaps (open = orange threshold) and windows (sill, glass, lintel; open = orange); room names flat on the floor.
+  - Later: optional 3D Glass (glass tiles + cube pins) – still open. ~~Real wall gaps for doors in the card~~ **done in 0.47.1** (threshold, sill, glass, lintel).
+- **0.47.1 polish – built** (03.12.): card Signal wall gaps (open = orange arc/line, closed = grey) and contour-line radio cloud; card Glass frosted tiles (radius 22); card Diorama/Clay doors as gaps with threshold, windows with sill + glass + lintel; app 3D room names 12–20 px after the walls; walls "high" only on the current floor (app; the card shows one floor); narrow card (< 560 px): calm things as grey dots, one status value; app floor badge removed (the heading shows the name), card badge kept. **Still open:** 3D Glass style; the card 3D room names on the floor are still small; the first app render can open 2D before the map style arrives (3D then needs one tap); multi-rectangle rooms in the card Glass tiles have no outline.
+- 0.47 (was 0.46) Floor switch for every style – **built in 0.47.0**. Defaults chosen on 03.12. (maintainer away):
+  - App live map: the switch replaces the list of all floors below each other. The option "Floors side by side" (wide screens) keeps the old grid; the 3D view and full screen stay.
+  - Card: the existing floor previews moved from right to left (top group, spacer, bottom group); the old floor tabs show only when the previews are off.
+  - Order rule: one function in the card (`floorSwitchOrder`) and the app (`fswOrder`), checked by a test; outside-only floors count as level −0.5.
+  - 390 px: a narrow column (46 px card / 52 px app) with the short name only; the map moves right and is never covered.
+  - The current floor in the app is stored per device (`bifrost.fswFloor`, try/catch); start = level 0. No new setting.
+  - The hint "maybe on another floor" changes the floor instead of scrolling.
+  - Tests: tests/test_v047.py (order for UG/EG/OG and 5 floors, card = app, arrow keys, aria, reduced motion, one floor, texts).
 
 **Proposed new text for `CLAUDE.md` (Colours + house map icons) – shown before it is changed**
 > **Colours: colour = state, shape = device.** Exactly 6 state colours from the neon palette (`--people` teal, `--motion` lime, `--open` orange, `--lightc` amber or the real RGB colour, `--radio` blue, `--alert` magenta), each with one meaning. Everything calm is grey (furniture, walls, sensors without an event, closed doors). Light mode saturated, dark mode with glow. Room colours (area colours) are not state colours.

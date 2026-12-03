@@ -110,6 +110,52 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. Locating → Receivers shows the state and a *Check again* button.
 
+### New in 0.47.1
+- On the dashboard card, doors and windows are real gaps in the wall. Closed is grey; open is orange.
+- In Diorama and Clay model, windows have a sill, glass and a lintel. An open door has an orange threshold.
+- In Signal, the radio cloud around a person is three blue contour lines.
+- In Glass & Aurora, each room is a frosted glass tile with round corners.
+- In the 3D view of the app, the room names are bigger. With walls "high", only the current floor has high walls.
+- The floor name of the app map is in the heading. The badge top right is gone.
+- On a narrow card, calm things are small grey dots. Active things keep their symbols.
+
+### New in 0.47
+- The live map shows one floor big. Its short name is top right.
+- The other floors are small previews on the left: higher floors at the top, lower floors at the bottom.
+- Tap a preview to change the floor. The new floor grows out of the preview.
+- Use arrow up or arrow down to change the floor while the map has the focus.
+- To see all floors at the same time, select **Floors side by side** (wide screens) or the stacked 3D view.
+- The dashboard card has the same switch on the left. With one floor there is no switch.
+
+### New in 0.46
+- Map → Colours → **Map style** has two 3D styles: **Diorama** and **Clay model**. Editing stays 2D.
+- Diorama shows the rooms in strong room colours with white walls, real doors and windows, and furniture blocks.
+- Clay model is a matt white model. Only states have colour: motion green, light on warm, open orange.
+- In 3D a device on furniture stands on the furniture. All symbols are at the same height.
+- The map bar has **Stand** and **Walls** (flat, half, high). Stand off: the symbols float with a shadow dot.
+- Card YAML: `style: diorama` or `style: clay`, `stand: false` and `walls: flat|half|high`.
+
+### New in 0.45
+- Map → Colours → **Map style**: Signal or Glass & Aurora. The style sets the form of the map. The colours stay.
+- Signal shows grey plates and fine furniture lines. Glass & Aurora shows frosted glass rooms over a colour gradient.
+- Edit a room → **Status line**: choose up to 3 values, for example people, temperature or light.
+- The status line shows under the room name on the map and on the dashboard card. Calm values stay hidden.
+- The **map bar** under the live map has 2D/3D, the shadow and Glow. Glow off gives a calm map without blur.
+- Card YAML: `style: signal` or `style: glass`. The old names `aurora` and `glas` keep working.
+- Card YAML: `shadow: off|soft|strong` and `glow: false` set the map bar for one card.
+
+### New in 0.44
+- Map → Colours → **Icon style**: how devices and people look on the map.
+- Choose Automatic, Chip, Glass bubble, Drop, Clay pin or Cube. Automatic fits the look.
+- Calm devices are grey. Active devices use their state colour.
+- In the card YAML, `icon_style: drop` (or another design) overrides the app setting for this card.
+
+### New in 0.43
+- Map → Edit has 5 steps: Floors & size, Rooms, Doors, windows & stairs, Devices, Furnish.
+- Do the steps in this order. You can go back to each step.
+- Each step shows only its tools. "Next step" opens the next tab.
+- "View" shows the 3D preview, see-through, colours and names.
+
 ### New in 0.42
 - The map uses 6 colours. Each colour has one meaning: teal = people, green = motion, orange = open, amber = light on, blue = radio and locating, magenta = attention.
 - Everything calm is grey: furniture, stairs, closed doors and sensors without an event.
@@ -462,6 +508,52 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Ortung → Empfänger zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.47.1
+- Auf der Dashboard-Karte sind Türen und Fenster echte Lücken in der Wand. Geschlossen ist grau, offen ist orange.
+- In Diorama und Ton-Modell haben Fenster eine Brüstung, Glas und einen Sturz. Eine offene Tür hat eine orange Schwelle.
+- In Signal ist die Funkwolke um eine Person drei blaue Höhenlinien.
+- In Glas & Aurora ist jeder Raum eine Milchglas-Kachel mit runden Ecken.
+- In der 3D-Ansicht der App sind die Raumnamen grösser. Mit Wänden „hoch“ hat nur das aktuelle Stockwerk hohe Wände.
+- Der Stockwerkname der App-Karte steht in der Überschrift. Das Schild oben rechts ist weg.
+- Auf einer schmalen Karte sind ruhige Dinge kleine graue Punkte. Aktive Dinge behalten ihr Symbol.
+
+### Neu in 0.47
+- Die Live-Karte zeigt ein Stockwerk gross. Sein Kurzname steht oben rechts.
+- Die anderen Stockwerke sind kleine Vorschauen links: höhere oben, tiefere unten.
+- Tippe auf eine Vorschau, um das Stockwerk zu wechseln. Das neue Stockwerk wächst aus der Vorschau.
+- Pfeil hoch oder Pfeil runter wechselt das Stockwerk, wenn die Karte den Fokus hat.
+- Für alle Stockwerke zugleich wähle **Stockwerke nebeneinander** (breiter Bildschirm) oder die gestapelte 3D-Ansicht.
+- Die Dashboard-Karte hat denselben Wechsler links. Mit einem Stockwerk gibt es keinen Wechsler.
+
+### Neu in 0.46
+- Karte → Farben → **Kartenstil** hat zwei 3D-Stile: **Diorama** und **Ton-Modell**. Bearbeiten bleibt 2D.
+- Diorama zeigt die Räume in kräftigen Raumfarben mit weissen Wänden, echten Türen und Fenstern und Möbel-Blöcken.
+- Ton-Modell ist ein mattweisses Modell. Nur Zustände sind farbig: Bewegung grün, Licht an warm, offen orange.
+- In 3D steht ein Gerät auf einem Möbel auf dem Möbel. Alle Symbole sind auf derselben Höhe.
+- Die Kartenleiste hat **Ständer** und **Wände** (flach, halb, hoch). Ständer aus: die Symbole schweben mit einem Schattenpunkt.
+- Karten-YAML: `style: diorama` oder `style: clay`, `stand: false` und `walls: flat|half|high`.
+
+### Neu in 0.45
+- Karte → Farben → **Kartenstil**: Signal oder Glas & Aurora. Der Stil legt die Form der Karte fest. Die Farben bleiben.
+- Signal zeigt graue Platten und feine Linien für Möbel. Glas & Aurora zeigt Räume aus Mattglas über einem Farbverlauf.
+- Raum bearbeiten → **Statuszeile**: Wähle bis zu 3 Werte, zum Beispiel Personen, Temperatur oder Licht.
+- Die Statuszeile steht unter dem Raumnamen, auf der Karte und auf der Dashboard-Karte. Ruhige Werte bleiben verborgen.
+- Die **Kartenleiste** unter der Live-Karte hat 2D/3D, den Schatten und Leuchten. Ohne Leuchten ist die Karte ruhig und ohne Weichzeichner.
+- Karten-YAML: `style: signal` oder `style: glass`. Die alten Namen `aurora` und `glas` gehen weiter.
+- Karten-YAML: `shadow: off|soft|strong` und `glow: false` stellen die Kartenleiste für eine Karte ein.
+
+### Neu in 0.44
+- Karte → Farben → **Icon-Stil**: wie Geräte und Personen auf der Karte aussehen.
+- Wähle Automatisch, Chip, Glas-Blase, Tropfen, Ton-Pin oder Würfel. Automatisch passt zum Aussehen.
+- Ruhige Geräte sind grau. Aktive Geräte zeigen ihre Zustandsfarbe.
+- In der Karten-YAML überschreibt `icon_style: drop` (oder ein anderes Design) die App-Einstellung für diese Karte.
+
+### Neu in 0.43
+- Karte → Bearbeiten hat 5 Schritte: Stockwerke & Grösse, Räume, Türen, Fenster & Treppen, Geräte, Einrichten.
+- Mache die Schritte in dieser Reihenfolge. Du kannst zu jedem Schritt zurück.
+- Jeder Schritt zeigt nur seine Werkzeuge. „Nächster Schritt“ öffnet den nächsten Tab.
+- „Ansicht“ zeigt 3D-Vorschau, Durchscheinen, Farben und Namen.
 
 ### Neu in 0.42
 - Die Karte nutzt 6 Farben. Jede Farbe hat eine Bedeutung: Türkis = Personen, Grün = Bewegung, Orange = offen, Bernstein = Licht an, Blau = Funk und Ortung, Magenta = Achtung.

@@ -40,6 +40,30 @@ If a rule must change, change it here first (and say so in the changelog).
 
 ## 3. Sizes – dashboard card (px at zoom 100 %, all scale with the zoom factor `ICS`)
 
+**0.47 (floor switch, every style, app + card):** the current floor big; its short name top right on the card only (0.47.1: the app shows it in the heading; bold, 15 px card, glass plate,
+13–14 px at 390 px). The other floors as previews in a column on the left: higher floors at the top, a spacer, lower floors at the bottom;
+the nearest floor next to the middle (one rule: `floorSwitchOrder` in the card = `fswOrder` in the app, outside-only floors = level −0.5).
+Preview = room outlines in grey, active rooms in their state colour, a teal people count and an orange "open" count. Width 92 px (card) /
+96 px (app); at 390 px 46/52 px with the short name only. The previews never cover the map (the map moves right). Change: 300 ms fade +
+shrink to 94 %, then 500 ms grow from the preview (`cubic-bezier(.2,.8,.2,1)`); reduced motion = 150 ms fades. Arrow up/down only with
+the focus on the map. No switch with one floor and in the stacked 3D view.
+
+**0.46 (3D):** Diorama = room colour floors (mix 58 % light / 62 % dark), white walls, furniture in the room tone, drop pins.
+Clay model = matt white model (light #f3f1ec floor, white walls; dark matt greys), colour only for states (motion, light, open), clay pins.
+Pin rule: foot on the furniture under the point (heights in `FURN_H`; pool, pergola, jacuzzi and car do not count), head at 1.55 m
+(people 1.75 m), at least 0.45 m above the foot, 0.25 m away from every wall; stand line + shadow dot, stand off = shadow dot only.
+Walls: flat 0.2 m · half 0.42 × wall (default) · high = wall, but walls toward the viewer stay half. No glow on the 3D looks.
+
+**0.47.1:** walls are cut at doors and windows (`cutWalls`): Signal = gap, closed grey, open orange arc / line; Diorama and Clay =
+threshold (grey, open orange) and lintel above 2 m, windows = sill (0.9 m, at most half the wall) + glass (to 2.1 m) + lintel.
+Signal radio cloud = 3 contour lines in `--radio` (outer one dotted), no blur. Glass = frosted tiles, 0.1 m inside the walls,
+corner radius 22 px (`GLASS_R`). "High" walls only on the current floor (app `h3WallMode`; the card draws only the current floor).
+App 3D room names: 12–20 px on the screen, at most 0.85 of the room width, drawn after the walls of their floor; too long = "…".
+Card under 560 px: calm things are grey dots (9 px), active things keep their 20–28 px symbols; one status value per room.
+
+**0.45:** icon heads are 20–28 px on the screen at every card width and zoom (`ICS = 1 / px per unit`; disc radius
+12 px × 0.85…1.12 by kind). Map styles: Signal (default) and Glass & Aurora; glow off = no blur filter in the SVG.
+
 | Thing | Size |
 |---|---|
 | Person disc | radius 17, name plate below (11 px, bold) |
@@ -77,6 +101,7 @@ keep their own small sizes (≤ 10.5 px) because they scale with the zoom.
 | Buttons `.b` | height 36, radius 10, 14 px; small `sm` height 30, 12 px |
 | Switch | 44 × 26, knob 20 |
 | Map icons in the editor | radius 12 × `--u` (keep their screen size at every zoom) |
+| Map icon designs (0.44) | chip, bubble, drop, clay, cube; head radius 13 × `--u` (card: × `ICS`); symbol 16 px; name 25 px below the point (chip, bubble) or 14 px (drop, clay, cube) |
 | Handles | 14 × 14 × `--u` |
 
 **Components** (use these, do not invent new ones): buttons `btn(label, attrs, cls)` – `p` main (one per card), normal,
@@ -95,6 +120,8 @@ The map keeps its neon glow in dark mode.
 - Long choice lists (> 8 entries) open with a search field at the top that filters at once (`comboAll`).
 - Choices for a value start with "automatic" and "none" where both make sense.
 - The editor keeps the page and list scroll position; "Back to the list" returns to the same place.
+- Icon design (0.44): one setting "Icon style" (auto, chip, bubble, drop, clay, cube) for the app map and the card. Auto: Neon → chip, Light → drop, Grey → clay. Calm = grey symbol on a light body; active = the state colour (chip, clay: ring + symbol; bubble, drop, cube: filled body + white symbol). Lists keep the round disc with the group colour. No new colours.
+- Map editor (0.43): 5 steps as tabs with a blue line in the order of the work (floors & size, rooms, doors/windows/stairs, devices, furnish); each step shows only its tools; "View" sits right of the tabs; on a phone the other steps show only their number.
 - Every object moves with the arrow keys (Shift = bigger steps); drag moves in fine steps.
 - A new feature that changes behaviour gets a setting with a short description (on or off, sensible default).
 - Every UI change: check light, dark and 390 px in the browser; no text overflow; every button works (`tools/gui_check.py`).

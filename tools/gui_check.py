@@ -68,7 +68,8 @@ OVERFLOW_JS = """() => {
 ICON_JS = """() => {
   let big = 0, n = 0;
   for (const g of document.querySelectorAll('svg.hmsvg .hmic')) {
-    const c = g.querySelector('circle');
+    /* 0.44: measure the head of the icon design, not the halo, pulse or rings around it */
+    const c = g.querySelector('.icchip, .icbody, .icdrop, .icclay, .iccube') || g.querySelector('circle');
     if (!c) continue;
     const r = c.getBoundingClientRect();
     if (!r.width) continue;

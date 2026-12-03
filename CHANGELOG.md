@@ -2,6 +2,103 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.47.1] – 2026-12-03
+
+### Fixed
+- Card, style Signal: doors and windows are real gaps in the wall. A closed door or window is grey; open is orange.
+- Card, style Signal: an open door shows an orange swing arc. An open window shows an orange line in the gap.
+- Card, styles Diorama and Clay model: doors are real gaps with a threshold. An open door has an orange threshold.
+- Card, styles Diorama and Clay model: windows have a sill, glass and a lintel. An open window is orange.
+- App 3D view: the room names on the floor are bigger (12–20 px). A long name that does not fit gets "…".
+- Walls "high": only the current floor has high walls. The other floors keep half walls, so no floor hides another one.
+
+### Changed
+- Card, style Signal: the radio cloud around a person is three contour lines in blue. There is no blur.
+- Card, style Glass & Aurora: each room is a frosted glass tile with round corners (22 px) over the colour gradient.
+- Card at less than 560 px: calm things are small grey dots. Active things keep their symbols (20–28 px).
+- Card at less than 560 px: the status line under a room name shows one value.
+- App: the floor badge top right is gone. The heading above the map shows the floor name. The card keeps its badge.
+
+## [0.47.0] – 2026-12-03
+
+### Added
+- **Floor switch** on the live map of the app and on the dashboard card, in every map style.
+- The current floor is big in the middle. Its short name (for example EG) is top right.
+- The other floors are small previews on the left. Higher floors are at the top, lower floors at the bottom.
+- The nearest floor is next to the middle. The previews show the room outlines, people (teal) and open items (orange).
+- With many floors the previews stack and scroll. At 390 px the previews show only the short name.
+- A click on a preview fades and shrinks the map (300 ms). The new floor then grows out of its preview (500 ms).
+- With "reduce motion" in the system, the floor change is a fade only.
+- Keyboard: arrow up and arrow down change the floor while the map has the focus. Text fields are not affected.
+- The hint "maybe on another floor" now changes to that floor.
+
+### Changed
+- App: the live map shows one floor and the previews instead of all floors below each other. The option "Floors side by side" keeps the old grid.
+- Card: the floor previews moved from the right to the left. The map moves right, so the previews never cover it.
+- The stacked 3D view and time travel stay as their own views. With one floor there is no switch.
+
+## [0.46.0] – 2026-12-03
+
+### Added
+- **3D map styles** (Map → Colours → Map style): Diorama and Clay model. Editing stays 2D.
+- **Diorama** shows every room in its strong room colour with white walls. Doors are gaps in the wall; an open door has an orange threshold.
+- Diorama windows have a sill, glass and a lintel. An open window is orange. Furniture stands as blocks in the room tone; beds have pillows.
+- **Clay model** is a matt white model without room colours. Only states have colour: motion green, light on warm, open orange.
+- **Pin rule** in 3D: a device on furniture stands on the furniture. All heads are at one height (1.55 m, people 1.75 m).
+- The stand is at least 0.45 m above the top it stands on. A pin is never in a wall. Pool, pergola, jacuzzi and car are no furniture.
+- **Stand** (on/off) and **Walls** (flat, half, high) in the map bar of the app and in the card settings. The app stores them for this device.
+- Walls: flat is 0.2 m, half is the cut height (default), high is the full wall. At high, walls toward the viewer stay half.
+- Card YAML: `style: diorama` or `style: clay`, `stand: true|false` and `walls: flat|half|high`. Wrong values show a clear error.
+
+### Changed
+- Icon style Automatic: Diorama uses the drop and Clay model uses the clay pin.
+- The card style `modell` stays: the 3D model in the colours of the preset.
+- A map style in 3D opens the live map of the app in 3D.
+- In 3D the pins are drawn after the walls. A wall never cuts a pin.
+
+## [0.45.0] – 2026-12-03
+
+### Added
+- **Map style** (Map → Colours): Signal or Glass & Aurora. The style sets the form of the map. The colour preset stays.
+- **Signal** is the default and the look of the editor. It shows grey plates on a base plate and fine grey furniture lines. An active room has a glow in its state colour.
+- **Glass & Aurora** shows frosted glass rooms over a colour gradient. Big room names sit bottom left. A green dot marks an active room.
+- **Status line per room:** choose up to 3 values in the map builder (room → Status line). The default is people · light · open.
+- The status line shows under the room name in the app and on the dashboard card. Calm values stay hidden.
+- **Map bar** under the live map: 2D or 3D, the shadow (preset, off, soft, strong) and Glow. The app stores shadow and glow for this device.
+- Dashboard card: the settings show the same 2D/3D, shadow and glow choices. New YAML keys `shadow:` and `glow:`.
+
+### Changed
+- Card YAML `style:` now uses `signal` and `glass`. The old names `aurora` and `glas` keep working. Without `style:` the card uses the map style of the app.
+- Without glow, the map has no blur filter. Lamps and rooms keep their state colour.
+- Card icons now have one size on the screen: the head is 20 to 28 px at every card width.
+- The calm glass bubble has a grey rim, so it is clear on light backgrounds.
+- Names under people on the app map are bigger (12 px).
+
+## [0.44.0] – 2026-12-03
+
+### Added
+- **Icon style** (Map → Colours): five designs for devices and people on the map. Choose Automatic, Chip, Glass bubble, Drop, Clay pin or Cube.
+- Automatic fits the look: Neon uses the chip, Light uses the drop and Grey uses the clay pin.
+- Each design shows the states with the 0.42 colours. Calm is grey. Motion, light on, open, attention and people use their state colour.
+- On the app map, an active motion sensor pulses. With "reduce motion" on the device, the pulse stops.
+- The dashboard card uses the same designs. The card YAML key `icon_style:` overrides the app setting for one card.
+- Symbols and names keep the same size on the screen at every zoom.
+
+### Changed
+- The white disc pins of Light and Grey are now the drop and the clay pin.
+- Lists keep the round discs with the group colour.
+
+## [0.43.0] – 2026-12-03
+
+### Changed
+- **Map editor in the order of the work.** A step bar with 5 tabs: 1 Floors & size, 2 Rooms, 3 Doors, windows & stairs, 4 Devices, 5 Furnish.
+- Each step shows only its tools. "Delete" and "More" are in every step. You can go back to each step at any time.
+- A "Next step" button goes to the next tab. A short hint under the tabs says what to do in this step.
+- A house without rooms starts at step 1. The editor remembers the last step on this device.
+- A step that is done shows a check mark. The old setup box above the map is gone; its checks are now on the tabs.
+- **View** (right of the tabs): 3D preview, see-through, colours and names. Map size and floor position moved from "More" to step 1.
+- On the phone, the other steps show only their number.
+
 ## [0.42.0] – 2026-12-02
 
 ### Changed

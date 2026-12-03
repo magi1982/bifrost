@@ -125,7 +125,7 @@ def test_single_walls_inside_rooms():
     f0 = cardfeed.map_payload([{"name": "Ground", "level": 0, "map": m}], None, datetime(2026, 12, 2, tzinfo=UTC))["floors"][0]
     assert f0["walls"] == [[2.0, 1.0, 2.0, 4.5]]
     assert card.clean_map({"floors": [f0]})["floors"][0]["walls"] == [[2.0, 1.0, 2.0, 4.5]]
-    assert '["iwall","edit",["iwall"]]' in HTML and "function hmIwallSvg(m,k,E)" in HTML and "walls:m.walls||[]" in HTML
+    assert '["iwall","edit","hmt"]' in HTML and "function hmIwallSvg(m,k,E)" in HTML and "walls:m.walls||[]" in HTML
     assert "...F.roomSegs, ...F.iw]" in CARD
 
 
@@ -178,8 +178,8 @@ def test_magnet_on_the_see_through_floor_and_finer_grid():
 
 def test_proxies_and_bluetooth_devices_look_and_list_apart():
     # 0.36.4: a proxy has a radio ring, a placed Bluetooth device its own symbol in its group colour
-    assert 'if(kind==="gw")inner=\'<circle r="16" class="hmgwring"/>\'+inner;' in HTML
-    assert 'inner:biDisc(br.icon||"bt")' in HTML and 'return o.kind==="scanner"&&Math.hypot' in HTML
+    assert 'if(kind==="gw")inner=\'<circle cy="\'+hd+\'" r="17" class="hmgwring"/>\'+inner;' in HTML  # 0.44: around the head
+    assert "glyph:bb[1]" in HTML and 'return o.kind==="scanner"&&Math.hypot' in HTML
     assert '(P.ble||[]).map(function(x){return {id:x.id,name:x.name,area:x.area,category:"ble",thing:"ble"};})' in HTML
     assert 'pe_g_ble:"Bluetooth-Geräte"' in HTML and 'pe_g_ble:"Bluetooth devices"' in HTML
     svc = (ROOT / "bifrost" / "app" / "bifrost_app" / "svc_house.py").read_text(encoding="utf-8")
@@ -266,7 +266,7 @@ def test_card_daytime_mode_motion_glow_window_frame():
     assert '["daytime", "cDaytime"]' in CARD and "function daylight(hass, wc)" in CARD and '"auto", "light", "dark", "daytime"' in CARD
     assert "/fog|mist|haze/" in CARD  # fog: darker and a haze
     assert "no green room edge" in CARD and 'r.outl.forEach(g => { h += line(at(g[0], g[1]), at(g[2], g[3]), `stroke="${c.motionc}"' not in CARD
-    assert "the frame in the wall stays" in CARD and "the frame stays in the wall" in CARD
+    assert "the frame in the wall stays" in CARD and "the window is a real gap in the wall" in CARD  # 0.47.1: gap + jambs
     assert "function mcPreview(o,s0,cur,key" in HTML  # map colours: a small map shows what changes
 
 

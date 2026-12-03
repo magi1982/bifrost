@@ -138,7 +138,7 @@ def test_card_gets_wall_height_and_uses_one_scale():
     fl = out["map"]["floors"][0]
     assert fl["height_m"] == 8.0 and fl["stair_info"] == [{"link": True, "path": [[1.0, 1.0], [3.0, 1.0]]}]
     assert '["sameScale", "grid", "violet", true]' in CARD and "L.sameScale && X.floors.length > 1" in CARD
-    assert "f.wh = clamp(fd.height || 2.5, 1.8, 8) * 0.42;" in CARD and "bt = P(g[2], g[3], F.wh)" in CARD
+    assert "f.wh = clamp(fd.height || 2.5, 1.8, 8) * 0.42;" in CARD and "bt = P(g[2], g[3], wz)" in CARD
 
 
 # --- 7 + 16 · lamp type in the popup, glow per lamp ---------------------------------------------------------------
@@ -169,9 +169,9 @@ def test_editor_zoom_and_more_without_doubles():
     assert "z=Math.round(clamp(z,1,8)*100)/100" in HTML and 'hmPref("peWheelScroll","0")==="1"' in HTML
     more = HTML[HTML.index('if(E.sheet==="more"){var it=') :]
     more = more[: more.index("];")]
-    for gone in ('["zone",', '["outside",', '["stairs",', '["hull",', '["plan",', '["walls",', '["erase",'):
+    for gone in ('["zone",', '["outside",', '["stairs",', '["hull",', '["plan",', '["walls",', '["erase",', '["size",', '["align",'):
         assert gone not in more
-    for kept in ('["size",', '["align",', '["suggest",', '["versions",'):
+    for kept in ('["suggest",', '["versions",'):  # 0.43: size and floor position are in step 1 "Floors & size"
         assert kept in more
 
 
