@@ -139,7 +139,7 @@ The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `bin
 - **Safety → Events:** "New" is the default; handled events go to the "Archive".
 - **Pets:** one switch yes/no; with yes, one switch per motion sensor.
 - **App:** the banner goes over the full width, the menu is below it. Every page follows one design (DESIGN.md §6).
-- **Gateways:** every device that reports Bluetooth is a gateway (also displays like Awtrix). The overview shows "Sends data" ✓/✗ and "Used" ✓/✗ per gateway. Charts have axis words and a "How to read" line.
+- **Gateways:** a gateway is a device that Home Assistant lists as a Bluetooth scanner, or that sends Bluetooth data. Other devices with Bluetooth (for example a display) are Bluetooth devices. Before the first Bluetooth data, a possible gateway is grey ("Not heard yet") and is not used for locating. The overview shows "Sends data" ✓/✗ and "Used" ✓/✗ per gateway. Charts have axis words and a "How to read" line.
 - **Devices nearby:** groups from the Bluetooth library, a search and filter chips.
 - **Experts:** "Our day" and "Calendar" are own pages. Plain sentences explain "0 detected departures" and "0 wrong empty". "Fine locating" says what it is and what you can do.
 - **Settings:** sensors in groups with a search; one switch per kind of push in Notifications.
@@ -574,7 +574,7 @@ Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `
 - **Sicherheit → Ereignisse:** Standard ist „Neu“; bearbeitete Ereignisse liegen im „Archiv“.
 - **Haustiere:** ein Schalter ja/nein; bei ja ein Schalter pro Bewegungsmelder.
 - **App:** Das Banner geht über die ganze Breite, das Menü steht darunter. Jede Seite folgt einem Design (DESIGN.md §6).
-- **Gateways:** Jedes Gerät, das Bluetooth meldet, ist ein Gateway (auch Anzeigen wie Awtrix). Die Übersicht zeigt pro Gateway „Liefert Daten“ ✓/✗ und „Genutzt“ ✓/✗. Diagramme haben Achsenwörter und eine Zeile „So liest du es“.
+- **Gateways:** Ein Gateway ist ein Gerät, das Home Assistant als Bluetooth-Scanner führt oder das Bluetooth-Daten sendet. Andere Geräte mit Bluetooth (z. B. ein Display) sind Bluetooth-Geräte. Vor den ersten Bluetooth-Daten ist ein möglicher Gateway grau („Noch nicht gehört“) und hilft der Ortung nicht. Die Übersicht zeigt pro Gateway „Liefert Daten“ ✓/✗ und „Genutzt“ ✓/✗. Diagramme haben Achsenwörter und eine Zeile „So liest du es“.
 - **Geräte in der Nähe:** Gruppen aus der Bluetooth-Bibliothek, Suche und Filter-Chips.
 - **Experten:** „Unser Alltag“ und „Kalender“ sind eigene Seiten. Einfache Sätze erklären „0 erkannte Abfahrten“ und „0 falsch leer“. „Ortung fein“ sagt, was es ist und was du tun kannst.
 - **Einstellungen:** Sensoren in Gruppen mit Suche; in Mitteilungen ein Schalter pro Push-Art.

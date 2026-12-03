@@ -24,7 +24,8 @@ class CardMixin:
         maps = self._maps()
         with self._lock:
             levels = {v.get("floor"): v.get("level") for v in dict(self.floors).values()}
-        floors = [{"name": f, "level": levels.get(f), "map": m} for f, m in maps.items()]
+        show = getattr(self, "gw_display", None)  # 0.51: a display with Bluetooth is no gateway on the card either
+        floors = [{"name": f, "level": levels.get(f), "map": show(m) if show else m} for f, m in maps.items()]
         return sorted(floors, key=lambda f: (f["level"] is None, f["level"] if isinstance(f["level"], int) else 0, f["name"]))
 
     def card_map(self, now: datetime | None = None) -> dict:

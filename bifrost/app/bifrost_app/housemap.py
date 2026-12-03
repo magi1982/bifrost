@@ -921,7 +921,9 @@ SCANNER_MAKERS = re.compile(r"shelly|espressif|esphome|athom|olimex", re.I)
 
 
 def scanner_candidates(devices: list[dict], entity_platforms: dict[str, set[str]], areas: dict[str, str]) -> list[dict]:
-    """HA devices that can listen to Bluetooth (Shelly Gen2+, ESPHome proxies …), for placing on the map."""
+    """HA devices that may be gateways (Shelly Gen2+, ESPHome proxies, devices with a Bluetooth connection).
+
+    0.51: only a device that HA lists as a Bluetooth scanner is a gateway (BleHub.gateway_ids)."""
     out = []
     for d in devices:
         did = d.get("id")
@@ -929,7 +931,8 @@ def scanner_candidates(devices: list[dict], entity_platforms: dict[str, set[str]
             continue
         plats = entity_platforms.get(did, set())
         conns = {c[0] for c in d.get("connections") or [] if isinstance(c, (list, tuple)) and c}
-        if not (SCANNER_MAKERS.search(f"{d.get('manufacturer') or ''} {d.get('model') or ''}") or plats & {"shelly", "esphome"} or "bluetooth" in conns):
+        listen = bool(SCANNER_MAKERS.search(f"{d.get('manufacturer') or ''} {d.get('model') or ''}") or plats & {"shelly", "esphome"})
+        if not (listen or "bluetooth" in conns):
             continue
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", did):
             continue
@@ -939,7 +942,10 @@ def scanner_candidates(devices: list[dict], entity_platforms: dict[str, set[str]
         macs = [str(c[1]) for c in d.get("connections") or [] if isinstance(c, (list, tuple)) and len(c) == 2 and c[0] in ("mac", "bluetooth")]
         if not macs:
             continue  # 0.25.2: without its own MAC or Bluetooth address it cannot be matched to a receiver
-        out.append({"id": f"dev:{did}", "name": name, "model": d.get("model") or "", "manufacturer": d.get("manufacturer") or "", "area": areas.get(d.get("area_id") or ""), "macs": macs})
+        # 0.51: "listen" = a maker or integration that can listen to Bluetooth. A gateway needs more: HA must list the
+        # device as a Bluetooth scanner (BleHub.gateway_ids). The rest are Bluetooth devices (a display like Awtrix).
+        area = areas.get(d.get("area_id") or "")
+        out.append({"id": f"dev:{did}", "name": name, "model": d.get("model") or "", "manufacturer": d.get("manufacturer") or "", "area": area, "macs": macs, "listen": listen})
     return sorted(out, key=lambda x: (x["area"] or "~", x["name"]))
 
 
