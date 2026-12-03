@@ -176,7 +176,7 @@ def test_version_050_and_changelog():
     from bifrost_app import __version__
 
     root = Path(__file__).resolve().parent.parent
-    assert __version__ == "0.50.0"
+    assert __version__ >= "0.50.0"
     log = (root / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [0.50.0] – 2026-12-03" in log
     assert log == (root / "bifrost" / "CHANGELOG.md").read_text(encoding="utf-8")

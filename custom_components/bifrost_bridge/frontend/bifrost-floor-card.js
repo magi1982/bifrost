@@ -8,7 +8,7 @@
 
 const CARD_TAG = "bifrost-floor-card";
 const IDLE_MS = 5000, PROBE_DT = 0.53; /* 0.50: calm map – no frames; check every 5 s */
-const CARD_VERSION = "0.50.0";
+const CARD_VERSION = "0.51.0";
 const STALE_MS = 2 * 60 * 1000;      /* live dots older than this are faded */
 
 /* ================= texts (every UI string lives here) ================= */

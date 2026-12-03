@@ -110,6 +110,14 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. Locating → Receivers shows the state and a *Check again* button.
 
+### New in 0.51
+- **Last 24 hours (Status):** bigger chart. Flags show who came or went, with time and name. One lane per person. Every change shows its time. Names are only for the display.
+- **Zones:** outside areas are now called "Zone". They are clearly visible on the map, in the editor and on the card.
+- **Dashboard card:** it gets the app language at once. With low walls, doors and windows show at full height. The floor maps are 1.5× bigger and sit in the largest free corner.
+- **Floor openings:** a stair cuts a hole into the floor above (a suggestion you can change). The new tool "Floor opening" in editor step 3 draws a stair hole or an open space. 3D shows a real hole with a railing.
+- **Gateways:** only a device that Home Assistant lists as a Bluetooth scanner, or that sent Bluetooth data, is a gateway. Other Bluetooth devices (for example a display) are Bluetooth devices.
+- **"Why here?":** a button per located person opens a popup. It shows the reception per gateway, silent gateways, the motion sensor that helped and one tip. Display only.
+
 ### New in 0.50
 - **Map → Live:** one "View" button holds all display options. **Map → Edit** starts with a small preview per floor.
 - **Safety check:** grey while somebody is home – red only when it matters. The day score first shows how many hours are judged.
@@ -544,6 +552,14 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Ortung → Empfänger zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.51
+- **Letzte 24 Stunden (Status):** grösseres Diagramm. Fahnen zeigen, wer kam oder ging, mit Uhrzeit und Name. Eine Spur pro Person. Jeder Wechsel zeigt seine Uhrzeit. Die Namen sind nur für die Anzeige.
+- **Zonen:** Aussenbereiche heissen jetzt „Zone“. Man sieht sie klar auf der Karte, im Editor und auf der Karte im Dashboard.
+- **Dashboard-Karte:** Sie übernimmt die App-Sprache sofort. Bei niedrigen Wänden zeigen Türen und Fenster ihre volle Höhe. Die Stockwerk-Minikarten sind 1,5× grösser und liegen in der grössten freien Ecke.
+- **Bodenöffnungen:** Eine Treppe schneidet ein Loch in das Stockwerk darüber (ein Vorschlag, den du ändern kannst). Das neue Werkzeug „Bodenöffnung“ in Editor-Schritt 3 zeichnet ein Treppenloch oder einen Luftraum. 3D zeigt ein echtes Loch mit Geländer.
+- **Gateways:** Ein Gateway ist nur ein Gerät, das Home Assistant als Bluetooth-Scanner führt oder das Bluetooth-Daten gesendet hat. Andere Bluetooth-Geräte (zum Beispiel ein Display) sind Bluetooth-Geräte.
+- **„Warum hier?“:** Ein Knopf pro georteter Person öffnet ein Fenster. Es zeigt den Empfang pro Gateway, stille Gateways, den Bewegungsmelder, der geholfen hat, und einen Tipp. Nur Anzeige.
 
 ### Neu in 0.50
 - **Karte → Live:** Ein Knopf „Ansicht“ enthält alle Anzeige-Optionen. **Karte → Bearbeiten** beginnt mit einer kleinen Vorschau pro Stockwerk.
