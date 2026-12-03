@@ -47,7 +47,8 @@ high; walls toward the viewer stay half) + Stand · Doors and windows (cut = gap
 window glass on its face) · Symbols (auto + 5 designs) · Shadow · Glow · Colour · Orientation. Content: quick choice, then
 groups (h5 + one-line note + rows); the row symbol (32 px tile) has its state colour (`--c-st-*`). No Floors tab, no replay.
 Floor maps: higher floors near the top-left corner of the house, lower floors near its bottom-left corner (2D: left of the
-house, the map moves right; 3D: in the empty corners of the model, else left of it), 3D maps in 3D, never over the zoom bar.
+house with a gap of 24 px, never over it; only without room there, 3D uses an empty corner of the model), 3D maps in 3D, never
+over the zoom bar.
 Walls in 3D: one body per floor – lines merged and split at joints, outer 0.2 m / inner 0.12 m; at a joint the higher (then
 thicker, then through-going) wall fills the corner, the other ends at its face; one top colour, a line only on the outer
 edges of the merged top (`wallSet`). Depth: walls, doors, windows, furniture, stairs and symbol stands are boxes in one depth
@@ -56,6 +57,11 @@ Light in 3D without blur filters: spot = narrow cone (gradient) + bright pool + 
 at the ceiling + wide soft volume + room tint; pendant = cord + volume; LED strip = core line + soft band (ceiling: down the
 wall, wall: up and down, floor: floor band + wall foot + foot of furniture within 0.9 m); RGB = the real colour everywhere.
 Drawing: 24 fps only while something moves, else 8; nothing off screen; the DOM is written only on change.
+Round 2: a lit room gets one warm wash over its floor (bright near the lamp, still lit at the walls); the inner faces of its
+walls catch the light, drawn with their wall in the depth order. Room names in 3D lie on free floor (walls, furniture and
+stairs are blocked shapes) and are drawn after walls and furniture; no free floor = a small plate (glass, 11 px). The alarm
+line in 3D follows the top of the outer walls in the depth order: 1.6–2.2 px core + 6–8 px soft glow, no blur; alarm tint
+and the "light on, nobody there" mark lie on the floor under the walls. People stands are in the depth order.
 
 **0.47 (floor switch, every style, app + card):** the current floor big; its short name top right on the card only (0.47.1: the app shows it in the heading; bold, 15 px card, glass plate,
 13–14 px at 390 px). The other floors as previews in a column on the left: higher floors at the top, a spacer, lower floors at the bottom;

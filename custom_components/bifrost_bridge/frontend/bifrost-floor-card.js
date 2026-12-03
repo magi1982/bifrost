@@ -1015,15 +1015,16 @@ function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
 /* ================= protection and alarms ================= */
 function protectSVG(c, pr, t, id, V) {
  const F = X.F, PROT = V.D ? V.D.prot : 0; if (!PROT || !F.inside.length) return "";
- const sm = pf().simple, P = pr.P, z = pr.iso ? F.wh * (sm ? 0.42 : 1) : 0, col = c.alert; let h = ""; /* 0.40: calm shell on the low walls in the simple looks */
+ const sm = pf().simple, P = pr.P, z = 0, col = c.alert; let h = ""; /* 0.40: calm shell on the low walls in the simple looks */
  if (PROT === 2) F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${c.ground}" fill-opacity=".3"/>`; }));
  const glow = PROT === 2 ? (0.42 + 0.2 * Math.sin(t * 1.1)) : 0.3;
  const hb = F.inside.flatMap(r => r.rects.flatMap(q => quad(P, q, 0))), xs = hb.map(p => p[0]), ys = hb.map(p => p[1]);
  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, rx = (Math.max(...xs) - Math.min(...xs)) * 0.95, ry = (Math.max(...ys) - Math.min(...ys)) * 0.95, ga = PROT === 2 ? (0.3 + 0.12 * Math.sin(t * 1.1)) : 0.24;
  h = `<defs><radialGradient id="${id}pg"><stop offset="0" stop-color="${col}" stop-opacity="${(ga * 0.35).toFixed(2)}"/><stop offset=".55" stop-color="${col}" stop-opacity="${(sm && PROT !== 2 ? ga * 0.35 : ga).toFixed(2)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient></defs><ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx.toFixed(0)}" ry="${ry.toFixed(0)}" fill="url(#${id}pg)"/>` + h;
- if (!sm || PROT === 2) F.ext.forEach(g => { h += line(P(g[0], g[1], z), P(g[2], g[3], z), `stroke="${col}" stroke-width="${PROT === 2 ? 24 : 14}" stroke-opacity="${glow.toFixed(2)}" filter="url(#${id}bl)" stroke-linecap="round"`); });
- F.ext.forEach(g => { const a = P(g[0], g[1], z), b = P(g[2], g[3], z); h += PROT === 2 ? line(a, b, `stroke="${col}" stroke-width="4.5" stroke-linecap="round"`) : line(a, b, `stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 10" stroke-dashoffset="${(-(t * 4) % 11).toFixed(1)}"`); });
- if (PROT === 1) F.marks.forEach(m => { const p = P(m.x, m.y, pr.iso ? (sm ? z : 1.2) : 0); h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(5 * ICS).toFixed(1)}" fill="${col}" stroke="${c.ground}" stroke-width="1.5"/>`; });
+ if (pr.iso) { X.floorL += h; h = ""; } /* 0.48: in 3D the tint lies on the floor under the walls; the line follows the wall tops (wall pass) */
+ if (!pr.iso && (!sm || PROT === 2)) F.ext.forEach(g => { h += line(P(g[0], g[1], z), P(g[2], g[3], z), `stroke="${col}" stroke-width="${PROT === 2 ? 24 : 14}" stroke-opacity="${glow.toFixed(2)}" filter="url(#${id}bl)" stroke-linecap="round"`); });
+ if (!pr.iso) F.ext.forEach(g => { const a = P(g[0], g[1], z), b = P(g[2], g[3], z); h += PROT === 2 ? line(a, b, `stroke="${col}" stroke-width="4.5" stroke-linecap="round"`) : line(a, b, `stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 10" stroke-dashoffset="${(-(t * 4) % 11).toFixed(1)}"`); });
+ if (PROT === 1 && !pr.iso) F.marks.forEach(m => { const p = P(m.x, m.y, 0); h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(5 * ICS).toFixed(1)}" fill="${col}" stroke="${c.ground}" stroke-width="1.5"/>`; });
  if (PROT === 2) F.rooms.forEach(r => { const M = RD(V, r.id).motion; if (!M) return; const q = posOf(F, M.eids, autoPos.pir(r.big)), p = P(q[0], q[1], pr.iso ? 1.1 : 0); h += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(16 * ICS).toFixed(1)}" fill="none" stroke="${col}" stroke-width="2.5"/>`; });
  const bb = F.inside.flatMap(r => r.rects.flatMap(q => quad(P, q, z))), x = Math.min(...bb.map(p => p[0])), y = Math.min(...bb.map(p => p[1]));
  h += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(17 * ICS + 6 + 3 * Math.sin(t * 0.9)).toFixed(1)}" fill="none" stroke="${col}" stroke-opacity=".5" stroke-width="2"/>` + disc(x, y, 17, col, PROT === 2 ? "shieldLock" : "moon");
@@ -1450,6 +1451,7 @@ function roomNames(c, pr, vis, V, L) {
  const put = (o, u, d, lines, lw, fs, n) => {
   const hh = lines.length * fs * 1.12, bs = blockBoxes(o, u, d, lw * fs + 4 * px, -hh / 2, hh / 2, n);
   if (!bs.every(occFree) || bs.some(b => (X.noName || []).some(q => ovl(b, q)))) return false;
+  if (pr.iso && X.nmBlock) { const w2 = (lw * fs + 4 * px) / 2, h2 = hh / 2; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 2; j++) { const x = -w2 + 2 * w2 * i / 8, y = -h2 + 2 * h2 * j / 2; if (blockedAt(o[0] + u[0] * x + d[0] * y, o[1] + u[1] * x + d[1] * y)) return false; } } /* 0.48: free floor only */
   bs.forEach(occAdd); return true;
  };
  const svg = (o, u, d, lines, fs, col, op) => {
@@ -1480,6 +1482,8 @@ function roomNames(c, pr, vis, V, L) {
    }
   }
  };
+ /* 0.48: many places on the floor, the middle first – the name finds the free floor */
+ const GSPOTS = [-1, -0.5, 0, 0.5, 1].flatMap(a => [-1, -0.5, 0, 0.5, 1].map(b => [a, b])).sort((p1, p2) => Math.hypot(p1[0], p1[1] * 1.3) - Math.hypot(p2[0], p2[1] * 1.3));
  /* 3D ground: in the plane of the floor, along the longer side, faint */
  const ground = r => {
   const b = r.big, cpt = [b[0] + b[2] / 2, b[1] + b[3] / 2], o = P(cpt[0], cpt[1], 0), e1 = P(cpt[0] + 1, cpt[1], 0), e2 = P(cpt[0], cpt[1] + 1, 0);
@@ -1492,11 +1496,20 @@ function roomNames(c, pr, vis, V, L) {
   if (dry) { got.push(fs0); return; }
   for (const fs of sizes(Math.min(fs0, cap), minF)) {
    const ax = Math.max(0, W - lw * fs) / 2, ay = Math.max(0, H - fs * 1.12) / 2;
-   for (const [fx, fy] of [[0, 0], [0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, 1]]) {
+   for (const [fx, fy] of GSPOTS) {
     const p = [o[0] + u[0] * fx * ax + d[0] * fy * ay, o[1] + u[1] * fx * ax + d[1] * fy * ay];
-    if (put(p, u, d, [r.name], lw, fs, 6)) { res.g += svg(p, u, d, [r.name], fs, nameTone(c, r), pf().simple ? ".85" : dark ? ".42" : ".48") + vline(r, p, u, d, fs * 0.56, fs); return; }
+    if (put(p, u, d, [r.name], lw, fs, 6)) { res.g += svg(p, u, d, [r.name], fs, nameTone(c, r), pf().simple ? ".85" : dark ? ".7" : ".75") + vline(r, p, u, d, fs * 0.56, fs); return; }
    }
   }
+  /* 0.48: no free floor – the name on a small plate, upright, in the middle of the room; never cut */
+  if (!pr.iso || r.out) return;
+  const two = r.name.length > 16 ? split2(r.name) : null, ls = two || [r.name], lw2 = Math.max(...ls.map(l => tw1(l, W8))), fs = Math.max(minF, Math.min(cap, 11 * px)), w = lw2 * fs + 12 * px, hp = ls.length * fs * 1.12 + fs * 0.5;
+  const q4 = quad(P, b, 0), cxs = q4.map(v => v[0]), cys = q4.map(v => v[1]), bw = Math.max(...cxs) - Math.min(...cxs), bh = Math.max(...cys) - Math.min(...cys);
+  let pick = null;
+  for (const [fx, fy] of GSPOTS) { const q = [o[0] + fx * bw * 0.25, o[1] + fy * bh * 0.25], bx = [q[0] - w / 2, q[1] - hp / 2, w, hp]; if (occFree(bx) && !blockedAt(q[0], q[1])) { pick = q; break; } }
+  if (!pick) { if (X.small) return; pick = o; } /* on a big card a name is never missing; on a phone it does not cover another one */
+  occAdd([pick[0] - w / 2, pick[1] - hp / 2, w, hp]);
+  res.g += `<rect x="${(pick[0] - w / 2).toFixed(1)}" y="${(pick[1] - hp / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${hp.toFixed(1)}" rx="${Math.min(hp / 2, 9 * px).toFixed(1)}" fill="${c.glass}" stroke="${c.glassline}"/>` + svg(pick, [1, 0], [0, 1], ls, fs, c.text, ".85");
  };
  /* 3D wall: the longest free piece of a wall that faces the viewer; text follows the wall, between floor and wall top */
  const wall = r => {
@@ -1538,7 +1551,7 @@ function roomNames(c, pr, vis, V, L) {
    }
   }
  };
- const order = vis.slice().sort((a, b) => (a.out - b.out) || (F.area(b) - F.area(a))), run = r => { if (!pr.iso) flat(r); else if (r.out || pf().simple) ground(r); else wall(r); }; /* 0.40: low walls – names lie on the floor */
+ const order = vis.slice().sort((a, b) => (a.out - b.out) || (F.area(b) - F.area(a))), run = r => { if (!pr.iso) flat(r); else ground(r); }; /* 0.48: in 3D every name lies on the free floor (or on a plate) */
  dry = true; order.forEach(run); dry = false;
  const fits = got.filter(v => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
  if (fits.length) cap = fits[Math.floor(fits.length / 2)];
@@ -1710,6 +1723,11 @@ function wallSet(F, pr, wallZ, cut3, fl, outdoor) {
  return pr.ws[key] = { order, n: ok.length };
 }
 /* a pin stand goes in after the last box behind its foot (a foot on furniture stands on it) */
+/* 0.48: point in polygon and a convex hull – room names keep off walls and furniture in 3D */
+function inPoly(x, y, ps) { let o = false; for (let i = 0, j = ps.length - 1; i < ps.length; j = i++) { const a = ps[i], b = ps[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) o = !o; } return o; }
+function hullOf(p0) { const a = p0.slice().sort((p1, p2) => p1[0] - p2[0] || p1[1] - p2[1]), cr = (o, p1, p2) => (p1[0] - o[0]) * (p2[1] - o[1]) - (p1[1] - o[1]) * (p2[0] - o[0]), lo = [], hi = []; a.forEach(q => { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }); a.slice().reverse().forEach(q => { while (hi.length >= 2 && cr(hi[hi.length - 2], hi[hi.length - 1], q) <= 0) hi.pop(); hi.push(q); }); return lo.slice(0, -1).concat(hi.slice(0, -1)); }
+const polyBlock = ps => { const xs = ps.map(q => q[0]), ys = ps.map(q => q[1]); return { ps, b: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }; };
+const blockedAt = (x, y) => (X.nmBlock || []).some(o => x >= o.b[0] && x <= o.b[2] && y >= o.b[1] && y <= o.b[3] && inPoly(x, y, o.ps));
 function stemSlots(order, stems, pr) {
  const slot = stems.map(sm => {
   const q = pr.rot(sm.x, sm.y), B = { q0a: q[0] - 0.01, q0b: q[0] + 0.01, q1a: q[1] - 0.01, q1b: q[1] + 0.01 }; let at = -1;
@@ -1723,7 +1741,7 @@ function renderDyn(style, c, L, id, V) {
  const F = X.F, st = STYLES[style], pr = proj(style, L), P = pr.P, s = pr.s, t = V.t, vb = pr.vb, now = V.now; let h = "";
  const vis = F.rooms.filter(r => !r.out || L.outdoor), visSet = new Set(vis.map(r => r.id)), shown = rid => visSet.has(rid), at = (x, y, z) => P(x, y, z || 0), sq = pr.iso ? 0.58 : 1, up = z => pr.iso ? z : 0;
  const off = c.mode === "dark" ? "#2a2f45" : "#c9cedb", bg = c.mode === "dark" ? "#0b0d17" : "#ffffff", vv = (id === "m" && X.vis) || vb, right = p => p[0] > vv[0] + vv[2] / 2;
- X.occ = id === "m" && X.seed ? X.seed.slice() : []; X.wgN = 0; X.nite = null; X.labs = []; X.wallGlow = []; X.noName = []; X.mgDef = 0; let topL = "", pinL = "";
+ X.occ = id === "m" && X.seed ? X.seed.slice() : []; X.wgN = 0; X.nite = null; X.labs = []; X.wallGlow = []; X.noName = []; X.mgDef = 0; X.floorL = ""; X.nmBlock = null; let topL = "", pinL = "", markF = -1;
  /* 0.46: pin rule in 3D – foot on the furniture, head at one height, a stand (or a floating head) and a shadow dot.
     The pins are drawn after the walls, so a wall never cuts a head. */
  const pinWalls = pr.iso ? [...F.ext, ...F.roomSegs, ...F.iw] : [], stems = []; let wallsDone = !pr.iso;
@@ -1778,9 +1796,10 @@ function renderDyn(style, c, L, id, V) {
  const poolSVG = (x, y, rad, col, a, gid, clip) => { const gp = at(x, y, 0), rx = rad * s * (pr.iso ? 1.2247 : 1), ry = rx * sq;
   return `<defs><radialGradient id="${gid}"><stop offset="0" stop-color="#ffffff" stop-opacity="${Math.min(.95, a * 1.1).toFixed(2)}"/><stop offset=".22" stop-color="${col}" stop-opacity="${Math.min(.95, a).toFixed(2)}"/><stop offset=".6" stop-color="${col}" stop-opacity="${(a * .35).toFixed(2)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient></defs><g${clip ? ` clip-path="url(#${id}c${clip})"` : ""}><ellipse cx="${gp[0].toFixed(1)}" cy="${gp[1].toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="url(#${gid})"/></g>`; };
  const spotSVG = (x, y, col, b, gpw, gr, gid, rid) => {
-  const a = clamp((c.mode === "dark" ? .75 : .6) * (0.45 + 0.55 * b) * gpw, 0, .95), rF = clamp(0.32 * (gr || 1.2) / 1.2 * (0.8 + 0.3 * b), 0.18, 0.9);
-  return (pr.iso ? coneSVG(x, y, F.wh - 0.02, 0.05, rF, col, a * .55, a * .1, gid + "k") : "") + poolSVG(x, y, rF * 1.35, col, a, gid + "p", rid);
+  const a = clamp((c.mode === "dark" ? .85 : .78) * (0.45 + 0.55 * b) * gpw, 0, .95), rF = clamp(0.36 * (gr || 1.2) / 1.2 * (0.8 + 0.3 * b), 0.2, 0.9);
+  return (pr.iso ? coneSVG(x, y, F.wh - 0.02, 0.05, rF, col, a * .75, a * .22, gid + "k") : "") + poolSVG(x, y, rF * 1.5, col, a, gid + "p", rid); /* 0.48 r2: clearly visible */
  };
+ const wash = new Map(), markW = h.length;
  if (L.lights) vis.forEach(r => {
   const own = placedIn(r.id); if (!own.length) return;
   own.forEach(l => {
@@ -1790,15 +1809,14 @@ function renderDyn(style, c, L, id, V) {
    const zz = (LZ[l.lamp] || 2.4) * 0.42, gp = at(l.x, l.y), fx = at(l.x, l.y, up(zz)), R0 = S.on ? 9 : 7, gr = l.gr || GR[l.lamp] || 2.5, gpw = clamp(l.gp || 1, 0.1, 2);
    if (b > 0.02) {
     /* 0.37 (maintainer): light fills the room – a soft tint of the whole room, a wide pool with a bright core under the lamp */
-    const rad = gr * (l.lamp === "spot" ? 0.55 : 1) * (0.8 + 0.45 * b) * s, op = clamp((c.mode === "dark" ? .5 : .38) * (0.45 + 0.55 * b) * gpw, 0, 0.95), gid = id + "lg" + l.eid.replace(/[^a-z0-9_]/g, "");
+    const rad = gr * (l.lamp === "spot" ? 0.55 : 1) * (0.8 + 0.45 * b) * s, op = clamp((c.mode === "dark" ? .6 : .55) * (0.45 + 0.55 * b) * gpw, 0, 0.95), gid = id + "lg" + l.eid.replace(/[^a-z0-9_]/g, "");
     h += `<defs><radialGradient id="${gid}"><stop offset="0" stop-color="#ffffff" stop-opacity="${(op * 0.55).toFixed(2)}"/><stop offset=".12" stop-color="${lcol}" stop-opacity="${op.toFixed(2)}"/><stop offset=".45" stop-color="${lcol}" stop-opacity="${(op * 0.5).toFixed(2)}"/><stop offset=".75" stop-color="${lcol}" stop-opacity="${(op * 0.18).toFixed(2)}"/><stop offset="1" stop-color="${lcol}" stop-opacity="0"/></radialGradient></defs>`;
-    const amb = clamp((c.mode === "dark" ? .16 : .1) * b * gpw * (X.nite ? 1 + X.nite.k : 1), 0, 0.4); /* 0.40: light fills the room more at night */
-    h += `<g clip-path="url(#${id}c${r.id})">${r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}" fill="${lcol}" fill-opacity="${amb.toFixed(3)}"/>`).join("")}</g>`;
+    const wk = r.id; if (!wash.has(wk) || wash.get(wk).b < b * gpw) wash.set(wk, { r, x: l.x, y: l.y, b: b * gpw, col: lcol }); /* 0.48 r2: one warm wash per room */
     h += `<g clip-path="url(#${id}c${r.id})"${X.nite ? ` style="mix-blend-mode:screen" opacity="${Math.min(1, 0.75 + 0.5 * X.nite.k).toFixed(2)}"` : ""}><ellipse cx="${gp[0].toFixed(1)}" cy="${gp[1].toFixed(1)}" rx="${rad.toFixed(0)}" ry="${(rad * sq).toFixed(0)}" fill="url(#${gid})"/></g>`;
     /* 0.48: a spot throws a narrow cone onto a bright pool; a ceiling lamp or a pendant fills the room with a wide, soft volume */
     if (l.lamp === "spot") h += spotSVG(l.x, l.y, lcol, b, gpw, gr, gid + "s", r.id);
     else if (pr.iso && (l.lamp === "ceiling" || l.lamp === "pendant")) { const rm = Math.min(r.big[2], r.big[3]) / 2, rF = Math.max(0.6, Math.min(gr * 0.75, rm)); h += coneSVG(l.x, l.y, zz, l.lamp === "pendant" ? 0.12 : 0.25, rF, lcol, op * .45, op * .08, gid + "v"); }
-    if (pr.iso) X.wallGlow.push({ x: l.x, y: l.y, rid: r.id, rad: gr, col: lcol, a: op * 0.8 });
+    if (pr.iso) X.wallGlow.push({ x: l.x, y: l.y, rid: r.id, rad: Math.max(gr, 1.6) * 1.25, col: lcol, a: op });
    }
    /* 0.36.1: in 3D the lamp itself is drawn above walls and doors (its glow stays on the floor) */
    let lt = "";
@@ -1818,6 +1836,15 @@ function renderDyn(style, c, L, id, V) {
    hit(fx, R0 + 4, "ent", { eid: l.eid, rid: r.id, lamp: l.lamp });
   });
  });
+ /* 0.48 r2: a lit room is clearly lit – a warm wash over the whole floor, brighter near the lamp, softer at the walls */
+ if (wash.size) {
+  let wsv = "";
+  wash.forEach(W0 => {
+   const r = W0.r, k = clamp(W0.b, 0, 1.4), a = clamp((c.mode === "dark" ? .42 : .34) * (0.4 + 0.6 * k) * (X.nite ? 1 + 0.5 * X.nite.k : 1), 0, 0.7), gp = at(W0.x, W0.y), cs = r.rects.flatMap(q => quad(P, q, 0)), rad = Math.max(...cs.map(q => Math.hypot(q[0] - gp[0], (q[1] - gp[1]) / sq))) * 1.02, gid = `${id}rw${r.id}`;
+   wsv += `<defs><radialGradient id="${gid}" gradientUnits="userSpaceOnUse" cx="${gp[0].toFixed(1)}" cy="${gp[1].toFixed(1)}" r="${rad.toFixed(1)}" gradientTransform="translate(${gp[0].toFixed(1)} ${gp[1].toFixed(1)}) scale(1 ${sq}) translate(${(-gp[0]).toFixed(1)} ${(-gp[1]).toFixed(1)})"><stop offset="0" stop-color="${W0.col}" stop-opacity="${a.toFixed(3)}"/><stop offset=".5" stop-color="${W0.col}" stop-opacity="${(a * .62).toFixed(3)}"/><stop offset="1" stop-color="${W0.col}" stop-opacity="${(a * .3).toFixed(3)}"/></radialGradient></defs><g clip-path="url(#${id}c${r.id})"${X.nite ? ' style="mix-blend-mode:screen"' : ""}>${r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}" fill="url(#${gid})"/>`).join("")}</g>`;
+  });
+  h = h.slice(0, markW) + wsv + h.slice(markW);
+ }
  if (L.lights) vis.forEach(r => {
   if (placedIn(r.id).length || stripIn(r.id)) return;
   const R = RD(V, r.id); if (!R.lights.length || (X.lightsOn && !R.lightOn)) return;
@@ -1901,19 +1928,51 @@ function renderDyn(style, c, L, id, V) {
  }
  if (L.robot) vis.forEach(r => { const R = RD(V, r.id).robot; if (!R || !R.on) return; const q = robotPos(r, t), p = at(q[0], q[1]); h += disc(p[0], p[1], 12, c.motion, "robot"); hit(p, 14, "ent", { eid: R.eid, rid: r.id }); });
  /* iso walls, back to front */
+ const pplPin = new Map();
  if (pr.iso) {
+  markF = h.length; /* 0.48: the floor layer (alarm tint, idle-light rooms) goes in here, under the walls */
+  /* 0.48: the stands of the people go into the depth order like every other stand */
+  if (L.people) V.ppl.forEach(w => { if (!inView(w.x, w.y) && !(w.rid && shown(w.rid))) return; pplPin.set(w, pin3(w.x, w.y, 0, true)); });
   const cut3 = X.openCut, fl = (X.furnIso || {})[id + "|" + F.fi] || [], WP = wallPaint(c, id); X.wid = id;
   const WS = wallSet(F, pr, wallZ, cut3, fl, L.outdoor);
+  /* 0.48: walls, furniture and stairs as screen shapes – room names lie on the free floor */
+  if (id === "m") {
+   const nb = WS.order.filter(it => it.t === "w").map(it => polyBlock(hullOf(corners(it.r).flatMap(q => [P(q[0], q[1], 0), P(q[0], q[1], it.z)]))));
+   F.furn.forEach(u => { const fh = FURN_H[u.kind]; if (!fh || fh < 0.3) return; nb.push(polyBlock(hullOf(corners(u.r).flatMap(q => [P(q[0], q[1], 0), P(q[0], q[1], fh * 0.42)])))); });
+   F.stairs.forEach(q0 => { nb.push(polyBlock(hullOf(corners(q0).flatMap(q => [P(q[0], q[1], 0), P(q[0], q[1], F.wh * 0.5)])))); });
+   X.nmBlock = nb;
+  }
+  /* 0.48: the alarm shell follows the top of the outer walls, in the depth order – a thin line with a soft glow */
+  const PR0 = V.D ? V.D.prot : 0, SH = PR0 ? { w: PR0 === 2 ? 2.2 : 1.8, gw: PR0 === 2 ? 8 : 6, ga: PR0 === 2 ? 0.24 + 0.08 * Math.sin(t * 1.1) : 0.16, dash: PR0 === 1 } : VD.shell && F.marks.some(m => m.front) ? { w: 1.6, gw: 6, ga: 0.13 + 0.05 * Math.sin(t * 0.8), dash: false } : null;
+  const shellLine = (A, B, z) => { const a = P(A[0], A[1], z + 0.004), b = P(B[0], B[1], z + 0.004); return line(a, b, `stroke="${c.alert}" stroke-width="${SH.gw}" stroke-opacity="${SH.ga.toFixed(2)}" stroke-linecap="round"`) + line(a, b, `stroke="${c.alert}" stroke-width="${SH.w}" stroke-opacity=".9" stroke-linecap="round"${SH.dash ? ` stroke-dasharray="1 7" stroke-dashoffset="${(-(t * 4) % 8).toFixed(1)}"` : ""}`); };
   if (!WP.simple) h += `<defs><linearGradient id="${id}wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.wallHi}" stop-opacity="${c.mode === "dark" ? .22 : .16}"/><stop offset="1" stop-color="${c.wallHi}" stop-opacity="0"/></linearGradient></defs>`;
   const nf = f => { if (!X.nite) return `<g class="fu">${f.svg}</g>`; const rid = roomAtF(F, f.r[0] + f.r[2] / 2, f.r[1] + f.r[3] / 2); return `<g class="fu" filter="url(#${id}${X.nite.lit.has(rid) ? "nw" : "nd"})">${f.svg}</g>`; };
   const slots = stemSlots(WS.order, stems, pr), bySlot = new Map(); slots.forEach((sl, i) => { if (!bySlot.has(sl)) bySlot.set(sl, []); bySlot.get(sl).push(stems[i].sv); });
   const markSVG = it => { const ms = V.D && V.D.marks[it.m.id], wa = V.wa[it.m.id] != null ? V.wa[it.m.id] : (ms && ms.st !== "closed" ? 1 : 0); return it.mf ? markPanel(it.mf, P, c, it.z, wa, L.openings) : markWall(it.m, it.g, P, F, c, it.z, wa, L.openings); };
   const fe = WP.simple ? "" : ` stroke-linejoin="round"`;
+  /* 0.48: a lit lamp lights the inner face of the walls of its room – drawn with that wall, so nearer walls cover it */
+  const wallLight = it => {
+   if (!X.wallGlow.length) return ""; let o = "";
+   const dv = it.hor ? [1, 0] : [0, 1], A0 = it.hor ? [it.a, it.c] : [it.c, it.a], L0 = it.b - it.a;
+   X.wallGlow.slice(0, 40).forEach(gl => {
+    const r = F.byId[gl.rid]; if (!r) return;
+    const dd = segDist(gl.x, gl.y, [A0[0], A0[1], A0[0] + dv[0] * L0, A0[1] + dv[1] * L0]); if (dd > gl.rad || L0 < 0.3) return;
+    const side = it.hor ? Math.sign(gl.y - it.c) : Math.sign(gl.x - it.c); if (!side) return;
+    const nrm = it.hor ? [0, side] : [side, 0], nq = pr.rot(nrm[0], nrm[1]), n0 = pr.rot(0, 0); if (nq[0] - n0[0] + nq[1] - n0[1] <= 1e-6) return; /* the lit face must face the viewer */
+    const off = it.th / 2 + 0.006, mid = [A0[0] + dv[0] * L0 / 2 + nrm[0] * (off + 0.1), A0[1] + dv[1] * L0 / 2 + nrm[1] * (off + 0.1)];
+    if (!r.rects.some(q => inRe(mid[0], mid[1], q))) return;
+    const tpar = clamp((gl.x - A0[0]) * dv[0] + (gl.y - A0[1]) * dv[1], 0, L0), half = Math.sqrt(Math.max(0, gl.rad * gl.rad - dd * dd)), a0 = Math.max(0, tpar - half), a1 = Math.min(L0, tpar + half); if (a1 - a0 < 0.2) return;
+    const A = [A0[0] + dv[0] * a0 + nrm[0] * off, A0[1] + dv[1] * a0 + nrm[1] * off], B = [A0[0] + dv[0] * a1 + nrm[0] * off, A0[1] + dv[1] * a1 + nrm[1] * off], k0 = 1 - dd / gl.rad;
+    const wgid = `${id}wl${X.wgN = (X.wgN || 0) + 1}`; /* a soft spot of light on the wall – a gradient, no blur */
+    o += `<defs><radialGradient id="${wgid}" cx=".5" cy=".75" r=".7"><stop offset="0" stop-color="${gl.col}" stop-opacity="${Math.min(.85, gl.a * 1.15 * k0).toFixed(2)}"/><stop offset=".55" stop-color="${gl.col}" stop-opacity="${Math.min(.5, gl.a * 0.5 * k0).toFixed(2)}"/><stop offset="1" stop-color="${gl.col}" stop-opacity="0"/></radialGradient></defs><polygon points="${pts([P(A[0], A[1], 0), P(B[0], B[1], 0), P(B[0], B[1], it.z), P(A[0], A[1], it.z)])}" fill="url(#${wgid})"/>`;
+   });
+   return o;
+  };
   let wOpen = false; const grp = on => { if (!X.nite) return; if (on && !wOpen) { h += `<g filter="url(#${id}nd)">`; wOpen = true; } else if (!on && wOpen) { h += "</g>"; wOpen = false; } };
   (bySlot.get(-1) || []).forEach(sv => { h += sv; });
   WS.order.forEach((it, oi) => {
    if (it.t === "f") { grp(false); const f = fl[it.i]; if (f) h += nf(f); }
-   else if (it.t === "m") { grp(true); h += markSVG(it); }
+   else if (it.t === "m") { grp(true); h += markSVG(it); if (SH && it.m.onExt) h += shellLine(it.m.a, it.m.b, it.z); }
    else {
     grp(true);
     it.faces.forEach(fc => { h += `<polygon points="${fc.pts}" fill="${fc.lit ? WP.s1 : WP.s2}"/>`; if (WP.grad) h += `<polygon points="${fc.pts}" fill="${WP.grad}"/>`; });
@@ -1921,25 +1980,12 @@ function renderDyn(style, c, L, id, V) {
     (it.vl || []).forEach(([a, b]) => { h += line(a, b, `stroke="${WP.edge}" stroke-width="${WP.simple ? .6 : 1}" stroke-opacity="${WP.simple ? .7 : .8}" stroke-linecap="round"`); });
     (it.edges || []).forEach(([a, b]) => { h += line(a, b, `stroke="${WP.edge}" stroke-width="${WP.ew}" stroke-linecap="round"${fe}`); });
     (it.panels || []).forEach(pn => { h += markSVG(pn); });
+    h += wallLight(it);
+    if (SH && it.ext) h += shellLine(it.hor ? [it.a, it.c] : [it.c, it.a], it.hor ? [it.b, it.c] : [it.c, it.b], it.z);
    }
    const sl = bySlot.get(oi); if (sl) { grp(false); sl.forEach(sv => { h += sv; }); }
   });
   grp(false); wallsDone = true;
-  /* 0.35: a lit lamp also lights the nearby far walls of its room (their inside faces the viewer) */
-  X.wallGlow.slice(0, 40).forEach(gl => {
-   const r = F.byId[gl.rid]; if (!r) return; if (!r.ws) r.ws = outline(r.rects, F.open);
-   r.ws.forEach(g => {
-    const L0 = Math.hypot(g[2] - g[0], g[3] - g[1]); if (L0 < 0.3) return;
-    const dd = segDist(gl.x, gl.y, g); if (dd > gl.rad) return;
-    const mid = [(g[0] + g[2]) / 2, (g[1] + g[3]) / 2], dv = [(g[2] - g[0]) / L0, (g[3] - g[1]) / L0]; let nrm = [-dv[1], dv[0]];
-    if (r.rects.some(q => inRe(mid[0] + nrm[0] * 0.1, mid[1] + nrm[1] * 0.1, q))) nrm = [-nrm[0], -nrm[1]];
-    const pm = P(mid[0], mid[1], 0), po = P(mid[0] + nrm[0] * 0.5, mid[1] + nrm[1] * 0.5, 0); if (po[1] >= pm[1] - 1e-6) return;
-    const tpar = clamp((gl.x - g[0]) * dv[0] + (gl.y - g[1]) * dv[1], 0, L0), half = Math.sqrt(Math.max(0, gl.rad * gl.rad - dd * dd)), a0 = Math.max(0, tpar - half), a1 = Math.min(L0, tpar + half); if (a1 - a0 < 0.2) return;
-    const A = [g[0] + dv[0] * a0, g[1] + dv[1] * a0], B = [g[0] + dv[0] * a1, g[1] + dv[1] * a1], k0 = 1 - dd / gl.rad;
-    const wgid = `${id}wl${X.wgN = (X.wgN || 0) + 1}`; /* 0.48: a soft spot of light on the wall – a gradient, no blur */
-    h += `<defs><radialGradient id="${wgid}" cx=".5" cy=".4" r=".62"><stop offset="0" stop-color="${gl.col}" stop-opacity="${Math.min(.9, gl.a * 0.75 * k0).toFixed(2)}"/><stop offset=".55" stop-color="${gl.col}" stop-opacity="${(gl.a * 0.3 * k0).toFixed(2)}"/><stop offset="1" stop-color="${gl.col}" stop-opacity="0"/></radialGradient></defs><polygon points="${pts([P(A[0], A[1], 0), P(B[0], B[1], 0), P(B[0], B[1], F.wh * 0.95), P(A[0], A[1], F.wh * 0.95)])}" fill="url(#${wgid})"/>`;
-   });
-  });
   h += ops; mark1 = h.length; h += topL; topL = ""; h += pinL; pinL = ""; /* 0.46 */
  }
  /* 0.29: devices on furniture, moons on the beds, rooms that need fresh air, a ring at the front door */
@@ -1951,7 +1997,7 @@ function renderDyn(style, c, L, id, V) {
   if (u.kind === "bed" && VD.asleep) { const p = at(cx, cy, up(0.3)); h += disc(p[0], p[1], 10, c.people, "moon"); }
  });
  /* 0.31: at night, while the house sleeps with the shell armed, the outer walls of the entrance floor glow softly */
- if (VD.shell && !VD.prot && F.marks.some(m => m.front)) { const gz = pr.iso ? F.wh : 0, ga = 0.35 + 0.15 * Math.sin(t * 0.8); F.ext.forEach(g => { const a = at(g[0], g[1], gz), b = at(g[2], g[3], gz); h += line(a, b, `stroke="${c.alert}" stroke-width="12" stroke-opacity="${ga.toFixed(2)}" filter="url(#${id}bl)" stroke-linecap="round"`) + line(a, b, `stroke="${c.alert}" stroke-width="2.5" stroke-opacity=".9" stroke-linecap="round"`); }); }
+ if (!pr.iso && VD.shell && !VD.prot && F.marks.some(m => m.front)) { const gz = pr.iso ? F.wh : 0, ga = 0.35 + 0.15 * Math.sin(t * 0.8); F.ext.forEach(g => { const a = at(g[0], g[1], gz), b = at(g[2], g[3], gz); h += line(a, b, `stroke="${c.alert}" stroke-width="12" stroke-opacity="${ga.toFixed(2)}" filter="url(#${id}bl)" stroke-linecap="round"`) + line(a, b, `stroke="${c.alert}" stroke-width="2.5" stroke-opacity=".9" stroke-linecap="round"`); }); }
  /* 0.31: water temperature, the car, a visitor, room warnings */
  F.furn.forEach(u => {
   if (["pool", "jacuzzi", "pergola"].includes(u.kind)) { const qq = quad(P, u.r, pr.iso ? (u.kind === "pergola" ? u.height * 0.42 : 0.4) : 0).concat(quad(P, u.r, 0)), xs = qq.map(p => p[0]), ys = qq.map(p => p[1]); X.noName.push([Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]); } /* 0.36.1: room names keep off the water */
@@ -2004,7 +2050,11 @@ function renderDyn(style, c, L, id, V) {
   if (R.lightOn && M && !M.on && nobody && motionAge(M, V.now) > 1800) {
    /* 0.36.1: the room itself shows it – a yellow outline, the hint inside the room */
    const ga = 0.55 + 0.25 * Math.sin(t * 1.4);
-   r.outl.forEach(g => { h += line(at(g[0], g[1]), at(g[2], g[3]), `stroke="${c.alert}" stroke-width="3" stroke-opacity="${ga.toFixed(2)}" stroke-dasharray="7 5" stroke-linecap="round"`); });
+   if (pr.iso) { /* 0.48: on the floor, just inside the walls, under them */
+    const ol = r.outl.map(g => { const L0 = Math.hypot(g[2] - g[0], g[3] - g[1]) || 1, n0 = [-(g[3] - g[1]) / L0, (g[2] - g[0]) / L0], mx = (g[0] + g[2]) / 2, my = (g[1] + g[3]) / 2, sg = r.rects.some(q => inRe(mx + n0[0] * 0.2, my + n0[1] * 0.2, q)) ? 0.16 : -0.16; return line(at(g[0] + n0[0] * sg, g[1] + n0[1] * sg), at(g[2] + n0[0] * sg, g[3] + n0[1] * sg), `stroke="${c.alert}" stroke-width="2.2" stroke-opacity="${ga.toFixed(2)}" stroke-dasharray="7 5" stroke-linecap="round"`); }).join("");
+    X.floorL += `<g clip-path="url(#${id}c${r.id})">${r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}" fill="${c.alert}" fill-opacity="${(ga * 0.16).toFixed(3)}"/>`).join("")}${ol}</g>`;
+   }
+   else r.outl.forEach(g => { h += line(at(g[0], g[1]), at(g[2], g[3]), `stroke="${c.alert}" stroke-width="3" stroke-opacity="${ga.toFixed(2)}" stroke-dasharray="7 5" stroke-linecap="round"`); });
    const p = at(b[0] + b[2] / 2, b[1] + b[3] * 0.72, up(0.9)), q4 = quad(P, b, 0), xs = q4.map(v => v[0]), ys = q4.map(v => v[1]);
    h += disc(p[0], p[1], 11, c.alert, "bulb"); lab(p, 11, tx("lightIdle"), c.alert, { left: right(p), within: [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)] });
    const le = R.lights.find(x => x.on); if (le) hit(p, 14, "ent", { eid: le.eid, rid: r.id });
@@ -2029,7 +2079,7 @@ function renderDyn(style, c, L, id, V) {
  /* 0.48: an LED strip lights a band along its line. Ceiling: the light falls down the wall. Wall: up and down.
     Floor: the floor in front of it, the foot of the wall behind it and the foot of the furniture near it. */
  const stripLight = (tq, col, b, gp2, rid, clip) => {
-  const a = clamp((c.mode === "dark" ? .55 : .42) * (0.35 + 0.65 * b) * gp2, 0, .9), P2 = tq.pts, rr = rid && F.byId[rid] ? F.byId[rid].big : null, ctr = rr ? [rr[0] + rr[2] / 2, rr[1] + rr[3] / 2] : null; let o = "";
+  const a = clamp((c.mode === "dark" ? .7 : .62) * (0.35 + 0.65 * b) * gp2, 0, .95), P2 = tq.pts, rr = rid && F.byId[rid] ? F.byId[rid].big : null, ctr = rr ? [rr[0] + rr[2] / 2, rr[1] + rr[3] / 2] : null; let o = "";
   for (let i = 0; i + 1 < P2.length; i++) {
    const A = P2[i], B = P2[i + 1], L0 = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L0 < 0.05) continue;
    let n = [-(B[1] - A[1]) / L0, (B[0] - A[0]) / L0]; const mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2;
@@ -2046,20 +2096,20 @@ function renderDyn(style, c, L, id, V) {
     continue;
    }
    /* floor (and 2D): a band on the floor in front of the strip */
-   const w = tq.level === "floor" ? 0.75 : 0.9, zf = 0.004, Fa = at(A[0], A[1], zf), Fb = at(B[0], B[1], zf), Fc = at(B[0] + n[0] * w, B[1] + n[1] * w, zf), Fd = at(A[0] + n[0] * w, A[1] + n[1] * w, zf), g0 = at(mx, my, zf), g1 = at(mx + n[0] * w, my + n[1] * w, zf);
+   const w = tq.level === "floor" ? 0.9 : 0.9, zf = 0.004, Fa = at(A[0], A[1], zf), Fb = at(B[0], B[1], zf), Fc = at(B[0] + n[0] * w, B[1] + n[1] * w, zf), Fd = at(A[0] + n[0] * w, A[1] + n[1] * w, zf), g0 = at(mx, my, zf), g1 = at(mx + n[0] * w, my + n[1] * w, zf);
    o += `<defs><linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="${g0[0].toFixed(1)}" y1="${g0[1].toFixed(1)}" x2="${g1[0].toFixed(1)}" y2="${g1[1].toFixed(1)}"><stop offset="0" stop-color="${col}" stop-opacity="${(a * .8).toFixed(3)}"/><stop offset=".35" stop-color="${col}" stop-opacity="${(a * .35).toFixed(3)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs><g${clip}><polygon points="${pts([Fa, Fb, Fc, Fd])}" fill="url(#${gid})"/></g>`;
    if (pr.iso && tq.level === "floor") {
     /* the foot of the wall behind the strip */
-    const zt = 0.16; o += `<defs>${lgDefs(gid + "w", col, 0, a * .6, true)}</defs><polygon points="${pts([at(A[0] - n[0] * 0.06, A[1] - n[1] * 0.06, zt), at(B[0] - n[0] * 0.06, B[1] - n[1] * 0.06, zt), at(B[0] - n[0] * 0.06, B[1] - n[1] * 0.06, 0), at(A[0] - n[0] * 0.06, A[1] - n[1] * 0.06, 0)])}" fill="url(#${gid}w)"/>`;
+    const zt = 0.22; o += `<defs>${lgDefs(gid + "w", col, 0, a * .85, true)}</defs><polygon points="${pts([at(A[0] - n[0] * 0.06, A[1] - n[1] * 0.06, zt), at(B[0] - n[0] * 0.06, B[1] - n[1] * 0.06, zt), at(B[0] - n[0] * 0.06, B[1] - n[1] * 0.06, 0), at(A[0] - n[0] * 0.06, A[1] - n[1] * 0.06, 0)])}" fill="url(#${gid}w)"/>`;
    }
   }
   /* the foot of furniture near a floor strip: its faces toward the viewer get a glow at the bottom (drawn after the furniture mask) */
   X.sfx = ""; let o2 = "";
   if (pr.iso && tq.level === "floor") F.furn.forEach((u, ui) => {
    const fh = FHD[u.kind]; if (!fh) return; const q = u.r, cx = q[0] + q[2] / 2, cy = q[1] + q[3] / 2;
-   const dmin = Math.min(...P2.slice(1).map((B, i) => segDist(cx, cy, [P2[i][0], P2[i][1], B[0], B[1]]))) - Math.min(q[2], q[3]) / 2; if (!(dmin < 0.9)) return;
-   const k = clamp(1 - dmin / 0.9, 0.2, 1), zt = Math.min(fh * 0.42, 0.2), cs = corners(q), gid = `${id}sf${tq.id.replace(/[^a-z0-9_]/g, "")}${ui}`;
-   o2 += `<defs>${lgDefs(gid, col, 0, a * .7 * k, true)}</defs>`;
+   const dmin = Math.min(...P2.slice(1).map((B, i) => segDist(cx, cy, [P2[i][0], P2[i][1], B[0], B[1]]))) - Math.min(q[2], q[3]) / 2; if (!(dmin < 1.2)) return;
+   const k = clamp(1 - dmin / 1.2, 0.25, 1), zt = Math.min(fh * 0.42, 0.26), cs = corners(q), gid = `${id}sf${tq.id.replace(/[^a-z0-9_]/g, "")}${ui}`;
+   o2 += `<defs>${lgDefs(gid, col, 0, a * .9 * k, true)}</defs>`;
    [[0, 1], [1, 2], [2, 3], [3, 0]].forEach(([u0, v0]) => { const A = cs[u0], B = cs[v0], m0 = at((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, 0), cc = at(cx, cy, 0); if (m0[1] <= cc[1] + 1e-6) return;
     o2 += `<polygon points="${pts([at(A[0], A[1], zt), at(B[0], B[1], zt), at(B[0], B[1], 0), at(A[0], A[1], 0)])}" fill="url(#${gid})"/>`; });
   });
@@ -2094,7 +2144,7 @@ function renderDyn(style, c, L, id, V) {
   const occN = X.occ ? X.occ.length : 0;
   V.ppl.forEach(w => {
    if (!inView(w.x, w.y) && !(w.rid && shown(w.rid))) return;
-   const [hd, ps] = pin3(w.x, w.y, 0, true); /* 0.46: pin rule – a person is a bit higher than the devices */
+   const [hd, ps] = pplPin.get(w) || pin3(w.x, w.y, 0, true); /* 0.46: pin rule; 0.48: the stand is in the depth order */
    g0 += ps;
    const tr = w.trail || []; for (let i = 1; i < tr.length; i++) g0 += line(at(tr[i - 1][0], tr[i - 1][1]), at(tr[i][0], tr[i][1]), `stroke="${c.peoplec}" stroke-width="${(1 + i / 6).toFixed(1)}" stroke-linecap="round" opacity="${(i / tr.length * 0.4).toFixed(2)}"`);
    if (X.style === "aurora") g0 += cloudRings(hd, c, sq); /* 0.47.1: Signal – the radio cloud as contour lines */
@@ -2108,16 +2158,17 @@ function renderDyn(style, c, L, id, V) {
   if (g0) h += `<g${fade}>${g0}</g>`;
  }
  h += alarmSVG(c, pr, t, V);
+ if (X.floorL && markF >= 0) { h = h.slice(0, markF) + X.floorL + h.slice(markF); if (mark1 >= markF) mark1 += X.floorL.length; } X.floorL = "";
  if (id === "m") {
   X.icoB = X.occ.slice(nSeed);
   /* names: placed again on every info refresh (twice a second), in between drawn from the cache, so they do not jump */
   if (X.pxk) {
-   const key = [style, F.fi, X.rot, X.mapv, X.vis.map(v => v.toFixed(1)).join(","), c.mode, L.outdoor ? 1 : 0].join("|");
+   const key = [style, F.fi, X.rot, X.mapv, X.vis.map(v => v.toFixed(1)).join(","), c.mode, L.outdoor ? 1 : 0, X.walls, X.openCut ? 1 : 0, X.look || ""].join("|");
    let nm = X.nmC;
    if (X.nmDue || !nm || nm.key !== key) { const n0 = X.occ.length; nm = roomNames(c, pr, vis, V, L); nm.key = key; nm.boxes = X.occ.slice(n0); X.nmC = nm; }
    else nm.boxes.forEach(occAdd);
    nm.hits.forEach(h0 => { if (X.hits.length < 600) X.hits.push(h0); });
-   h = h.slice(0, mark0) + nm.g + h.slice(mark0, mark1) + nm.w + h.slice(mark1);
+   h = pr.iso ? h.slice(0, mark1) + nm.g + nm.w + h.slice(mark1) : h.slice(0, mark0) + nm.g + h.slice(mark0, mark1) + nm.w + h.slice(mark1); /* 0.48: in 3D after walls and furniture – never cut */
   }
  }
  h += placeLabels();
@@ -2929,8 +2980,9 @@ class BifrostFloorCard extends HTMLElement {
   const x0 = sx(hb[0]), x1 = sx(hb[2]), y0 = sy(hb[1]), y1 = sy(hb[3]), iso = this._k.view === "3d";
   const wU = up.offsetWidth || 0, wD = dn.offsetWidth || 0, hU = up.hidden ? 0 : up.offsetHeight, hD = dn.hidden ? 0 : dn.offsetHeight;
   /* 3D: in the empty corners of the model when they are big enough; else next to it, like in 2D */
-  const ins = iso && x1 - x0 > 3.2 * Math.max(wU, wD) && y1 - y0 > 2.2 * (hU + hD);
-  const left = w => clamp(ins ? x0 + 4 : x0 - w - 12, 8, Math.max(8, W - w - 8)), bot = H - 64;
+  /* 0.48 r2: next to the left edge of the house with a gap of 24 px; only when there is no room there, in an empty corner of the model */
+  const room = x0 - Math.max(wU, wD) - 24 >= 8, ins = !room && iso && x1 - x0 > 3.2 * Math.max(wU, wD) && y1 - y0 > 2.2 * (hU + hD);
+  const left = w => clamp(room ? x0 - w - 24 : ins ? x0 + 4 : x0 - w - 12, 8, Math.max(8, W - w - 8)), bot = H - 64;
   let tU = clamp(ins ? y0 + 4 : y0, 8, Math.max(8, bot - hU)), tD = clamp((ins ? y1 - 4 : y1) - hD, 8, Math.max(8, bot - hD));
   if (!up.hidden && !dn.hidden && tD < tU + hU + 8) tD = Math.min(Math.max(8, bot - hD), tU + hU + 8);
   const set = (el, l, t) => { const L = Math.round(l) + "px", T = Math.round(t) + "px"; if (el.style.left !== L) el.style.left = L; if (el.style.top !== T) el.style.top = T; };

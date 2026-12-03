@@ -162,3 +162,35 @@ process.stdout.write(JSON.stringify(res));
         assert row[1:] == ["standard", "2d", "aurora", False], row
     assert res[7][1] == "clay" and res[8][1] == "diorama"
     assert res[9] == ["nonsense", "err"]
+
+
+def test_round2_depth_names_light_and_rail():
+    """0.48 review: the alarm line follows the wall tops in the depth order, names lie on free floor,
+    rooms are clearly lit, people stands are sorted, the floor maps sit next to the house."""
+    assert "if (SH && it.ext) h += shellLine(" in CARD and "if (!pr.iso && VD.shell && !VD.prot" in CARD
+    assert 'if (pr.iso) { X.floorL += h; h = ""; }' in CARD  # alarm tint under the walls
+    assert "X.floorL && markF >= 0" in CARD
+    assert "pplPin.set(w, pin3(w.x, w.y, 0, true))" in CARD and "pplPin.get(w) ||" in CARD
+    assert "blockedAt(o[0] + u[0] * x + d[0] * y" in CARD and "run = r => { if (!pr.iso) flat(r); else ground(r); }" in CARD
+    assert "h.slice(0, mark1) + nm.g + nm.w + h.slice(mark1)" in CARD  # names after walls and furniture in 3D
+    assert "const wallLight = it =>" in CARD and "h += wallLight(it);" in CARD
+    assert "wash.set(wk," in CARD and "/* 0.48 r2: a lit room is clearly lit" in CARD
+    assert "room ? x0 - w - 24" in CARD
+
+
+def test_round2_point_in_polygon_and_hull():
+    js = r"""
+const fs = require('fs');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const pick = (name) => {
+  const i = src.indexOf(name); let d = 0;
+  for (let k = src.indexOf('{', i); k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}') { d--; if (!d) return src.slice(i, k + 1); } }
+};
+const f = new Function(pick('function inPoly(') + '\n' + pick('function hullOf(') + '\nreturn { inPoly, hullOf };')();
+const sq = [[0, 0], [4, 0], [4, 4], [0, 4]];
+const h = f.hullOf([[0, 0], [4, 0], [4, 4], [0, 4], [2, 2], [1, 3]]);
+process.stdout.write(JSON.stringify([f.inPoly(2, 2, sq), f.inPoly(5, 2, sq), f.inPoly(-1, -1, sq), h.length]));
+"""
+    r = subprocess.run(["node", "-e", js, str(ROOT / "custom_components/bifrost_bridge/frontend/bifrost-floor-card.js")], capture_output=True, text=True, check=False)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [True, False, False, 4]
