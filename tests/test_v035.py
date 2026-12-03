@@ -167,12 +167,8 @@ def test_card_values_under_the_name_and_no_groups():
 # --- 10 + 18 · editor zoom and the "More" sheet --------------------------------------------------------------------
 def test_editor_zoom_and_more_without_doubles():
     assert "z=Math.round(clamp(z,1,8)*100)/100" in HTML and 'hmPref("peWheelScroll","0")==="1"' in HTML
-    more = HTML[HTML.index('if(E.sheet==="more"){var it=') :]
-    more = more[: more.index("];")]
-    for gone in ('["zone",', '["outside",', '["stairs",', '["hull",', '["plan",', '["walls",', '["erase",', '["size",', '["align",'):
-        assert gone not in more
-    for kept in ('["suggest",', '["versions",'):  # 0.43: size and floor position are in step 1 "Floors & size"
-        assert kept in more
+    # 0.48: "More" is gone – suggestion in step "Rooms", versions in the top bar, the rest in "View"
+    assert 'E.sheet==="more"' not in HTML and '["suggest","bulb","act","pe_t_suggest"]' in HTML and "data-pever" in HTML
 
 
 # --- 11 + 12 + 19b · everything placeable, reasons, things ----------------------------------------------------------
@@ -255,7 +251,7 @@ def test_windows_open_into_the_house_and_keep_their_frame():
 
 
 def test_map_colours_also_in_the_editor():
-    assert '["colors","palette","mc_title","sheet3"]' in HTML and 'E.sheet==="colors"' in HTML and "mapColorCard(d,true)" in HTML
+    assert 'data-pesheet="colors"' in HTML and 'E.sheet==="colors"' in HTML and "mapColorCard(d,true)" in HTML
 
 
 def test_door_or_window_and_its_sensor_are_chosen_on_the_map(tmp_path):
