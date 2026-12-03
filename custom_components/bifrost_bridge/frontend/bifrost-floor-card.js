@@ -466,7 +466,7 @@ function cleanLive(l) {
  if (!l || typeof l !== "object") return null;
  const people = (Array.isArray(l.people) ? l.people : []).slice(0, 30).filter(p => p && typeof p === "object").map(p => {
   const hasXY = typeof p.x === "number" && typeof p.y === "number" && Number.isFinite(p.x) && Number.isFinite(p.y);
-  return { name: str(p.name, 40) || "?", floor: str(p.floor, 60), area: str(p.area, 80), x: hasXY ? CO(p.x) : null, y: hasXY ? CO(p.y) : null, dev: str(p.dev, 20), place: str(p.place, 12) };
+  return { name: str(p.name, 40) || "?", floor: str(p.floor, 60), area: str(p.area, 80), x: hasXY ? CO(p.x) : null, y: hasXY ? CO(p.y) : null, dev: str(p.dev, 20), place: str(p.place, 12), err: Number.isFinite(p.err) ? clamp(p.err, 0.3, 8) : null, unsure: p.unsure === true }; /* 0.50: uncertainty ring */
  });
  const ble = (Array.isArray(l.ble) ? l.ble : []).slice(0, 300).filter(b => b && typeof b === "object" && Number.isFinite(b.x) && Number.isFinite(b.y)).map(b => ({
   floor: str(b.floor, 60), x: CO(b.x), y: CO(b.y), icon: str(b.icon, 30), group: own(BLE_COL, b.group) ? b.group : "unknown", name: str(b.name, 60)
@@ -2145,13 +2145,14 @@ function renderDyn(style, c, L, id, V) {
   V.ppl.forEach(w => {
    if (!inView(w.x, w.y) && !(w.rid && shown(w.rid))) return;
    const [hd, ps] = pplPin.get(w) || pin3(w.x, w.y, 0, true); /* 0.46: pin rule; 0.48: the stand is in the depth order */
-   g0 += ps;
+   g0 += uRing(w, at, c) + ps; /* 0.50: the ring grows with the uncertainty (on the floor, under the pin) */
    const tr = w.trail || []; for (let i = 1; i < tr.length; i++) g0 += line(at(tr[i - 1][0], tr[i - 1][1]), at(tr[i][0], tr[i][1]), `stroke="${c.peoplec}" stroke-width="${(1 + i / 6).toFixed(1)}" stroke-linecap="round" opacity="${(i / tr.length * 0.4).toFixed(2)}"`);
    if (X.style === "aurora") g0 += cloudRings(hd, c, sq); /* 0.47.1: Signal – the radio cloud as contour lines */
    else if (st.glow && glowOn()) g0 += `<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="${(38 * ICS).toFixed(1)}" fill="url(#${id}halo)"/>`;
    const dg = w.dev === "watch" ? "watch" : w.dev === "tablet" ? "tablet" : "phone", lw = clamp(w.name.length * 6.8 + 16, 36, 140);
    g0 += disc(hd[0], hd[1], 17, c.peoplec, "person") + `<g transform="translate(${(hd[0] + 14 * ICS).toFixed(1)},${(hd[1] - 13 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><circle r="9" fill="${bg}" stroke="${c.peoplec}" stroke-width="1.5"/>${glyph(dg, 12, c.peoplec)}</g>`;
    g0 += `<g transform="translate(${hd[0].toFixed(1)},${(hd[1] + 31 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><rect x="${(-lw / 2).toFixed(1)}" y="-10" width="${lw.toFixed(1)}" height="19" rx="9.5" fill="${c.glass}" stroke="${c.glassline}"/><text x="0" y="3.5" font-family="${FONT}" font-size="11.5" font-weight="700" fill="${c.text}" text-anchor="middle">${esc(w.name)}</text></g>`;
+   if (w.unsure) g0 += `<g class="uq" transform="translate(${(hd[0] - 14 * ICS).toFixed(1)},${(hd[1] - 13 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><circle r="8.5" fill="${bg}" stroke="${c.peoplec}" stroke-width="1.5"/><text y="4" font-family="${FONT}" font-size="11.5" font-weight="800" fill="${c.peoplec}" text-anchor="middle">?</text></g>`; /* 0.50: two rooms almost equal */
    hit(hd, 20, "person", w);
   });
   if (X.occ) X.occ.length = Math.min(X.occ.length, occN);
@@ -2234,6 +2235,14 @@ function frameOf(fs, pad, iso) {
  const x0 = Math.min(...pp.map(p => p[0])), y0 = Math.min(...pp.map(p => p[1])), x1 = Math.max(...pp.map(p => p[0])), y1 = Math.max(...pp.map(p => p[1]));
  return [x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad + (iso ? 0.6 : 0)];
 }
+/* 0.50: uncertainty of a person as a dashed ring on the floor (radius = error in metres, people colour) */
+function uRing(w, at, c) {
+ if (!(w.err > 0)) return "";
+ let pts = "";
+ for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2, q = at(w.x + Math.cos(a) * w.err, w.y + Math.sin(a) * w.err, 0); pts += `${q[0].toFixed(1)},${q[1].toFixed(1)} `; }
+ return `<polygon class="uring" points="${pts.trim()}" fill="${c.peoplec}" fill-opacity="${c.mode === "dark" ? .1 : .08}" stroke="${c.peoplec}" stroke-width="1.4" stroke-dasharray="4 3" stroke-opacity=".75"${c.mode === "dark" ? ` style="filter:drop-shadow(0 0 3px ${c.peoplec})"` : ""}/>`;
+}
+
 function miniFloor(f, fr, cur, c, ghostF, ppl, iso) {
  const sw = fr[2] / 110, D = X.D, th = iso ? 0.45 : 0; let h = "";
  const poly = (g, q, dy) => pts(corners(q).map(cp => { const p = miniPt(g, cp[0], cp[1], iso); return [p[0], p[1] + (dy || 0)]; }));
@@ -2603,7 +2612,7 @@ class BifrostFloorCard extends HTMLElement {
    } else if (p.x == null) fl = null;
    const o = k.pp.get(key) || { name: p.name, trail: [], x: null, y: null, tt: 0 };
    const fi = fl ? fl.fi : -1;
-   o.dev = p.dev; o.place = p.place; o.tx = x; o.ty = y;
+   o.dev = p.dev; o.place = p.place; o.tx = x; o.ty = y; o.err = p.err; o.unsure = p.unsure;
    if (o.x == null || o.fi !== fi || x == null) { o.x = x; o.y = y; o.trail = []; }
    o.fi = fi;
    o.rid = rid;
@@ -2658,7 +2667,7 @@ class BifrostFloorCard extends HTMLElement {
  /* ---------- views ---------- */
  _peopleOf(fi) {
   const k = this._k, F = k.floors[fi], out = [];
-  for (const o of k.pp.values()) { if (o.fi !== fi || o.x == null) continue; out.push({ name: o.name, dev: o.dev, x: o.x, y: o.y, rid: (F && roomAtF(F, o.x, o.y)) || o.rid, trail: o.trail, moving: o.moving, fi }); }
+  for (const o of k.pp.values()) { if (o.fi !== fi || o.x == null) continue; out.push({ name: o.name, dev: o.dev, x: o.x, y: o.y, rid: (F && roomAtF(F, o.x, o.y)) || o.rid, trail: o.trail, moving: o.moving, fi, err: o.err, unsure: o.unsure }); }
   return out;
  }
  _stale() { const l = this._k.live; return !!(l && l.ts && Date.now() - l.ts > STALE_MS); }

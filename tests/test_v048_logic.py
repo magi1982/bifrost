@@ -147,7 +147,7 @@ def test_learning_has_no_button_and_says_it_learns():
 
 
 def test_house_type_is_gone_and_damping_starts_neutral():
-    assert not hasattr(gridloc, "BUILD") and set(gridloc.LOSS_START) == {"ceiling", "wall"}
+    assert not hasattr(gridloc, "BUILD") and set(gridloc.LOSS_START) == {"ceiling", "wall", "inner"}
     assert "loc_build" not in HTML and "data-locb" not in HTML and "loc_loss_learned" in HTML
 
 

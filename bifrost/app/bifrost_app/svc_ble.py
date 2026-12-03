@@ -216,6 +216,10 @@ class BleMixin:
             raise ValueError("invalid body")
         return self.ble.set_reference(body)
 
+    def ble_night(self, body: object) -> dict:
+        """0.50: answer a night spot proposal (Yes / No) or forget a spot."""
+        return self.ble.night_answer(body)
+
     def set_bluetooth(self, body: object) -> dict:
         if not isinstance(body, dict):
             raise ValueError("invalid body")

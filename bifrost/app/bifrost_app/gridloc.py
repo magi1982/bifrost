@@ -16,6 +16,7 @@ import statistics
 from collections import deque
 
 from . import house3d as h3
+from .housemap import open_pairs
 
 MIN_RSSI = -100.0
 CELL_M = 1.0
@@ -24,7 +25,7 @@ MAX_CELLS = 2500  # a small host: above this the cells grow by themselves
 A0, N0 = -59.0, 2.5  # rssi at 1 m, path-loss exponent (start values)
 # 0.48: no house type any more – damping starts here and is learned per house (fit_loss), the transmit
 # strength per device (tx offsets) and the offset per gateway are learned too
-LOSS_START = {"ceiling": 4.0, "wall": 6.0}
+LOSS_START = {"ceiling": 4.0, "wall": 6.0, "inner": 3.0}  # 0.50: "inner" = one wall between two rooms
 SIGMA, NU = 6.0, 4.0  # Student-t noise
 DETECT = -92.0  # below this a gateway usually does not hear a device
 SPEED = 2.0  # m/s – walking
@@ -37,6 +38,15 @@ OUT_LL = {"garden": -0.5, "outside": -0.15}  # 0.37: per look – phones are mos
 GARDEN_SURE = 0.6  # 0.37: the garden is named only when it holds this much of the probability
 LOSS_MAX = 20.0  # 0.37: learned wall / ceiling damping stays in 0–20 dB
 FIT_POINTS = 8  # at least this many calibration points before Bifrost learns the damping
+FIT_ROWS = 3  # 0.50: a single value (one floor pair, inner walls) is learned only from this many readings that cross it
+FLOOR_KEEP = 0.2
+FLOOR_VOTE = 0.15
+UNSURE = 0.7  # 0.50: two rooms are "almost equal" when the second has this share of the first
+
+
+def pair_key(a: str, b: str) -> str:
+    """0.50: one key per pair of neighbouring floors (lower|upper in the house order)."""
+    return f"{a}|{b}"
 
 
 def _t_log(r: float) -> float:
@@ -68,9 +78,14 @@ class Grid:
     ) -> None:
         self.maps, self.levels = maps, levels
         self.loss = dict(LOSS_START)
-        for key in ("ceiling", "wall"):  # 0.37: learned from the calibration points
+        for key in ("ceiling", "wall", "inner"):  # 0.37: learned from the calibration points (0.50: inner walls)
             if loss and isinstance(loss.get(key), (int, float)):
                 self.loss[key] = max(0.0, min(LOSS_MAX, float(loss[key])))
+        # 0.50: damping per pair of neighbouring floors (wood above, concrete below) – learned, else "ceiling"
+        self.pairs: dict[str, float] = {}
+        for k, v in ((loss or {}).get("pairs") or {}).items():
+            if isinstance(k, str) and len(k) <= 120 and isinstance(v, (int, float)) and v == v:
+                self.pairs[k] = max(0.0, min(LOSS_MAX, float(v)))
         self.order = [f for _, f in sorted(((h3.elevation(m, levels.get(f)), f) for f, m in maps.items()), key=lambda t: t[0])]
         self.fidx = {f: i for i, f in enumerate(self.order)}
         cell = max(0.5, min(2.0, float(cell)))
@@ -89,7 +104,9 @@ class Grid:
             hx, hy, hz = h3.to_house(m, g["x"], g["y"], levels.get(g["floor"]), GATEWAY_Z)
             inside = h3.room_of(m, g["x"], g["y"]) not in (None, *self._outside_names(m))
             self.gw[src] = (hx, hy, hz, self.fidx[g["floor"]], inside)
-        self.exp: dict[str, list[float]] = {s: self._expected(g) for s, g in self.gw.items()}
+        self._rooms_lookup()
+        self.walls: dict[str, list[int]] = {s: self._wall_counts(g) for s, g in self.gw.items()}  # 0.50: inner walls per cell
+        self.exp: dict[str, list[float]] = {s: self._expected(g, src=s) for s, g in self.gw.items()}
         self._neighbours()
         # 0.37: a small per-look prior – generated garden cells and drawn outside areas must be earned by the signal
         self.out_ll = [(OUT_LL["garden"] if str(self.room[k]).startswith("garden_") else OUT_LL["outside"]) if self.out[k] else 0.0 for k in range(len(self.cf))]
@@ -147,14 +164,58 @@ class Grid:
         self.room.append(room)
         self.out.append(out)
 
-    def _expected(self, g: tuple, a: float = A0, n: float = N0) -> list[float]:
+    def crossed(self, fa: int, fb: int) -> list[str]:
+        """0.50: the floor pairs a line between floor index fa and fb goes through."""
+        lo, hi = sorted((fa, fb))
+        return [pair_key(self.order[i], self.order[i + 1]) for i in range(lo, hi)]
+
+    def ceil_loss(self, fa: int, fb: int) -> float:
+        return sum(self.pairs.get(p, self.loss["ceiling"]) for p in self.crossed(fa, fb))
+
+    def _rooms_lookup(self) -> None:
+        """0.50: inside room per cell square (house frame) for each floor – to count the walls a line crosses."""
+        self._rl: dict[int, dict[tuple[int, int], str]] = {}
+        self._open = {self.fidx[f]: open_pairs(self.maps[f]) for f in self.order}
+        for k in range(len(self.cf)):
+            if not self.out[k]:
+                self._rl.setdefault(self.fidx[self.cf[k]], {})[(math.floor(self.hx[k] / self.cell), math.floor(self.hy[k] / self.cell))] = self.room[k]
+
+    def _wall_counts(self, g: tuple) -> list[int]:
+        """0.50: inner walls between the gateway and each inside cell, counted on the cell's floor (room changes along
+        the line; rooms joined by an open wall do not count). Outside cells: 0 (the outer wall has its own value)."""
+        gx, gy = g[0], g[1]
+        out = []
+        step = max(0.25, self.cell * 0.5)
+        for k in range(len(self.cf)):
+            if self.out[k]:
+                out.append(0)
+                continue
+            fi = self.fidx[self.cf[k]]
+            rl, op = self._rl.get(fi, {}), self._open.get(fi, set())
+            n = max(1, int(math.hypot(self.hx[k] - gx, self.hy[k] - gy) / step))
+            last, c = None, 0
+            for i in range(n + 1):
+                t = i / n
+                r = rl.get((math.floor((gx + (self.hx[k] - gx) * t) / self.cell), math.floor((gy + (self.hy[k] - gy) * t) / self.cell)))
+                if r is None:
+                    continue
+                if last is not None and r != last and tuple(sorted((last, r))) not in op:
+                    c += 1
+                last = r
+            out.append(min(c, 8))
+        return out
+
+    def _expected(self, g: tuple, a: float = A0, n: float = N0, src: str | None = None) -> list[float]:
         gx, gy, gz, gf, gin = g
+        wc = self.walls.get(src) if src is not None else None
         out = []
         for k in range(len(self.cf)):
             d = math.sqrt((self.hx[k] - gx) ** 2 + (self.hy[k] - gy) ** 2 + (self.hz[k] - gz) ** 2)
-            e = a - 10 * n * math.log10(max(d, 0.5)) - self.loss["ceiling"] * abs(self.fidx[self.cf[k]] - gf)
+            e = a - 10 * n * math.log10(max(d, 0.5)) - self.ceil_loss(self.fidx[self.cf[k]], gf)
             if self.out[k] == gin:  # the line crosses the outer wall (one side inside, the other outside)
                 e -= self.loss["wall"]
+            if wc:
+                e -= self.loss["inner"] * wc[k]
             out.append(e)
         return out
 
@@ -243,14 +304,40 @@ class Grid:
         return out
 
     # --- results ---------------------------------------------------------------------------------
-    def summary(self, p: list[float]) -> dict:
-        best = max(range(len(p)), key=p.__getitem__)
+    def vote(self, vec: dict[str, float]) -> dict[str, float]:
+        """0.50: the floors of the 3 strongest gateways that hear the device (weights 3, 2, 1) – a second opinion."""
+        out: dict[str, float] = {}
+        top = sorted((s for s in vec if s in self.gw and vec[s] > MIN_RSSI + 5), key=lambda s: -vec[s])[:3]
+        for w, s in zip((3.0, 2.0, 1.0), top, strict=False):
+            f = self.order[self.gw[s][3]]
+            out[f] = out.get(f, 0.0) + w
+        tot = sum(out.values())
+        return {f: v / tot for f, v in out.items()} if tot else {}
+
+    def pick_floor(self, floors: dict[str, float], keep: str | None = None, vote: dict[str, float] | None = None) -> str:
+        """0.50: floor first, room second. The probability per floor (plus a small gateway vote) picks the floor; the
+        floor shown before stays unless another one leads clearly."""
+        score = {f: (1 - FLOOR_VOTE) * v + FLOOR_VOTE * (vote or {}).get(f, 0.0) for f, v in floors.items()} if vote else dict(floors)
+        top = max(score, key=score.get)
+        if keep in score and keep != top and score[keep] >= score[top] - FLOOR_KEEP and floors.get(top, 0.0) < 0.7:
+            return keep
+        return top
+
+    def summary(self, p: list[float], keep: str | None = None, vote: dict[str, float] | None = None) -> dict:
         floors: dict[str, float] = {}
         rooms: dict[str, float] = {}
         for k, v in enumerate(p):
             floors[self.cf[k]] = floors.get(self.cf[k], 0.0) + v
             rooms[self.room[k]] = rooms.get(self.room[k], 0.0) + v
-        fb = self.cf[best]
+        fb = self.pick_floor(floors, keep, vote)
+        best = max((k for k in range(len(p)) if self.cf[k] == fb), key=p.__getitem__)  # the best cell on that floor
+        # 0.50: rooms of the chosen floor – "unsure" when the two best are almost equal
+        froom: dict[str, float] = {}
+        for k, v in enumerate(p):
+            if self.cf[k] == fb:
+                froom[self.room[k]] = froom.get(self.room[k], 0.0) + v
+        rk = sorted(froom.items(), key=lambda kv: -kv[1])
+        unsure = len(rk) > 1 and rk[0][1] > 0 and rk[1][1] >= UNSURE * rk[0][1]
         mass = sum(v for k, v in enumerate(p) if self.cf[k] == fb) or 1.0
         rad = math.sqrt(sum(v * ((self.cx[k] - self.cx[best]) ** 2 + (self.cy[k] - self.cy[best]) ** 2) for k, v in enumerate(p) if self.cf[k] == fb) / mass)
         outm: dict[str, float] = {}
@@ -276,6 +363,8 @@ class Grid:
             "outside": self.out[best] and sum(outm.values()) > GARDEN_SURE,
             "stairs": self.stair[best] and floors[fb] < 0.75,
             "floor_sure": floors[fb] >= 0.75,
+            "unsure": unsure,
+            "pair": [rk[0][0], rk[1][0]] if unsure else None,
             "cloud": cloud,
             "cell": round(self.cell, 2),
         }
@@ -287,7 +376,7 @@ class Grid:
         mx = max(ll)
         p = [math.exp(v - mx) for v in ll]
         s = sum(p)
-        return self.summary([v / s for v in p])
+        return self.summary([v / s for v in p], vote=self.vote(vec))
 
 
 def _assign(fit: list[list[float]]) -> dict[int, int]:
@@ -327,6 +416,8 @@ class Locator:
         self.tx = TxLearner()
         self.anchor_samples: deque = deque(maxlen=200)
         self.wins: dict[str, list[int]] = {}  # gateway → [strongest count, located count]
+        self.floor_of: dict[str, str] = {}  # 0.50: the floor shown last per device (floor first, room second)
+        self.looks: dict[str, int] = {}
 
     def ensure(self, maps: dict[str, dict], levels: dict[str, int | None], scanners: dict[str, dict], settings: dict, offsets: dict[str, float]) -> Grid | None:
         sig = (
@@ -337,7 +428,7 @@ class Locator:
             repr(settings.get("loss")),
         )
         if sig != self.sig:
-            self.sig, self.state, self.cov = sig, {}, {}
+            self.sig, self.state, self.cov, self.floor_of, self.looks = sig, {}, {}, {}, {}
             self.grid = None
             if maps and scanners:
                 self.grid = Grid(maps, levels, scanners, settings.get("cell", CELL_M), settings.get("garden", GARDEN_M), offsets, settings.get("loss"))
@@ -386,7 +477,11 @@ class Locator:
         for it in items:
             k = it["key"]
             self.state[k] = (post[k], now)
-            res = g.summary(post[k])
+            seen = self.looks.get(k, 0) + 1
+            self.looks[k] = seen
+            # the shown floor is kept only once the filter has settled (a wrong first guess must not stick)
+            res = g.summary(post[k], keep=self.floor_of.get(k) if seen > 3 else None, vote=g.vote(it["vec"]))
+            self.floor_of[k] = res["floor"]
             heard, missed = looks[k]
             best = g.cf.index(res["floor"]) if res["floor"] in g.cf else 0
             bi = next((i for i in range(len(g.cf)) if g.cf[i] == res["floor"] and g.cx[i] == res["x"] and g.cy[i] == res["y"]), best)
@@ -413,6 +508,8 @@ class Locator:
                 self.anchor_samples.append({"vec": dict(it["vec"]), "floor": a["floor"], "x": a["x"], "y": a["y"], "w": 0.3, "src": "anchor", "t": now})
         for k in [k for k, (_, t) in self.state.items() if now - t > 600]:
             del self.state[k]
+            self.floor_of.pop(k, None)
+            self.looks.pop(k, None)
         return out
 
     def dominant(self) -> list[dict]:
@@ -488,10 +585,12 @@ def evaluate(grid: Grid, samples: list[dict], scanners: dict[str, dict], classic
 
 
 def fit_loss(grid: Grid, samples: list[dict]) -> dict | None:
-    """0.37 (maintainer): learn the damping of a ceiling and of the outer wall from the calibration points (and the weak
-    points from motion sensors). Each heard gateway gives one residual against the free-space model; a small grid search
-    finds the two values with the least squared error. Too few points, or no point that sees through a ceiling or a
-    wall: that value stays the start value (LOSS_START)."""
+    """0.37 (maintainer): learn the damping from the calibration points (and the weak points from motion sensors).
+    0.50: one value per pair of neighbouring floors (a wooden ceiling and a concrete one differ), one value for a wall
+    between two rooms (counted along the line) and one for the outer wall. Each heard gateway gives one residual
+    against the free-space model; a common shift (the device's own transmit power) is taken out. Coordinate descent
+    over 0–20 dB in 0.5 dB steps. A value is learned only from FIT_ROWS readings that cross it; the others keep
+    their start value. "ceiling" is then the mean of the learned floor pairs (the value for pairs without data)."""
     rows = []
     for smp in samples:
         f = smp.get("floor")
@@ -509,26 +608,39 @@ def fit_loss(grid: Grid, samples: list[dict]) -> dict | None:
             gx, gy, gz, gf, gin = g
             d = math.sqrt((grid.hx[k] - gx) ** 2 + (grid.hy[k] - gy) ** 2 + (grid.hz[k] - gz) ** 2)
             base = A0 - 10 * N0 * math.log10(max(d, 0.5)) + grid.offsets.get(src, 0.0)
-            rows.append((float(rssi) - base, abs(grid.fidx[grid.cf[k]] - gf), 1 if grid.out[k] == gin else 0, w))
-    if len({(r[1], r[2]) for r in rows}) < 2 or sum(1 for s in samples if s.get("vec")) < FIT_POINTS:
+            wc = (grid.walls.get(src) or [0] * len(grid.cf))[k]
+            rows.append((float(rssi) - base, tuple(grid.crossed(grid.fidx[grid.cf[k]], gf)), 1 if grid.out[k] == gin else 0, wc, w))
+    if len({(len(r[1]), r[2], min(r[3], 1)) for r in rows}) < 2 or sum(1 for s in samples if s.get("vec")) < FIT_POINTS:
         return None
-    n_ceil, n_wall = sum(1 for r in rows if r[1]), sum(1 for r in rows if r[2])
+    pair_n: dict[str, int] = {}
+    for r in rows:
+        for pk in r[1]:
+            pair_n[pk] = pair_n.get(pk, 0) + 1
+    n_wall, n_inner = sum(1 for r in rows if r[2]), sum(1 for r in rows if r[3])
+    start = {"wall": grid.loss["wall"], "inner": grid.loss["inner"], **{pk: grid.pairs.get(pk, grid.loss["ceiling"]) for pk in pair_n}}
 
-    def err(ce: float, wa: float) -> float:
-        # a common shift (the device's own transmit power) is taken out: only the differences count
-        res = [(r[0] + ce * r[1] + wa * r[2], r[3]) for r in rows]
-        mean = sum(v * w for v, w in res) / sum(w for _, w in res)
-        return sum(w * (v - mean) ** 2 for v, w in res)
+    def err(v: dict) -> float:
+        res = [(r[0] + sum(v.get(pk, grid.loss["ceiling"]) for pk in r[1]) + v["wall"] * r[2] + v["inner"] * r[3], r[4]) for r in rows]
+        mean = sum(x * w for x, w in res) / sum(w for _, w in res)
+        return sum(w * (x - mean) ** 2 for x, w in res)
 
-    steps = [x * 1.0 for x in range(int(LOSS_MAX) + 1)]
-    best = min(((err(ce, wa), ce, wa) for ce in steps for wa in steps), key=lambda t: t[0])
+    free = [x for x in ("wall", "inner") if (n_wall if x == "wall" else n_inner) >= FIT_ROWS] + [pk for pk, c in pair_n.items() if c >= FIT_ROWS]
+    cur = dict(start)
+    steps = [x * 0.5 for x in range(int(LOSS_MAX * 2) + 1)]
+    for _ in range(4):
+        for key in free:
+            cur[key] = min(steps, key=lambda v, key=key: err({**cur, key: v}))
     n = max(1, len(rows))
-    out = {"n": sum(1 for s in samples if s.get("vec")), "error_before": round(err(grid.loss["ceiling"], grid.loss["wall"]) / n, 1), "error_after": round(best[0] / n, 1)}
-    if n_ceil >= 3:
-        out["ceiling"] = best[1]
-    if n_wall >= 3:
-        out["wall"] = best[2]
-    return out if ("ceiling" in out or "wall" in out) else None
+    out: dict = {"n": sum(1 for s in samples if s.get("vec")), "error_before": round(err(start) / n, 1), "error_after": round(err(cur) / n, 1)}
+    if n_wall >= FIT_ROWS:
+        out["wall"] = cur["wall"]
+    if n_inner >= FIT_ROWS:
+        out["inner"] = cur["inner"]
+    pairs = {pk: cur[pk] for pk, c in pair_n.items() if c >= FIT_ROWS}
+    if pairs:
+        out["pairs"] = pairs
+        out["ceiling"] = round(sum(pairs.values()) / len(pairs), 1)
+    return out if any(k in out for k in ("ceiling", "wall", "inner")) else None
 
 
 def better(ev: dict) -> bool:

@@ -90,6 +90,7 @@ def live_payload(avatars: list[dict], ble_rows: list[dict], floor_of_area: dict[
         if row:
             pos = row["pos"]
             p.update(floor=pos.get("floor"), x=_r(pos.get("x")), y=_r(pos.get("y")), dev=_dev(row.get("icon")), place="room")
+            p.update(_unsure(pos))  # 0.50: ring for the uncertainty, "?" between two rooms
             if row.get("room"):
                 p["area"] = row["room"]
         elif a.get("area"):
@@ -99,7 +100,7 @@ def live_payload(avatars: list[dict], ble_rows: list[dict], floor_of_area: dict[
     for name, row in phone.items():  # a phone of a person Bifrost does not list (yet)
         if name not in known and len(people) < MAX_PEOPLE:
             pos = row["pos"]
-            people.append({"name": str(name)[:40], "place": "room", "dev": _dev(row.get("icon")), "floor": pos.get("floor"), "x": _r(pos.get("x")), "y": _r(pos.get("y"))})
+            people.append({"name": str(name)[:40], "place": "room", "dev": _dev(row.get("icon")), "floor": pos.get("floor"), "x": _r(pos.get("x")), "y": _r(pos.get("y")), **_unsure(pos)})
     ble = []
     for r in ble_rows:
         if r.get("hidden") or r.get("person") or not r.get("pos") or len(ble) >= MAX_BLE:
@@ -115,6 +116,17 @@ def live_payload(avatars: list[dict], ble_rows: list[dict], floor_of_area: dict[
     # 0.37 (maintainer): visitors at the entrance they used – a named visitor at home, or unknown people
     vis = [{"name": str(v.get("name") or "")[:40], "door": str(v.get("door") or "")[:120]} for v in (visitors or [])[:MAX_VISITORS]]
     return {"ts": now.isoformat(timespec="seconds"), "people": people, "ble": ble, "visitors": vis}
+
+
+def _unsure(pos: dict) -> dict:
+    """0.50: the error radius in metres (0.3–8) and "?" when two rooms are almost equal."""
+    out: dict = {}
+    err = pos.get("err")
+    if isinstance(err, (int, float)) and err == err:
+        out["err"] = round(min(8.0, max(0.3, float(err))), 1)
+    if pos.get("unsure"):
+        out["unsure"] = True
+    return out
 
 
 def _dev(icon: object) -> str:

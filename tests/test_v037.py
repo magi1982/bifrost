@@ -58,7 +58,7 @@ def test_damping_is_learned_from_calibration_points():
     assert res["error_after"] < res["error_before"]
     # the learned values go into the grid, limited to 0–20 dB
     g = gl.Grid(MAPS, LEVELS, GW, garden=6, loss={"ceiling": 99, "wall": -3})
-    assert g.loss == {"ceiling": gl.LOSS_MAX, "wall": 0.0}
+    assert g.loss == {"ceiling": gl.LOSS_MAX, "wall": 0.0, "inner": gl.LOSS_START["inner"]}  # 0.50: inner walls
 
 
 def test_too_few_points_keep_the_fixed_damping():
