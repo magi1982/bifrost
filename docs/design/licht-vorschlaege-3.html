@@ -132,7 +132,7 @@ function render(svg,sel,on){/* sel: chosen variant per type; on: which types are
   while(svg.firstChild)svg.removeChild(svg.firstChild);
   var S=44,G=Geo(S,RY*Math.cos(Math.PI/6)*S+24,CEIL*S+26),W=Math.ceil((RX+RY)*G.A+48),H=Math.ceil((RX+RY)*G.B+CEIL*S+52);
   svg.setAttribute("viewBox","0 0 "+W+" "+H);
-  var D=dark(),defs=el("defs",{},svg),uid="u"+Math.random().toString(36).slice(2,7),n=0;
+  var D=dark(),defs=el("defs",{},svg),uid="u"+(window.__rid=(window.__rid||0)+1)+"_",n=0;
   function id(){return uid+(n++);}
   function radial(col,stops){var i=id(),g=el("radialGradient",{id:i},defs);stops.forEach(function(s){el("stop",{offset:s[0],"stop-color":col,"stop-opacity":s[1]},g);});return "url(#"+i+")";}
   function linear(col,stops,x2,y2){var i=id(),g=el("linearGradient",{id:i,x1:0,y1:0,x2:x2==null?0:x2,y2:y2==null?1:y2},defs);stops.forEach(function(s){el("stop",{offset:s[0],"stop-color":s[2]||col,"stop-opacity":s[1]},g);});return "url(#"+i+")";}
