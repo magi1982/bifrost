@@ -168,3 +168,17 @@ def test_times_follow_the_ui_language_and_no_emoji_in_shadow_banner():
     html = (Path(__file__).resolve().parent.parent / "bifrost/app/bifrost_app/static/index.html").read_text(encoding="utf-8")
     assert "toLocaleTimeString()" not in html  # a German UI never shows "1:01:47 PM"
     assert "🕶" not in html
+
+
+def test_version_050_and_changelog():
+    from pathlib import Path
+
+    from bifrost_app import __version__
+
+    root = Path(__file__).resolve().parent.parent
+    assert __version__ == "0.50.0"
+    log = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "## [0.50.0] – 2026-12-03" in log
+    assert log == (root / "bifrost" / "CHANGELOG.md").read_text(encoding="utf-8")
+    docs = (root / "bifrost" / "DOCS.md").read_text(encoding="utf-8")
+    assert "### New in 0.50" in docs and "### Neu in 0.50" in docs

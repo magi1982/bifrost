@@ -110,6 +110,20 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. Locating → Receivers shows the state and a *Check again* button.
 
+### New in 0.50
+- **Map → Live:** one "View" button holds all display options. **Map → Edit** starts with a small preview per floor.
+- **Safety check:** grey while somebody is home – red only when it matters. The day score first shows how many hours are judged.
+- **People without a device:** "Probably home / away", marked as an estimate. The decision never uses it.
+- **Faster:** the page loads with gzip and comes from the cache when it did not change. The live view sends only changes. The dashboard card stops drawing when the house is calm.
+- **Asleep** comes after 20 min without awake signs, inside the learned sleep window.
+- **Kinds of day:** routines for workday, weekend and days off (calendar words like "holiday"). Routines read as one sentence.
+- **Usual return** per person, with a push when somebody is much later (topic "Patterns").
+- **Alarm system as a teacher:** arming at home by a person teaches "home" – only in hindsight, never live.
+- **Locating:** damping per floor pair and for inner walls is learned (wooden ceilings!). Floor first, then the room. A dashed ring and "?" show an unsure position. A phone lying still at night can teach the bedroom. Android phones can send as an iBeacon (BLE transmitter of the Companion app) – see Experts → Fine locating.
+- **Gateways:** 7-day health grid, push after 30 min of silence (own switch), hint for two gateways at the same place, warning for a probable passive scan.
+- **Data traffic:** week chart and a list of chatty sensors. YAML entities without `unique_id` are found once a week.
+- **Backup:** Settings → Backup & language saves the map and the settings as one file and reads it back.
+
 ### New in 0.49
 - **Read only what Bifrost needs:** Bifrost reads used and suggested sensors live. It no longer reads all states every 30 s.
 - **New sensors** get one snapshot. They wait under the filter chip "New" until you switch them on or assign them to a person.
@@ -530,6 +544,20 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Ortung → Empfänger zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.50
+- **Karte → Live:** Ein Knopf „Ansicht“ enthält alle Anzeige-Optionen. **Karte → Bearbeiten** beginnt mit einer kleinen Vorschau pro Stockwerk.
+- **Sicherheits-Check:** grau, solange jemand daheim ist – rot nur, wenn es zählt. Die Trefferquote zeigt zuerst, wie viele Stunden beurteilt sind.
+- **Personen ohne Gerät:** „Wahrscheinlich daheim / weg“, als Schätzung markiert. Die Entscheidung nutzt sie nie.
+- **Schneller:** Die Seite lädt mit gzip und kommt aus dem Cache, wenn sie gleich blieb. Die Live-Ansicht sendet nur Änderungen. Die Dashboard-Karte zeichnet nicht, wenn das Haus ruhig ist.
+- **Schläft** kommt nach 20 min ohne Wach-Zeichen, im gelernten Schlaffenster.
+- **Arten von Tagen:** Abläufe für Werktag, Wochenende und freie Tage (Kalenderwörter wie „Ferien“). Abläufe stehen als ein Satz da.
+- **Übliche Rückkehr** pro Person, mit Push, wenn jemand viel später ist (Thema „Muster“).
+- **Alarmanlage als Lehrer:** Scharf-daheim durch eine Person lehrt „daheim“ – nur im Rückblick, nie live.
+- **Ortung:** Dämpfung pro Stockwerkspaar und für Innenwände wird gelernt (Holzdecken!). Zuerst das Stockwerk, dann der Raum. Ein gestrichelter Ring und „?“ zeigen eine unsichere Lage. Ein Handy, das nachts ruhig liegt, kann das Schlafzimmer lehren. Android-Handys können als iBeacon senden (BLE-Sender der Companion-App) – siehe Experten → Ortung fein.
+- **Gateways:** Zustand über 7 Tage, Push nach 30 min Stille (eigener Schalter), Hinweis auf zwei Gateways am gleichen Ort, Warnung bei wahrscheinlich passivem Scan.
+- **Datenverkehr:** Wochendiagramm und eine Liste gesprächiger Sensoren. YAML-Entitäten ohne `unique_id` werden einmal pro Woche gefunden.
+- **Sicherung:** Einstellungen → Sicherung & Sprache speichert Karte und Einstellungen als eine Datei und liest sie wieder ein.
 
 ### Neu in 0.49
 - **Nur lesen, was Bifrost braucht:** Bifrost liest genutzte und vorgeschlagene Sensoren live. Es liest nicht mehr alle 30 s alle Zustände.

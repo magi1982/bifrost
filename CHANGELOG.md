@@ -2,6 +2,71 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.50.0] – 2026-12-03
+
+### Design and app pages
+- **Map → Live:** one "View" button opens a panel with three groups: names, light and shadow, display. The 2D/3D switch stays visible.
+- **Map → Edit:** the start page shows one small preview per floor. Tap a preview to open the editor.
+- **Sensor categories:** the app shows line symbols, not emoji. Lists show the category name only.
+- **Safety check:** while somebody is home, open points are grey. The text says that this is normal.
+- **Day score:** the card shows first how much of the day is judged. The big percent shows from 6 h on.
+- **Design button:** on a phone, the banner shows only the symbol. The full name is the tooltip.
+- **Suggestions:** each suggested sensor has one switch. The extra "No" link is gone.
+- **People without a device:** the app shows "Probably home" or "Probably away" with a grey "Estimate" mark. Doors, motion and the learned routine make the estimate. Visitors get no estimate. The decision and the safety check never use it.
+- **Clean-up:** the app has fewer render steps and no dead code for the old map style "Glass & Aurora" and the old people page. The behaviour stays the same.
+
+### Fixes
+- **B3:** the app uses one number format, not two.
+- **B4:** a new gateway shows "measuring …" for 3 min, not "–".
+- **B5:** the 24 h band ignores points in the future.
+- **B6:** sensor texts use "sensor" or "release", never "signal".
+
+### Performance
+- The app sends the UI page with gzip and an ETag. The browser gets the page again only when it changed (304). The page is 275 KB instead of 904 KB.
+- API answers of 1 KB or more are sent with gzip when the browser accepts it. API answers stay "no-store".
+- `/api/live` sends only the changes. The browser names its version (`?since=`). The app answers with the changed values. A typical poll is now about 0.4 KB instead of 95 KB.
+- The dashboard card no longer draws while the house is calm. It draws again on each new event. It animates only while an effect moves. In a calm house, the CPU load of the card drops from about 35 ms/s to about 2 ms/s.
+
+### Patterns
+- **Asleep needs a quiet hold.** Bifrost names "Asleep" only after 20 min without a sign of somebody awake. Signs are motion inside and the awake hints. Before that, the reason says "asleep in N min". No more short stripes in the 24 h bar. The 0.48 rule (share of the people home) stays.
+- **Learned sleep window with a margin.** A learned window (3 or more bedtimes) starts 60 min earlier and ends 120 min later. Late nights and long weekend mornings are inside. An evening without motion is not night. The default window 22:30–06:30 has no margin.
+- **Workday, weekend and days off.** A calendar word with a holiday meaning ("Ferien", "Urlaub", "vacation", multi-day day-type words) marks days off. Days off get their own routines. They never blur the workday times. Each routine applies only on its kind of day. Old routine ids stay.
+- **Usual return per person.** Bifrost learns when each person usually comes home, per kind of day. People shows "Workday: usually back at 17:40 ± 10 min". When a person is much later (at least 60 min and 3 spreads), Bifrost sends one push per person and day. The push uses the topic "Patterns" and follows its switch.
+- **Routines as one sentence.** The routine list shows one plain sentence in German or English, for example "On workdays at about 07:40, Person A leaves the house – usually after: Front door, then Garage door." The detail keeps the full chain.
+- **The alarm system teaches Bifrost.** Shell set by a person means "home" until the next change (at most 12 h). An alarm panel set to "armed home" or "armed night" or "disarmed" by a person (code or NFC just before) means "home". Bifrost uses these labels only in hindsight, never in the live decision. A change by an automation teaches nothing (echo guard). Status → "How Bifrost works" shows how many labels came from the alarm system.
+
+### Locating
+- **Damping per ceiling and per wall.** Bifrost learns one damping value for each pair of floors. A wooden ceiling and a concrete ceiling now get different values. Bifrost also learns a value for each inner wall between two rooms. An open wall does not count.
+- **Floor first, then room.** Bifrost picks the floor first. The 3 strongest gateways give a small extra vote. The shown floor stays until another floor leads clearly. Then Bifrost picks the room on that floor.
+- **Night spots.** A phone that lies still from 23:00 to 06:00 lies in a bedroom. Bifrost proposes the room once. After "Yes", each calm night gives one weak calibration point there. Answer under Experts → Locating fine-tuning → Locating: help.
+- **Uncertainty ring.** A person on the map now has a dashed ring in the people colour. The ring grows with the uncertainty. A "?" shows when two rooms are almost equal. This applies to the app map and the dashboard card.
+- **Phone as iBeacon.** Bifrost finds the "BLE Transmitter" sensor of the HA Companion app (Android). It links the beacon to the phone and its person. It uses the measured power until it learns its own value. A short guide shows how to switch the transmitter on.
+- **Fix:** the inner-wall count read only half of the map cells. It now reads every cell.
+- **Measured on a synthetic 3-floor house** (example data, wood and concrete ceilings): floor hits 54 % → 83 %, room hits 31 % → 72 % after learning. Floor jumps of a still phone: 14 → 10.
+
+### Gateways
+- **Gateway health over 7 days.** Locating → Gateways shows a chart: one row per gateway and one field per day. The colour shows how much of the day the gateway heard something. Tap a field to see the gaps and the longest gap.
+- **Push when a gateway is silent.** Bifrost sends one message when a gateway hears nothing for more than 30 minutes. It sends no message when no gateway is heard (that is a bridge or stream problem). Settings → Messages has a new switch "Gateway silent".
+- **Two gateways at one place.** When two gateways hear the same devices with almost the same strength for a long time, Bifrost suggests to move one. Pairs that the map already shows at one place get no hint.
+- **Passive Bluetooth scan.** When a gateway gets hardly any device names while the other gateways get many, Bifrost says that its scan is probably passive. It tells you how to set "Active" in the Shelly integration. Home Assistant shows this mode as no entity, so this is a guess from the data.
+
+### Data traffic
+- **Week chart.** Experts → Raw data → Data traffic shows the messages per hour of the last 7 days, with axis words and a "How to read" line.
+- **Chatty sensors.** A sensor that sends at least 6 messages per minute and 5 times its usual number shows in a list for one hour. A sudden rise of all messages (3 times the usual hour) shows a warning.
+- **Weekly sync.** Once a week, at the nightly sync, Bifrost reads all states once. It finds entities without a registry entry (YAML without `unique_id`). They show as New. "Scan now" never starts this read.
+
+### Backup
+- **Backup of map and settings.** Settings → Backup & language has a new card. "Download" saves one JSON file with maps, floor plans, calibration points, people, door roles, proofs, push switches, sensor status and other settings. Learned data is not in it.
+- **Restore.** Bifrost checks the whole file first and writes nothing when one part is wrong (unknown kind, wrong id, too large, invalid sensor status). It keeps a copy of the old settings. Restart the app after a restore. A house export file from older versions also works. `POST /api/backup/import` needs the `X-Bifrost-Request` header; the body is limited to 24 MB.
+
+### Demo
+- The demo history stops at "now" (before, it ran about 4 weeks into the future).
+- The demo server shows German room and floor names (Flur, Küche, Erdgeschoss …). `BIFROST_DEMO_LANG=en` shows English names and an English UI.
+
+### Small fixes
+- Times in the app follow the language of the app (13:01:47, not 1:01:47 PM).
+- The shadow-mode banner has no emoji.
+
 ## [0.49.0] – 2026-12-03
 
 ### Changed
