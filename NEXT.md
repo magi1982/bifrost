@@ -71,6 +71,26 @@ In parallel the guard watches entries: an entry nothing explains becomes a hint 
 - Signal "house empty confirmed" and "suspicion" as entities ✅ (off by default); ⏳ wiring to the alarm system in Loxone. **Never disarm.**
 
 
+### 0.49 · Read only what Bifrost needs (maintainer 03.12., measured in the real HA: ~3,400 entities, ~340 used, ~58 GB through the Supervisor proxy) – waiting for "mach es"
+**Found in the code (03.12.):**
+- `evaluate()` reads **all states** (`GET /api/states`, ~3,400 entities with attributes) every `update_interval` (30 s). This is the largest part of the traffic.
+- Every `*_registry_updated` event starts a **full scan** after `REGISTRY_WAIT_S` (registries + all states). HA sends these events often, so the scan runs every few minutes.
+- The live stream subscribes to **all** `state_changed` events and drops most of them.
+
+**Target – read per status:** Active → live · Suggested → live (setting "Read suggested signals live", default on; off = like New) · New → one snapshot, then nothing · Off → nothing · disabled in HA (`disabled_by`) → never read, Setup shows "Disabled by …". New entities never become Suggested or Active by themselves; only "Activate" or a person assignment (`set_owner`) adds them to the stream. "Off" removes them at once; learned data stays.
+
+**Steps:**
+1. **State cache:** one in-memory table of the read entities, filled by the stream. `evaluate()`, `_seed_edges()` and the Bluetooth freshness read this table, never `/api/states`.
+2. **Live stream:** `subscribe_entities` with `entity_ids` = Active + Suggested. Its compressed state carries the context in `c`: a string (only the id) when parent_id and user_id are empty, else an object `{id, parent_id, user_id}` – so `live.py` keeps the origin (person / app / automation / timer / device). A test with recorded frames decides; if it fails, `subscribe_trigger` with a state trigger over the list. The reason goes into CLAUDE.md. Attribute diffs (`+`/`-`) update the cache, so attributes are not sent again each time.
+3. **Change of the list:** a new subscription after 2 s of quiet (debounce). The new one starts before the old one ends; the first full answer fills the cache without new edges (like `_seed_edges` today). No event is lost, the history stays.
+4. **Registries:** at start one full sync (`config/entity_registry/list_for_display` if HA has it, else `list`; devices, areas, floors) – **no states of all entities**. Then live on `entity_registry_updated` (create/update/remove), `device_registry_updated`, `area_registry_updated`, `floor_registry_updated`: only the changed entry is updated (name, area, `disabled_by`). A new entity gets one `GET /api/states/<id>`, the guess (%, category, "Why?"), status New. Filter chip "New (n)".
+5. **Safety net:** one full sync each night (setting, default 03:30) and the "Scan now" button (`/api/scan`). Both read registries + states only of entities that are not New, Off or disabled.
+6. **Log:** "New entities waiting…" only for entities found for the first time.
+7. **Experts → "Data traffic" card:** read entities (active / suggested), events per minute, about KB per minute, last and next full sync.
+8. The Bifrost Bridge stays as it is.
+
+**Tests (demo data):** registry event → exactly one snapshot, status New, not in the subscription · Activate → in, Off → out, data stays · disabled in HA → never read, Setup text · Suggested → in (setting off → not) · origin app/automation/device/timer as before (compressed `c` string and object) · no full scan from registry events and no `/api/states` in `evaluate()` · nightly sync finds missed entities · rebuilding the subscription loses no event.
+
 ### 0.48 · Big clean-up: clear app, 3 card styles, new map builder, true sleep (maintainer 03.12.; "so mach das mal" = mach es) – in work
 Built as one version in 4 work packages. Every UI part follows DESIGN.md §6 (the look of the card settings).
 
