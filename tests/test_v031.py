@@ -76,8 +76,8 @@ def test_editor_parts():
     for part in ("function peHandles", "data-hd=\"'+h[0]+'\"", "function peResize", "function peGuides", "peGuideSvg(m,k,E)", "function peMenu", 'contextmenu"', "lpT=setTimeout", 'mode:"pan"'):
         assert part in HTML, part
     assert 'var PE_DRAFT="bifrost.mapDraft"' in HTML and "beforeunload" in HTML and "peDraftDrop();toast(t(cropped" in HTML
-    assert 'id="pe3d"' in HTML and ".pe-zoombox.pe-3d" in HTML and 'id="pePane"' in HTML and ".pe-work.pane-off .pe-side2{display:none}" in HTML
-    assert 'class="pe-tg"' in HTML and "scale(calc(var(--u) * '+(E?1.35:1)+'))" in HTML
+    assert 'id="pe3d"' in HTML and ".pe-zoombox.pe-3d" in HTML  # 0.48: the side pane is always on
+    assert 'class="pe-tgb"' in HTML and "scale(calc(var(--u) * '+(E?1.2:1)+'))" in HTML
     assert 'data-hd="1"' not in HTML  # every resize handle names its direction
     for key in ("pe_g_draw", "pe_g_open", "pe_g_place", "pe_g_tools", "pe_t_zone", "pe_3d", "pe_pane", "pe_draft_q", "pe_dup_entity", "fu_pool", "fu_jacuzzi", "fu_car", "pe_link_switch", "nav_menu"):
         assert HTML.count(key + ":") == 2, key  # German and English

@@ -839,6 +839,68 @@ body.hwide .ptitle{max-width:1600px}
   .lrow.sub{padding-left:12px}
   .lmore{padding-left:12px}
 }
+
+/* ---------- 0.48 D: map builder ---------- */
+:root{--pe-wall:#4b5263;--pe-wall-in:#6b7282}
+[data-theme=dark]{--pe-wall:#c3c9d6;--pe-wall-in:#9aa2b3}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--pe-wall:#c3c9d6;--pe-wall-in:#9aa2b3}}
+.pe-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
+.pe-top .pe-floor{flex:1 1 160px;max-width:240px;min-width:120px;font-weight:600}
+.pe-grp{display:inline-flex;align-items:center;gap:4px;flex:none}
+.pe-top .pe-zoom{margin:0 0 0 auto}.pe-top .pe-end{margin-left:4px}
+.pe-zv{min-width:58px!important;font-variant-numeric:tabular-nums}
+.pe-wbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 12px;border:0;padding:0}
+.pe-ws{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid var(--div);background:var(--card);color:var(--text);border-radius:14px;padding:10px 12px;min-height:58px;cursor:pointer;font:inherit;min-width:0;white-space:normal}
+.pe-ws:hover{border-color:color-mix(in srgb,var(--pri) 45%,var(--div))}
+.pe-ws .pe-wn{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--chip);color:var(--sec);font-size:14px;font-weight:700}
+.pe-ws .pe-wn .ic{width:16px;height:16px}
+.pe-ws.done .pe-wn{background:color-mix(in srgb,var(--n-lime) 22%,transparent);color:var(--c-home,#2f8f00)}
+.pe-ws.on{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri) inset;background:color-mix(in srgb,var(--pri) 7%,var(--card))}
+.pe-ws.on .pe-wn{background:var(--pri);color:#fff}
+.pe-wtx{display:grid;gap:1px;min-width:0}
+.pe-wt{font-size:14px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis}
+.pe-wd{font-size:12px;color:var(--sec);line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pe-wt{white-space:nowrap}
+.pe-wbar{align-items:stretch}.pe-ws{height:100%;box-sizing:border-box}
+.pe-side2 .pe-eid{display:none!important}
+.pe-furnl{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pe-shead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.pe-shead>.grow{min-width:200px;flex:1 1 280px}.pe-shead b{font-size:16px;font-weight:600}
+.pe-shead .pe-next .ic{width:16px;height:16px;transform:rotate(-90deg)}
+.pe-view.on{border-color:var(--pri);color:var(--pri)}
+.pe-viewm{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;border:1px solid var(--div);border-radius:14px;padding:12px;margin:0 0 12px;background:var(--card)}
+.pe-vsec{display:grid;gap:6px;align-content:start;min-width:0}.pe-vsec .frow{flex-wrap:wrap}
+.pe-tbar{display:block;border:1px solid var(--div);border-radius:14px;padding:4px;margin:0 0 12px;background:var(--card)}
+.pe-tbar .pe-tgb{display:flex;flex-wrap:wrap;gap:2px;align-items:stretch}
+.pe-tbar .pe-tool{flex:1 1 72px;max-width:120px;min-width:56px;min-height:52px;font-size:12px}
+.pe-tsep{flex:0 0 1px;background:var(--div);margin:6px 4px}
+@media (min-width:901px){.pe-work{grid-template-columns:minmax(0,1fr) minmax(300px,360px)}}
+.pe-side2{overflow-x:hidden}
+.pe-side2 .pe-box{min-width:0}.pe-side2 .pe-chip{max-width:100%;min-width:0}.pe-side2 .pe-chip .pe-ct{min-width:0}
+.pe-side2 .pe-chip .t,.pe-side2 .pe-chip small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.pe-side2 .pe-tabs{display:flex;flex-wrap:wrap;gap:4px}.pe-side2 .pe-tabs button{flex:1 1 auto;min-width:0}
+.pe-khead{display:flex;gap:10px;align-items:flex-start;margin:0 0 10px}.pe-khead h4{margin:0 0 2px;font-size:16px;font-weight:600}
+.pe-kic{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c)}
+.pe-kic .ic{width:18px;height:18px}
+.pe-autop{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid var(--div);border-radius:12px;padding:8px 10px;margin:8px 0}
+.pe-autop .grow{min-width:160px}.pe-autores{display:flex;gap:6px;align-items:center;margin:0 0 6px}.pe-autores .ic{width:14px;height:14px;color:var(--c-home,#2f8f00)}
+.pe-empty{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--sec);padding:12px;border:1px dashed var(--div);border-radius:12px;margin:8px 0}
+.pe-empty .ic{width:18px;height:18px;color:var(--c-home,#2f8f00)}
+.pe-colors{border:1px solid var(--div);border-radius:14px;padding:12px 16px;margin:12px 0 0;background:var(--card);min-width:0;overflow:hidden}
+.pe-colors h3{display:flex;gap:6px;align-items:center;margin:0 0 2px;font-size:16px;font-weight:600}
+.pe-colors .mapcol{min-width:0;max-width:100%}
+/* walls in the editor: one solid block, inner walls thinner */
+.pe-walls{pointer-events:none}
+.pe-walls .pe-wo{fill:none;stroke:var(--pe-wall);stroke-linejoin:miter;stroke-linecap:square}
+.pe-walls .pe-wi{stroke:var(--pe-wall-in);stroke-linecap:square}
+.hmsvg.edit .hmroom .rf.sq{stroke-opacity:.0}
+.hmsvg.edit .hmroom.dim{opacity:.6}
+.hmlab.pe-rlab rect{fill:var(--card);stroke:var(--div)}.hmlab.pe-rlab text{fill:var(--text)}
+@media (max-width:1100px){.pe-wd{display:none}.pe-ws{min-height:48px}}
+@media (max-width:760px){.pe-wbar{grid-template-columns:repeat(5,auto);justify-content:start;gap:6px}
+  .pe-ws{padding:8px;min-height:44px}.pe-ws:not(.on) .pe-wtx{display:none}.pe-ws.on{grid-column:auto}
+  .pe-top .pe-zoom{margin:0}.pe-tbar .pe-tool{flex:1 1 60px;min-width:52px}}
+@media (max-width:420px){.pe-top .pe-floor{flex:1 1 100%;max-width:none}.pe-shead .pe-view span{display:none}}
 </style>
 </head>
 <body>
@@ -1297,16 +1359,18 @@ function hmCat(d,id){var s=((d.placeable||{}).sensors||[]).filter(function(x){re
 function hmCenter(rects){var b=rects.slice().sort(function(a,c){return c[2]*c[3]-a[2]*a[3];})[0];return [(b[0]+b[2]/2)*HM_PX,(b[1]+b[3]/2)*HM_PX];}
 /* 0.34: the right pane follows the tool and the selection */
 function peSide(d,F,fl,m,E){
-  if(E.sheet)return (E.sheet==="dev"?peTray(d,fl,m,E):"")+'<div class="pe-detail">'+(peSheet(d,F,fl,m,E)||"")+'</div>';
+  if(E.sug)return '<div class="pe-detail">'+peSheetWrap(t("sug_title"),hmSuggestPanel(E),'id="sugClose"')+'</div>'; /* 0.48: the suggestion of step 2 */
+  if(E.sheet&&E.sheet!=="colors")return (E.sheet==="dev"?peTray(d,fl,m,E):"")+'<div class="pe-detail">'+(peSheet(d,F,fl,m,E)||"")+'</div>';
   if(E.sel){var body=peSelSheet(d,E,m)||peSheet(d,F,fl,m,E)||"";return '<div class="pe-detail has-sel">'+(E.backTray?'<div class="pe-backrow">'+btn("← "+t("pe_back_list"),'id="peBackTray"','sm')+'</div>':"")+body+peGeoRow(d,E,m)+'</div>';} /* 0.36.6: the back button sits in the menu – on a phone the menu is a sheet at the bottom */
-  if(E.placing||E.tool==="device"||E.arm)return peTray(d,fl,m,E)+'<div class="pe-detail">'+(peSheet(d,F,fl,m,E)||"")+'</div>';
+  if(E.tool==="device")return '<div class="pe-detail">'+peSheetWrap(t("pe_manual"),'<div class="meta">'+t("pe_manual_hint")+'</div>'+hmPanel(d,F,E),'data-pekind="other"')+'</div>';
+  if(E.placing||E.arm)return peTray(d,fl,m,E)+'<div class="pe-detail">'+(peSheet(d,F,fl,m,E)||"")+'</div>';
   if(E.tool==="select")return '<div class="pe-detail"><div class="pe-box"><h4>'+t("pe_tap_obj")+'</h4>'+peOverview(d,fl,m)+'<label class="ch hmsnap"><input type="checkbox" id="peShowCov"'+(E.showCov?" checked":"")+'> '+t("pe_show_cov")+'</label></div>'+'<details class="phow"><summary>'+t("pe_objects")+'</summary>'+peTree(d,fl,m,E)+'</details></div>';
   return '<div class="pe-detail"><div class="pe-box"><h4>'+esc(t("pe_t_"+E.tool)!=="pe_t_"+E.tool?t("pe_t_"+E.tool):t("hm_t_"+E.tool))+'</h4><div class="meta">'+t("hm_how_"+E.tool)+'</div></div>'+(peSheet(d,F,fl,m,E)||"")+'</div>';}
 function peOverview(d,fl,m){var n=function(f){return m.marks.filter(f).length;},todoL=peTodo(d,fl,m).filter(function(x){return !x.off;}),todo=todoL.length;
   /* 0.35: a gateway that is not placed yet gets an active hint – most of all one outside */
   var gws=todoL.filter(function(x){return x.k==="gateway";}),gwh=gws.length?'<div class="pe-gwhint" role="status">'+ic("warn")+'<div class="grow"><b>'+fmtK("pe_gw_unplaced",{n:gws.length})+'</b><div class="meta">'+t("pe_gw_unplaced_hint")+'</div><div class="pe-chips">'+gws.slice(0,6).map(function(x){return peChip("dev:"+x.id,x.name,"var(--n-blue)",x.area||t("pe_why_noarea"),false);}).join("")+'</div></div></div>':"";
   var rows=[["pe_ov_rooms",m.rooms.filter(function(r){return !r.outside;}).length],["pe_ov_outside",m.rooms.filter(function(r){return r.outside;}).length],["pe_ov_doors",n(function(x){return x.kind==="door";})],["pe_ov_windows",n(function(x){return x.kind==="window";})],["pe_ov_devices",m.devices.length],["pe_ov_todo",todo]];
-  return '<div class="kpis pe-ov">'+rows.map(function(r){return '<div class="kpi"><div class="meta">'+esc(t(r[0]))+'</div><b>'+r[1]+'</b></div>';}).join("")+'</div>'+gwh+(todo?'<div class="frow">'+btn(t("pe_ov_place"),'data-pesheet="dev"','sm','devadd')+'</div>':"");}
+  return '<div class="kpis pe-ov">'+rows.map(function(r){return '<div class="kpi"><div class="meta">'+esc(t(r[0]))+'</div><b>'+r[1]+'</b></div>';}).join("")+'</div>'+gwh+(todo?'<div class="frow">'+btn(t("pe_ov_place"),'data-pews="devices"','sm','devadd')+'</div>':"");}
 /* position and size of the selected object as fields – a change moves it at once, dragging updates them */
 function peGeoOf(E,m){var s=E.sel;if(!s)return null;
   if(s.t==="d"){var v=m.devices.filter(function(x){return x.id===s.id;})[0];return v?{pt:v}:null;}
@@ -1559,13 +1623,14 @@ function hmSvg(d,F,fl,m,mode,E,px){HM_SHOWNAMES=!!(E&&E.names);var k=HM_PX,W=m.w
   m.rooms.forEach(function(r,ri){var out=!!r.outside,col=hgCol(names,r.area),sv=out&&names.indexOf(r.area)<0?"idle":(st[r.area]||"idle"),on=mode==="live"&&!E&&["motion","open","light","media","alarm"].indexOf(sv)>=0,selR=E&&((E.tool==="outside"&&E.oroom===r.area)||(E.tool!=="outside"&&E.room===r.area));
     if(out)col=["var(--n-teal)","var(--n-cyan)","var(--n-lime)","var(--n-yellow)","var(--n-violet)","var(--n-mag)"][ri%6];
     var gid="hmg"+hmFid(fl)+"_"+ri;defs+='<linearGradient id="'+gid+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:'+(on?"var("+HSC[sv]+")":col)+'"/><stop offset="1" style="stop-color:var(--hm-g2)"/></linearGradient>';
-    rooms+='<g class="hmroom'+(out?" out":"")+(r.transition?" trans":"")+(on?" on":"")+(grey?" grey":"")+(E&&!selR?" dim":"")+'" style="--rc:'+(on?"var("+HSC[sv]+")":col)+'">'+(E?hmRects(r.rects,"rf sq",k,0,' stroke="url(#'+gid+')"'):r.rects.length>1?'<path class="rf" d="'+hmOutline(r.rects,k,3,10)+'" stroke="url(#'+gid+')"/>':hmRects(r.rects,"rf",k,3,' rx="10" stroke="url(#'+gid+')"'))+
+    rooms+='<g class="hmroom'+(out?" out":"")+(r.transition?" trans":"")+(on?" on":"")+(grey?" grey":"")+(E&&(E.tool==="room"||E.tool==="outside")&&!selR?" dim":"")+'" style="--rc:'+(on?"var("+HSC[sv]+")":col)+'">'+(E?hmRects(r.rects,"rf sq",k,0,' stroke="url(#'+gid+')"'):r.rects.length>1?'<path class="rf" d="'+hmOutline(r.rects,k,3,10)+'" stroke="url(#'+gid+')"/>':hmRects(r.rects,"rf",k,3,' rx="10" stroke="url(#'+gid+')"'))+
       (E?r.rects.map(function(q,qi){var isSel=E.sel&&E.sel.t==="r"&&E.sel.a===r.area&&E.sel.i===qi;return '<rect class="hmhit'+(isSel?" sel":"")+'" data-r="'+ri+':'+qi+'" x="'+q[0]*k+'" y="'+q[1]*k+'" width="'+q[2]*k+'" height="'+q[3]*k+'"/>'+(isSel?''+peHandles(q,k)+'<text class="pe-dim" x="'+(q[0]+q[2]/2)*k+'" y="'+((q[1]+q[3])*k-10)+'">'+peDim(q)+'</text>':"");}).join(""):"")+'</g>';
     var c=hmCenter(r.rects),wl=r.area.length*(out?6.2:7.2)+18;
     if(mode==="live"&&!E){var ar=fl.areas.filter(function(a){return a.name===r.area;})[0],act=!out&&(sv==="motion"||(d.avatars||[]).some(function(v){return v.place==="room"&&v.area===r.area;}));
       labels+=hmFloorName(r,k,+u,hmObstacles(d,fl,m,k),out?null:hmStatus(d,ar,r),act);
       if(HM_MST==="glass"&&!out&&(on||act))spots+=hmSpot(r,k,act?(sv==="light"?"var(--lightc)":(d.avatars||[]).some(function(v){return v.area===r.area;})?"var(--people)":"var(--motion)"):"var(--lightc)");return;}
-    labels+='<g class="hmlab'+(out?" out":"")+(grey?" grey":"")+'" style="transform:translate('+c[0]+'px,'+c[1]+'px) scale(calc(var(--u) * '+(E?1.35:1)+'))"><rect x="'+(-wl/2)+'" y="-10.5" width="'+wl+'" height="21" rx="10.5"/><text y="4.2" text-anchor="middle">'+esc(r.area)+'</text></g>';});
+    if(E){var big=r.rects.slice().sort(function(p1,p2){return p2[2]*p2[3]-p1[2]*p1[3];})[0],sc0=+u*1.2;c=[big[0]*k+0.4*k+wl/2*sc0,big[1]*k+0.4*k+10.5*sc0];}
+    labels+='<g class="hmlab'+(out?" out":"")+(grey?" grey":"")+(E?" pe-rlab":"")+'" style="transform:translate('+c[0]+'px,'+c[1]+'px) scale(calc(var(--u) * '+(E?1.2:1)+'))"><rect x="'+(-wl/2)+'" y="-10.5" width="'+wl+'" height="21" rx="10.5"/><text y="4.2" text-anchor="middle">'+esc(r.area)+'</text></g>';});
   var hullHit=E&&E.tool!=="room"&&E.tool!=="outside"?m.hull.map(function(q,qi){var isSel=E.sel&&E.sel.t==="h"&&E.sel.i===qi;return E.tool==="hull"||E.tool==="select"||E.tool==="erase"?'<rect class="hmhit hull'+(isSel?" sel":"")+'" data-hl="'+qi+'" x="'+q[0]*k+'" y="'+q[1]*k+'" width="'+q[2]*k+'" height="'+q[3]*k+'"/>'+(isSel?peHandles(q,k):""):"";}).join(""):"";
   var stairs=m.stairs.map(function(q,qi){var isSel=E&&E.sel&&E.sel.t==="s"&&E.sel.i===qi;return '<g class="hmstairs'+(grey?" grey":"")+'"><rect x="'+(q[0]*k+3)+'" y="'+(q[1]*k+3)+'" width="'+(q[2]*k-6)+'" height="'+(q[3]*k-6)+'" rx="6"/>'+(stairShapeOf((m.stair_info||[])[qi])?hmStairLine(q,m.stair_info[qi],k):hmSteps(q,k))+(E?'<rect class="hmhit'+(isSel?" sel":"")+'" data-s="'+qi+'" x="'+q[0]*k+'" y="'+q[1]*k+'" width="'+q[2]*k+'" height="'+q[3]*k+'"/>'+(isSel?peHandles(q,k):""):"")+'</g>';}).join("");
   var tech=mode==="config"||!!E;
@@ -1592,7 +1657,7 @@ function hmSvg(d,F,fl,m,mode,E,px){HM_SHOWNAMES=!!(E&&E.names);var k=HM_PX,W=m.w
     m.rooms.forEach(function(r){var here=byRoom[r.area];if(!here||r.outside)return;var c=hmCenter(r.rects);here.forEach(function(v,i){people+=hmMov("p:"+v.name,c[0]+(i-(here.length-1)/2)*46,c[1]+30,hmIcon("phone",0,0,{name:v.name}));});});}
   var heat=grey?hmHeat(m,k):"";
   return '<svg class="hmsvg'+(E?" edit tool-"+E.tool:"")+(E&&(lay.plans||[]).length?" hasplan":"")+'" id="'+(E?"hmSvg":"hmv_"+hmFid(fl))+'" style="--u:'+u+'" viewBox="-8 -8 '+(W+16)+' '+(H+16)+'" role="img" aria-label="'+esc(t("hg_title")+" "+(fl.name||""))+'">'+defs+'</defs>'+
-   '<rect class="hmground'+(grey?" grey":"")+'" x="-8" y="-8" width="'+(W+16)+'" height="'+(H+16)+'" rx="14"/>'+(HM_MST==="glass"&&mode==="live"&&!E?hmAurora(W,H):"")+plans+hullSvg+rooms+spots+stairs+heat+grid+hmOpenSvg(m,k,E)+hmIwallSvg(m,k,E)+peBelowSvg(m,k,E)+(E?peCoverSvg(d,m,k,E):"")+peGuideSvg(m,k,E)+peFurnSvg(m,k,E)+zones+hullHit+marks+peStripSvg(d,m,k,E)+labels+(mode==="live"&&!E?peLampsLive(d,m,k):"")+devs+bles+people+(mode==="signal"&&!E?hmCalSvg(d,fl,k):"")+(E&&E.measure&&E.measure.line?(function(){var L0=E.measure.line,len=Math.hypot(L0[2]-L0[0],L0[3]-L0[1]);return '<g class="pe-mline"><line x1="'+L0[0]*k+'" y1="'+L0[1]*k+'" x2="'+L0[2]*k+'" y2="'+L0[3]*k+'"/><circle cx="'+L0[0]*k+'" cy="'+L0[1]*k+'" r="5"/><circle cx="'+L0[2]*k+'" cy="'+L0[3]*k+'" r="5"/><text x="'+((L0[0]+L0[2])/2*k)+'" y="'+((L0[1]+L0[3])/2*k-8)+'" text-anchor="middle">'+len.toFixed(2)+' m</text></g>';})():"")+'<rect id="hmPrev" class="hmprev" x="0" y="0" width="0" height="0"/></svg>';}
+   '<rect class="hmground'+(grey?" grey":"")+'" x="-8" y="-8" width="'+(W+16)+'" height="'+(H+16)+'" rx="14"/>'+(HM_MST==="glass"&&mode==="live"&&!E?hmAurora(W,H):"")+plans+hullSvg+rooms+spots+stairs+heat+grid+(E?peWallSvg(m,k,E):"")+hmOpenSvg(m,k,E)+hmIwallSvg(m,k,E)+peBelowSvg(m,k,E)+(E?peCoverSvg(d,m,k,E):"")+peGuideSvg(m,k,E)+peFurnSvg(m,k,E)+zones+hullHit+marks+peStripSvg(d,m,k,E)+labels+(mode==="live"&&!E?peLampsLive(d,m,k):"")+devs+bles+people+(mode==="signal"&&!E?hmCalSvg(d,fl,k):"")+(E&&E.measure&&E.measure.line?(function(){var L0=E.measure.line,len=Math.hypot(L0[2]-L0[0],L0[3]-L0[1]);return '<g class="pe-mline"><line x1="'+L0[0]*k+'" y1="'+L0[1]*k+'" x2="'+L0[2]*k+'" y2="'+L0[3]*k+'"/><circle cx="'+L0[0]*k+'" cy="'+L0[1]*k+'" r="5"/><circle cx="'+L0[2]*k+'" cy="'+L0[3]*k+'" r="5"/><text x="'+((L0[0]+L0[2])/2*k)+'" y="'+((L0[1]+L0[3])/2*k-8)+'" text-anchor="middle">'+len.toFixed(2)+' m</text></g>';})():"")+'<rect id="hmPrev" class="hmprev" x="0" y="0" width="0" height="0"/></svg>';}
 function hmPanel(d,F,E){var P=d.placeable||{},tab=E.tab||"scanners",here={},other={},flo=hmFloorAreas(d,F,E),all0=(P[tab]||[]).filter(function(x){return x.heard!==false;}),
     list=all0.filter(function(x){return E.devAll||!x.area||flo.indexOf(x.area)>=0||(x.alias||[]).concat([x.id]).some(function(i){return E.m.devices.some(function(v){return v.id===i;});});});
   Object.keys(d.layouts||{}).forEach(function(fn){((d.layouts[fn].map||{}).devices||[]).forEach(function(v){other[v.id]=fn;});});
@@ -1662,36 +1727,42 @@ function peCtx(d,F,fl,m,E,count,names){var h="",T=E.tool;
   if(T==="select"){var gp=hmGaps(m);if(gp.length)h+='<div class="pe-gaps"><b>'+fmtK("pe_gaps",{n:gp.length})+'</b><div class="meta">'+esc(gp.slice(0,3).map(function(g){return g.a+" · "+g.b+" ("+Math.round(g.g*100)+" cm)";}).join(", "))+'</div><div class="frow">'+btn(t("pe_gaps_close"),'id="peGapsClose"','sm p','check')+'</div></div>';}
   if(!h)return "";
   return '<div class="pe-ctx">'+h+'</div>';}
-/* 0.43: the 5 steps of the editor in the order of the work; each tool: [key, icon, kind (hmt = draw tool, sheet, furn), label] */
+/* 0.43: the 5 steps of the editor in the order of the work; each tool: [key, icon, kind, label]
+   kinds: hmt = draw tool, sheet = a panel on the right, furn = the furniture list, kind = a kind of device (0.48), act = an action */
+/* 0.48: "More" is gone – the suggestion is a tool of step 2, versions sit in the top bar, grid, magnet, names and colours in "View" */
 var PE_STEPS=[
  ["floors","home",[["select","select","hmt"],["hull","home","hmt"],["size","size","sheet","pe_size"],["align","stairs","sheet","pe_align"],["plan","upload","hmt"]]],
- ["rooms","room",[["select","select","hmt"],["room","room","hmt"],["outside","out","hmt"],["iwall","edit","hmt"],["zone","zone","hmt"]]],
+ ["rooms","room",[["select","select","hmt"],["room","room","hmt"],["outside","out","hmt"],["iwall","edit","hmt"],["zone","zone","hmt"],["suggest","bulb","act","pe_t_suggest"]]],
  ["openings","door",[["select","select","hmt"],["door","door","hmt"],["walls","wallopen","hmt"],["stairs","stairs","hmt"]]],
- ["devices","devadd",[["select","select","hmt"],["dev","devadd","sheet"]]],
- ["furnish","sofa",[["select","select","hmt"],["furn","sofa","furn"],["lamps","bulb","sheet","pe_t_lamps"]]]];
-var PE_STEP_KEYS=PE_STEPS.map(function(x){return x[0];}),PE_ALWAYS=[["erase","trash","hmt"],["more","more","sheet"]];
+ ["devices","devadd",[["select","select","hmt"],["gateway","k_gateway","kind"],["light","k_light","kind"],["sensor","k_sensor","kind"],["media","k_media","kind"],["climate","k_climate","kind"],["other","k_other","kind"]]],
+ ["furnish","sofa",[["select","select","hmt"],["furn","sofa","furn"]]]];
+var PE_STEP_KEYS=PE_STEPS.map(function(x){return x[0];}),PE_ALWAYS=[["erase","trash","hmt"]];
+/* 0.48: the kinds of devices in step 4 – one tool each, the list on the right shows only that kind */
+var PE_DKINDS=["gateway","light","sensor","media","climate","other"];
+function peDkindOf(k){return k==="gateway"?"gateway":k==="light"?"light":["motion","opening","access","presence"].indexOf(k)>=0?"sensor":k==="media"?"media":["climate","cover","switch"].indexOf(k)>=0?"climate":"other";}
+/* "place all in their room" (server) per kind */
+var PE_DK_PLACE={gateway:"gateways",sensor:"openings",climate:"covers"};
+ICON.k_gateway=LINE_SET.gateway;ICON.k_light=LINE_SET.bulb;ICON.k_sensor=LINE_SET.motion;ICON.k_media=LINE_SET.tv;ICON.k_climate=LINE_SET.thermo;ICON.k_other=LINE_SET.tag;
 /* the step of this device; a house without rooms starts at step 1 */
 function peStepGet(E,m){if(!E.wstep){var v=null;try{v=localStorage.getItem("bifrost.peStep");}catch(er){}
-  E.wstep=!(m&&m.rooms&&m.rooms.length)?"floors":PE_STEP_KEYS.indexOf(v)>=0?v:"rooms";}return E.wstep;}
+  E.wstep=!(m&&m.rooms&&m.rooms.length)?"floors":PE_STEP_KEYS.indexOf(v)>=0?v:"rooms";}if(E.wstep==="devices"&&E.dkind===undefined)E.dkind="gateway";return E.wstep;}
 function peStepSet(E,k){if(PE_STEP_KEYS.indexOf(k)<0)return;E.wstep=k;try{localStorage.setItem("bifrost.peStep",k);}catch(er){}
-  E.tool="select";E.sheet=null;E.sel=null;E.sug=null;E.measure=null;E.arm=null;E.tray=k==="furnish"?"furn":"dev";E.placing=k==="furnish"||k==="devices";}
-function peToolBtn(E,x){var k=x[0],sh=k==="lamps"?"dev":k;
-  var on=x[2]==="sheet"?(k==="more"?E.sheet==="more"||E.sheet==="colors":E.sheet===sh||(k==="dev"&&E.tool==="device")):x[2]==="furn"?E.tray==="furn"&&E.tool==="select"&&!E.sheet:E.tool===k&&!E.sheet&&!(k==="select"&&E.wstep==="furnish"&&E.tray==="furn"&&E.placing);
+  E.tool="select";E.sheet=E.sheet==="colors"?"colors":null;E.sel=null;E.sug=null;E.measure=null;E.arm=null;E.tray=k==="furnish"?"furn":"dev";E.placing=k==="furnish"||k==="devices";if(k==="devices")E.dkind=E.dkind||"gateway";}
+function peToolBtn(E,x){var k=x[0],sh=k;
+  var on=x[2]==="sheet"?E.sheet===sh:x[2]==="furn"?E.tray==="furn"&&E.placing&&E.tool==="select"&&!E.sel:x[2]==="kind"?E.dkind===k&&E.tool!=="erase"&&E.tool!=="device"&&!E.sel:x[2]==="act"?!!E.sug:
+    E.tool===k&&!E.sug&&!(E.sheet&&E.sheet!=="colors")&&!(k==="select"&&((E.wstep==="furnish"&&E.tray==="furn"&&E.placing)||(E.wstep==="devices"&&E.dkind&&!E.sel)));
+  if(k==="select"&&E.sel)on=true;
   if(k==="door"&&E.tool==="window"&&!E.sheet)on=true;
-  var act=x[2]==="sheet"?'data-pesheet="'+sh+'"':x[2]==="furn"?'data-petool="furn"':'data-hmt="'+k+'"',lb=t(x[3]||"pe_t_"+k);
+  var act=x[2]==="sheet"?'data-pesheet="'+sh+'"':x[2]==="furn"?'data-petool="furn"':x[2]==="kind"?'data-pekind="'+k+'"':x[2]==="act"?'id="hmReset"':'data-hmt="'+k+'"',lb=t(x[3]||(x[2]==="kind"?"pe_k_"+k:"pe_t_"+k));
   return '<button type="button" class="pe-tool'+(on?" on":"")+'" '+act+' aria-pressed="'+on+'" title="'+esc(lb)+'">'+ic(x[1])+'<span>'+esc(lb)+'</span></button>';}
 function peSheetWrap(title,body,close){return '<div class="pe-sheet" role="dialog" aria-label="'+esc(title)+'"><div class="pe-grab"></div><div class="prow"><b class="grow pe-sh-t">'+esc(title)+'</b><button type="button" class="ib" '+close+' aria-label="'+esc(t("dt_close"))+'">'+ic("x")+'</button></div>'+body+'</div>';}
 function peSheet(d,F,fl,m,E){
   if(E.sheet==="dev")return peSheetWrap(t("pl_title"),hmPlacePanel(E)+'<div class="frow">'+btn(t("pe_manual"),'data-pemanual="1"','sm','plus')+'</div>'+hmDevList(d,E,m,fl),'data-pesheet=""');
-  if(E.sheet==="more"){var it=[["suggest","bulb","hm_reset","sug"],["versions","clock","ver_btn","ver"],["colors","palette","mc_title","sheet3"]];/* 0.35: only what the tool bar does not have; 0.35.2: the colours of the map */
-    return peSheetWrap(t("pe_t_more"),'<div class="pe-grid">'+it.map(function(x){var a=x[3]==="hmt"?'data-hmt="'+x[0]+'"':x[3]==="sheet2"?'data-pesheet="align"':x[3]==="sheet3"?'data-pesheet="colors"':x[3]==="sheet"?'data-pesheet="size"':x[3]==="sug"?'id="hmReset"':'data-pever="1"';return '<button type="button" class="pe-item" '+a+'>'+ic(x[1])+'<span>'+t(x[2])+'</span></button>';}).join("")+'</div>'+
-      hmStepRow(E)+'<div class="frow" style="margin-top:8px"><label class="ch hmsnap"><input type="checkbox" id="hmMagnet"'+(hmPref("hmMagnet","1")==="1"?" checked":"")+'> '+t("pe_magnet")+'</label><label class="ch hmsnap"><input type="checkbox" id="hmNames"'+(E.names?" checked":"")+'> '+t("hm_names")+'</label><label class="ch hmsnap"><input type="checkbox" id="peWheelScroll"'+(hmPref("peWheelScroll","0")==="1"?" checked":"")+'> '+t("pe_wheel_scroll")+'</label></div>','data-pesheet=""');}
   if(E.sheet==="size"){var st=E.step||1;
     return peSheetWrap(t("pe_size"),'<div class="frow"><label class="hmsize">'+t("hm_w")+' <input class="inp" id="hmW" type="number" min="2" max="80" step="0.5" value="'+m.w+'"></label><label class="hmsize">'+t("hm_h")+' <input class="inp" id="hmH" type="number" min="2" max="80" step="0.5" value="'+m.h+'"></label><label class="hmsize"><input type="checkbox" id="hmStretch"'+(E.stretch!==false?" checked":"")+'> '+t("hm_stretch")+'</label></div>'+
       '<div class="sec">'+t("pe_sides")+'</div><div class="meta">'+t("pe_sides_hint")+'</div><div class="frow"><span class="meta">'+t("pe_step")+'</span>'+[0.25,0.5,1,2].map(function(v){return '<button type="button" class="ch sm'+(st===v?" on":"")+'" data-pestep="'+v+'">'+String(v).replace(".",LANG==="de"?",":".")+' m</button>';}).join("")+'</div>'+
       '<div class="pe-sides">'+["top","left","right","bottom"].map(function(sd){return '<div class="pe-side"><span>'+t("pe_side_"+sd)+'</span><button type="button" class="ib" data-peside="'+sd+'" data-d="-1" aria-label="'+esc(t("pe_side_"+sd)+" −")+'">−</button><button type="button" class="ib" data-peside="'+sd+'" data-d="1" aria-label="'+esc(t("pe_side_"+sd)+" +")+'">+</button></div>';}).join("")+'</div>','data-pesheet=""');}
   if(E.sheet==="align")return peSheetWrap(t("pe_align"),hmAlignPanel(d,F,fl,m),'data-pesheet=""');
-  if(E.sheet==="colors")return peSheetWrap(t("mc_title"),mapColorCard(d,true),'data-pesheet=""');
   if(E.sug)return peSheetWrap(t("sug_title"),hmSuggestPanel(E),'id="sugClose"');
   if(E.sel){var si=hmSelInfo(d,E,m),isRoom=E.sel.t==="r",ro=isRoom?m.rooms.filter(function(r){return r.area===E.sel.a;})[0]:null;
     var title=isRoom?E.sel.a:E.sel.t==="w"?t("pe_t_iwall"):si&&si.id?devName(d,si.id):t("pe_sel");
@@ -1763,7 +1834,7 @@ function hmOutsideNames(d,fl,m){var inside=fl.areas.map(function(a){return a.nam
   m.rooms.forEach(function(r){if(r.outside&&out.indexOf(r.area)<0)out.push(r.area);});(V4.newOut||[]).forEach(function(n){if(out.indexOf(n)<0)out.push(n);});return out;}
 function houseMap(d){var F=hgFloor(d);if(V4.h3d==null&&h3Look())V4.h3d=true; /* 0.46: a 3D map style opens the live map in 3D */if(!F)return '<div class="card"><h2><span class="cic">'+ic("map")+'</span>'+t("hg_title")+'</h2><div class="meta">'+t("hg_none")+'</div></div>';
   var mode=V4.mtab||"live",E=V4.medit;
-  var h='<div class="card hmcard'+(E&&E.full?" pe-full":"")+'"><div class="prow"><div class="grow"><h2><span class="cic">'+ic("map")+'</span>'+t("hg_title")+'</h2><div class="hint">'+t(E?"hm_hint_edit":"hm_hint_"+mode)+'</div></div></div>';
+  var h='<div class="card hmcard'+(E&&E.full?" pe-full":"")+'"><div class="prow"><div class="grow"><h2><span class="cic">'+ic(E?"edit":"map")+'</span>'+t(E?"pe_title":"hg_title")+'</h2><div class="hint">'+t(E?"hm_hint_edit":"hm_hint_"+mode)+'</div></div></div>';
   h+='<div class="hmtabs" role="tablist">'+[["live",t("hm_tab_live")],["config",t("hm_tab_config")],["signal",t("hm_tab_signal")]].map(function(x){return '<button type="button" role="tab" class="hmtab'+(mode===x[0]?" on":"")+'" data-mt="'+x[0]+'" aria-selected="'+(mode===x[0])+'">'+x[1]+'</button>';}).join("")+'</div>';
   if(mode==="live"&&!E)h+='<div class="bitog" role="group" aria-label="'+esc(t("bi_names"))+'">'+[["short",t("bi_short")],["full",t("bi_full")]].map(function(x){return '<button type="button" class="ch sm'+(biNames()===x[0]?" on":"")+'" data-binm="'+x[0]+'" aria-pressed="'+(biNames()===x[0])+'">'+x[1]+'</button>';}).join("")+
     '<span class="pe-seg" role="group" aria-label="'+esc(t("mb_view"))+'"><button type="button" class="ch sm'+(V4.h3d?"":" on")+'" data-h3="0" aria-pressed="'+(!V4.h3d)+'">2D</button><button type="button" class="ch sm'+(V4.h3d?" on":"")+'" id="h3dTog" data-h3="1" aria-pressed="'+(!!V4.h3d)+'">'+ic("cube")+' 3D</button></span>'+(V4.h3d?'<button type="button" class="ch sm" id="h3dRot" aria-label="'+esc(t("h3_turn"))+'">'+ic("routine")+' 90°</button>':"")+'</div>';
@@ -1771,31 +1842,34 @@ function houseMap(d){var F=hgFloor(d);if(V4.h3d==null&&h3Look())V4.h3d=true; /* 
   if(!E&&mode!=="signal")h+=hmOptsRow(d,F);
   if(E){var fl=F.all.filter(function(f){return (f.name||"")===E.floor;})[0]||F.all[0],m=E.m,names=fl.areas.map(function(a){return a.name;}),count={};m.rooms.forEach(function(r){count[r.area]=r.rects.length;});
     var FLs=hmFloors(d,F);if(!FLs.length)FLs=F.all;var dirty=E.undo.length>0,lay=hmLayF(d,fl.name);
-    /* top: floor · undo/redo · cancel · done */
+    /* 0.48: one top bar – floor · undo/redo · versions | zoom · cancel · save */
     h+='<div class="pe-top"><select id="peFloor" class="inp pe-floor" aria-label="'+esc(t("pe_floor"))+'">'+FLs.map(function(f){return '<option value="'+esc(f.name||"")+'"'+((f.name||"")===E.floor?" selected":"")+'>'+esc(f.name||t("unassigned"))+'</option>';}).join("")+'</select>'+
-      '<button type="button" class="ib" id="hmUndo" aria-label="'+esc(t("hg_undo"))+'" title="'+esc(t("hg_undo"))+'"'+(E.undo.length?"":" disabled")+'>'+ic("undo")+'</button><button type="button" class="ib" id="hmRedo" aria-label="'+esc(t("hm_redo"))+'" title="'+esc(t("hm_redo"))+'"'+(E.redo.length?"":" disabled")+'>'+ic("redo")+'</button>'+
-      
-      (E.askCancel?'<span class="pe-ask">'+t("pe_discard_q")+'</span>'+btn(t("pe_discard"),'id="hmCancel"','sm no')+btn(t("pe_keep"),'id="peKeep"','sm ghost'):'<button type="button" class="ib" id="peCancel" aria-label="'+esc(t("hg_cancel"))+'" title="'+esc(t("hg_cancel"))+'">'+ic("x")+'</button>')+
-      btn(t("hg_done"),'id="hmSave"','sm p','check')+'</div>'+
-      '<div class="pe-zoom"><button type="button" class="ib" id="peZoomOut" aria-label="'+esc(t("pe_zoom_out"))+'" title="'+esc(t("pe_zoom_out"))+'">−</button><button type="button" class="ib" id="peFitZ" aria-label="'+esc(t("pe_zoom_fit"))+'" title="'+esc(t("pe_zoom_fit"))+'">'+Math.round((E.zoom||1)*100)+'%</button><button type="button" class="ib" id="peZoomIn" aria-label="'+esc(t("pe_zoom_in"))+'" title="'+esc(t("pe_zoom_in"))+'">+</button><button type="button" class="ib pe-panet" id="pePane" aria-pressed="'+(!E.paneOff)+'" aria-label="'+esc(t("pe_pane"))+'" title="'+esc(t("pe_pane"))+'">'+ic("more")+'</button><button type="button" class="ib" id="peFull" aria-pressed="'+(!!E.full)+'" aria-label="'+esc(t("pe_full"))+'" title="'+esc(t("pe_full"))+'">⛶</button></div>'+
-      (E.draft?'<div class="pe-draft" role="status">'+ic("clock")+'<span class="grow">'+fmtK("pe_draft_q",{t:esc(new Date(E.draft.ts).toLocaleString(LANG==="de"?"de-CH":"en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"}))})+'</span>'+btn(t("pe_draft_use"),'id="peDraftUse"','sm p')+btn(t("pe_draft_drop"),'id="peDraftDrop"','sm ghost')+'</div>':"")+
-      (E.d3?'<div class="meta">'+t("pe_3d_hint")+'</div>':"")+
-      (function(){var n=peMotionMissing(d,F);return n?'<div class="meta pe-warn">'+ic("warn")+' '+fmtK("pe_motion_missing",{n:n})+'</div>':"";})();
+      '<span class="pe-grp"><button type="button" class="ib" id="hmUndo" aria-label="'+esc(t("hg_undo"))+'" title="'+esc(t("hg_undo"))+'"'+(E.undo.length?"":" disabled")+'>'+ic("undo")+'</button><button type="button" class="ib" id="hmRedo" aria-label="'+esc(t("hm_redo"))+'" title="'+esc(t("hm_redo"))+'"'+(E.redo.length?"":" disabled")+'>'+ic("redo")+'</button>'+
+      '<button type="button" class="ib" data-pever="1" aria-label="'+esc(t("ver_btn"))+'" title="'+esc(t("ver_btn"))+'">'+ic("clock")+'</button></span>'+
+      '<span class="pe-zoom pe-grp"><button type="button" class="ib" id="peZoomOut" aria-label="'+esc(t("pe_zoom_out"))+'" title="'+esc(t("pe_zoom_out"))+'">−</button><button type="button" class="ib pe-zv" id="peFitZ" aria-label="'+esc(t("pe_zoom_fit"))+'" title="'+esc(t("pe_zoom_fit"))+'">'+Math.round((E.zoom||1)*100)+'%</button><button type="button" class="ib" id="peZoomIn" aria-label="'+esc(t("pe_zoom_in"))+'" title="'+esc(t("pe_zoom_in"))+'">+</button><button type="button" class="ib" id="peFull" aria-pressed="'+(!!E.full)+'" aria-label="'+esc(t("pe_full"))+'" title="'+esc(t("pe_full"))+'">⛶</button></span>'+
+      '<span class="pe-grp pe-end">'+(E.askCancel?'<span class="pe-ask">'+t("pe_discard_q")+'</span>'+btn(t("pe_discard"),'id="hmCancel"','sm no')+btn(t("pe_keep"),'id="peKeep"','sm ghost'):'<button type="button" class="ib" id="peCancel" aria-label="'+esc(t("hg_cancel"))+'" title="'+esc(t("hg_cancel"))+'">'+ic("x")+'</button>')+
+      btn(t("hg_done"),'id="hmSave"','sm p','check')+'</span></div>'+
+      (E.draft?'<div class="pe-draft" role="status">'+ic("clock")+'<span class="grow">'+fmtK("pe_draft_q",{t:esc(new Date(E.draft.ts).toLocaleString(LANG==="de"?"de-CH":"en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"}))})+'</span>'+btn(t("pe_draft_use"),'id="peDraftUse"','sm p')+btn(t("pe_draft_drop"),'id="peDraftDrop"','sm ghost')+'</div>':"");
     var bfl=hmFloorBelow(d,F,fl),afl=hmFloorAbove(d,F,fl),sfl=E.see==="above"?afl:bfl;E.belowM=E.see&&sfl?hmLayF(d,sfl.name).map:null;E.belowAny=bfl?{name:bfl.name||"",m:hmLayF(d,bfl.name).map}:null;
-    /* 0.28: tool bar on top (like a configurator), the map, and on the right the context: tree, not placed yet, details –
-       nothing lies over the map any more, so every handle stays free */
-    /* 0.31: every tool visible, in groups: draw · openings · place · tools */
-    /* 0.43: the editor in the order of the work – a step bar (tabs), the tools of the current step, "View" on the right */
+    /* 0.48: the 5 steps as big cards – number, title and a short line; done = a green check */
     var ws=peStepGet(E,m),wi=PE_STEP_KEYS.indexOf(ws),wst=PE_STEPS[wi],dn=peStepsDone(E,m,count,names,lay);
-    h+='<div class="pe-wbar"><div class="pe-wtabs" role="tablist" aria-label="'+esc(t("pe_steps"))+'">'+PE_STEPS.map(function(x,i){var on=x[0]===ws;return '<button type="button" role="tab" class="pe-ws'+(on?" on":"")+(dn[x[0]]?" done":"")+'" data-pews="'+x[0]+'" aria-selected="'+on+'" title="'+esc(t("pe_s_"+x[0]))+'"><span class="pe-wn">'+(dn[x[0]]?"✓":i+1)+'</span><span class="pe-wt">'+t("pe_s_"+x[0])+'</span></button>';}).join("")+'</div>'+
-      '<button type="button" class="ch sm pe-view'+(E.viewOpen?" on":"")+'" id="peView" aria-label="'+esc(t("pe_view"))+'" aria-expanded="'+(!!E.viewOpen)+'">'+ic("eye")+'<span class="pe-vl">'+t("pe_view")+'</span></button></div>'+
-      (E.viewOpen?'<div class="pe-viewm frow" role="group" aria-label="'+esc(t("pe_view"))+'">'+'<button type="button" class="ch sm'+(E.d3?" on":"")+'" id="pe3d" aria-pressed="'+(!!E.d3)+'">'+ic("cube")+' '+t("pe_3d")+'</button>'+'<button type="button" class="ch sm'+(E.see?" on":"")+'" id="peSee" aria-pressed="'+(!!E.see)+'">'+ic("layers")+' '+t("pe_v_see")+'</button>'+'<button type="button" class="ch sm'+(E.sheet==="colors"?" on":"")+'" data-pesheet="colors">'+ic("palette")+' '+t("pe_v_colors")+'</button>'+'<label class="ch sm hmsnap"><input type="checkbox" id="peViewNames"'+(E.names?" checked":"")+'> '+t("hm_names")+'</label></div>':"")+
-      '<div class="meta pe-sthint">'+t("pe_sh_"+ws)+'</div>';
-    h+='<nav class="pe-tbar" role="toolbar" aria-label="'+esc(t("hm_tools"))+'"><div class="pe-tg" role="group" aria-label="'+esc(t("pe_s_"+ws))+'"><div class="pe-tgb">'+wst[2].concat(PE_ALWAYS).map(function(x){return peToolBtn(E,x);}).join("")+'</div></div>'+(wi<PE_STEPS.length-1?'<button type="button" class="b sm pe-next" data-pews="'+PE_STEPS[wi+1][0]+'">'+t("pe_next")+' · '+t("pe_s_"+PE_STEPS[wi+1][0])+'</button>':"")+'</nav>';
+    h+='<div class="pe-wbar" role="tablist" aria-label="'+esc(t("pe_steps"))+'">'+PE_STEPS.map(function(x,i){var on=x[0]===ws;return '<button type="button" role="tab" class="pe-ws'+(on?" on":"")+(dn[x[0]]?" done":"")+'" data-pews="'+x[0]+'" aria-selected="'+on+'" title="'+esc(t("pe_s_"+x[0]))+'"><span class="pe-wn">'+(dn[x[0]]?ic("check"):i+1)+'</span><span class="pe-wtx"><b class="pe-wt">'+t("pe_s_"+x[0])+'</b><small class="pe-wd">'+t("pe_sd_"+x[0])+'</small></span></button>';}).join("")+'</div>';
+    h+='<div class="pe-shead"><div class="grow"><b>'+(wi+1)+' · '+t("pe_s_"+ws)+'</b><div class="meta">'+t("pe_sh_"+ws)+'</div></div>'+
+      '<button type="button" class="b sm pe-view'+(E.viewOpen?" on":"")+'" id="peView" aria-expanded="'+(!!E.viewOpen)+'">'+ic("eye")+'<span>'+t("pe_view")+'</span></button>'+
+      (wi<PE_STEPS.length-1?'<button type="button" class="b sm pe-next" data-pews="'+PE_STEPS[wi+1][0]+'">'+t("pe_next")+' '+ic("chev")+'</button>':"")+'</div>';
+    /* 0.48: "View" holds everything that only changes how the editor looks or snaps */
+    if(E.viewOpen)h+='<div class="pe-viewm" role="group" aria-label="'+esc(t("pe_view"))+'">'+
+      '<div class="pe-vsec"><div class="sect">'+t("pe_v_show")+'</div><div class="frow"><button type="button" class="ch sm'+(E.d3?" on":"")+'" id="pe3d" aria-pressed="'+(!!E.d3)+'">'+ic("cube")+' '+t("pe_3d")+'</button><button type="button" class="ch sm'+(E.see?" on":"")+'" id="peSee" aria-pressed="'+(!!E.see)+'">'+ic("layers")+' '+t("pe_v_see")+'</button>'+
+        '<label class="ch sm hmsnap"><input type="checkbox" id="peViewNames"'+(E.names?" checked":"")+'> '+t("hm_names")+'</label></div></div>'+
+      '<div class="pe-vsec"><div class="sect">'+t("pe_v_draw")+'</div>'+hmStepRow(E)+'<div class="frow"><label class="ch sm hmsnap"><input type="checkbox" id="hmMagnet"'+(hmPref("hmMagnet","1")==="1"?" checked":"")+'> '+t("pe_magnet")+'</label><label class="ch sm hmsnap"><input type="checkbox" id="peWheelScroll"'+(hmPref("peWheelScroll","0")==="1"?" checked":"")+'> '+t("pe_wheel_scroll")+'</label></div></div>'+
+      '<div class="pe-vsec"><div class="sect">'+t("mc_title")+'</div><div class="meta">'+t("pe_colors_both")+'</div><div class="frow">'+btn(t(E.sheet==="colors"?"pe_colors_close":"pe_colors_open"),'data-pesheet="colors"','sm'+(E.sheet==="colors"?" on":""),'palette')+'</div></div></div>';
+    h+=(E.d3?'<div class="meta">'+t("pe_3d_hint")+'</div>':"")+(function(){var n=peMotionMissing(d,F);return n?'<div class="meta pe-warn">'+ic("warn")+' '+fmtK("pe_motion_missing",{n:n})+'</div>':"";})();
+    h+='<nav class="pe-tbar" role="toolbar" aria-label="'+esc(t("hm_tools"))+'"><div class="pe-tgb">'+wst[2].map(function(x){return peToolBtn(E,x);}).join("")+'<span class="pe-tsep" aria-hidden="true"></span>'+PE_ALWAYS.map(function(x){return peToolBtn(E,x);}).join("")+'</div></nav>';
     var how=E.arm?fmtK("pe_armed",{n:esc(E.arm.indexOf("furn:")===0?t("fu_"+E.arm.slice(5)):devName(d,E.arm.slice(4)))}):E.tool==="device"&&E.dev?fmtK("pe_tap_place",{n:esc(devName(d,E.dev))}):t("hm_how_"+E.tool);
     h+='<div class="pe-work'+(E.paneOff?" pane-off":"")+'"><div class="pe-mainc">'+peCtx(d,F,fl,m,E,count,names)+
       '<div class="hmbox pe-zoombox'+(E.d3?" pe-3d":"")+(E.zoom>1?" pe-pannable":"")+'" style="max-width:'+(E.full?"none":"100%")+';--z:'+(E.zoom||1)+'">'+hmSvg(d,F,fl,m,"config",E,hmPx(1))+'</div><div class="meta hmhow">'+how+'</div></div>'+
       '<aside class="pe-side2" aria-label="'+esc(t("pe_side"))+'">'+peSide(d,F,fl,m,E)+'</aside></div>';
+    if(E.sheet==="colors")h+='<section class="pe-colors" id="peColors" aria-label="'+esc(t("mc_title"))+'"><div class="prow"><div class="grow"><h3>'+ic("palette")+' '+t("mc_title")+'</h3><div class="meta">'+t("pe_colors_both")+'</div></div><button type="button" class="ib" data-pesheet="" aria-label="'+esc(t("dt_close"))+'">'+ic("x")+'</button></div>'+mapColorCard(d,true)+'</section>';
     return h+'</div>';}
   var FL=hmFloors(d,F);if(!FL.length)FL=F.all;var cols=hmCols(FL.length),px=hmPx(cols);
   /* one scale for all floors: the widest floor fills its column, the others are as wide as they really are */
@@ -1979,17 +2053,22 @@ function bindMap(){hmFixU();var d=V4.house;if(!d)return;var F=hgFloor(d);if(!F)r
   function clamp(v,lo,hi){return Math.min(hi,Math.max(lo,v));}
   function r1(v){return Math.round(v*100)/100;} /* centimetres: the grid is 0.25 m */
 var HM_GRID=0.25;
-  document.querySelectorAll("[data-hmt]").forEach(function(b){b.onclick=function(){E.backTray=null;E.lastPlaced=null;E.tool=b.dataset.hmt;E.sel=null;E.sheet=null;E.sug=null;E.measure=null;E.placing=false;render();};});
+  document.querySelectorAll("[data-hmt]").forEach(function(b){b.onclick=function(){E.backTray=null;E.lastPlaced=null;E.tool=b.dataset.hmt;E.sel=null;E.sheet=E.sheet==="colors"?"colors":null;E.sug=null;E.measure=null;
+    /* 0.48: "Select" in steps 4 and 5 keeps the list of the step */
+    E.placing=E.tool==="select"&&E.wstep==="devices";if(E.tool==="select"&&E.wstep==="devices")E.dkind=null;render();};});
   /* plan editor: sheets, floor, cancel, guide, sides, measure */
   if(!E.counts&&!E.countsLoading){E.countsLoading=true;api("api/map/place_counts?floor="+encodeURIComponent(fl.name||"")).then(function(c){E.counts=c.kinds;render();}).catch(function(){});}
   document.querySelectorAll("[data-pesheet]").forEach(function(b){b.onclick=function(){var w=b.dataset.pesheet;E.sheet=E.sheet===w||!w?null:w;E.sug=null;
+    if(E.sheet==="colors")setTimeout(function(){var pc0=document.getElementById("peColors");if(pc0&&pc0.scrollIntoView)pc0.scrollIntoView({block:"start",behavior:"smooth"});},60);
     if(E.sheet==="dev"){if(E.tool==="device")E.tool="select";E.place=E.place||{counts:E.counts||null,res:null};if(!E.place.counts)api("api/map/place_counts?floor="+encodeURIComponent(fl.name||"")).then(function(c){E.counts=c.kinds;if(E.place){E.place.counts=c.kinds;render();}}).catch(fail);}
     render();};});
-  document.querySelectorAll("[data-pews]").forEach(function(b){b.onclick=function(){peStepSet(E,b.dataset.pews);render();};});
+  document.querySelectorAll("[data-pews]").forEach(function(b){b.onclick=function(){peStepSet(E,b.dataset.pews);if(E.wstep==="devices")E.place=E.place||{counts:E.counts||null,res:null};render();};});
+  /* 0.48: a kind of device (step 4) – the list on the right shows only this kind */
+  document.querySelectorAll("[data-pekind]").forEach(function(b){b.onclick=function(){E.dkind=b.dataset.pekind;E.tool="select";E.sheet=null;E.sel=null;E.arm=null;E.sug=null;E.placing=true;E.tray="dev";E.trayQ="";E.backTray=null;E.place=E.place||{counts:E.counts||null,res:null};render();};});
   var pvw=document.getElementById("peView");if(pvw)pvw.onclick=function(){E.viewOpen=!E.viewOpen;render();};
   var pvn=document.getElementById("peViewNames");if(pvn)pvn.onchange=function(){E.names=pvn.checked;try{localStorage.setItem("bifrost.mapNames",pvn.checked?"1":"0");}catch(er){}render();};
   document.querySelectorAll("[data-pesel]").forEach(function(b){b.onclick=function(){E.sel=null;render();};});
-  document.querySelectorAll("[data-pemanual]").forEach(function(b){b.onclick=function(){E.sheet=null;E.tool="device";E.tab=E.tab||"scanners";render();};});
+  document.querySelectorAll("[data-pemanual]").forEach(function(b){b.onclick=function(){E.sheet=null;E.tool="device";E.tab=E.tab||"scanners";E.placing=false;render();};});
   var pf=document.getElementById("peFloor");if(pf)pf.onchange=function(){if(E.undo.length){pf.value=E.floor;toast(t("pe_floor_dirty"),true);return;}hmEditStart(d,F,pf.value);render();};
   var pc=document.getElementById("peCancel");if(pc)pc.onclick=function(){if(E.undo.length){E.askCancel=true;render();return;}V4.medit=null;render();};
   var pk=document.getElementById("peKeep");if(pk)pk.onclick=function(){E.askCancel=false;render();};
@@ -2083,7 +2162,7 @@ var HM_GRID=0.25;
       api("api/floorplan",{floor:fl.name||"",image:b64,layer:n}).then(function(){V4.fpv=(V4.fpv||0)+1;if(!m.layers.some(function(x){return x.n===n;}))m.layers.push({n:n,x:0,y:0,w:m.w,rot:0,op:.5});E.lay=n;return api("api/live");}).then(function(x){V4.house=x;render();toast("✓");}).catch(fail);};rdr.readAsDataURL(file);};
   var ld=document.getElementById("hmLayDel");if(ld)ld.onclick=function(){var n=E.lay;api("api/floorplan/delete",{floor:fl.name||"",layer:n}).then(function(){m.layers=m.layers.filter(function(x){return x.n!==n;});E.lay=null;return api("api/live");}).then(function(x){V4.house=x;render();}).catch(fail);};
   var ca=document.getElementById("hmCancel");if(ca)ca.onclick=function(){V4.medit=null;peDraftDrop();render();};
-  var rs=document.getElementById("hmReset");if(rs)rs.onclick=function(){if(E.sug){E.sug=null;render();return;}E.sug={loading:true};E.place=null;E.sheet=null;render();
+  var rs=document.getElementById("hmReset");if(rs)rs.onclick=function(){if(E.sug){E.sug=null;render();return;}E.sug={loading:true};E.tool="select";E.placing=false;E.sel=null;E.place=null;E.sheet=null;render();
     /* preview both ways on the map being edited – nothing is saved until "Save" */
     Promise.all(["add","replace"].map(function(mode){return api("api/map/suggest",{floor:fl.name||"",mode:mode,preview:true,map:m});})).then(function(r){E.sug={add:r[0],replace:r[1]};render();}).catch(function(e){E.sug=null;fail(e);});};
   document.querySelectorAll("[data-sugapply]").forEach(function(b){b.onclick=function(){var mode=b.dataset.sugapply;if(mode==="replace"&&!E.sugSure){E.sugSure=true;render();return;}
@@ -2400,15 +2479,27 @@ function gwOf(d,id){var x=((d.placeable||{}).scanners||[]).filter(function(s){re
 var PE_BTG=["gateway","ble"];
 function peBtGroups(every,E){var o={};PE_BTG.forEach(function(g){var all=every.filter(function(x){return x.k===g&&x.why!=="placed"&&x.why!=="hid";}),here=all.filter(function(x){return x.why==="here";});
   o[g]={all:all,here:here,show:(E.btAll||{})[g]?all:here};});return o;}
-function peTray(d,fl,m,E){var tab=E.tray||"dev",every=peTodo(d,fl,m,E),bt=peBtGroups(every,E),todo=every.filter(function(x){return !x.off&&PE_BTG.indexOf(x.k)<0;}).concat(bt.gateway.show,bt.ble.show),hid=m.hide||[];
-  var h='<div class="pe-box" id="peTray"><div class="pe-tabs" role="tablist">'+[["dev",fmtK("pe_tab_dev",{n:todo.length})],["furn",t("pe_tab_furn")]].concat(hid.length?[["hid",fmtK("pe_tab_hid",{n:hid.length})]]:[]).map(function(x){return '<button type="button" role="tab" class="'+(tab===x[0]?"on":"")+'" aria-selected="'+(tab===x[0])+'" data-petray="'+x[0]+'">'+x[1]+'</button>';}).join("")+'</div>';
-  if(tab==="dev")h+='<input class="inp" id="peTrayQ" type="search" placeholder="'+esc(t("pe_search_all"))+'" aria-label="'+esc(t("pe_search_all"))+'" value="'+esc(E.trayQ||"")+'">'+
-    '<label class="ch hmsnap"><input type="checkbox" id="peAllFloors"'+(E.allFloors?" checked":"")+'> '+t("pe_all_floors")+'</label>';
+function peTray(d,fl,m,E){var furnStep=E.wstep==="furnish"||E.tray==="furn";
+  if(furnStep)return '<div class="pe-box" id="peTray"><h4>'+ic("sofa")+' '+t("pe_t_furn")+'</h4><div class="meta">'+t("pe_furn_hint")+'</div><div class="pe-chips pe-furnl">'+Object.keys(PE_FURN).map(function(k){return peChip("furn:"+k,t("fu_"+k),"var(--calm)","",E.arm==="furn:"+k);}).join("")+'</div></div>';
+  var dk=PE_DKINDS.indexOf(E.dkind)>=0?E.dkind:"",inK=function(x){return !dk||peDkindOf(x.k)===dk;},tab=E.tray==="hid"||E.tray==="placed"?E.tray:"dev";
+  var every=peTodo(d,fl,m,E).filter(inK),bt=peBtGroups(every,E),todo=every.filter(function(x){return !x.off&&PE_BTG.indexOf(x.k)<0;}).concat(bt.gateway.show,bt.ble.show),hid=(m.hide||[]).filter(function(id){return !dk||peDkindOf(peKindOf(d,{id:id}))===dk||(dk==="gateway"&&(d.placeable&&(d.placeable.scanners||[]).some(function(x){return x.id===id;})));});
+  /* placed on this floor, of this kind */
+  var placed=[];m.devices.forEach(function(v){var inf=(d.devinfo||{})[v.id]||{},k=v.kind==="scanner"?"gateway":v.kind==="ble"?"ble":/^light\./.test(v.id)?"light":inf.kind||"device";if(!dk||peDkindOf(k)===dk)placed.push({key:"d:"+v.id,name:inf.name||devName(d,v.id),k:k,room:hmRoomAt(m,v.x,v.y)});});
+  m.marks.forEach(function(p,i){if(!p.entity_id)return;var inf=(d.devinfo||{})[p.entity_id]||{};if(!dk||dk==="sensor")placed.push({key:"m:"+i,name:inf.name||p.entity_id,k:"opening",room:hmRoomAt(m,p.x,p.y)});});
+  (m.strips||[]).forEach(function(s0,i){if(!dk||dk==="light")placed.push({key:"l:"+i,name:devName(d,s0.id),k:"light",room:""});});
+  var h='<div class="pe-box" id="peTray">'+(dk?'<div class="pe-khead"><span class="pe-kic" style="--c:'+(PE_KCOL[dk==="sensor"?"motion":dk==="other"?"device":dk]||"var(--radio)")+'">'+ic("k_"+dk)+'</span><div class="grow"><h4>'+t("pe_k_"+dk)+'</h4><div class="meta">'+t("pe_kh_"+dk)+'</div></div></div>':"");
+  h+='<div class="pe-tabs" role="tablist">'+[["dev",fmtK("pe_tab_todo",{n:todo.length})],["placed",fmtK("pe_tab_placed",{n:placed.length})]].concat(hid.length?[["hid",fmtK("pe_tab_hid",{n:hid.length})]]:[]).map(function(x){return '<button type="button" role="tab" class="'+(tab===x[0]?"on":"")+'" aria-selected="'+(tab===x[0])+'" data-petray="'+x[0]+'">'+x[1]+'</button>';}).join("")+'</div>';
+  var pk=PE_DK_PLACE[dk];
+  if(tab==="dev"&&pk){var pc=((E.counts||{})[pk]||{}).place||0,res=E.place&&E.place.res&&E.place.res.kind===pk?E.place.res:null;
+    h+='<div class="pe-autop"><div class="grow"><b>'+t("pe_auto_"+dk)+'</b><div class="meta">'+t("pe_auto_hint")+'</div></div>'+btn(fmtK("pe_auto_btn",{n:pc}),'data-plkind="'+pk+'"'+(pc?"":" disabled"),'sm'+(pc?" p":""),'devadd')+'</div>'+
+      (res?'<div class="meta pe-autores">'+ic("check")+' '+fmtK("pl_done",{n:res.placed.length})+(res.other?' · '+fmtK("pl_other",{n:res.other}):"")+(res.cannot.length?' · '+fmtK("pl_cannot",{n:res.cannot.length}):"")+'</div>':"");}
+  if(tab==="dev")h+='<input class="inp" id="peTrayQ" type="search" placeholder="'+esc(t("pe_search_kind"))+'" aria-label="'+esc(t("pe_search_kind"))+'" value="'+esc(E.trayQ||"")+'">'+
+    '<label class="ch sm hmsnap"><input type="checkbox" id="peAllFloors"'+(E.allFloors?" checked":"")+'> '+t("pe_all_floors")+'</label>';
   if(tab==="dev"&&E.lastPlaced)h+='<div class="pe-placed" role="status">'+ic("check")+'<span class="grow">'+fmtK("pe_placed_ok",{n:esc(devName(d,E.lastPlaced))})+'</span>'+btn(t("pe_placed_edit"),'data-peplaced="edit"','sm')+btn(t("hg_undo"),'data-peplaced="undo"','sm ghost')+'</div>';
-  if(tab==="dev"){if(!todo.length)h+='<div class="meta">'+t("pe_todo_none")+'</div>';
+  if(tab==="dev"){if(!todo.length)h+='<div class="pe-empty">'+ic("check")+'<span>'+t(dk?"pe_todo_none_k":"pe_todo_none")+'</span></div>';
     var groups={};todo.forEach(function(x){var g=PE_BTG.indexOf(x.k)>=0?x.k:x.why==="noarea"?"noarea":x.why==="other"?"other":x.group?"group":x.k;(groups[g]=groups[g]||[]).push(x);});
-    PE_BTG.forEach(function(g){groups[g]=bt[g].show;}); /* 0.36.8: both groups always show, also when empty */
-    ["light","motion","opening","access","media","climate","cover","switch","gateway","ble","manual","device","group","noarea","other"].concat(Object.keys(groups)).filter(function(g,i,a){return groups[g]&&a.indexOf(g)===i;}).forEach(function(g){
+    PE_BTG.forEach(function(g){if(!dk||peDkindOf(g)===dk)groups[g]=bt[g].show;}); /* 0.36.8: both Bluetooth groups always show in their kind, also when empty */
+    ["gateway","light","motion","opening","access","media","climate","cover","switch","ble","manual","device","group","noarea","other"].concat(Object.keys(groups)).filter(function(g,i,a){return groups[g]&&a.indexOf(g)===i;}).forEach(function(g){
       var isBt=PE_BTG.indexOf(g)>=0,on=isBt&&(E.btAll||{})[g],more=isBt?bt[g].all.length-bt[g].here.length:0;
       h+='<div class="pe-sec'+(isBt?" pe-btsec":"")+'"><span class="grow">'+esc(t("pe_g_"+g)===("pe_g_"+g)?kindName(g):t("pe_g_"+g))+' · '+groups[g].length+(isBt&&!on?' '+t("pe_bt_here"):"")+'</span>'+
         (isBt&&(more||on)?btn(on?t("pe_bt_floor"):fmtK("pe_bt_all",{n:bt[g].all.length}),'data-pebtall="'+g+'" aria-pressed="'+!!on+'"','sm ghost'):"")+'</div>'+
@@ -2418,8 +2509,10 @@ function peTray(d,fl,m,E){var tab=E.tray||"dev",every=peTodo(d,fl,m,E),bt=peBtGr
     /* found only by the search: placed elsewhere, hidden, or area on another floor – with the reason */
     var gone=every.filter(function(x){return x.off;});
     if(gone.length)h+='<div class="pe-chips pe-gone">'+gone.map(function(x){return '<span class="pe-chip off row" data-pegone="'+esc(x.id)+'" hidden><span class="dot" style="--c:var(--sec)"></span><span class="pe-ct"><span class="t">'+esc(x.name)+'</span><small>'+esc(peWhy(x))+'</small><small class="pe-eid">'+esc(x.id)+'</small></span></span>';}).join("")+'</div>';
+    if(dk==="other")h+='<div class="frow">'+btn(t("pe_manual"),'data-pemanual="1"','sm','plus')+'</div>';
     h+='<div class="meta">'+t("pe_todo_hint")+'</div>';}
-  else if(tab==="furn")h+='<div class="pe-chips">'+Object.keys(PE_FURN).map(function(k){return peChip("furn:"+k,t("fu_"+k),"var(--n-teal)","",E.arm==="furn:"+k);}).join("")+'</div><div class="meta">'+t("pe_furn_hint")+'</div>';
+  else if(tab==="placed"){var cur=E.sel?(E.sel.t==="d"?"d:"+E.sel.id:E.sel.t==="m"?"m:"+E.sel.i:""):"";
+    h+=placed.length?placed.map(function(r){return '<button type="button" class="dlrow'+(r.key===cur?" on":"")+'" data-dlsel="'+esc(r.key)+'"><span class="dot" style="--c:'+(PE_KCOL[r.k]||MK_COL[r.k]||"var(--radio)")+'"></span><span class="grow">'+esc(r.name)+'</span><span class="meta">'+esc(r.room||"")+'</span></button>';}).join(""):'<div class="pe-empty"><span>'+t("pe_placed_none")+'</span></div>';}
   else h+=hid.map(function(id){return '<div class="dlrow off"><span class="dot" style="--c:var(--sec)"></span><span class="grow">'+esc(devName(d,id))+'</span>'+btn(t("pe_unhide"),'data-peunhide="'+esc(id)+'"','sm ghost')+'</div>';}).join("")+'<div class="meta">'+t("pe_hid_hint2")+'</div>';
   return h+'</div>';}
 /* the details of a lamp, an LED strip or a piece of furniture */
@@ -4113,6 +4206,18 @@ function hmMergeOpen(list){var s=list.map(function(g){return g[0]===g[2]?{v:1,f:
     .sort(function(p,q){return p.v-q.v||p.f-q.f||p.a-q.a;}),out=[];
   s.forEach(function(g){var l=out[out.length-1];if(l&&l.v===g.v&&Math.abs(l.f-g.f)<1e-6&&g.a<=l.b+1e-6)l.b=Math.max(l.b,g.b);else out.push({v:g.v,f:g.f,a:g.a,b:g.b});});
   return out.map(function(g){return g.v?[g.f,hmR2(g.a),g.f,hmR2(g.b)]:[hmR2(g.a),g.f,hmR2(g.b),g.f];}).slice(0,200);}
+/* 0.48: walls in the editor – the outline of the house as a thick wall (0.3 m) and the walls between rooms (0.14 m),
+   cut where a wall is open; the editor shows what the 3D card builds */
+var PE_WALL_OUT=0.3,PE_WALL_IN=0.14;
+function peWallSegs(m){var op=m.open||[],out=[];hmInnerWalls(m).forEach(function(g){var vert=g[0]===g[2],a=vert?g[1]:g[0],b=vert?g[3]:g[2],cuts=[];
+    op.forEach(function(o){if((o[0]===o[2])!==vert)return;if(vert?Math.abs(o[0]-g[0])>0.03:Math.abs(o[1]-g[1])>0.03)return;var oa=vert?Math.min(o[1],o[3]):Math.min(o[0],o[2]),ob=vert?Math.max(o[1],o[3]):Math.max(o[0],o[2]);if(ob>a&&oa<b)cuts.push([Math.max(a,oa),Math.min(b,ob)]);});
+    cuts.sort(function(p1,p2){return p1[0]-p2[0];});var cur=a;cuts.forEach(function(c){if(c[0]-cur>0.02)out.push(vert?[g[0],cur,g[0],c[0]]:[cur,g[1],c[0],g[1]]);cur=Math.max(cur,c[1]);});
+    if(b-cur>0.02)out.push(vert?[g[0],cur,g[0],b]:[cur,g[1],b,g[1]]);});
+  return out;}
+function peWallSvg(m,k,E){var ins=[];(m.rooms||[]).forEach(function(r){if(!r.outside)r.rects.forEach(function(q){ins.push(q);});});if(!ins.length)return "";
+  var h='<g class="pe-walls" aria-hidden="true"><path class="pe-wo" d="'+hmOutline(ins,k,0,0)+'" style="stroke-width:'+(PE_WALL_OUT*k).toFixed(1)+'px"/>';
+  if(!(E&&E.tool==="walls"))h+=peWallSegs(m).map(function(g){return '<line class="pe-wi" x1="'+g[0]*k+'" y1="'+g[1]*k+'" x2="'+g[2]*k+'" y2="'+g[3]*k+'" style="stroke-width:'+(PE_WALL_IN*k).toFixed(1)+'px"/>';}).join("");
+  return h+'</g>';}
 /* 0.36.1: single wall pieces inside rooms (tool "Wall") */
 function hmIwallSvg(m,k,E){var ws=m.walls||[],h=ws.map(function(g,i){var sel=E&&E.sel&&E.sel.t==="w"&&E.sel.i===i,xy=' x1="'+g[0]*k+'" y1="'+g[1]*k+'" x2="'+g[2]*k+'" y2="'+g[3]*k+'"';
     return '<g class="hmiw'+(sel?" sel":"")+'"><line class="vis"'+xy+'/>'+(E?'<line class="hit" data-iw="'+i+'"'+xy+'/>':"")+(sel?'<text class="pe-dim" x="'+((g[0]+g[2])/2*k)+'" y="'+((g[1]+g[3])/2*k-8)+'">'+String(Math.round(Math.hypot(g[2]-g[0],g[3]-g[1])*100)/100).replace(".",LANG==="de"?",":".")+' m</text>':"")+'</g>';}).join("");
@@ -4529,6 +4634,9 @@ Object.assign(TX.en,{sub_cal:"Calendar",gw48_title:"Gateways",gw48_hint:"Devices
   nt48_visitors:"Visitors",nt48_visitors_d:"A visitor arrives or leaves (holiday mode, visitors with push).",nt48_bluetooth:"Bluetooth while away",nt48_bluetooth_d:"A phone or an unknown device moves inside while everybody is away.",
   nt48_signals:"New sensors",nt48_signals_d:"Home Assistant has new sensors. You decide whether Bifrost uses them.",nt48_sources:"Outage of a source",nt48_sources_d:"The access system is unreachable for a long time.",
   nt48_need:"Pick a phone first – otherwise Bifrost sends no push."});
+/* 0.48 D: map builder texts */
+Object.assign(TX.de,{pe_title:"Karte bearbeiten",pe_sd_floors:"Grundriss und Grösse",pe_sd_rooms:"Räume zeichnen",pe_sd_openings:"Türen, Fenster, Durchgänge",pe_sd_devices:"Gateways, Lichter, Sensoren",pe_sd_furnish:"Möbel stellen",pe_sh_openings:"Setze Türen und Fenster auf die Wände. „Wand öffnen“ macht einen Durchgang ohne Tür. Setze dann die Treppen.",pe_sh_devices:"Wähle unten eine Art. Ziehe dann ein Gerät aus der Liste rechts in die Karte.",pe_sh_furnish:"Stelle Möbel in die Räume. Lampen und LED-Streifen setzt du in Schritt 4 unter „Lichter“.",pe_t_suggest:"Vorschlag",pe_k_gateway:"Gateways",pe_k_light:"Lichter",pe_k_sensor:"Sensoren",pe_k_media:"Medien",pe_k_climate:"Klima & Storen",pe_k_other:"Weitere",pe_kh_gateway:"Jedes Gerät, das Bluetooth meldet: Shelly, ESP32 oder ein Display wie Awtrix. Setze sie zuerst, denn die Ortung braucht ihren Platz.",pe_kh_light:"Lampen, Spots und LED-Streifen. Ihr Licht leuchtet auf der Karte und auf der Dashboard-Karte.",pe_kh_sensor:"Bewegungsmelder, Tür- und Fensterkontakte und Zutritt. Sie zeigen, wo im Haus etwas geschieht.",pe_kh_media:"Fernseher, Lautsprecher und Beamer.",pe_kh_climate:"Heizung, Klima, Storen und Schalter.",pe_kh_other:"Feste Bluetooth-Geräte und alles ohne Art. Du kannst ein Gerät auch einzeln setzen.",pe_auto_gateway:"Alle Gateways in ihren Raum setzen",pe_auto_sensor:"Alle Kontakte auf ihre Tür oder ihr Fenster setzen",pe_auto_climate:"Alle Storen auf ihr Fenster setzen",pe_auto_hint:"Bifrost setzt nur, was einen Bereich hat. Du kannst danach alles verschieben.",pe_auto_btn:"Setzen ({n})",pe_tab_todo:"Nicht platziert · {n}",pe_tab_placed:"Platziert · {n}",pe_search_kind:"In dieser Liste suchen",pe_todo_none_k:"Alles von dieser Art ist platziert.",pe_placed_none:"Auf diesem Stockwerk ist noch nichts von dieser Art.",pe_manual_hint:"Wähle ein Gerät. Tippe dann in die Karte.",pe_v_show:"Anzeigen",pe_v_draw:"Zeichnen",pe_colors_both:"Diese Farben gelten für die Karte in der App und für die Dashboard-Karte in Home Assistant.",pe_colors_open:"Farben bearbeiten",pe_colors_close:"Farben schliessen",hm_how_walls:"Tippe auf eine Wand zwischen zwei Räumen. Sie wird ein Durchgang (gestrichelt). Tippe nochmals, um sie zu schliessen."});
+Object.assign(TX.en,{pe_title:"Edit the map",pe_sd_floors:"Floor plan and size",pe_sd_rooms:"Draw the rooms",pe_sd_openings:"Doors, windows, passages",pe_sd_devices:"Gateways, lights, sensors",pe_sd_furnish:"Put in furniture",pe_sh_openings:"Put doors and windows on the walls. “Open wall” makes a passage without a door. Then put the stairs.",pe_sh_devices:"Pick a kind below. Then drag a device from the list on the right onto the map.",pe_sh_furnish:"Put furniture into the rooms. Lamps and LED strips are in step 4 under “Lights”.",pe_t_suggest:"Suggestion",pe_k_gateway:"Gateways",pe_k_light:"Lights",pe_k_sensor:"Sensors",pe_k_media:"Media",pe_k_climate:"Climate & blinds",pe_k_other:"Other",pe_kh_gateway:"Every device that reports Bluetooth: Shelly, ESP32 or a display like Awtrix. Place them first, because locating needs their place.",pe_kh_light:"Lamps, spots and LED strips. Their light shines on the map and on the dashboard card.",pe_kh_sensor:"Motion sensors, door and window contacts and access. They show where something happens in the house.",pe_kh_media:"TVs, speakers and projectors.",pe_kh_climate:"Heating, air conditioning, blinds and switches.",pe_kh_other:"Fixed Bluetooth devices and everything without a kind. You can also place a device one by one.",pe_auto_gateway:"Put all gateways into their room",pe_auto_sensor:"Put all contacts on their door or window",pe_auto_climate:"Put all blinds on their window",pe_auto_hint:"Bifrost only places what has an area. You can move everything afterwards.",pe_auto_btn:"Place ({n})",pe_tab_todo:"Not placed · {n}",pe_tab_placed:"Placed · {n}",pe_search_kind:"Search this list",pe_todo_none_k:"Everything of this kind is placed.",pe_placed_none:"Nothing of this kind is on this floor yet.",pe_manual_hint:"Pick a device. Then tap the map.",pe_v_show:"Show",pe_v_draw:"Draw",pe_colors_both:"These colours apply to the map in the app and to the dashboard card in Home Assistant.",pe_colors_open:"Edit the colours",pe_colors_close:"Close the colours",hm_how_walls:"Tap a wall between two rooms. It becomes a passage (dashed). Tap again to close it."});
 ICON.chev='<path d="M6 9l6 6 6-6"/>';ICON.search='<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>';
 /* menu: "Ways" is gone; "Our everyday" and the calendar are Expert pages */
 (function(){NAV.forEach(function(A){if(A[0]==="people")A[2]=[["people","people"]];if(A[0]==="recog")A[2]=[["routines","recog"]];
