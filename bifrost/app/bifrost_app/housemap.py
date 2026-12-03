@@ -500,8 +500,8 @@ PRESETS = {
         "solid": True,
         "simple": True,
         "shadow": "soft",
-        "light": {"walls": "#ffffff", "floors": "#ffffff", "outside": "#e6ebe7", "furniture": "#d9dee5", "doors": "#aeb5c0", "stairs": "#aeb5c0", "pergola": "#aeb5c0", **_PRESET_COMMON_L},
-        "dark": {"walls": "#e8ecf2", "floors": "#1b1f26", "outside": "#161b18", "furniture": "#3a4049", "doors": "#7d8594", "stairs": "#7d8594", "pergola": "#7d8594", **_PRESET_COMMON_D},
+        "light": {"walls": "#ffffff", "floors": "#ffffff", "outside": "#bccdbf", "furniture": "#d9dee5", "doors": "#aeb5c0", "stairs": "#aeb5c0", "pergola": "#aeb5c0", **_PRESET_COMMON_L},
+        "dark": {"walls": "#e8ecf2", "floors": "#1b1f26", "outside": "#2a3a32", "furniture": "#3a4049", "doors": "#7d8594", "stairs": "#7d8594", "pergola": "#7d8594", **_PRESET_COMMON_D},
     },
     "grey": {
         "tint": False,
@@ -509,8 +509,8 @@ PRESETS = {
         "solid": True,
         "simple": True,
         "shadow": "soft",
-        "light": {"walls": "#fbfbfc", "floors": "#eef0f2", "outside": "#e4e6e9", "furniture": "#d9dce1", "doors": "#b4b9c1", "stairs": "#c9cdd3", "pergola": "#b4b9c1", **_PRESET_COMMON_L},
-        "dark": {"walls": "#5a5f68", "floors": "#26292e", "outside": "#1c1e21", "furniture": "#3b3f46", "doors": "#6c727c", "stairs": "#4a4f57", "pergola": "#6c727c", **_PRESET_COMMON_D},
+        "light": {"walls": "#fbfbfc", "floors": "#eef0f2", "outside": "#c4cbc6", "furniture": "#d9dce1", "doors": "#b4b9c1", "stairs": "#c9cdd3", "pergola": "#b4b9c1", **_PRESET_COMMON_L},
+        "dark": {"walls": "#5a5f68", "floors": "#26292e", "outside": "#2f3632", "furniture": "#3b3f46", "doors": "#6c727c", "stairs": "#4a4f57", "pergola": "#6c727c", **_PRESET_COMMON_D},
     },
 }
 SHADOWS = ("off", "soft", "strong")  # 0.40: soft shadows like a model house – walls, furniture and the house on the ground

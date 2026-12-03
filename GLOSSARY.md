@@ -26,9 +26,10 @@ Alle Texte (App, DOCS, README, Changelog) nutzen diese Wörter und keine Synonym
 | Something unusual Bifrost reports | event | Ereignis | incident / Vorfall |
 | Bifrost asks the owner | question for you | Rückfrage | – |
 | Hint how to improve | tip | Tipp | optimisation / Optimierung, suggestion |
-| Home Assistant area | area | Bereich | zone |
+| Home Assistant area | area | Bereich | zone (for an area) |
 | Room drawn on the house map | room | Raum | – |
-| A marked place on the map (sofa, bed) | spot | Platz | zone / Zone |
+| An outside area on the map (terrace, pool, path); never counts as "in the house" | zone | Zone | outside area / Aussenbereich |
+| A marked place on the map (sofa, bed) | spot | Platz | zone / Zone (for a spot) |
 | The outside walls of the house on the map | outer wall | Aussenwand | hull / Hülle |
 | What Bifrost learns as normal | routines | Gewohnheiten | patterns / Muster (only in "Muster im Detail") |
 | Technical pages | Experts | Experten | advanced mode |

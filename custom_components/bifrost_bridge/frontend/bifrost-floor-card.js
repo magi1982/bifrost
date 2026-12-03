@@ -55,7 +55,7 @@ const TX = {
   grp_devices: "Geräte", gd_devices: "TV, Musik, Saugroboter und Strom",
   grp_radio: "Funk und Bluetooth", gd_radio: "Gateways und Bluetooth-Geräte sind blau",
   grp_info: "Werte im Raum", gd_info: "Zahlen und Hinweise unter dem Raumnamen",
-  grp_map: "Karte", gd_map: "Aussenbereiche, andere Stockwerke, Massstab und Raster",
+  grp_map: "Karte", gd_map: "Zonen, andere Stockwerke, Massstab und Raster",
   l_people: "Personen", d_people: "Handy oder Uhr aus Bifrost, mit Name",
   l_presence: "Präsenz", d_presence: "Ruhiges Leuchten im Raum, solange jemand da ist",
   l_motion: "Bewegung", d_motion: "Grünes Leuchten am Melder und die Zeit seit der Bewegung",
@@ -76,7 +76,7 @@ const TX = {
   l_roomValues: "Raumwerte", d_roomValues: "°C, kW, Bluetooth und deine Werte unter dem Raumnamen",
   l_climate: "Klima", d_climate: "Temperatur und Feuchte in der Raum-Info",
   l_waterValues: "Werte am Wasser", d_waterValues: "Temperatur, pH und Redox an Pool und Whirlpool",
-  l_outdoor: "Aussenbereiche", d_outdoor: "Terrasse, Garten, Einfahrt",
+  l_outdoor: "Zonen", d_outdoor: "Terrasse, Garten, Einfahrt",
   l_floors: "Andere Stockwerke", d_floors: "Kleine Karten neben dem Haus: oben die höheren, unten die tieferen. Tippen wechselt.",
   l_areaLines: "Bereichsgrenzen", d_areaLines: "Feine Punktlinie, wo eine Wand offen ist",
   l_sameScale: "Gleicher Massstab", d_sameScale: "Ein Meter ist auf jedem Stockwerk gleich lang",
@@ -126,7 +126,7 @@ const TX = {
   grp_devices: "Devices", gd_devices: "TV, music, robot vacuum and power",
   grp_radio: "Radio and Bluetooth", gd_radio: "Gateways and Bluetooth devices are blue",
   grp_info: "Values in the room", gd_info: "Numbers and notes under the room name",
-  grp_map: "Map", gd_map: "Outdoor areas, other floors, scale and grid",
+  grp_map: "Map", gd_map: "Zones, other floors, scale and grid",
   l_people: "People", d_people: "Phone or watch from Bifrost, with name",
   l_presence: "Presence", d_presence: "Calm glow in the room while someone is there",
   l_motion: "Motion", d_motion: "Green glow at the sensor and the time since the motion",
@@ -147,7 +147,7 @@ const TX = {
   l_roomValues: "Room values", d_roomValues: "°C, kW, Bluetooth and your values under the room name",
   l_climate: "Climate", d_climate: "Temperature and humidity in the room info",
   l_waterValues: "Values at the water", d_waterValues: "Temperature, pH and redox at pool and jacuzzi",
-  l_outdoor: "Outdoor areas", d_outdoor: "Terrace, garden, driveway",
+  l_outdoor: "Zones", d_outdoor: "Terrace, garden, driveway",
   l_floors: "Other floors", d_floors: "Small maps next to the house: higher floors at the top, lower ones at the bottom. Tap to change.",
   l_areaLines: "Area borders", d_areaLines: "Fine dotted line where a wall is open",
   l_sameScale: "Same scale", d_sameScale: "A metre is as long on every floor",
@@ -316,6 +316,7 @@ const tok = (style, mode) => {
  const c = Object.assign({}, NEON[mode], STYLES[style][mode], { mode });
  /* 0.35: the owner's colours; tokens of their own so the neon palette stays for everything else */
  c.door = c.shut; c.win = c.shut; c.furn = c.grey; c.stair = c.grey; c.perg = c.grey; /* 0.42: calm things are grey */ c.glowc = "#ffbf66"; Object.assign(c, STATE[mode]); c.motionc = c.motion; c.peoplec = c.people; /* 0.42 */
+ c.out = mode === "dark" ? "#2a3a32" : "#bccdbf"; c.zline = mode === "dark" ? "#86a893" : "#6d8a74"; /* 0.51: zones – a calm green-grey, the same as the app */
  const o = (X && X.colors && X.colors[mode]) || {}, iso = STYLES[style].proj !== "flat";
  if (o.walls) { c.wallHi = o.walls; c.wall = iso && !pf().solid ? o.walls + "33" : o.walls; } /* 0.40: solid walls stay opaque in 3D */
  if (o.floors) c.floor = o.floors;
@@ -333,8 +334,8 @@ const tok = (style, mode) => {
  return c;
 };
 /* 0.40: map presets (Bifrost app → Map → Colours) – the same three looks as the app, in every style incl. 3D "Model" */
-const CLAY = { light: { floor: "#f3f1ec", wall: "#ffffff", wallHi: "#ffffff", furn: "#e4e1da", stair: "#e4e1da", perg: "#e4e1da", door: "#d8d4cc", win: "#cfd6dc", out: "#ebe8e1", grey: "#b9b5ad" },
- dark: { floor: "#3a3d44", wall: "#575b63", wallHi: "#6a6e77", furn: "#4a4e56", stair: "#4a4e56", perg: "#4a4e56", door: "#5d6169", win: "#5f6873", out: "#30333a", grey: "#767a83" } };
+const CLAY = { light: { floor: "#f3f1ec", wall: "#ffffff", wallHi: "#ffffff", furn: "#e4e1da", stair: "#e4e1da", perg: "#e4e1da", door: "#d8d4cc", win: "#cfd6dc", out: "#c9c5ba", grey: "#b9b5ad" },
+ dark: { floor: "#3a3d44", wall: "#575b63", wallHi: "#6a6e77", furn: "#4a4e56", stair: "#4a4e56", perg: "#4a4e56", door: "#5d6169", win: "#5f6873", out: "#3f433f", grey: "#767a83" } };
 const PRESET_FLAGS = { neon: { tint: false, glow: true, solid: false, simple: false }, white: { tint: true, glow: false, solid: true, simple: true }, grey: { tint: false, glow: false, solid: true, simple: true } };
 const pf = () => (X && X.look && LOOKS[X.look]) || PRESET_FLAGS[(X && X.colors && X.colors.preset) || "neon"] || PRESET_FLAGS.neon; /* 0.46: a 3D look wins over the preset */
 /* 0.44: icon designs – the same lists as housemap.ICON_STYLES / ICON_AUTO (a test checks this).
@@ -1060,7 +1061,7 @@ function renderStatic(style, c, L, id) {
  L = lay(L);
  const F = X.F, st = STYLES[style], pr = proj(style, L), P = pr.P, s = pr.s, vb = pr.vb; let h = "";
  const vis = F.rooms.filter(r => !r.out || L.outdoor), outs = vis.filter(r => r.out).sort((a, b) => F.area(b) - F.area(a)), faint = c.mode === "dark" ? "rgba(255,255,255,.035)" : "rgba(0,0,0,.045)";
- h += `<defs><pattern id="${id}wood" width="${(s * 0.9).toFixed(1)}" height="${(s * 0.18).toFixed(1)}" patternUnits="userSpaceOnUse"><rect width="${(s * 0.9).toFixed(1)}" height="${(s * 0.18).toFixed(1)}" fill="${c.floor}"/><path d="M0 ${(s * 0.18).toFixed(1)}H${(s * 0.9).toFixed(1)}M${(s * 0.45).toFixed(1)} 0V${(s * 0.18).toFixed(1)}" stroke="${faint}"/></pattern><pattern id="${id}grass" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="${c.out}"/><circle cx="3" cy="4" r="1" fill="${c.lime}" fill-opacity=".14"/><circle cx="9" cy="9" r="1" fill="${c.lime}" fill-opacity=".14"/></pattern><pattern id="${id}g1" width="${(s / 2).toFixed(2)}" height="${(s / 2).toFixed(2)}" patternUnits="userSpaceOnUse"><path d="M0 0H${(s / 2).toFixed(2)}M0 0V${(s / 2).toFixed(2)}" stroke="${c.grid}" stroke-width=".6"/></pattern><pattern id="${id}g2" width="${s.toFixed(2)}" height="${s.toFixed(2)}" patternUnits="userSpaceOnUse"><path d="M0 0H${s.toFixed(2)}M0 0V${s.toFixed(2)}" stroke="${c.grid}" stroke-width="1.1"/></pattern>`;
+ h += `<defs><pattern id="${id}wood" width="${(s * 0.9).toFixed(1)}" height="${(s * 0.18).toFixed(1)}" patternUnits="userSpaceOnUse"><rect width="${(s * 0.9).toFixed(1)}" height="${(s * 0.18).toFixed(1)}" fill="${c.floor}"/><path d="M0 ${(s * 0.18).toFixed(1)}H${(s * 0.9).toFixed(1)}M${(s * 0.45).toFixed(1)} 0V${(s * 0.18).toFixed(1)}" stroke="${faint}"/></pattern><pattern id="${id}zh" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="${c.out}"/><line x1="0" y1="0" x2="0" y2="10" stroke="${c.zline}" stroke-opacity=".4" stroke-width="2.2"/></pattern><pattern id="${id}grass" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="${c.out}"/><circle cx="3" cy="4" r="1" fill="${c.lime}" fill-opacity=".14"/><circle cx="9" cy="9" r="1" fill="${c.lime}" fill-opacity=".14"/></pattern><pattern id="${id}g1" width="${(s / 2).toFixed(2)}" height="${(s / 2).toFixed(2)}" patternUnits="userSpaceOnUse"><path d="M0 0H${(s / 2).toFixed(2)}M0 0V${(s / 2).toFixed(2)}" stroke="${c.grid}" stroke-width=".6"/></pattern><pattern id="${id}g2" width="${s.toFixed(2)}" height="${s.toFixed(2)}" patternUnits="userSpaceOnUse"><path d="M0 0H${s.toFixed(2)}M0 0V${s.toFixed(2)}" stroke="${c.grid}" stroke-width="1.1"/></pattern>`;
  vis.forEach(r => { h += `<clipPath id="${id}c${r.id}">${r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}"/>`).join("")}</clipPath>`; });
  h += `<radialGradient id="${id}halo"><stop offset="0" stop-color="${c.people}" stop-opacity=".4"/><stop offset="1" stop-color="${c.people}" stop-opacity="0"/></radialGradient><radialGradient id="${id}pres"><stop offset="0" stop-color="${c.motion}" stop-opacity=".28"/><stop offset="1" stop-color="${c.lime}" stop-opacity="0"/></radialGradient><radialGradient id="${id}tvg"><stop offset="0" stop-color="${c.motion}" stop-opacity=".45"/><stop offset="1" stop-color="${c.motion}" stop-opacity="0"/></radialGradient>`;
  h += `<filter id="${id}sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="${c.shade}"/></filter><filter id="${id}bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>`; /* 0.37: bl2 = the soft bloom of light */
@@ -1072,8 +1073,8 @@ function renderStatic(style, c, L, id) {
  }
  h += `</defs><rect x="${vb[0] - 4 * vb[2]}" y="${vb[1] - 4 * vb[3]}" width="${9 * vb[2]}" height="${9 * vb[3]}" fill="${c.ground}"/>`;
  outs.forEach(r => {
-  r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${pr.iso || pf().simple ? c.out : `url(#${id}grass)`}"/>`; });
-  if (!pf().simple) r.outl.forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${c[r.col]}" stroke-opacity=".6" stroke-width="2" stroke-dasharray="8 6"`); });
+  r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="url(#${id}zh)"/>`; }); /* 0.51: a zone is hatched with a dashed edge in every look */
+  r.outl.forEach(g => { h += line(P(g[0], g[1], 0), P(g[2], g[3], 0), `stroke="${c.zline}" stroke-opacity=".9" stroke-width="2" stroke-dasharray="8 6"`); });
  });
  if (sk) { h += `<g filter="url(#${id}hs)" opacity="${Math.min(.9, (c.mode === "dark" ? .55 : .26) * sk).toFixed(2)}" transform="translate(${(s * 0.15).toFixed(1)} ${(s * 0.3).toFixed(1)})">`; F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${shc}"/>`; })); h += "</g>"; }
  F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="${pf().tint ? floorTint(c, c[r.col]) : c.floor}"${pr.iso ? ` filter="url(#${id}sh)"` : ""}/>`; }));

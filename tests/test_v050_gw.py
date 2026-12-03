@@ -349,7 +349,7 @@ def test_demo_room_names_follow_the_language(monkeypatch):
     reg = demo.DemoClient(datetime.now(UTC)).registries()
     names = {a["area_id"]: a["name"] for a in reg["areas"]}
     assert names["hallway"] == "Flur" and names["kitchen"] == "Küche" and names["living"] == "Wohnzimmer"
-    assert {f["name"] for f in reg["floors"]} == {"Aussenbereich", "Erdgeschoss", "Obergeschoss"}
+    assert {f["name"] for f in reg["floors"]} == {"Garten", "Erdgeschoss", "Obergeschoss"}
     assert demo.DemoClient(datetime.now(UTC)).get_config()["language"] == "de"
     monkeypatch.setattr(demo, "DEMO_LANG", "en")
     reg = demo.DemoClient(datetime.now(UTC)).registries()
