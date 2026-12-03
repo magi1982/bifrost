@@ -118,7 +118,7 @@ def test_echo_signal_can_stay_as_a_proof(tmp_path):
 def test_signal_map_beamer_and_light():
     assert 'class="hmcov"' in HTML and "loc_loss_learned:" in HTML and '"anchors": [' in (ROOT / "bifrost" / "app" / "bifrost_app" / "blehub.py").read_text()
     assert 'data-pethrow="0.25"' in HTML and 'pe_throw_near:"näher"' in HTML
-    assert 'filter="url(#${id}bl2)"' in CARD and 'stop-color="#ffffff" stop-opacity' in CARD
+    assert 'stop-color="#ffffff" stop-opacity' in CARD  # 0.48: no blur filter bl2 any more
     assert "cn.forEach(q => { h += line(o, q," in CARD  # the beam has edges
     assert math.isfinite(gl.LOSS_MAX)
 

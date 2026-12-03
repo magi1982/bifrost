@@ -44,10 +44,11 @@ def test_walls_are_cut_at_doors_and_windows():
 def test_cut_walls_are_used_in_flat_and_3d():
     assert "f.cut = { ext: cutWalls(f.ext, f.marks, true), room: cutWalls(f.roomSegs, f.marks), iw: cutWalls(f.iw, f.marks) };" in CARD
     st = _fn(CARD, "function renderStatic(")
-    assert "const cR = F.cut.room.concat(F.cut.iw), cE = F.cut.ext;" in st
+    assert "const cR = X.openCut ? F.cut.room.concat(F.cut.iw) : F.roomSegs.concat(F.iw), cE = X.openCut ? F.cut.ext : F.ext;" in st  # 0.48: or whole walls
     assert 'F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}"' not in st
     dyn = _fn(CARD, "function renderDyn(")
-    assert "sm3 ? [...F.cut.ext, ...F.cut.room, ...F.cut.iw]" in dyn and "markWall(mm, g, P, F, c, wz, wa, L.openings)" in dyn
+    assert "markWall(" in dyn or "markPanel(" in dyn
+    assert "cut3 ? [[F.cut.ext, 1], [F.cut.room, 0], [F.cut.iw, 0]]" in CARD  # 0.48: the solid wall body uses the cut walls
     # no fake gap line on the ground colour any more
     assert 'stroke="${c.ground}" stroke-width="12"' not in _fn(CARD, "function doorSVG(")
 
@@ -78,26 +79,12 @@ def test_signal_cloud_is_contour_lines():
     assert 'if (X.style === "aurora") g0 += cloudRings(hd, c, sq);' in CARD
 
 
-def test_glass_tiles_have_radius_22():
-    assert "const GLASS_R = 22;" in CARD
-    tp = _fn(CARD, "function tilePath(")
-    assert "GLASS_R" in tp and "Q" in tp and "const e = 0.1" in tp
-    st = _fn(CARD, "function renderStatic(")
-    assert "tilePath(P, q, r)" in st and "rgbaSplit(c.floor)" in st
-
-
-@NODE
-def test_rgba_split():
-    js = _fn(CARD, "function rgbaSplit(") + '\nconsole.log(JSON.stringify([rgbaSplit("rgba(255,255,255,.22)"), rgbaSplit("#ffffff")]));'
-    assert _node(js) == [["rgb(255,255,255)", 0.22], ["#ffffff", 1]]
-
-
 def test_high_walls_only_on_the_current_floor():
     assert 'function h3WallMode(mode,cur){return mode==="high"&&!cur?"half":mode;}' in HTML
     assert "top=h3WallTop(wm,front,wh)" in HTML and "wm=h3WallMode(op.walls,o.cur)" in HTML
     assert "flo.forEach(function(o){o.cur=o.fl===curF;});" in HTML
     # the card draws walls only for the shown floor; walls toward the viewer stay half (0.46 rule)
-    assert 'const wallTop = (mode, front, wh) => mode === "flat" ? 0.2 : mode === "high" && !front ? wh : wh * 0.42;' in CARD
+    assert 'const wallTop = (mode, front, wh) => mode === "flat" ? 0.2 : front ? wh * 0.42 : mode === "high" ? wh' in CARD
     assert "lowWall" not in _fn(CARD, "function renderStatic(")
 
 

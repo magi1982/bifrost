@@ -137,8 +137,8 @@ def test_card_gets_wall_height_and_uses_one_scale():
     out = card.accept({"map": {"floors": [{"name": "G", "w": 5, "h": 5, "rooms": [], "height_m": 12, "stairs": [[1, 1, 2, 2]], "stair_info": [{"link": True, "path": [[1, 1], [3, 1]], "evil": 1}]}]}})
     fl = out["map"]["floors"][0]
     assert fl["height_m"] == 8.0 and fl["stair_info"] == [{"link": True, "path": [[1.0, 1.0], [3.0, 1.0]]}]
-    assert '["sameScale", "grid", "violet", true]' in CARD and "L.sameScale && X.floors.length > 1" in CARD
-    assert "f.wh = clamp(fd.height || 2.5, 1.8, 8) * 0.42;" in CARD and "bt = P(g[2], g[3], wz)" in CARD
+    assert '["sameScale", "grid", "calm", true]' in CARD and "L.sameScale && X.floors.length > 1" in CARD
+    assert "f.wh = clamp(fd.height || 2.5, 1.8, 8) * 0.42;" in CARD  # 0.48: 3D stairs are drawn in the depth order
 
 
 # --- 7 + 16 · lamp type in the popup, glow per lamp ---------------------------------------------------------------
@@ -159,7 +159,7 @@ def test_glow_per_lamp():
 def test_card_values_under_the_name_and_no_groups():
     assert "const vline = (r, o, u, d, off, fs) =>" in CARD and 'tx("bleN", { n: bl.length })' in CARD
     assert "function bleGroups" not in CARD and 'devicesN", { n: g.length }), c.violet' not in CARD
-    assert '["unknownBle", "bt", "grey", false]' in CARD
+    assert '["unknownBle", "bt", "calm", false]' in CARD
     assert 'h += disc(cen[0], cen[1], 10, c.violet, "blind")' not in CARD  # no blind symbol at the window
     assert 'Math.round(b * 100) + " %"' in CARD  # light level under its lamp
 

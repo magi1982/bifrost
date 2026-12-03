@@ -27,7 +27,7 @@
 <h1>Bifrost Floor Card · Demo</h1>
 <p>Lokale Testseite mit Beispieldaten. Die Karte bekommt ein falsches <code>hass</code>-Objekt und Karten- und Live-Daten wie von der Bridge. Einige Zustände ändern sich alle paar Sekunden.</p>
 <div class="bar"><span class="lbl">Stil</span>
- <button type="button" data-style="signal" aria-pressed="true">Signal</button><button type="button" data-style="glass">Glas &amp; Aurora</button><button type="button" data-style="diorama">Diorama</button><button type="button" data-style="clay">Ton-Modell</button><button type="button" data-style="modell">Modell</button><button type="button" data-style="stockwerke">Stockwerke</button><button type="button" data-style="rueckblick">Rückblick</button></div>
+ <button type="button" data-style="standard" aria-pressed="true">Standard</button><button type="button" data-style="clay">Ton-Modell</button><button type="button" data-style="diorama">Diorama</button></div>
 <div class="bar"><span class="lbl">Haus</span>
  <button type="button" data-house="beispiel" aria-pressed="true">Beispielhaus</button><button type="button" data-house="gross">Haus mit grossem Garten</button></div>
 <div class="bar"><span class="lbl">Seite</span>
@@ -60,7 +60,7 @@ const HOUSES = {
    { kind: "window", x: 5.5, y: 10, r: 0, len: 1.2, cover: "cover.rollladen_gast" },
    { kind: "door", x: 9, y: 10, r: 0, len: 1.4, contact: "door", entity_id: "binary_sensor.front_door" }, { kind: "door", x: 5.5, y: 6, r: 0, len: 0.9, opening: "swing", hinge: "right", swing: "in", entity_id: "binary_sensor.door_gast" },
    { kind: "door", x: 4.6, y: 0, r: 0, len: 1.6, opening: "slide", entity_id: "binary_sensor.door_terrasse" }],
-  devices: [{ id: "scanner_a", kind: "scanner", x: 0.3, y: 0.3 }, { id: "scanner_b", kind: "scanner", x: 15.7, y: 0.3 }, { id: "scanner_c", kind: "scanner", x: 11.7, y: 9.7 }, { id: "binary_sensor.kuche_motion", kind: "sensor", x: 11.4, y: 3.6 }, { id: "light.essen", kind: "sensor", x: 9, y: 2, lamp: "pendant" }, { id: "light.arbeiten", kind: "sensor", x: 15.3, y: 9.3, lamp: "floor", glow_r: 2.4, glow_p: 120 }],
+  devices: [{ id: "scanner_a", kind: "scanner", x: 0.3, y: 0.3 }, { id: "scanner_b", kind: "scanner", x: 15.7, y: 0.3 }, { id: "scanner_c", kind: "scanner", x: 11.7, y: 9.7 }, { id: "binary_sensor.kuche_motion", kind: "sensor", x: 11.4, y: 3.6 }, { id: "light.essen", kind: "sensor", x: 9, y: 2, lamp: "pendant" }, { id: "light.kueche", kind: "sensor", x: 13.4, y: 2.6, lamp: "ceiling" }, { id: "light.bad", kind: "sensor", x: 2.6, y: 8.4, lamp: "spot" }, { id: "light.arbeiten", kind: "sensor", x: 15.3, y: 9.3, lamp: "floor", glow_r: 2.4, glow_p: 120 }],
   /* 0.35: stairs round a corner (L) with their walking line, real wall height 2.7 m */
   walls: [[2, 6, 2, 8.4]], height_m: 2.7, stair_info: [{ dir: "up", path: [[12.3, 4.85], [14.35, 4.85], [14.35, 6.7]], w: 1.1 }],
   /* 0.28: an LED strip at the ceiling of the living room, furniture, one hidden light (WC) */
@@ -100,7 +100,8 @@ const ROUTES = {
 };
 const slug = s => s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 
-let house = /house=gross/.test(location.search) ? "gross" : "beispiel", lang = "de", dark = false, smoke = false, staleLive = false, bridge = "ok", prot = "disarmed", style = (location.search.match(/style=(signal|glass|diorama|clay|modell|stockwerke|rueckblick)/) || [0, "signal"])[1];
+const allLights = /lights=on/.test(location.search);
+let house = /house=gross/.test(location.search) ? "gross" : "beispiel", lang = "de", dark = false, smoke = false, staleLive = false, bridge = "ok", prot = "disarmed", style = (location.search.match(/style=(standard|clay|diorama|signal|glass|modell|stockwerke|rueckblick)/) || [0, "standard"])[1]; /* 0.48: old names still load (standard) */
 let MAP, areas, entities, devices, states, tick = 0;
 const iso = t => new Date(t).toISOString();
 function setState(eid, state, attrs, keepTime) {
@@ -145,7 +146,7 @@ states["cover.pool_abdeckung"] = { entity_id: "cover.pool_abdeckung", state: "op
  const add = (eid, area, state, attrs, viaDevice) => {
   if (viaDevice) { const d = "dev_" + slug(eid); devices[d] = { id: d, area_id: area }; entities[eid] = { entity_id: eid, device_id: d, area_id: null }; }
   else entities[eid] = { entity_id: eid, area_id: area };
-  states[eid] = { entity_id: eid, state, attributes: attrs, last_changed: iso(Date.now() - 600000) };
+  states[eid] = { entity_id: eid, state: allLights && eid.startsWith("light.") ? "on" : state, attributes: attrs, last_changed: iso(Date.now() - 600000) }; /* 0.48: ?lights=on – every light on, no toggling */
  };
  floors.forEach(f => f.rooms.forEach(([name, , fl]) => {
   const a = slug(name); if (areas[a]) return; areas[a] = { area_id: a, name };
@@ -230,7 +231,8 @@ function makeHass() {
 const cards = [];
 let zoomStart = null, lightsOnly = false;
 /* 0.45: ?glow=off and ?shadow=… in the URL test the map bar keys of the YAML */
-const glowQ = Object.assign(/glow=off/.test(location.search) ? { glow: false } : {}, /stand=off/.test(location.search) ? { stand: false } : {}, (location.search.match(/walls=(flat|half|high)/) || [])[1] ? { walls: location.search.match(/walls=(flat|half|high)/)[1] } : {}); /* 0.46: stand and walls */
+const glowQ = Object.assign(/glow=off/.test(location.search) ? { glow: false } : {}, /stand=off/.test(location.search) ? { stand: false } : {}, (location.search.match(/walls=(flat|half|three_quarter|high)/) || [])[1] ? { walls: location.search.match(/walls=(flat|half|three_quarter|high)/)[1] } : {},
+ /view=2d/.test(location.search) ? { view: "2d" } : {}, /openings=shown/.test(location.search) ? { openings: "shown" } : {}, (location.search.match(/cicon=(chip|bubble|drop|clay|cube)/) || [])[1] ? { icon_style: location.search.match(/cicon=(chip|bubble|drop|clay|cube)/)[1] } : {}); /* 0.46: stand and walls; 0.48: view, openings, card icon style */
 const cfgFor = i => Object.assign(i === 3 ? { style, hide: ["climate", "grid", "devices"] } : { style }, zoomStart ? { zoom: zoomStart } : {}, lightsOnly ? { lights: "on_only" } : {}, glowQ);
 function mountCards() {
  cards.length = 0;
@@ -248,7 +250,7 @@ setInterval(() => {
  tick++;
  const L = Object.keys(states).filter(e => e.startsWith("light."));
  const M = Object.keys(states).filter(e => /_motion$|_presence$/.test(e));
- const e1 = L[tick % L.length]; setState(e1, states[e1].state === "on" ? "off" : "on", { brightness: 80 + (tick * 37) % 175 });
+ const e1 = L[tick % L.length]; if (!allLights) setState(e1, states[e1].state === "on" ? "off" : "on", { brightness: 80 + (tick * 37) % 175 });
  const m1 = M[(tick * 3) % M.length]; if (m1) setState(m1, "on");
  const m0 = M[(tick * 3 + 2) % M.length]; if (m0 && m0 !== m1) setState(m0, "off");
  if (tick % 3 === 0) setState("binary_sensor.window_essen", states["binary_sensor.window_essen"].state === "on" ? "off" : "on");
