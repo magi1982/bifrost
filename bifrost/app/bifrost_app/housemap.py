@@ -278,6 +278,11 @@ def _room_values(r: dict, room: dict) -> None:
             raise ValueError(f"values: at most {MAX_ROOM_VALUES} sensor entity ids")
         if vals:
             room["values"] = list(dict.fromkeys(vals))
+    st = r.get("status")  # 0.45: the status line of the room (none = the default line)
+    if st is not None:
+        if not isinstance(st, list) or len(st) > MAX_STATUS or not all(isinstance(k, str) and k in STATUS_KEYS for k in st):
+            raise ValueError(f"status: at most {MAX_STATUS} of {', '.join(STATUS_KEYS)}")
+        room["status"] = list(dict.fromkeys(st))
 
 
 MAX_WALLS = 120
@@ -512,6 +517,13 @@ SHADOWS = ("off", "soft", "strong")  # 0.40: soft shadows like a model house –
 # 0.44: how devices and people look on the map; "auto" follows the preset (ICON_AUTO)
 ICON_STYLES = ("auto", "chip", "bubble", "drop", "clay", "cube")
 ICON_AUTO = {"neon": "chip", "white": "drop", "grey": "clay"}
+# 0.45: the form of the map (the look of the house), separate from the colours; 0.46 adds the 3D styles
+MAP_STYLES = ("signal", "glass")
+DEFAULT_MAP_STYLE = "signal"
+# 0.45: the status line of a room – the owner picks up to 3 values per room in the map builder
+STATUS_KEYS = ("people", "temp", "hum", "light", "motion", "open", "media", "air", "power", "blinds")
+STATUS_DEFAULT = ("people", "light", "open")  # "light" shows motion when no light is on (default line only)
+MAX_STATUS = 3
 DEFAULT_PRESET = "white"  # a new house starts calm; a house with colours from before 0.40 stays "neon"
 
 
@@ -548,9 +560,16 @@ def validate_color_settings(body: object, current: dict | None = None) -> dict:
         icon = "auto" if body["icon_style"] is None else body["icon_style"]
         if icon not in ICON_STYLES:
             raise ValueError(f"colours: icon_style {', '.join(ICON_STYLES)}")
+    style = cur.get("map_style", DEFAULT_MAP_STYLE)
+    if "map_style" in body:
+        style = DEFAULT_MAP_STYLE if body["map_style"] is None else body["map_style"]
+        if style not in MAP_STYLES:
+            raise ValueError(f"colours: map_style {', '.join(MAP_STYLES)}")
     out = {"preset": preset, "own": own, "shadow": shadow}
     if icon != "auto":
         out["icon_style"] = icon
+    if style != DEFAULT_MAP_STYLE:
+        out["map_style"] = style  # 0.45
     return out
 
 
@@ -568,6 +587,8 @@ def color_settings(stored: object) -> dict:
         }
         if stored.get("icon_style") in ICON_STYLES and stored["icon_style"] != "auto":
             out["icon_style"] = stored["icon_style"]  # 0.44
+        if stored.get("map_style") in MAP_STYLES and stored["map_style"] != DEFAULT_MAP_STYLE:
+            out["map_style"] = stored["map_style"]  # 0.45
         return out
     old = {s: dict(stored.get(s) or {}) for s in ("light", "dark")}
     return {"preset": "neon", "own": {"neon": old} if old["light"] or old["dark"] else {}, "shadow": {}}
@@ -581,6 +602,7 @@ def effective_colors(settings: dict) -> dict:
     out["shadow"] = (settings.get("shadow") or {}).get(p, PRESETS[p]["shadow"])
     out["icon_style"] = settings.get("icon_style") or "auto"  # 0.44: the choice (auto or one design)
     out["icon"] = ICON_AUTO[p] if out["icon_style"] == "auto" else out["icon_style"]  # the design that is drawn
+    out["map_style"] = settings.get("map_style") or DEFAULT_MAP_STYLE  # 0.45: the form of the map
     for s in ("light", "dark"):
         out[s] = {**PRESETS[p][s], **(own.get(s) or {})}
     return out

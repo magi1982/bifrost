@@ -110,6 +110,15 @@ Home Assistant gives an app only the values of the strongest gateway. The **Bifr
 
 The bridge reads Bluetooth only. It carries Bifrost's own entities and adds `binary_sensor.bifrost_bridge_connected`. It sends nothing out of Home Assistant. It sends changes every 0.5 s; the option *Send interval* also offers 0.25 s. Without the bridge, Bluetooth locating, calibration and Bluetooth signals are off. Saved calibration points and placements stay stored. Locating → Receivers shows the state and a *Check again* button.
 
+### New in 0.45
+- Map → Colours → **Map style**: Signal or Glass & Aurora. The style sets the form of the map. The colours stay.
+- Signal shows grey plates and fine furniture lines. Glass & Aurora shows frosted glass rooms over a colour gradient.
+- Edit a room → **Status line**: choose up to 3 values, for example people, temperature or light.
+- The status line shows under the room name on the map and on the dashboard card. Calm values stay hidden.
+- The **map bar** under the live map has 2D/3D, the shadow and Glow. Glow off gives a calm map without blur.
+- Card YAML: `style: signal` or `style: glass`. The old names `aurora` and `glas` keep working.
+- Card YAML: `shadow: off|soft|strong` and `glow: false` set the map bar for one card.
+
 ### New in 0.44
 - Map → Colours → **Icon style**: how devices and people look on the map.
 - Choose Automatic, Chip, Glass bubble, Drop, Clay pin or Cube. Automatic fits the look.
@@ -474,6 +483,15 @@ Home Assistant gibt einer App nur die Werte des stärksten Gateways. Die Integra
 5. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bifrost Bridge**.
 
 Die Bridge liest Bluetooth nur. Sie trägt die Entitäten von Bifrost und legt `binary_sensor.bifrost_bridge_connected` an. Sie sendet nichts aus Home Assistant hinaus. Sie sendet alle 0,5 s die Änderungen; die Option *Sendeintervall* bietet auch 0,25 s. Ohne Bridge sind Bluetooth-Ortung, Einmessen und Bluetooth-Signale aus. Gespeicherte Messpunkte und Platzierungen bleiben. Ortung → Empfänger zeigt den Zustand und den Knopf *Erneut prüfen*.
+
+### Neu in 0.45
+- Karte → Farben → **Kartenstil**: Signal oder Glas & Aurora. Der Stil legt die Form der Karte fest. Die Farben bleiben.
+- Signal zeigt graue Platten und feine Linien für Möbel. Glas & Aurora zeigt Räume aus Mattglas über einem Farbverlauf.
+- Raum bearbeiten → **Statuszeile**: Wähle bis zu 3 Werte, zum Beispiel Personen, Temperatur oder Licht.
+- Die Statuszeile steht unter dem Raumnamen, auf der Karte und auf der Dashboard-Karte. Ruhige Werte bleiben verborgen.
+- Die **Kartenleiste** unter der Live-Karte hat 2D/3D, den Schatten und Leuchten. Ohne Leuchten ist die Karte ruhig und ohne Weichzeichner.
+- Karten-YAML: `style: signal` oder `style: glass`. Die alten Namen `aurora` und `glas` gehen weiter.
+- Karten-YAML: `shadow: off|soft|strong` und `glow: false` stellen die Kartenleiste für eine Karte ein.
 
 ### Neu in 0.44
 - Karte → Farben → **Icon-Stil**: wie Geräte und Personen auf der Karte aussehen.

@@ -7,7 +7,7 @@
 "use strict";
 
 const CARD_TAG = "bifrost-floor-card";
-const CARD_VERSION = "0.44.0";
+const CARD_VERSION = "0.45.0";
 const REPLAY_MS = 10 * 60 * 1000;   /* Rückblick window */
 const SNAP_MS = 500;                 /* snapshot interval */
 const SNAP_MAX = 1200;               /* 10 min of snapshots */
@@ -19,7 +19,7 @@ const TX = {
   waiting: "Warte auf Bifrost …", waitingSub: "Die Bifrost-App hat die Hauskarte noch nicht gesendet. Öffne das Haus in der App, dann erscheint die Karte hier.",
   missing: "Bifrost Bridge 0.27 fehlt", missingSub: "Diese Karte braucht die Integration Bifrost Bridge ab Version 0.27. Bitte aktualisieren und Home Assistant neu starten.",
   failed: "Keine Verbindung zu Bifrost", failedSub: "Neuer Versuch in Kürze …", noFloors: "Die Hauskarte hat noch keine Stockwerke.",
-  errConfig: "Ungültige Konfiguration", errType: "Falscher Typ für „{k}“", errStyle: "Unbekannter Stil „{v}“. Erlaubt: aurora, glas, modell, stockwerke, rueckblick", errIcon: "icon_style muss auto, chip, bubble, drop, clay oder cube sein",
+  errConfig: "Ungültige Konfiguration", errType: "Falscher Typ für „{k}“", errStyle: "Unbekannter Stil „{v}“. Erlaubt: signal, glass, modell, stockwerke, rueckblick", errIcon: "icon_style muss auto, chip, bubble, drop, clay oder cube sein", errShadow: "shadow muss off, soft oder strong sein", errGlow: "glow muss true oder false sein",
   errColor: "color muss auto, light, dark oder daytime sein", errRotate: "rotate muss 0 oder 90 sein", errEntity: "protection muss eine Entitäts-ID sein", errZoom: "zoom muss eine Zahl von 1 bis 6 sein", errLights: "lights muss all oder on_only sein",
   zoomIn: "Vergrössern", zoomOut: "Verkleinern", zoomFit: "Ganze Karte zeigen ({v} %)",
   person1: "{n} Person", personN: "{n} Personen", light1: "{n} Licht", lightN: "{n} Lichter", openN: "{n} offen", allClosed: "Alles zu", kw: "{v} kW", stale: "Daten veraltet",
@@ -49,7 +49,7 @@ const TX = {
   evLightOn: "Licht {r} an", evLightOff: "Licht {r} aus", evMotion: "Bewegung {r}", evPresence: "Präsenz {r}", evOpen: "{k} {r} offen", evClosed: "{k} {r} zu", evTilt: "{k} {r} gekippt",
   evPerson: "{n} → {r}", evAlarm: "Alarm: {a} · {r}", evProt0: "Alarmanlage aus", evProt1: "Hülle geschützt", evProt2: "Alarmanlage scharf", evTrig: "Alarm ausgelöst",
   lights: "Licht", temp: "Temperatur", hum: "Feuchte", power: "Strom", people: "Personen", media: "Medien",
-  st_aurora: "Aurora", sub_aurora: "Licht im Dunkeln, wohnlich", st_glas: "Glas", sub_glas: "Schwebende Glasräume", st_iso: "Modell", sub_iso: "Schräg von oben, mit Wänden",
+  st_aurora: "Signal", sub_aurora: "Graue Platten, Licht und Status je Raum", st_glas: "Glas & Aurora", sub_glas: "Mattglas über einem Farbverlauf", hView: "Ansicht", v2d: "2D", v3d: "3D", hShadow: "Schatten", shPreset: "Vorlage", shOff: "Aus", shSoft: "Weich", shStrong: "Stark", lGlow: "Leuchten", dGlow: "Licht und Schein. Aus = ruhige Karte ohne Weichzeichner.", blindsN: "Storen {n} %", st_iso: "Modell", sub_iso: "Schräg von oben, mit Wänden",
   st_stack: "Stockwerke", sub_stack: "3D mit Stockwerk darunter", st_replay: "Rückblick", sub_replay: "Zeit zurückspulen und abspielen",
   grp_people: "Menschen", grp_house: "Haus", grp_tech: "Technik", grp_display: "Anzeige",
   l_people: "Personen", d_people: "Handy oder Uhr aus Bifrost, mit Name",
@@ -84,7 +84,7 @@ const TX = {
   waiting: "Waiting for Bifrost …", waitingSub: "The Bifrost app has not sent the house map yet. Open the house in the app and the map appears here.",
   missing: "Bifrost Bridge 0.27 is missing", missingSub: "This card needs the Bifrost Bridge integration 0.27 or newer. Please update it and restart Home Assistant.",
   failed: "No connection to Bifrost", failedSub: "Trying again shortly …", noFloors: "The house map has no floors yet.",
-  errConfig: "Invalid configuration", errType: "Wrong type for \"{k}\"", errStyle: "Unknown style \"{v}\". Allowed: aurora, glas, modell, stockwerke, rueckblick", errIcon: "icon_style must be auto, chip, bubble, drop, clay or cube",
+  errConfig: "Invalid configuration", errType: "Wrong type for \"{k}\"", errStyle: "Unknown style \"{v}\". Allowed: signal, glass, modell, stockwerke, rueckblick", errIcon: "icon_style must be auto, chip, bubble, drop, clay or cube", errShadow: "shadow must be off, soft or strong", errGlow: "glow must be true or false",
   errColor: "color must be auto, light, dark or daytime", errRotate: "rotate must be 0 or 90", errEntity: "protection must be an entity ID", errZoom: "zoom must be a number from 1 to 6", errLights: "lights must be all or on_only",
   zoomIn: "Zoom in", zoomOut: "Zoom out", zoomFit: "Show the whole map ({v} %)",
   person1: "{n} person", personN: "{n} people", light1: "{n} light", lightN: "{n} lights", openN: "{n} open", allClosed: "All closed", kw: "{v} kW", stale: "Data is stale",
@@ -114,7 +114,7 @@ const TX = {
   evLightOn: "Light {r} on", evLightOff: "Light {r} off", evMotion: "Motion {r}", evPresence: "Presence {r}", evOpen: "{k} {r} open", evClosed: "{k} {r} closed", evTilt: "{k} {r} tilted",
   evPerson: "{n} → {r}", evAlarm: "Alarm: {a} · {r}", evProt0: "Alarm system off", evProt1: "Perimeter armed", evProt2: "Alarm system armed", evTrig: "Alarm triggered",
   lights: "Light", temp: "Temperature", hum: "Humidity", power: "Power", people: "People", media: "Media",
-  st_aurora: "Aurora", sub_aurora: "Light in the dark, homely", st_glas: "Glass", sub_glas: "Floating glass rooms", st_iso: "Model", sub_iso: "Angled from above, with walls",
+  st_aurora: "Signal", sub_aurora: "Grey plates, light and status per room", st_glas: "Glass & Aurora", sub_glas: "Frosted glass over a colour gradient", hView: "View", v2d: "2D", v3d: "3D", hShadow: "Shadow", shPreset: "Preset", shOff: "Off", shSoft: "Soft", shStrong: "Strong", lGlow: "Glow", dGlow: "Light and shine. Off = a calm map without blur.", blindsN: "Blinds {n} %", st_iso: "Model", sub_iso: "Angled from above, with walls",
   st_stack: "Floors", sub_stack: "3D with the floor below", st_replay: "Replay", sub_replay: "Rewind and play back time",
   grp_people: "People", grp_house: "House", grp_tech: "Technology", grp_display: "Display",
   l_people: "People", d_people: "Phone or watch from Bifrost, with name",
@@ -274,8 +274,13 @@ const STYLES = {
   light: { card: "#ffffff", ground: "#e9ecf5", floor: "#fbfcff", out: "#edf3ea", wall: "#2b3352", wallHi: "#2b3352", text: "#141826", sec: "#5d6478", chip: "rgba(20,24,38,.05)", line: "rgba(20,24,38,.1)", glass: "rgba(255,255,255,.78)", glassline: "rgba(20,24,38,.12)", pop: "#ffffff", grid: "rgba(47,107,255,.05)", tint: .08, shade: "rgba(30,40,80,.18)" } }
 };
 const STYLE_ORDER = ["aurora", "glas", "iso", "stack", "replay"];
-const CFG2INT = { aurora: "aurora", glas: "glas", modell: "iso", stockwerke: "stack", rueckblick: "replay" };
-const INT2CFG = { aurora: "aurora", glas: "glas", iso: "modell", stack: "stockwerke", replay: "rueckblick" };
+/* 0.45: the 2D map styles have new names (signal, glass) – the old names aurora and glas keep working.
+   MAP_STYLES = housemap.MAP_STYLES, STATUS_KEYS = housemap.STATUS_KEYS (a test checks this) */
+const MAP_STYLES = ["signal", "glass"];
+const STATUS_KEYS = ["people", "temp", "hum", "light", "motion", "open", "media", "air", "power", "blinds"];
+const STATUS_DEFAULT = ["people", "light", "open"];
+const CFG2INT = { signal: "aurora", glass: "glas", aurora: "aurora", glas: "glas", modell: "iso", stockwerke: "stack", rueckblick: "replay" };
+const INT2CFG = { aurora: "signal", glas: "glass", iso: "modell", stack: "stockwerke", replay: "rueckblick" };
 const tok = (style, mode) => {
  const c = Object.assign({}, NEON[mode], STYLES[style][mode], { mode });
  /* 0.35: the owner's colours; tokens of their own so the neon palette stays for everything else */
@@ -307,7 +312,11 @@ const icStyle = () => { const y = X && X.iconYaml, m = X && X.colors && X.colors
  return ICON_AUTO[(X && X.colors && X.colors.preset) || "neon"] || "chip"; };
 /* 0.40: soft shadows like a model house (Bifrost app → Map → Colours): 0 = off, 1 = soft, 1.7 = strong */
 const SHADOW_K = { off: 0, soft: 1, strong: 1.7 };
-const shK = () => SHADOW_K[(X && X.colors && X.colors.shadow) || "off"] || 0;
+/* 0.45: the card can set its own shadow (map bar / YAML shadow:); else the preset of the app */
+const shK = () => SHADOW_K[(X && X.shadowOv) || (X && X.colors && X.colors.shadow) || "off"] || 0;
+/* 0.45: "Glow" off = no blur and no shine: elements with the blur filter are left out */
+const glowOn = () => pf().glow && !(X && X.glowOff);
+const noGlow = h => X && X.glowOff ? h.replace(/<filter id="[A-Za-z0-9]*(?:bl|bl2|blob)"[^>]*>.*?<\/filter>/g, "").replace(/<(?:line|path|polygon|circle|ellipse|rect)\b[^>]*filter="url\(#[A-Za-z0-9]*bl2?\)"[^>]*\/>/g, "") : h;
 /* 0.40: "simple" looks (Light, Grey) – calm like a picture book: no technical layers, no weather, no values;
    everything in a room takes the room colour (Light) or one grey (Grey); devices are white pins */
 const SIMPLE_OFF = { chips: false, covers: false, devices: false, unknownBle: false, gateways: false, grid: false, areaLines: false, climate: false, roomValues: false, waterValues: false, lampPct: false, energy: false };
@@ -355,7 +364,9 @@ function cleanFloor(f) {
   const rects = (Array.isArray(r.rects) ? r.rects : []).filter(q => Array.isArray(q) && q.length >= 4).slice(0, budget).map(q => [CO(q[0]), CO(q[1]), SZ(q[2]), SZ(q[3])]);
   if (!rects.length) continue;
   budget -= rects.length;
-  rooms.push({ area: str(r.area, 80), rects, out: r.outside === true, temp: r.temp === "none" ? "none" : validEid(r.temp), hum: r.hum === "none" ? "none" : validEid(r.hum), /* 0.36.6: "none" = show nothing */ vals: (Array.isArray(r.values) ? r.values : []).slice(0, 6).map(validEid).filter(Boolean) });
+  rooms.push({ area: str(r.area, 80), rects, out: r.outside === true, temp: r.temp === "none" ? "none" : validEid(r.temp), hum: r.hum === "none" ? "none" : validEid(r.hum), /* 0.36.6: "none" = show nothing */ vals: (Array.isArray(r.values) ? r.values : []).slice(0, 6).map(validEid).filter(Boolean),
+   /* 0.45: up to 3 values of the status line (none = the default line) */
+   status: Array.isArray(r.status) ? [...new Set(r.status.filter(k0 => STATUS_KEYS.includes(k0)))].slice(0, 3) : null });
  }
  const al = f.align && typeof f.align === "object" ? f.align : {};
  const turn = ((Math.round(num(al.turn, -3600, 3600, 0) / 90) * 90) % 360 + 360) % 360;
@@ -410,6 +421,7 @@ function cleanMap(m) {
  cols.preset = PRESET_FLAGS[cm.preset] ? cm.preset : "neon"; /* 0.40 */
  cols.shadow = own(SHADOW_K, cm.shadow) ? cm.shadow : "off";
  cols.icon_style = ICON_STYLES.includes(cm.icon_style) ? cm.icon_style : "auto"; /* 0.44 */
+ cols.map_style = MAP_STYLES.includes(cm.map_style) ? cm.map_style : "signal"; /* 0.45 */
  return { protection: validEid(m.protection), floors, ts: Date.parse(str(m.ts, 40)) || 0, colors: cols };
 }
 function cleanLive(l) {
@@ -460,7 +472,7 @@ function shortName(n) {
 }
 function buildFloor(fd, fi) {
  const rooms = fd.rooms.map((t, ri) => {
-  const r = { id: "f" + fi + "r" + ri, name: t.area || "?", area: t.area, col: ROOM_COLS[ri % ROOM_COLS.length], rects: t.rects, out: t.out, pick: { temp: t.temp || null, hum: t.hum || null, vals: t.vals || [] } };
+  const r = { id: "f" + fi + "r" + ri, name: t.area || "?", area: t.area, col: ROOM_COLS[ri % ROOM_COLS.length], rects: t.rects, out: t.out, pick: { temp: t.temp || null, hum: t.hum || null, vals: t.vals || [] }, status: t.status || null };
   r.big = r.rects.reduce((a, b) => a[2] * a[3] >= b[2] * b[3] ? a : b);
   r.c = [r.big[0] + r.big[2] / 2, r.big[1] + r.big[3] / 2];
   return r;
@@ -697,7 +709,7 @@ function placeLabels() {
    chip: ring, active = coloured ring + halo · bubble: glass ball, active = filled · drop: white drop, active = filled
    clay: white disc on a stand, active = coloured ring + symbol · cube: rounded square on a stand, active = filled */
 const IC_OFF = /^#(c9cedb|2a2f45|8b91a1|5d6478)$/i;
-const disc = (x, y, r, f, g, extra) => { r *= ICS; const st = icStyle(), dk = !!(X && X.icDark), calm = dk ? "#5d6478" : "#8b91a1";
+const disc = (x, y, r, f, g, extra) => { r = X && X.pxk ? 12 * clamp(r / 12.5, 0.85, 1.12) / X.pxk : r * ICS; /* 0.45: head 20–28 px on screen */ const st = icStyle(), dk = !!(X && X.icDark), calm = dk ? "#5d6478" : "#8b91a1";
  const act = !IC_OFF.test(String(f)), col = act ? f : calm, u = r / 12.5, bg = dk ? "#141829" : "#ffffff", wh = dk ? "#e9edf5" : "#ffffff";
  const tail = st === "drop" ? 0.75 : st === "clay" || st === "cube" ? 1.0 : 0;
  occAdd([x - r, y - r, 2 * r, (2 + tail) * r]);
@@ -706,7 +718,7 @@ const disc = (x, y, r, f, g, extra) => { r *= ICS; const st = icStyle(), dk = !!
  let h = "";
  if (st === "bubble") {
   if (act) h += `<circle r="${(r * 1.45).toFixed(1)}" fill="${f}" opacity=".35"/>`;
-  h += `<circle r="${r.toFixed(1)}" fill="${act ? f : bg}" stroke="${dk ? "rgba(255,255,255,.2)" : "rgba(20,24,38,.18)"}" stroke-width="1"/><ellipse cx="${(-4 * u).toFixed(1)}" cy="${(-6 * u).toFixed(1)}" rx="${(6.5 * u).toFixed(1)}" ry="${(3.6 * u).toFixed(1)}" fill="#fff" opacity=".55"/>${gl(act ? "#fff" : calm)}`;
+  h += `<circle r="${r.toFixed(1)}" fill="${act ? f : bg}" stroke="${act ? (dk ? "rgba(255,255,255,.2)" : "rgba(20,24,38,.18)") : calm}" stroke-width="${act ? 1 : (1.5 * u).toFixed(1)}"/><ellipse cx="${(-4 * u).toFixed(1)}" cy="${(-6 * u).toFixed(1)}" rx="${(6.5 * u).toFixed(1)}" ry="${(3.6 * u).toFixed(1)}" fill="#fff" opacity=".55"/>${gl(act ? "#fff" : calm)}`;
  } else if (st === "drop") {
   const t0 = r * 1.75;
   h += foot(5, t0) + `<path d="M0 ${t0.toFixed(1)}C${(-3 * u).toFixed(1)} ${(t0 - 5 * u).toFixed(1)} ${(-r).toFixed(1)} ${(r * 0.75).toFixed(1)} ${(-r).toFixed(1)} 0A${r.toFixed(1)} ${r.toFixed(1)} 0 1 1 ${r.toFixed(1)} 0C${r.toFixed(1)} ${(r * 0.75).toFixed(1)} ${(3 * u).toFixed(1)} ${(t0 - 5 * u).toFixed(1)} 0 ${t0.toFixed(1)}z" fill="${act ? f : wh}" stroke="rgba(30,40,70,.18)" stroke-width="1"/>${gl(act ? "#fff" : calm)}`;
@@ -875,7 +887,7 @@ function openingsSVG(c, L, pr, t, id, bg, V, covers, hit) {
     h += line(a, b, `stroke="${gap}" stroke-width="9" stroke-linecap="round"`) + line(a, b, `stroke="${col}" stroke-width="8" stroke-linecap="round"`);
     if (wa > 0.02) {
      const sp = tilt ? 9 : 26;
-     if (STYLES[X.style].glow && pf().glow && c.mode === "dark") h += line(a, b, `stroke="${col}" stroke-width="18" opacity="${(wa * (0.25 + 0.15 * Math.sin(t * 3))).toFixed(2)}" filter="url(#${id}bl)"`);
+     if (STYLES[X.style].glow && glowOn() && c.mode === "dark") h += line(a, b, `stroke="${col}" stroke-width="18" opacity="${(wa * (0.25 + 0.15 * Math.sin(t * 3))).toFixed(2)}" filter="url(#${id}bl)"`);
      h += line(a, b, `stroke="${gap}" stroke-width="8.5" stroke-dasharray="12 14" stroke-dashoffset="${(-(t * sp) % 26).toFixed(1)}" opacity="${wa.toFixed(2)}"`);
      /* 0.36.4: the frame stays in the wall – two jambs and the glass line */
      const nx = -(b[1] - a[1]), ny = b[0] - a[0], nl = Math.hypot(nx, ny) || 1, j = 6 / nl;
@@ -962,9 +974,13 @@ function renderStatic(style, c, L, id) {
   h += `<filter id="${id}fs" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="${(s * 0.05).toFixed(1)}" dy="${(s * 0.1).toFixed(1)}" stdDeviation="${(s * 0.08).toFixed(1)}" flood-color="${shc}" flood-opacity="${Math.min(.9, (c.mode === "dark" ? .55 : .32) * sk).toFixed(2)}"/></filter>`;
   h += `<clipPath id="${id}inA">${F.inside.map(r => r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}"/>`).join("")).join("")}</clipPath>`;
  }
- if (st.glassy) h += `<filter id="${id}blob" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="80"/></filter>`;
+ if (st.glassy && !X.glowOff) h += `<filter id="${id}blob" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="80"/></filter>`;
  h += `</defs><rect x="${vb[0] - 4 * vb[2]}" y="${vb[1] - 4 * vb[3]}" width="${9 * vb[2]}" height="${9 * vb[3]}" fill="${c.ground}"/>`;
- if (st.glassy) { const cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2, R0 = Math.max(vb[2], vb[3]) * 0.3; h += `<g filter="url(#${id}blob)" opacity="${c.mode === "dark" ? .7 : .6}"><circle cx="${(cx - vb[2] * 0.28).toFixed(0)}" cy="${(cy - vb[3] * 0.2).toFixed(0)}" r="${R0.toFixed(0)}" fill="${c.blobA}"/><circle cx="${(cx + vb[2] * 0.3).toFixed(0)}" cy="${(cy - vb[3] * 0.1).toFixed(0)}" r="${(R0 * 0.9).toFixed(0)}" fill="${c.blobB}"/><circle cx="${cx.toFixed(0)}" cy="${(cy + vb[3] * 0.3).toFixed(0)}" r="${R0.toFixed(0)}" fill="${c.blobC}"/></g>`; }
+ if (st.glassy) { const cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2, R0 = Math.max(vb[2], vb[3]) * (X.glowOff ? 0.55 : 0.3);
+  /* 0.45: without glow the colour gradient comes from radial gradients (no blur filter) */
+  if (X.glowOff) h += `<defs>${["blobA", "blobB", "blobC"].map(n => `<radialGradient id="${id}g${n}"><stop offset="0" stop-color="${c[n]}" stop-opacity=".9"/><stop offset="1" stop-color="${c[n]}" stop-opacity="0"/></radialGradient>`).join("")}</defs>`;
+  const bf = n => X.glowOff ? `url(#${id}g${n})` : c[n];
+  h += `<g${X.glowOff ? "" : ` filter="url(#${id}blob)"`} opacity="${c.mode === "dark" ? .7 : .6}"><circle cx="${(cx - vb[2] * 0.28).toFixed(0)}" cy="${(cy - vb[3] * 0.2).toFixed(0)}" r="${R0.toFixed(0)}" fill="${bf("blobA")}"/><circle cx="${(cx + vb[2] * 0.3).toFixed(0)}" cy="${(cy - vb[3] * 0.1).toFixed(0)}" r="${(R0 * 0.9).toFixed(0)}" fill="${bf("blobB")}"/><circle cx="${cx.toFixed(0)}" cy="${(cy + vb[3] * 0.3).toFixed(0)}" r="${R0.toFixed(0)}" fill="${bf("blobC")}"/></g>`; }
  if (pr.stack) {
   const bf = belowOf(F);
   if (bf) { const cs = []; bf.inside.forEach(r => r.rects.forEach(q => { const qq = corners(q).map(p => P(...xfer(bf, F, p[0], p[1]), 0)); cs.push(...qq); h += `<polygon points="${pts(qq)}" fill="${c.floor}" fill-opacity=".3" stroke="${c.wallHi}" stroke-opacity=".5" stroke-dasharray="5 5"/>`; }));
@@ -984,7 +1000,7 @@ function renderStatic(style, c, L, id) {
  if (!pr.iso) {
   if (st.glassy) { F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.glassline}" stroke-width="2.5" stroke-linecap="round"`); }); F.ext.forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wallHi}" stroke-opacity=".95" stroke-width="5" stroke-linecap="square"`); }); }
   else {
-   if (st.glow && pf().glow && c.mode === "dark") F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="none" stroke="${c[r.col]}" stroke-opacity=".2"/>`; }));
+   if (st.glow && glowOn() && c.mode === "dark") F.inside.forEach(r => r.rects.forEach(q => { h += `<polygon points="${pts(quad(P, q, 0))}" fill="none" stroke="${c[r.col]}" stroke-opacity=".2"/>`; }));
    const sm = pf().simple, wi = sm ? 5.5 : 4, we = sm ? 10 : 7.5;
    if (sm) { const shc = c.mode === "dark" ? "#000000" : "#5a6474"; F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1] + 0.03), P(g[2], g[3] + 0.03), `stroke="${shc}" stroke-opacity=".22" stroke-width="${wi + 3}" stroke-linecap="square"`); }); F.ext.forEach(g => { h += line(P(g[0], g[1] + 0.04), P(g[2], g[3] + 0.04), `stroke="${shc}" stroke-opacity=".25" stroke-width="${we + 4}" stroke-linecap="square"`); }); }
    F.roomSegs.concat(F.iw).forEach(g => { h += line(P(g[0], g[1]), P(g[2], g[3]), `stroke="${c.wall}" stroke-width="${wi}" stroke-linecap="square"`); });
@@ -1305,17 +1321,36 @@ function split2(s) {
  return [s.slice(0, s[best] === "-" ? best + 1 : best).trim(), s.slice(best + 1).trim()];
 }
 /* every room name goes on a free place after the icons are drawn; no free place = no name */
+/* 0.45: the status line of a room in the Signal style – up to 3 values the owner picks in the app (map builder);
+   default people · light · open, where "light" shows motion when no light is on. Calm values are left out. */
+function statusItems(r, R0, V, c) {
+ const keys = r.status || STATUS_DEFAULT, out = [], D = V.D || {};
+ for (const k0 of keys) {
+  if (k0 === "people") { const n = (V.ppl || []).filter(w => w.rid === r.id).length; if (n) out.push([tx("persShort", { n }), c.people, k0]); }
+  else if (k0 === "temp") { if (R0.temp) out.push([f1(R0.temp.v) + "°", c.text, k0]); }
+  else if (k0 === "hum") { if (R0.hum) out.push([Math.round(R0.hum.v) + " %", c.text, k0]); }
+  else if (k0 === "light") { if (R0.lightOn) out.push([tx("lights"), c.lightc, k0]); else if (!r.status && (R0.motion || R0.presence)) out.push([tx("motion"), c.motion, "motion"]); }
+  else if (k0 === "motion") { if (R0.motion || R0.presence) out.push([tx("motion"), c.motion, k0]); }
+  else if (k0 === "open") { const n = (X.F.marks || []).filter(m => m.room === r.id && D.marks && D.marks[m.id] && D.marks[m.id].st && D.marks[m.id].st !== "closed").length; if (n) out.push([tx("openShort", { n }), c.open, k0]); }
+  else if (k0 === "media") { if ((R0.media || []).some(m => m.playing)) out.push([tx("running"), c.motion, k0]); }
+  else if (k0 === "air") { if (D.air && D.air.has && D.air.has(lc(r.area))) out.push([tx("air"), c.alert, k0]); }
+  else if (k0 === "power") { if (R0.kw >= 0.05) out.push([tx("kw", { v: f1(R0.kw) }), c.text, k0]); }
+  else if (k0 === "blinds") { const cv = (R0.covers || []).filter(x => typeof x.pos === "number"); if (cv.length) { const n = Math.round(cv.reduce((a, x) => a + (100 - x.pos), 0) / cv.length); if (n > 0) out.push([tx("blindsN", { n }), c.text, k0]); } }
+ }
+ return out.slice(0, 3);
+}
 function roomNames(c, pr, vis, V, L) {
  const F = X.F, P = pr.P, px = 1 / X.pxk, dark = c.mode === "dark", res = { g: "", w: "", hits: [] }, W8 = 700;
  /* 0.35 (maintainer): the values of a room go under its name – temperature in its colour, kW in yellow, the number of
     Bluetooth devices (tap: the list); no value plate in the middle of the room */
  const vline = (r, o, u, d, off, fs) => {
-  if (dry || !V || !L || !L.chips || !L.roomValues) return "";
-  const R0 = RD(V, r.id), it = [];
-  if (R0.temp) it.push([f1(R0.temp.v) + "°", tempCol(R0.temp.v, c)]);
-  if (R0.hum && (L.climate || (r.pick && r.pick.hum))) it.push([Math.round(R0.hum.v) + " %", c.text]);
+  if (dry || !V || !L || ((!L.chips || !L.roomValues) && X.style !== "aurora")) return "";
+  const R0 = RD(V, r.id), it = [], sts = X.style === "aurora" ? statusItems(r, R0, V, c) : [], has = k0 => sts.some(x => x[2] === k0);
+  sts.forEach(x => it.push(x));
+  if (R0.temp && !has("temp")) it.push([f1(R0.temp.v) + "°", tempCol(R0.temp.v, c)]);
+  if (R0.hum && !has("hum") && (L.climate || (r.pick && r.pick.hum))) it.push([Math.round(R0.hum.v) + " %", c.text]);
   (R0.vals || []).forEach(x => it.push([f1(x.v) + (x.u ? " " + x.u : ""), c.text]));
-  if (L.energy && R0.kw >= 0.3) it.push([tx("kw", { v: f1(R0.kw) }), c.text]);
+  if (L.energy && R0.kw >= 0.3 && !has("power")) it.push([tx("kw", { v: f1(R0.kw) }), c.text]);
   const bl = L.devices ? (V.ble || []).filter(b => b.floor === F.name && (L.unknownBle || b.group !== "unknown") && roomAtF(F, b.x, b.y) === r.id) : [];
   if (bl.length) it.push([tx("bleN", { n: bl.length }), c.radio]);
   if (!it.length) return "";
@@ -1343,18 +1378,21 @@ function roomNames(c, pr, vis, V, L) {
   const q = quad(P, r.big, 0), xs = q.map(p => p[0]), ys = q.map(p => p[1]), e = (r.out ? 6 : 10) * px + (r.out ? 0 : 4);
   let x0 = Math.min(...xs) + e, x1 = Math.max(...xs) - e, y0 = Math.min(...ys) + e, y1 = Math.max(...ys) - e;
   if (X.vis) { const v = X.vis, g = 4 * px; x0 = Math.max(x0, v[0] + g); y0 = Math.max(y0, v[1] + g); x1 = Math.min(x1, v[0] + v[2] - g); y1 = Math.min(y1, v[1] + v[3] - g); }
-  const W = x1 - x0, H = y1 - y0, minF = 10 * px, maxF = (pf().simple ? (r.out ? 13 : 14) : (r.out ? 20 : 28)) * px;
+  const gls = !!STYLES[X.style].glassy && !r.out, W = x1 - x0, H = y1 - y0, minF = 10 * px, maxF = (gls ? 34 : pf().simple ? (r.out ? 13 : 14) : (r.out ? 20 : 28)) * px;
   if (W < minF * 2 || H < minF * 1.2) return;
   const lays = [[r.name]], two = split2(r.name); if (two) lays.push(two);
   const opts = lays.map(lines => { const lw = Math.max(...lines.map(l => tw1(l, W8))); return { lines, lw, fs: Math.min(maxF, W * 0.94 / lw, H / (lines.length * 1.15)) }; });
   if (opts[1] && opts[1].fs < opts[0].fs * 1.25) opts.pop(); else if (opts[1]) opts.reverse();
   if (dry) { got.push(Math.max(...opts.map(o => o.fs))); return; }
-  const col = nameTone(c, r), op = pf().simple ? ".85" : dark ? ".42" : ".48";
-  for (const o of opts) for (const fs of sizes(Math.min(o.fs, cap), minF)) {
-   const bw = o.lw * fs, bh = o.lines.length * fs * 1.12, ax = Math.max(0, W - bw), ay = Math.max(0, H - bh), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-   for (const [fx, fy] of [[0, 0], [0, -0.5], [0, 0.5], [-0.5, 0], [0.5, 0], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
-    const p = [mx + fx * ax, my + fy * ay];
-    if (put(p, [1, 0], [0, 1], o.lines, o.lw, fs, 1)) { res.g += svg(p, [1, 0], [0, 1], o.lines, fs, col, op) + vline(r, p, [1, 0], [0, 1], o.lines.length * fs * 0.56, fs); return; }
+  const col = gls ? c.text : nameTone(c, r), op = gls ? ".88" : pf().simple ? ".85" : dark ? ".42" : ".48";
+  /* 0.45 Glass & Aurora: the name sits bottom left; a green dot shows an active room */
+  const R0 = V ? RD(V, r.id) : ROOM0, act = gls && (R0.motion || R0.presence || (V && (V.ppl || []).some(w => w.rid === r.id)));
+  const spots = gls ? [[-0.5, 0.5], [-0.5, -0.5], [0, 0.5], [0, 0], [0.5, 0.5]] : [[0, 0], [0, -0.5], [0, 0.5], [-0.5, 0], [0.5, 0], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]];
+  for (const o of opts) for (const fs of sizes(Math.min(gls ? o.fs : o.fs, gls ? Infinity : cap), minF)) {
+   const bw = o.lw * fs + (act ? fs * 0.7 : 0), bh = o.lines.length * fs * 1.12, ax = Math.max(0, W - bw), ay = Math.max(0, H - bh), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+   for (const [fx, fy] of spots) {
+    const p = [mx + fx * ax + (act ? fs * 0.35 : 0), my + fy * ay];
+    if (put(p, [1, 0], [0, 1], o.lines, o.lw + (act ? 0.7 : 0), fs, 1)) { res.g += (act ? `<circle cx="${(p[0] - o.lw * fs / 2 - fs * 0.42).toFixed(1)}" cy="${(p[1] - (o.lines.length - 1) * fs * 0.56).toFixed(1)}" r="${(fs * 0.2).toFixed(1)}" fill="${c.motion}"/>` : "") + svg(p, [1, 0], [0, 1], o.lines, fs, col, op) + vline(r, p, [1, 0], [0, 1], o.lines.length * fs * 0.56, fs); return; }
    }
   }
  };
@@ -1754,7 +1792,7 @@ function renderDyn(style, c, L, id, V) {
    const b = at(w.x, w.y), hd = pr.iso ? at(w.x, w.y, 1.05) : b;
    if (pr.iso) g0 += `<ellipse cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" rx="14" ry="6.5" fill="${c.shade}"/>` + line(b, [hd[0], hd[1] + 16], `stroke="${c.peoplec}" stroke-width="3"`);
    const tr = w.trail || []; for (let i = 1; i < tr.length; i++) g0 += line(at(tr[i - 1][0], tr[i - 1][1]), at(tr[i][0], tr[i][1]), `stroke="${c.peoplec}" stroke-width="${(1 + i / 6).toFixed(1)}" stroke-linecap="round" opacity="${(i / tr.length * 0.4).toFixed(2)}"`);
-   if (st.glow && pf().glow) g0 += `<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="${(38 * ICS).toFixed(1)}" fill="url(#${id}halo)"/>`;
+   if (st.glow && glowOn()) g0 += `<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="${(38 * ICS).toFixed(1)}" fill="url(#${id}halo)"/>`;
    const dg = w.dev === "watch" ? "watch" : w.dev === "tablet" ? "tablet" : "phone", lw = clamp(w.name.length * 6.8 + 16, 36, 140);
    g0 += disc(hd[0], hd[1], 17, c.peoplec, "person") + `<g transform="translate(${(hd[0] + 14 * ICS).toFixed(1)},${(hd[1] - 13 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><circle r="9" fill="${bg}" stroke="${c.peoplec}" stroke-width="1.5"/>${glyph(dg, 12, c.peoplec)}</g>`;
    g0 += `<g transform="translate(${hd[0].toFixed(1)},${(hd[1] + 31 * ICS).toFixed(1)}) scale(${ICS.toFixed(2)})"><rect x="${(-lw / 2).toFixed(1)}" y="-10" width="${lw.toFixed(1)}" height="19" rx="9.5" fill="${c.glass}" stroke="${c.glassline}"/><text x="0" y="3.5" font-family="${FONT}" font-size="11.5" font-weight="700" fill="${c.text}" text-anchor="middle">${esc(w.name)}</text></g>`;
@@ -2008,7 +2046,7 @@ class BifrostFloorCard extends HTMLElement {
   this._onVis = () => { if (!document.hidden) this._startLoop(); };
   this._onKey = e => { if (e.key === "Escape") { if (this.$ && !this.$("#sheet").hidden) this._openSheet(false); else this._closePop(); } };
  }
- static getStubConfig() { return { style: "aurora" }; }
+ static getStubConfig() { return { style: "signal" }; }
  getCardSize() { return 8; }
  getGridOptions() { return { columns: 12, min_columns: 6, min_rows: 4 }; }
  getLayoutOptions() { return { grid_columns: 4, grid_min_columns: 2, grid_min_rows: 4 }; }
@@ -2021,7 +2059,9 @@ class BifrostFloorCard extends HTMLElement {
    if (!config || typeof config !== "object" || Array.isArray(config)) fail("errConfig");
    const c = {};
    if (config.floor != null) { if (typeof config.floor !== "string") fail("errType", { k: "floor" }); c.floor = config.floor.slice(0, 60); }
-   if (config.style != null) { if (typeof config.style !== "string" || !own(CFG2INT, config.style)) fail("errStyle", { v: String(config.style).slice(0, 30) }); c.style = config.style; } else c.style = "aurora";
+   if (config.style != null) { if (typeof config.style !== "string" || !own(CFG2INT, config.style)) fail("errStyle", { v: String(config.style).slice(0, 30) }); c.style = config.style; } /* 0.45: none = the map style of the app */
+   if (config.shadow != null) { if (!own(SHADOW_K, config.shadow)) fail("errShadow"); c.shadow = config.shadow; } /* 0.45 */
+   if (config.glow != null) { if (typeof config.glow !== "boolean") fail("errGlow"); c.glow = config.glow; }
    if (config.color != null) { if (!["auto", "light", "dark", "daytime"].includes(config.color)) fail("errColor"); c.color = config.color; } else c.color = "auto";
    if (config.icon_style != null) { if (!ICON_STYLES.includes(config.icon_style)) fail("errIcon"); c.icon_style = config.icon_style; } /* 0.44 */
    if (config.rotate != null) { if (config.rotate !== 0 && config.rotate !== 90) fail("errRotate"); c.rotate = config.rotate; } else c.rotate = 0;
@@ -2050,6 +2090,8 @@ class BifrostFloorCard extends HTMLElement {
    const o = JSON.parse(raw || "null"); if (!o || typeof o !== "object") return;
    const ov = {};
    if (own(CFG2INT, o.style)) ov.style = o.style;
+   if (own(SHADOW_K, o.shadow)) ov.shadow = o.shadow; /* 0.45 */
+   if (typeof o.glow === "boolean") ov.glow = o.glow;
    if (["auto", "light", "dark", "daytime"].includes(o.color)) ov.color = o.color;
    if (o.rotate === 0 || o.rotate === 90) ov.rotate = o.rotate;
    if (o.lights === "all" || o.lights === "on_only") ov.lights = o.lights;
@@ -2061,7 +2103,8 @@ class BifrostFloorCard extends HTMLElement {
  _eff() { return Object.assign({}, this._yaml, this._ov || {}); }
  _applyCfg() {
   const e = this._eff(), k = this._k, oldRot = k.rot;
-  k.style = CFG2INT[e.style] || "aurora"; k.color = e.color || "auto"; k.rot = e.rotate === 90 ? 90 : 0; k.lightsOn = e.lights === "on_only"; k.iconYaml = ICON_STYLES.includes(e.icon_style) ? e.icon_style : "auto"; /* 0.44 */
+  k.style = CFG2INT[e.style || (this._map && this._map.colors && this._map.colors.map_style) || "signal"] || "aurora"; /* 0.45: no YAML style = the map style of the app */
+  k.shadowOv = own(SHADOW_K, e.shadow) ? e.shadow : null; k.glowOff = e.glow === false; k.color = e.color || "auto"; k.rot = e.rotate === 90 ? 90 : 0; k.lightsOn = e.lights === "on_only"; k.iconYaml = ICON_STYLES.includes(e.icon_style) ? e.icon_style : "auto"; /* 0.44 */
   k.layers = {}; LAYKEYS.forEach(l => { k.layers[l] = !(e.hide || []).includes(l); });
   if (oldRot !== k.rot) k.pc = {};
   const pe = this._yaml.protection || (this._map && this._map.protection) || null;
@@ -2071,7 +2114,8 @@ class BifrostFloorCard extends HTMLElement {
  _setOv(patch) {
   const e = this._eff(), ov = Object.assign({}, this._ov || {}, patch);
   /* only keep what differs from the YAML */
-  for (const n of ["style", "color", "rotate", "lights"]) if (ov[n] === this._yaml[n]) delete ov[n];
+  for (const n of ["style", "color", "rotate", "lights", "shadow", "glow"]) if (ov[n] === this._yaml[n]) delete ov[n];
+  if (ov.shadow === null) delete ov.shadow;
   if (ov.hide && JSON.stringify(ov.hide.slice().sort()) === JSON.stringify((this._yaml.hide || []).slice().sort())) delete ov.hide;
   this._ov = Object.keys(ov).length ? ov : null; void e;
   this._saveOv(); this._applyCfg(); this._full(); this._syncSheet();
@@ -2158,6 +2202,7 @@ class BifrostFloorCard extends HTMLElement {
   try {
    const curName = k.F ? k.F.name : null;
    k.floors = m.floors.map(buildFloor); k.mapv++; k.pc = {}; k.colors = m.colors || null;
+   if (!this._eff().style) { const st0 = CFG2INT[(m.colors && m.colors.map_style) || "signal"] || "aurora"; if (st0 !== k.style) { k.style = st0; k.pc = {}; } } /* 0.45 */
    /* 0.36.4: the owner's weather and outdoor light entities (Bifrost → House → Weather) */
    k.wcfg = {}; if (m.weather && typeof m.weather === "object") ["weather", "lux", "radiation", "pv", "rain", "hail", "wind", "temp"].forEach(n => { const e = validEid(m.weather[n]); if (e) k.wcfg[n] = e; });
    const def = k.floors.find(f => f.level === 0 && !f.outOnly && m.floors[f.fi].level === 0) || k.floors[0] || null;
@@ -2424,6 +2469,9 @@ class BifrostFloorCard extends HTMLElement {
   <div class="shead"><h4>${esc(tx("settings"))}</h4><button type="button" class="ibtn" id="sclose" aria-label="${esc(tx("close"))}">${ICO.x}</button></div>
   <div class="stabs" role="tablist"><button type="button" role="tab" id="tab-look" aria-selected="true">${esc(tx("tabLook"))}</button><button type="button" role="tab" id="tab-lay" aria-selected="false">${esc(tx("tabLay"))}</button><button type="button" role="tab" id="tab-fl" aria-selected="false">${esc(tx("tabFl"))}</button></div>
   <div class="sbody" id="pane-look" role="tabpanel">
+   <h5>${esc(tx("hView"))}</h5><div class="mseg two" id="dseg"><button type="button" data-d="2d" aria-pressed="false">${esc(tx("v2d"))}</button><button type="button" data-d="3d" aria-pressed="false">${esc(tx("v3d"))}</button></div>
+   <h5>${esc(tx("hShadow"))}</h5><div class="mseg" id="shseg">${[["", "shPreset"], ["off", "shOff"], ["soft", "shSoft"], ["strong", "shStrong"]].map(([v, n]) => `<button type="button" data-sh="${v}" aria-pressed="false">${esc(tx(n))}</button>`).join("")}</div>
+   <label class="lrow" for="glowsw"><span class="tx"><b>${esc(tx("lGlow"))}</b><small>${esc(tx("dGlow"))}</small></span><input type="checkbox" role="switch" class="sw" id="glowsw"></label>
    <h5>${esc(tx("hStyle"))}</h5><div class="scards" id="scards">${STYLE_ORDER.map(s => `<button type="button" class="scard" data-s="${s}" aria-pressed="false"><svg class="prev" viewBox="0 0 10 10" aria-hidden="true"></svg><span>${esc(tx("st_" + s))}<small>${esc(tx("sub_" + s))}</small></span><i class="ck" aria-hidden="true">${ICO.ck}</i></button>`).join("")}</div>
    <h5>${esc(tx("hColor"))}</h5><div class="mseg" id="mseg">${[["auto", "cAuto"], ["light", "cLight"], ["dark", "cDark"], ["daytime", "cDaytime"]].map(([m, n]) => `<button type="button" data-m="${m}" aria-pressed="false">${ICO[m]}${esc(tx(n))}</button>`).join("")}</div>
    <h5>${esc(tx("hRot"))}</h5><div class="mseg two" id="rseg"><button type="button" data-r="0" aria-pressed="false">${esc(tx("rNormal"))}</button><button type="button" data-r="90" aria-pressed="false">${esc(tx("r90"))}</button></div>
@@ -2452,6 +2500,10 @@ class BifrostFloorCard extends HTMLElement {
   this.shadowRoot.querySelectorAll(".scard").forEach(b => { b.onclick = () => this._setOv({ style: INT2CFG[b.dataset.s] }); });
   this.shadowRoot.querySelectorAll("#mseg button").forEach(b => { b.onclick = () => this._setOv({ color: b.dataset.m }); });
   this.shadowRoot.querySelectorAll("#rseg button").forEach(b => { b.onclick = () => this._setOv({ rotate: +b.dataset.r }); });
+  /* 0.45: map bar – 2D/3D, shadow (empty = the preset of the app), glow */
+  this.shadowRoot.querySelectorAll("#dseg button").forEach(b => { b.onclick = () => { const d3 = b.dataset.d === "3d", cur3 = ["iso", "stack"].includes(this._k.style); if (d3 === cur3) return; this._setOv({ style: d3 ? "modell" : ((this._map && this._map.colors && this._map.colors.map_style) || "signal") }); }; });
+  this.shadowRoot.querySelectorAll("#shseg button").forEach(b => { b.onclick = () => this._setOv({ shadow: b.dataset.sh || null }); });
+  $("#glowsw").onchange = e => this._setOv({ glow: e.target.checked });
   this.shadowRoot.querySelectorAll("#presets button").forEach(b => { b.onclick = () => { const on = PRESETS[+b.dataset.p][1]; this._setOv({ hide: LAYKEYS.filter(l => !on.includes(l)) }); }; });
   $("#lay-lightsOn").onchange = e => this._setOv({ lights: e.target.checked ? "on_only" : "all" });
   this.shadowRoot.querySelectorAll(".sw[data-l]").forEach(sw => { sw.onchange = () => { const hide = LAYKEYS.filter(l => l === sw.dataset.l ? !sw.checked : !this._k.layers[l]); this._setOv({ hide }); }; });
@@ -2481,7 +2533,9 @@ class BifrostFloorCard extends HTMLElement {
   const e = this._eff(), hide = LAYKEYS.filter(l => !this._k.layers[l]), q = s => JSON.stringify(String(s));
   let y = `type: custom:${CARD_TAG}\n`;
   const fl = this._yaml.floor || this._defFloorName; if (fl) y += `floor: ${q(fl)}\n`;
-  y += `style: ${e.style || "aurora"}\ncolor: ${e.color || "auto"}\n`;
+  y += `style: ${INT2CFG[this._k.style] || "signal"}\ncolor: ${e.color || "auto"}\n`;
+  if (own(SHADOW_K, e.shadow)) y += `shadow: ${e.shadow}\n`;
+  if (e.glow === false) y += `glow: false\n`;
   if (e.rotate === 90) y += `rotate: 90\n`;
   y += `lights: ${e.lights === "on_only" ? "on_only" : "all"}\n`;
   y += hide.length ? `hide:\n${hide.map(l => "  - " + l).join("\n")}\n` : `hide: []\n`;
@@ -2538,7 +2592,7 @@ class BifrostFloorCard extends HTMLElement {
    const pr = proj(k.style, k.layers), svg = this.$("#map"), vb = pr.vb;
    svg.setAttribute("preserveAspectRatio", "xMidYMid meet"); void vb;
    svg.setAttribute("aria-label", tx("mapLabel", { f: k.F.name }));
-   this.$("#gS").innerHTML = renderStatic(k.style, c, k.layers, "m");
+   this.$("#gS").innerHTML = noGlow(renderStatic(k.style, c, k.layers, "m"));
    this.$("#ftitle").textContent = this._yaml.title || k.F.name;
    const railOn = k.layers.floors && k.floors.length > 1, ft = this.$("#ftabs");
    ft.hidden = railOn || k.floors.length < 2;
@@ -2559,7 +2613,7 @@ class BifrostFloorCard extends HTMLElement {
    if (due) this._renderRail();
    const vw = this._layout(pr);
    const toMap = bs => bs.map(b => [vw.vx + b[0] / vw.k, vw.vy + b[1] / vw.k, b[2] / vw.k, b[3] / vw.k]);
-   ICS = clamp(0.75 / vw.k0, 1, 2.6) / Math.sqrt(vw.z); k.hits = [];
+   ICS = clamp(1 / vw.k, 0.3, 4); k.hits = []; /* 0.45: 1 icon unit = 1 px on screen, at every width and zoom */
    X.vis = [vw.vx, vw.vy, vw.cw / vw.k, vw.ch / vw.k]; X.small = vw.cw < 560; X.pxk = vw.k; X.nmDue = due;
    try {
     if (due) {
@@ -2578,7 +2632,7 @@ class BifrostFloorCard extends HTMLElement {
      this._keepPx = keep.concat([...this.$("#over").querySelectorAll(".rchip")].map(el => { const r = el.getBoundingClientRect(); return [r.left - m.left - 2, r.top - m.top - 2, r.width + 4, r.height + 4]; }));
     }
     X.seed = toMap(this._keepPx || []);
-    this.$("#gD").innerHTML = renderDyn(k.style, k.C, L, "m", V);
+    this.$("#gD").innerHTML = noGlow(renderDyn(k.style, k.C, L, "m", V));
    } finally { ICS = 1; X.seed = null; X.vis = null; X.small = true; X.occ = null; X.labs = null; X.pxk = null; X.nmDue = false; }
    if (due) {
     this._headChips(V);
@@ -2847,6 +2901,9 @@ class BifrostFloorCard extends HTMLElement {
   this.shadowRoot.querySelectorAll(".scard").forEach(b => b.setAttribute("aria-pressed", b.dataset.s === k.style ? "true" : "false"));
   this.shadowRoot.querySelectorAll("#mseg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === k.color ? "true" : "false"));
   this.shadowRoot.querySelectorAll("#rseg button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.r === k.rot ? "true" : "false"));
+  this.shadowRoot.querySelectorAll("#dseg button").forEach(b => b.setAttribute("aria-pressed", (b.dataset.d === "3d") === ["iso", "stack"].includes(k.style) ? "true" : "false"));
+  this.shadowRoot.querySelectorAll("#shseg button").forEach(b => b.setAttribute("aria-pressed", (b.dataset.sh || null) === (k.shadowOv || null) ? "true" : "false"));
+  this.$("#glowsw").checked = !k.glowOff;
   this.shadowRoot.querySelectorAll(".sw[data-l]").forEach(sw => { sw.checked = !!k.layers[sw.dataset.l]; });
   const lo = this.$("#lay-lightsOn"); lo.checked = !!k.lightsOn; lo.disabled = !k.layers.lights; this.$("#row-lightsOn").classList.toggle("off", !k.layers.lights);
   const y = this._yamlText(); this.shadowRoot.querySelectorAll("pre.yaml").forEach(p => { p.textContent = y; });
@@ -2860,7 +2917,7 @@ class BifrostFloorCard extends HTMLElement {
    const s = b.dataset.s, c = tok(s, mode), L = Object.assign({}, k.layers, { chips: false }), sv = b.querySelector("svg"), vb = proj(s, L).vb;
    sv.setAttribute("viewBox", vb.join(" ")); sv.setAttribute("preserveAspectRatio", "xMidYMid meet"); sv.style.background = c.ground;
    const pv = s === "replay" ? Object.assign({}, V) : Object.assign({}, V, { trails: null });
-   sv.innerHTML = renderStatic(s, c, L, "p" + s) + renderDyn(s, c, L, "p" + s, pv);
+   sv.innerHTML = noGlow(renderStatic(s, c, L, "p" + s) + renderDyn(s, c, L, "p" + s, pv));
   });
  }
  _renderAlign() {

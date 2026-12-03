@@ -203,7 +203,17 @@ Wish of the maintainer: closer to what the map already does today, and split int
   - App map: drop, clay and cube stand on the place (the head is lifted); the name sits under the foot. Motion pulses (CSS, off with reduced motion).
   - Card: the head stays on the point (names, badges and taps keep their place); drop/clay/cube draw a short tip or stand below. No pulse in the card (it draws per frame).
   - Lists (live list, devices) keep the round disc with the group colour. The 3D pin rule (foot on furniture, same head height) stays for 0.46.
-- 0.45 (was 0.44) Map styles 2D: Signal (status line chosen per room) + Glass & Aurora; setting "Map style"; map bar: 2D/3D switch, shadow slider, "Glow".
+- 0.45 (was 0.44) Map styles 2D: Signal (status line chosen per room) + Glass & Aurora; setting "Map style"; map bar: 2D/3D switch, shadow slider, "Glow". – **built in 0.45.0**, defaults chosen while the maintainer was away:
+  - Setting "Map style" with the map colours (`api/map/colors` takes `map_style`): `signal` (default, stored only when it differs) or `glass`. 0.46 adds `diorama` and `clay` to the same list (`housemap.MAP_STYLES` = bridge `MAP_STYLE_IDS` = card/app `MAP_STYLES`).
+  - Card YAML `style:` = `signal` | `glass` | `modell` | `stockwerke` | `rueckblick`; old `aurora`/`glas` still work. No `style:` = the map style of the app. Time travel and stacked floors stay their own views.
+  - Status line: per room `status` (max 3 of people, temp, hum, light, motion, open, media, air, power, blinds), validated in the app and the bridge. No `status` = default people · light · open; in the default line "light" shows motion when no light is on. Calm values are left out (an empty line shows nothing). In the card the status line shows in Signal only, followed by the 0.35 values (without doubles).
+  - App status values come from the room signals (people from the avatars; temperature, humidity, CO2 ≥ 1000, power ≥ 50 W found by name). Picker: map builder → room → "Status line" (chips, max 3, "Default").
+  - Signal (app, Neon preset): grey plates, white/dark joint, active room in its state colour (glow in dark mode), furniture as fine grey lines, the radio cloud as rings. White/Grey presets keep their plates.
+  - Glass & Aurora (app): aurora from radial gradients (no blur), frosted tiles radius 22, light spot per active room (people teal, motion green, light amber), big name bottom left with a green dot. Card: the existing Glass style plus name bottom left + green dot.
+  - Map bar (app, live map): 2D | 3D, Shadow (Preset/Off/Soft/Strong) and Glow, stored per device in localStorage `bifrost.map.shadow` / `bifrost.map.glow` (try/catch). Card: same in the settings (look tab) and as YAML `shadow:` / `glow:`.
+  - Glow off: no blur filter in the SVG (app: no `hmblur`, no lamp halos; card: `bl`, `bl2`, `blob` and their elements removed). Shadow filters only exist when a shadow is on.
+  - Icons: card heads 20–28 px at every width (radius 12 px × 0.85…1.12 per kind, 1 icon unit = 1 screen px); app heads 25 px; app person names 12 px. Calm glass bubble with a grey rim.
+  - Open for later: doors/windows as real wall gaps and contour-line clouds in the card Signal style; frosted radius-22 tiles in the card Glass style.
 - 0.46 (was 0.45) Map styles 3D: Diorama + Ton-Modell, pin rule, switches "Stand" and "Walls"; then optional 3D Glass.
 - 0.47 (was 0.46) Floor switch for every style.
 

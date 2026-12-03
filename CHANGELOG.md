@@ -2,6 +2,24 @@
 
 All notable changes to Bifrost are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.45.0] – 2026-12-03
+
+### Added
+- **Map style** (Map → Colours): Signal or Glass & Aurora. The style sets the form of the map. The colour preset stays.
+- **Signal** is the default and the look of the editor. It shows grey plates on a base plate and fine grey furniture lines. An active room has a glow in its state colour.
+- **Glass & Aurora** shows frosted glass rooms over a colour gradient. Big room names sit bottom left. A green dot marks an active room.
+- **Status line per room:** choose up to 3 values in the map builder (room → Status line). The default is people · light · open.
+- The status line shows under the room name in the app and on the dashboard card. Calm values stay hidden.
+- **Map bar** under the live map: 2D or 3D, the shadow (preset, off, soft, strong) and Glow. The app stores shadow and glow for this device.
+- Dashboard card: the settings show the same 2D/3D, shadow and glow choices. New YAML keys `shadow:` and `glow:`.
+
+### Changed
+- Card YAML `style:` now uses `signal` and `glass`. The old names `aurora` and `glas` keep working. Without `style:` the card uses the map style of the app.
+- Without glow, the map has no blur filter. Lamps and rooms keep their state colour.
+- Card icons now have one size on the screen: the head is 20 to 28 px at every card width.
+- The calm glass bubble has a grey rim, so it is clear on light backgrounds.
+- Names under people on the app map are bigger (12 px).
+
 ## [0.44.0] – 2026-12-03
 
 ### Added

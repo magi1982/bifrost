@@ -36,6 +36,8 @@ DEV_KINDS = ("scanner", "sensor", "ble", "thing")  # 0.35: thing = media player,
 PRESET_IDS = ("neon", "white", "grey")  # 0.40
 SHADOW_IDS = ("off", "soft", "strong")  # 0.40
 ICON_STYLE_IDS = ("auto", "chip", "bubble", "drop", "clay", "cube")  # 0.44: same list as housemap.ICON_STYLES
+MAP_STYLE_IDS = ("signal", "glass")  # 0.45: same list as housemap.MAP_STYLES
+STATUS_IDS = ("people", "temp", "hum", "light", "motion", "open", "media", "air", "power", "blinds")  # 0.45: housemap.STATUS_KEYS
 COLOR_KEYS = ("walls", "floors", "doors", "windows", "outside", "furniture", "stairs", "glow", "motion", "people", "pergola")  # 0.36.6: pergola
 _HEX = re.compile(r"^#[0-9a-f]{6}$")
 COORD = (-100.0, 200.0)
@@ -127,6 +129,9 @@ def _floor(f: object) -> dict:
         vals = [v for v in _list(r.get("values"), 6) if isinstance(v, str) and _ENTITY.match(v)]
         if vals:
             room["values"] = vals
+        st = r.get("status")  # 0.45: up to 3 values in the status line of the room
+        if isinstance(st, list):
+            room["status"] = list(dict.fromkeys(k for k in st[:3] if isinstance(k, str) and k in STATUS_IDS))
         rooms.append(room)
     devices = []
     for d in _list(f.get("devices"), MAX_DEVICES):
@@ -300,6 +305,8 @@ def _colors(c: object) -> dict | None:
         out["shadow"] = c["shadow"]  # 0.40: soft shadows (off, soft, strong)
     if c.get("icon_style") in ICON_STYLE_IDS:
         out["icon_style"] = c["icon_style"]  # 0.44: how devices and people look
+    if c.get("map_style") in MAP_STYLE_IDS:
+        out["map_style"] = c["map_style"]  # 0.45: the form of the map
     return out or None
 
 

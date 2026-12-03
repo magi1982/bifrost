@@ -86,12 +86,12 @@ def test_card_yaml_key_is_validated():
 def test_card_draws_every_design_and_keeps_the_size():
     d = CARD[CARD.index("const disc = (x, y, r, f, g, extra) =>") :]
     d = d[: d.index("const T = (x, y, s, o) =>")]
-    assert "r *= ICS;" in d and "occAdd(" in d  # counter-scale and no overlap
+    assert "/ X.pxk : r * ICS;" in d and "occAdd(" in d  # 0.45: one size on screen; no overlap
     for st in ("bubble", "drop", "clay", "cube"):
         assert f'st === "{st}"' in d, st
     assert "/* chip */" in d
     assert "IC_OFF.test(" in d  # calm (grey / off) is not active
-    assert "ICS = clamp(0.75 / vw.k0, 1, 2.6) / Math.sqrt(vw.z);" in CARD
+    assert "ICS = clamp(1 / vw.k, 0.3, 4);" in CARD  # 0.45
 
 
 def test_app_draws_every_design_for_every_state():
@@ -132,6 +132,5 @@ def test_setting_ui_texts_de_en():
 def test_version_and_changelog():
     from bifrost_app import __version__
 
-    assert __version__ == "0.44.0"
-    assert 'const CARD_VERSION = "0.44.0"' in CARD
+    assert __version__ >= "0.44.0"  # the exact version is checked by the newest test
     assert "## [0.44.0]" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

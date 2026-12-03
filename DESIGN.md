@@ -40,6 +40,9 @@ If a rule must change, change it here first (and say so in the changelog).
 
 ## 3. Sizes – dashboard card (px at zoom 100 %, all scale with the zoom factor `ICS`)
 
+**0.45:** icon heads are 20–28 px on the screen at every card width and zoom (`ICS = 1 / px per unit`; disc radius
+12 px × 0.85…1.12 by kind). Map styles: Signal (default) and Glass & Aurora; glow off = no blur filter in the SVG.
+
 | Thing | Size |
 |---|---|
 | Person disc | radius 17, name plate below (11 px, bold) |
