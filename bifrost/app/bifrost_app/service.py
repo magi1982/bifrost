@@ -192,7 +192,6 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         self.settings = Settings(
             int(options.get("phone_away_minutes", 10)),
             int(options.get("no_motion_minutes", 15)),
-            guest_mode=store.get_value("guest_mode") == "on",
             use_learning=True,  # 0.27.1: the option is gone – Bifrost always learns (an old value is ignored)
         )
         self._load_pets()
@@ -598,7 +597,7 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         except Exception:  # noqa: BLE001 – a help only
             LOG.exception("Awake hints failed")
         try:
-            d, self.extra = self.brain.tick(d, states, now, self.settings.guest_mode)
+            d, self.extra = self.brain.tick(d, states, now)
         except Exception:  # noqa: BLE001 – the guard failed: never fall back to an unchecked "empty"
             LOG.exception("Guard/recognition step failed")
             d, checks = guard.failed(d)
@@ -881,14 +880,16 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
     def tr(self, text: str) -> str:
         return i18n.tr(text, self.language)
 
-    PETS = ("none", "cat", "dog", "other")
+    PETS = ("none", "yes")  # 0.48: pets yes or no – the kind of pet makes no difference
+    PETS_OLD = ("cat", "dog", "other")  # stored before 0.48: means "yes"
 
     def _load_pets(self) -> None:
         try:
             v = json.loads(self.store.get_value("pets") or "{}")
         except ValueError:
             v = {}
-        kind = v.get("kind") if isinstance(v, dict) and v.get("kind") in self.PETS else "none"
+        old = v.get("kind") if isinstance(v, dict) else None
+        kind = "yes" if old in self.PETS_OLD else old if old in self.PETS else "none"
         free = [x for x in (v.get("pet_free") or []) if isinstance(x, str)] if isinstance(v, dict) else []
         self.settings.pets, self.settings.pet_free = kind, frozenset(free[:500])
         if hasattr(self, "brain"):  # at start the brain is built later and reads the settings itself
@@ -911,15 +912,19 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
         return {"kind": self.settings.pets, "pet_free": sorted(self.settings.pet_free), "marks": marks, "floors": floors}
 
     def set_pets(self, body: object) -> dict:
-        """{kind} and/or {entity_id, reach: true/false} – whether pets reach a motion sensor."""
+        """{on: true/false} (pets yes or no) and/or {entity_id, reach: true/false} – whether pets reach a motion sensor."""
         if not isinstance(body, dict):
             raise ValueError("expected an object")
         free = set(self.settings.pet_free)
         kind = self.settings.pets
-        if "kind" in body:
-            if body["kind"] not in self.PETS:
-                raise ValueError("kind: none, cat, dog or other")
-            kind = body["kind"]
+        if "on" in body:
+            if not isinstance(body["on"], bool):
+                raise ValueError("on: true or false")
+            kind = "yes" if body["on"] else "none"
+        if "kind" in body:  # before 0.48 – a kind of pet still means "yes"
+            if body["kind"] not in (*self.PETS, *self.PETS_OLD):
+                raise ValueError("kind: none or yes")
+            kind = "none" if body["kind"] == "none" else "yes"
         if "entity_id" in body:
             eid = body.get("entity_id")
             if not isinstance(eid, str) or not re.match(r"^binary_sensor\.[a-z0-9_]{1,200}$", eid) or not isinstance(body.get("reach"), bool):
@@ -1125,11 +1130,6 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             },
         )
 
-    def set_guest_mode(self, on: bool) -> dict:
-        self.store.set_value("guest_mode", "on" if on else "off")
-        self.settings.guest_mode = on
-        return {"guest_mode": on}
-
     # --- user changes ----------------------------------------------------------
     def update_entity(self, entity_id: str, status: str, category: str | None, role: str | None) -> dict:
         with self._lock:
@@ -1160,7 +1160,8 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             "error": err,
             "decision": None if not d else {**asdict(d), "label": STATE_LABEL.get(d.state, d.state), "last_activity": d.last_activity.isoformat() if d.last_activity else None},
             "history": self.store.history(24),
-            "guest_mode": self.settings.guest_mode,
+            "moves": self.moves_24h(),  # 0.48: doors used and people who left or came, for the 24 h bar
+            "unassigned_home": list(getattr(self.brain, "unassigned_home", []))[:10],
             "stream": self.stream_view(),
             "guard": {k: (self.extra or {}).get(k) for k in ("checks", "suspicion", "unknown_min", "people_inside_min", "in_progress", "learning", "questions")},
             "ledger": (self.extra or {}).get("ledger"),
@@ -1172,6 +1173,22 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             "work": self._work(),
             "capability": self.brain.detector.model.get("capability", {}),
         }
+
+    def moves_24h(self) -> list[dict]:
+        """0.48: who left or came in the last 24 h (a person's phone or tracker) and every door the house map knows
+        was used to go out or come in – also by people without a phone, so a child that left shows on the bar."""
+        now = datetime.now(UTC)
+        owners = self.brain._tracker_owner()
+        out: list[dict] = []
+        for e in self.store.events_of([*owners, "bifrost.block"], now - timedelta(hours=24), limit=400):
+            if e["entity_id"] == "bifrost.block":
+                kind, _, door = (e.get("state") or "").partition(":")
+                if kind in ("exit", "entry", "door_used") and door:
+                    name = (self.brain.meta.get(door) or {}).get("name") or door
+                    out.append({"ts": e["ts"], "kind": "out" if kind != "entry" else "in", "door": name, "who": None})
+            elif e.get("kind") in ("home", "away"):
+                out.append({"ts": e["ts"], "kind": "in" if e["kind"] == "home" else "out", "door": None, "who": owners[e["entity_id"]][1]})
+        return sorted(out, key=lambda x: x["ts"])[-200:]
 
     def _work(self) -> dict:
         """What Bifrost processes: events per hour/day, live stream, learning runs."""

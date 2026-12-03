@@ -175,10 +175,8 @@ class BleHub:
             if body["method"] not in gl.METHODS:
                 raise ValueError("method: auto, classic or grid")
             self.settings["method"] = body["method"]
-        if "build" in body:
-            if body["build"] not in gl.BUILD:
-                raise ValueError("build: wood or solid")
-            self.settings["build"] = body["build"]
+        if "build" in body:  # 0.48: the house type is gone – damping is learned; an old client is not refused
+            self.settings.pop("build", None)
         for key, lo, hi in (("cell", 0.5, 2.0), ("garden", 0.0, 40.0)):
             if key in body:
                 v = body[key]
@@ -388,7 +386,6 @@ class BleHub:
         return {
             "method": self.settings.get("method", "auto"),
             "used": getattr(self, "_used", "classic"),
-            "build": self.settings.get("build", "wood"),
             "cell": self.settings.get("cell", gl.CELL_M),
             "garden": self.settings.get("garden", gl.GARDEN_M),
             "cells": len(g.cf) if g else 0,
@@ -396,7 +393,7 @@ class BleHub:
             "dominant": [{**x, "name": lbl.get(x["id"], {}).get("name", x["id"])} for x in self.loc.dominant()],
             "tx": [{"key": k[-12:], "db": v, "n": self.loc.tx.n.get(k, 0)} for k, v in sorted(self.loc.tx.off.items(), key=lambda kv: -abs(kv[1]))[:12]],
             "anchor_points": len(self.loc.anchor_samples),
-            "loss": {**gl.BUILD.get(self.settings.get("build", "wood"), gl.BUILD["wood"]), **{k: v for k, v in (self._loss or {}).items() if k in ("ceiling", "wall")}},
+            "loss": {**gl.LOSS_START, **{k: v for k, v in (self._loss or {}).items() if k in ("ceiling", "wall")}},
             "loss_learned": self._loss,  # 0.37: learned damping (None = fixed values)
             "anchors": [{"floor": a["floor"], "x": a["x"], "y": a["y"], "scanners": len(a.get("vec") or {})} for a in list(self.loc.anchor_samples)[-200:]],
         }

@@ -52,7 +52,7 @@ def _points(true_ceiling, true_wall, n=24, seed=3):
 
 def test_damping_is_learned_from_calibration_points():
     pts = _points(true_ceiling=5, true_wall=9)
-    base = gl.Grid(MAPS, LEVELS, GW, garden=6, build="solid")  # starts with the wrong (solid) values
+    base = gl.Grid(MAPS, LEVELS, GW, garden=6, loss={"ceiling": 12.0, "wall": 12.0})  # starts with wrong (solid) values
     res = gl.fit_loss(base, pts)
     assert res and abs(res["ceiling"] - 5) <= 1 and abs(res["wall"] - 9) <= 1.5
     assert res["error_after"] < res["error_before"]

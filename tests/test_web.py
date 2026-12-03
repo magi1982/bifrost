@@ -2,6 +2,7 @@ import json
 import threading
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 import pytest
 
@@ -182,12 +183,10 @@ def test_chunked_body_like_ha_ingress():
         httpd.shutdown()
 
 
-@pytest.mark.parametrize("body", [{}, {"on": "yes"}, {"on": 1}, []])
-def test_guest_validation(body):
-    from bifrost_app.web import validate_guest
+def test_guest_route_is_gone():
+    from bifrost_app import web
 
-    with pytest.raises(ValueError):
-        validate_guest(body)
+    assert not hasattr(web, "validate_guest") and "/api/guest" not in Path(web.__file__).read_text(encoding="utf-8")
 
 
 def test_floorplan_query_is_validated():

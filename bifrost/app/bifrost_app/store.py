@@ -200,6 +200,19 @@ class Store:
                 (ts.astimezone(UTC).isoformat(), entity_id, name[:120], category, role, (state or "")[:64], kind[:12]),
             )
 
+    def events_of(self, entity_ids: list[str], since: datetime, limit: int = 400) -> list[dict]:
+        """0.48: the events of a few entities since a time, oldest first (parameters only, no SQL from outside)."""
+        ids = [x for x in entity_ids if isinstance(x, str)][:200]
+        if not ids:
+            return []
+        marks = ",".join("?" * len(ids))
+        with self._lock:
+            rows = self._db.execute(
+                f"SELECT ts, entity_id, name, category, role, state, kind FROM events WHERE ts >= ? AND entity_id IN ({marks}) ORDER BY ts DESC LIMIT ?",  # noqa: S608  # nosec B608 – only placeholders
+                (since.astimezone(UTC).isoformat(), *ids, int(limit)),
+            ).fetchall()
+        return [{"ts": r[0], "entity_id": r[1], "name": r[2], "category": r[3], "role": r[4], "state": r[5], "kind": r[6]} for r in reversed(rows)]
+
     def events_since(self, since: datetime, limit: int = 2000) -> list[dict]:
         with self._lock:
             rows = self._db.execute(

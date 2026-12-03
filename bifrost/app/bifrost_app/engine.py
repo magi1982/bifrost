@@ -59,9 +59,8 @@ class Signal:
 class Settings:
     phone_away_minutes: int = 10
     no_motion_minutes: int = 15
-    guest_mode: bool = False
     use_learning: bool = True
-    pets: str = "none"  # none / cat / dog / other (0.22.1)
+    pets: str = "none"  # none / yes (0.48; 0.22.1 had cat / dog / other)
     pet_free: frozenset = frozenset()  # motion sensors pets cannot reach (mounted high, closed rooms)
     noise_active: bool = False  # 0.24: a noise source (robot) runs right now
     noise_mask: frozenset = frozenset()  # motion sensors it is known to trigger (empty: not learned yet = all)
@@ -82,7 +81,7 @@ class Decision:
     last_activity: datetime | None = None
     anomaly: bool = False
     ignored_unreliable: list[str] = field(default_factory=list)
-    hard: bool = False  # 0.26.2: from a hard rule (Blocker set by a person, guest mode, proof) – never made "unclear"
+    hard: bool = False  # 0.26.2: from a hard rule (Blocker set by a person, proof) – never made "unclear"
 
     @property
     def house_empty(self) -> bool:
@@ -106,8 +105,6 @@ def decide(signals: list[Signal], settings: Settings, now: datetime, unreliable:
     ``unreliable`` are entity ids that learning found to fire while the house was empty;
     they no longer count as "activity right now" (only when settings.use_learning).
     """
-    if settings.guest_mode:
-        return Decision(HOME, 95, ["Guest mode is on in Bifrost"], 100, [], now, hard=True)
     used = [s for s in signals if s.role != "Noise"]
     if not used:
         return Decision(UNKNOWN, 0, ["No signals selected yet – run the scanner in Setup"], 0)
