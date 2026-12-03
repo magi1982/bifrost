@@ -232,8 +232,8 @@ def test_no_phone_person():
 
 
 def test_band_shows_time_of_every_change():
-    assert "function layBandTimes()" in HTML and 'class="btimes"' in HTML
-    assert "var r=n-1-k,top=r*RH+6;" in HTML  # close changes form a stair, each with its line – no text overlaps
+    # 0.51: the times sit under the bar of the new chart; close changes go to the next row – no text overlaps
+    assert "function h24Rows(items,gap)" in HTML and "tRows=h24Rows(" in HTML
 
 
 def test_pool_and_jacuzzi_heating_cover_and_screen():
@@ -395,7 +395,7 @@ def test_furniture_turns_a_full_circle():
 def test_day_band_shows_only_real_changes():
     # 0.36.8: the same state twice is one segment; a state shorter than 10 min gets no time of its own
     assert "if(L&&L[2]===p.state)L[1]=t1;else segs.push([t0,t1,p.state]);" in HTML
-    assert "s[1]-s[0]<6e5" in HTML and "it.x<last.x+last.w+4" in HTML
+    assert "s[1]-s[0]<6e5" in HTML and "while(last[r]!=null&&it[0]<last[r]+gap)r++;" in HTML  # 0.51: rows instead of a stair
 
 
 def test_map_colours_show_what_you_edit():

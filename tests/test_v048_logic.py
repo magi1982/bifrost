@@ -121,7 +121,7 @@ def test_status_has_moves_and_door_used_is_stored(tmp_path):
     outs = [m for m in st["moves"] if m["door"] and m["kind"] == "out"]
     assert len([m for m in outs if m["ts"] >= (now - timedelta(hours=3)).isoformat()]) == 1  # the 30 h old one is not there
     assert "guest_mode" not in st and "unassigned_home" in st
-    assert "movesRow(st.moves||[])" in HTML and "function movesSum(mv)" in HTML
+    assert "h24Card(st)" in HTML and "function h24Card(st)" in HTML  # 0.51: flags and lanes replace the arrow row
 
 
 def test_events_of_uses_only_parameters(tmp_path):
