@@ -159,6 +159,11 @@ class HouseMixin:
                     if self.brain.has_floorplan(_housemap.layer_key(key, n))
                 ],
             }
+        # 0.51: the stair holes Bifrost finds from the stairs – the editor offers them, the map uses them until the owner edits
+        lv_of = {f["name"] or "": f["level"] for f in floor_list}
+        auto = _housemap.auto_floor_open([{"name": n, "level": lv_of.get(n), "map": lay["map"]} for n, lay in layouts.items()])
+        for n, lay in layouts.items():
+            lay["floor_open_auto"] = auto.get(n, [])
         lane = self._lane(now, ents)
         room_src = {p.id: [e for e in p.sources if is_room_source(e, self.brain.meta.get(e))] for p in self.brain.people.all()}
         known_areas = {a["name"] for f in floor_list for a in f["areas"]}

@@ -336,6 +336,11 @@ def demo_bluetooth(svc):
     if hall:
         q = hall["rects"][0]
         m["devices"].append({"id": "binary_sensor.motion_hallway", "kind": "sensor", "x": round(q[0] + q[2] / 2, 2), "y": round(q[1] + q[3] / 2, 2), "mount": "ceiling", "range": 4.0})
+    # 0.51: a stair from the ground floor to the upper floor – Bifrost cuts the stair hole into the upper floor
+    up = next((f["name"] for f in v["floors"] if f["name"] == tr("Upper floor")), None)
+    if up:
+        m["stairs"] = [[1.0, 3.4, 3.6, 1.2]]
+        m["stair_info"] = [{"dir": "up", "to": up}]
     svc.set_map({"floor": floor["name"], **m})
     svc.ble.tracker.ingest(demo_adverts())
     svc.ble.tracker.set_source_names({BLE_SOURCES["hall"]: "Shelly Plus 1 Hall", BLE_SOURCES["living"]: "Shelly Plus 2PM Living", BLE_SOURCES["office"]: "BT proxy office"})

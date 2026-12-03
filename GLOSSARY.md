@@ -23,6 +23,9 @@ Alle Texte (App, DOCS, README, Changelog) nutzen diese Wörter und keine Synonym
 | Mode helper (home, away, other) | operating mode | Betriebsmodus | mode helper |
 | A sensor that only follows Bifrost's own result | follows Bifrost | folgt Bifrost | echo / Echo |
 | Measuring Bluetooth per place | measuring points | Messpunkte | calibration / Einmessen, training |
+| 0.51: A place on a floor map without a floor (stair hole or open space) | floor opening | Bodenöffnung | void / Deckenloch, cut-out |
+| 0.51: The floor opening above a stair | stair hole | Treppenloch | stairwell / Treppenauge |
+| 0.51: A floor opening over a lower room (gallery, high room) | open space | Luftraum | void, atrium |
 | Something unusual Bifrost reports | event | Ereignis | incident / Vorfall |
 | Bifrost asks the owner | question for you | Rückfrage | – |
 | Hint how to improve | tip | Tipp | optimisation / Optimierung, suggestion |
