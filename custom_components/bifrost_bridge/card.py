@@ -30,6 +30,7 @@ FURN = (
     "sideboard", "shelf", "cupboard",  # 0.35
     "sofa_corner", "pergola",  # 0.36
     "screen",  # 0.36.4: projection screen and projector
+    "monitor", "wall_display", "fireplace", "aquarium",  # 0.53: things that glow
 )  # fmt: skip
 OPENINGS = ("swing", "slide", "double", "gate", "tilt", "tilt_turn")  # 0.35: windows open like doors, or tilt
 DEV_KINDS = ("scanner", "sensor", "ble", "thing")  # 0.35: thing = media player, thermostat, blind, switch
@@ -238,7 +239,7 @@ def _floor(f: object) -> dict:
     return out
 
 
-_LINK_DOMS = ("light", "media_player", "switch", "device_tracker", "binary_sensor", "input_boolean", "fan", "select", "sensor")  # 0.36.4
+_LINK_DOMS = ("light", "media_player", "switch", "device_tracker", "binary_sensor", "input_boolean", "fan", "select", "sensor", "climate")  # 0.36.4; 0.53: climate for a fireplace
 
 
 def _furn_extra(fu: dict, item: dict) -> None:

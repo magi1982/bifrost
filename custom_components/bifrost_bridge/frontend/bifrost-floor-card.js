@@ -8,7 +8,7 @@
 
 const CARD_TAG = "bifrost-floor-card";
 const IDLE_MS = 5000, PROBE_DT = 0.53; /* 0.50: calm map – no frames; check every 5 s */
-const CARD_VERSION = "0.52.0";
+const CARD_VERSION = "0.53.0";
 const STALE_MS = 2 * 60 * 1000;      /* live dots older than this are faded */
 
 /* ================= texts (every UI string lives here) ================= */
@@ -81,7 +81,7 @@ const TX = {
   l_areaLines: "Bereichsgrenzen", d_areaLines: "Feine Punktlinie, wo eine Wand offen ist",
   l_sameScale: "Gleicher Massstab", d_sameScale: "Ein Meter ist auf jedem Stockwerk gleich lang",
   l_grid: "Raster", d_grid: "Linien alle 1 m und 0,5 m",
-  lamp_ceiling: "Deckenleuchte", lamp_pendant: "Pendelleuchte", lamp_floor: "Stehleuchte", lamp_spot: "Spot", lamp_bedside: "Nachttischlampe", lamp_globe: "Kugel-Stehleuchte", lampKind: "Leuchte: {v}", bleN: "Bluetooth {n}",
+  lamp_ceiling: "Deckenleuchte", lamp_pendant: "Pendelleuchte", lamp_floor: "Stehleuchte", lamp_spot: "Spot", lamp_bedside: "Nachttischlampe", lamp_globe: "Kugel-Stehleuchte", fu_monitor: "Bildschirm", fu_wall_display: "Wanddisplay", fu_fireplace: "Kamin", fu_aquarium: "Aquarium", lampKind: "Leuchte: {v}", bleN: "Bluetooth {n}",
   p_home: "Wohnlich", p_safe: "Sicherheit", p_all: "Alles", p_tech: "Technik"
  },
  en: {
@@ -152,7 +152,7 @@ const TX = {
   l_areaLines: "Area borders", d_areaLines: "Fine dotted line where a wall is open",
   l_sameScale: "Same scale", d_sameScale: "A metre is as long on every floor",
   l_grid: "Grid", d_grid: "Lines every 1 m and 0.5 m",
-  lamp_ceiling: "Ceiling lamp", lamp_pendant: "Pendant", lamp_floor: "Floor lamp", lamp_spot: "Spot", lamp_bedside: "Bedside lamp", lamp_globe: "Globe floor lamp", lampKind: "Lamp: {v}", bleN: "Bluetooth {n}",
+  lamp_ceiling: "Ceiling lamp", lamp_pendant: "Pendant", lamp_floor: "Floor lamp", lamp_spot: "Spot", lamp_bedside: "Bedside lamp", lamp_globe: "Globe floor lamp", fu_monitor: "Monitor", fu_wall_display: "Wall display", fu_fireplace: "Fireplace", fu_aquarium: "Aquarium", lampKind: "Lamp: {v}", bleN: "Bluetooth {n}",
   p_home: "Homely", p_safe: "Security", p_all: "Everything", p_tech: "Technology"
  }
 };
@@ -426,7 +426,7 @@ function cleanFloor(f) {
   id: validEid(t.id), level: ["ceiling", "wall", "floor"].includes(t.level) ? t.level : "ceiling", spots: t.style === "spots", lamp: ["ceiling", "pendant", "floor", "spot", "bedside", "globe"].includes(t.lamp) ? t.lamp : "spot", gr: num(t.glow_r, 0.5, 8, 0) || null, gp: num(t.glow_p, 10, 200, 100) / 100,
   pts: t.pts.slice(0, 20).filter(q => Array.isArray(q) && q.length >= 2).map(q => [CO(q[0]), CO(q[1])])
  })).filter(t => t.pts.length >= 2);
- const FK = ["kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car", "sideboard", "shelf", "cupboard", "sofa_corner", "pergola", "screen"];
+ const FK = ["kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car", "sideboard", "shelf", "cupboard", "sofa_corner", "pergola", "screen", "monitor", "wall_display", "fireplace", "aquarium"];
  const furniture = (Array.isArray(f.furniture) ? f.furniture : []).slice(0, 120).filter(u => u && typeof u === "object" && FK.includes(u.kind) && Array.isArray(u.r) && u.r.length >= 4).map(u => ({ kind: u.kind, r: [CO(u.r[0]), CO(u.r[1]), SZ(u.r[2]), SZ(u.r[3])], link: validEid(u.link),
   /* 0.36: corner sofa, pergola (roof and a blind per side), values of a pool or jacuzzi */
   turn: [1, 2, 3].includes(u.turn) ? u.turn : 0, depth: num(u.depth, 0.5, 1.5, 0.9), roof: (c => c && c.startsWith("cover.") ? c : null)(validEid(u.roof)), height: num(u.height, 2, 4, 2.5),
@@ -710,7 +710,7 @@ function deriveAll(k, getS, now) {
    if (dom === "cover") { const pos = covPos(x); D.wx[u.cov] = { cover: true, closed: st === "closed" || pos === 0, pos: pos == null ? (st === "closed" ? 0 : 100) : pos }; }
    else { const openKind = ["opening", "door", "window", "garage_door"].includes(at.device_class), on = st === "on"; const closed = openKind ? !on : on; D.wx[u.cov] = { cover: true, closed, pos: closed ? 0 : 100 }; } } }
  }));
- D.links = {}; k.floors.forEach(f => f.furn.forEach(u => { if (!u.link) return; const x = getS(u.link), xs = x ? lc(x.state) : ""; D.links[u.link] = u.link.startsWith("light.") ? lampSt(x) : { playing: xs === "playing", on: xs === "on" || xs === "home" || ((u.kind === "pool" || u.kind === "jacuzzi") && wetOn(x)), known: !!x && xs !== "unavailable" && xs !== "unknown" }; }));
+ D.links = {}; k.floors.forEach(f => f.furn.forEach(u => { if (!u.link) return; const x = getS(u.link), xs = x ? lc(x.state) : ""; D.links[u.link] = u.link.startsWith("light.") ? lampSt(x) : { playing: xs === "playing", on: xs === "on" || xs === "home" || ((u.kind === "pool" || u.kind === "jacuzzi") && wetOn(x)) || (["monitor", "wall_display", "fireplace", "aquarium"].includes(u.kind) && (xs === "heat" || xs === "heating" || parseFloat(xs) > 5)), known: !!x && xs !== "unavailable" && xs !== "unknown" }; }));
  /* 0.31: water temperature of pool and jacuzzi, a visitor, the shell at night */
  D.water = {}; (k.waterEnts || []).forEach(e => { const x = getS(e), v = x ? parseFloat(x.state) : NaN; if (Number.isFinite(v)) D.water[/jacuzzi|whirl|spa\b|hot.?tub/.test(e) ? "jacuzzi" : "pool"] = clamp(v, -20, 60); });
  const vs = getS("binary_sensor.bifrost_visit"); D.visit = !!vs && lc(vs.state) === "on";
@@ -1119,7 +1119,7 @@ function renderStatic(style, c, L, id) {
  }
  /* 0.28: furniture – real heights in metres, the walls are 2.5 m (1.05 units) */
  if (F.furn.length) {
-  const FH = { sideboard: 0.8, shelf: 1.9, cupboard: F.wh / 0.42, kitchen: 0.9, island: 0.9, table: 0.75, sofa: 0.8, bed: 0.5, wardrobe: 2, desk: 0.75, bath: 0.55, shower: 0.25, wc: 0.4, sink: 0.85, pool: 0.02, jacuzzi: 0.35, car: 0.02 };
+  const FH = { sideboard: 0.8, shelf: 1.9, cupboard: F.wh / 0.42, kitchen: 0.9, island: 0.9, table: 0.75, sofa: 0.8, bed: 0.5, wardrobe: 2, desk: 0.75, bath: 0.55, shower: 0.25, wc: 0.4, sink: 0.85, pool: 0.02, jacuzzi: 0.35, car: 0.02, monitor: 1.2, wall_display: 0.02, fireplace: 1.05, aquarium: 1.3 };
   const WET = { pool: 1, jacuzzi: 1, car: 1, pergola: 1 };
   const ok = (q, kind) => vis.some(r => (!r.out || WET[kind]) && r.rects.some(rq => q[0] + q[2] / 2 >= rq[0] && q[0] + q[2] / 2 <= rq[0] + rq[2] && q[1] + q[3] / 2 >= rq[1] && q[1] + q[3] / 2 <= rq[1] + rq[3]));
   /* 0.36.6: in 3D every piece is sorted in with the walls by depth (walls in front cover it, walls behind do not) */
@@ -1309,6 +1309,17 @@ function furnShapes(kind, r, back, wallH, ex) {
   var WH = wallH || 2.5, thr = (ex && ex.throw) || 3, pp = furnProj(r, b, thr);
   add("box", strip(b, 0.05), 0.8, Math.min(2.3, WH - 0.15), "light");
   add("box", [pp[0] - 0.18, pp[1] - 0.15, 0.36, 0.3], WH - 0.42, WH - 0.22, "dark");
+ } else if (kind === "monitor") { /* 0.53: a screen on a desk – foot at desk height, the screen above */
+  add("box", inset(strip(b, Math.min(0.12, depth * 0.5), 0.4, 0.6), 0.01), 0.75, 0.8, "metal");
+  add("box", strip(b, Math.min(0.04, depth * 0.3), 0.02, 0.98), 0.82, 1.2, "dark");
+ } else if (kind === "wall_display") { /* 0.53: a flat display at the wall */
+  add("box", strip(b, Math.min(0.04, depth)), 1.2, 1.65, "dark");
+ } else if (kind === "fireplace") { /* 0.53: a fireplace with its opening at the front */
+  add("box", r, 0, 1.05, "soft");
+  add("box", strip(front, 0.02, 0.2, 0.8), 0.15, 0.6, "dark");
+ } else if (kind === "aquarium") { /* 0.53: a cabinet with the tank on top */
+  add("box", r, 0, 0.75, "base");
+  add("box", inset(r, 0.02), 0.75, 1.3, "water");
  } else if (kind === "mirror") {
   add("box", r, 0.9, 1.9, "light");
  } else if (kind === "sofa_corner") {
@@ -2065,11 +2076,38 @@ function renderDyn(style, c, L, id, V) {
   grp(false); wallsDone = true;
   h += ops; mark1 = h.length; h += topL; topL = ""; h += pinL; pinL = ""; /* 0.46 */
  }
+ /* 0.53 (design "glowing devices" TB, MB, HB): a screen, a fire or a tank that is on lights its face, the floor in front and the wall behind */
+ const devGlow = (u, col, rid) => {
+  const prims = furnShapes(u.kind, u.r, furnBack(F, u.r), F.wh / 0.42, u); if (!prims) return "";
+  const b = prims.side, f = (b + 2) % 4, scr = prims.find(p => p.tone === "dark" || p.tone === "water"); if (!scr) return "";
+  const N = [[0, -1], [1, 0], [0, 1], [-1, 0]][f], ph = u.kind === "fireplace" ? 0.82 + 0.18 * Math.sin(t * 5.3) * Math.sin(t * 2.1) : u.kind === "tv" ? 0.92 + 0.08 * Math.sin(t * 1.3) : 1;
+  const a = clamp((c.mode === "dark" ? .72 : .66) * ph, 0, .95), gk = `${id}dg${X.dgN = (X.dgN || 0) + 1}`, cx = u.r[0] + u.r[2] / 2, cy = u.r[1] + u.r[3] / 2;
+  const wid = f % 2 === 0 ? u.r[2] : u.r[3], dep = f % 2 === 0 ? u.r[3] : u.r[2], reach = { tv: 1.5, monitor: 0.9, wall_display: 0.8, fireplace: 1.6, aquarium: 1.1 }[u.kind] || 1;
+  const nq = pr.rot(N[0], N[1]), n0 = pr.rot(0, 0), vis = pr.iso && nq[0] - n0[0] + nq[1] - n0[1] > 1e-6;
+  let o = softSVG(cx + N[0] * (dep / 2 + reach * 0.4), cy + N[1] * (dep / 2 + reach * 0.4), wid / 2 + reach * 0.55, reach * 0.85, f % 2 === 0 ? 0 : 90, col, [[0, a * .6], [.45, a * .26], [1, 0]], gk + "f", rid);
+  if (u.kind === "aquarium") o += softSVG(cx, cy, u.r[2] / 2 + 0.7, u.r[3] / 2 + 0.7, 0, col, [[0, a * .4], [.6, a * .16], [1, 0]], gk + "a", rid);
+  const E = [[scr.x, scr.y, scr.x + scr.w, scr.y], [scr.x + scr.w, scr.y, scr.x + scr.w, scr.y + scr.h], [scr.x, scr.y + scr.h, scr.x + scr.w, scr.y + scr.h], [scr.x, scr.y, scr.x, scr.y + scr.h]][f];
+  const hot = u.kind === "fireplace" ? (c.mode === "dark" ? "#ffe14d" : "#ffc21a") : "#ffffff";
+  o += `<defs><linearGradient id="${gk}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hot}" stop-opacity="${(u.kind === "fireplace" ? .5 : .9).toFixed(2)}"/><stop offset=".4" stop-color="${col}" stop-opacity=".95"/><stop offset="1" stop-color="${u.kind === "fireplace" ? hot : col}" stop-opacity=".85"/></linearGradient></defs>`;
+  if (vis) {
+   const z0 = scr.z0 * 0.42, z1 = scr.z1 * 0.42;
+   if (u.kind !== "aquarium" && u.kind !== "fireplace") { /* the wall behind glows above and around the screen */
+    const bk = [[u.r[0], u.r[1], u.r[0] + u.r[2], u.r[1]], [u.r[0] + u.r[2], u.r[1], u.r[0] + u.r[2], u.r[1] + u.r[3]], [u.r[0], u.r[1] + u.r[3], u.r[0] + u.r[2], u.r[1] + u.r[3]], [u.r[0], u.r[1], u.r[0], u.r[1] + u.r[3]]][b], dl = f % 2 === 0 ? [1, 0] : [0, 1], ex = 0.35;
+    const A0 = [bk[0] - dl[0] * ex, bk[1] - dl[1] * ex], B0 = [bk[2] + dl[0] * ex, bk[3] + dl[1] * ex], zt = Math.min(F.wh, z1 + 0.8 * 0.42), zb = Math.max(0, z0 - 0.3 * 0.42);
+    o += `<defs><radialGradient id="${gk}w" cx=".5" cy=".55" r=".6"><stop offset="0" stop-color="${col}" stop-opacity="${(a * .55).toFixed(3)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient></defs><polygon points="${pts([P(A0[0], A0[1], zb), P(B0[0], B0[1], zb), P(B0[0], B0[1], zt), P(A0[0], A0[1], zt)])}" fill="url(#${gk}w)"/>`;
+   }
+   o += `<polygon points="${pts([P(E[0], E[1], z0), P(E[2], E[3], z0), P(E[2], E[3], z1), P(E[0], E[1], z1)])}" fill="url(#${gk}s)" fill-opacity="${(u.kind === "aquarium" ? .7 : 1).toFixed(2)}" stroke="#ffffff" stroke-opacity=".7" stroke-width="1"/>`;
+  } else o += `<polygon points="${pts(quad(P, [scr.x, scr.y, scr.w, scr.h], up(scr.z1 * 0.42)))}" fill="${col}" fill-opacity=".85" stroke="#ffffff" stroke-opacity=".7" stroke-width="1"/>`;
+  return o;
+ };
+ const GLO = { tv: c.cyan, monitor: c.blue, wall_display: c.blue, fireplace: c.orange, aquarium: c.teal };
  /* 0.29: devices on furniture, moons on the beds, rooms that need fresh air, a ring at the front door */
  F.furn.forEach(u => {
   const rid = roomAtF(F, u.r[0] + u.r[2] / 2, u.r[1] + u.r[3] / 2); if (rid && !shown(rid)) return;
   const cx = u.r[0] + u.r[2] / 2, cy = u.r[1] + u.r[3] / 2, L0 = u.link && VD.links ? VD.links[u.link] : null, top = pr.iso ? 0.45 : 0;
-  if (u.kind === "tv" && L0 && L0.playing) { const fl = 0.45 + 0.55 * Math.abs(Math.sin(t * 6.1) * Math.sin(t * 1.7)), p = at(cx, cy, up(top + 0.35)); h += `<ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${(Math.max(u.r[2], u.r[3]) * s * 0.9).toFixed(0)}" ry="${(Math.max(u.r[2], u.r[3]) * s * 0.55).toFixed(0)}" fill="${c.motion}" fill-opacity="${(fl * 0.4).toFixed(2)}" filter="url(#${id}bl)"/>`; h += disc(p[0], p[1], 11, c.motion, "tv"); hit(p, 14, "ent", { eid: u.link, rid }); }
+  if (GLO[u.kind] && L0 && (L0.on || L0.playing)) h += devGlow(u, GLO[u.kind], rid);
+  if (u.kind === "jacuzzi" && L0 && L0.on) h += softSVG(cx, cy, u.r[2] / 2 + 0.9, u.r[3] / 2 + 0.9, 0, c.cyan, [[0, (c.mode === "dark" ? .5 : .42)], [.55, .2], [1, 0]], `${id}jg${X.dgN = (X.dgN || 0) + 1}`, null); /* 0.53 (HB): a cool glow around the water */
+  if (u.kind === "tv" && L0 && L0.playing) { const p = at(cx, cy, up(top + 0.35)); h += disc(p[0], p[1], 11, c.motion, "tv"); hit(p, 14, "ent", { eid: u.link, rid }); }
   if ((u.kind === "mirror" || u.kind === "nightstand") && L0 && L0.on) { const p = at(cx, cy, up(u.kind === "mirror" ? 0.6 : 0.3)), col = HEX_RE.test(L0.col) ? L0.col : "#ffbf66"; h += `<ellipse cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" rx="${(1.1 * s).toFixed(0)}" ry="${(1.1 * s * sq).toFixed(0)}" fill="${col}" fill-opacity="${(0.25 + 0.3 * L0.bri).toFixed(2)}" filter="url(#${id}bl)"/>`; h += disc(p[0], p[1], 9, col, "bulb"); hit(p, 12, "ent", { eid: u.link, rid }); }
   if (u.kind === "bed" && VD.asleep) { const p = at(cx, cy, up(0.3)); h += disc(p[0], p[1], 10, c.people, "moon"); }
  });
@@ -2085,9 +2123,14 @@ function renderDyn(style, c, L, id, V) {
    const horiz = sc.w >= sc.h, e1 = horiz ? [sc.x, sc.y + sc.h / 2] : [sc.x + sc.w / 2, sc.y], e2 = horiz ? [sc.x + sc.w, sc.y + sc.h / 2] : [sc.x + sc.w / 2, sc.y + sc.h], o = P(pp[0], pp[1], pr.iso ? (WH - 0.32) * 0.42 : 0), fl = (0.22 + 0.06 * Math.sin(t * 2.6)).toFixed(2);
    /* 0.37: the beam is cyan with thin edges – visible on light and dark floors; it ends at the projector */
    const cn = [P(e1[0], e1[1], zt), P(e2[0], e2[1], zt), P(e2[0], e2[1], zb), P(e1[0], e1[1], zb)];
-   h += `<polygon points="${pts([o, ...cn])}" fill="${c.cyan}" fill-opacity="${(fl * 1.4).toFixed(2)}" stroke="none"/>`;
-   cn.forEach(q => { h += line(o, q, `stroke="${c.cyan}" stroke-width="1" stroke-opacity=".7"`); });
-   h += `<polygon points="${pts([P(e1[0], e1[1], zb), P(e2[0], e2[1], zb), P(e2[0], e2[1], zt), P(e1[0], e1[1], zt)])}" fill="${c.cyan}" fill-opacity=".55" stroke="#ffffff" stroke-width="1.5"/>`;
+   /* 0.53 (design BD): the screen shows a picture in colours; the beam and the floor in front take these colours */
+   const pk = `${id}pj${X.dgN = (X.dgN || 0) + 1}`, g0 = P(e1[0], e1[1], zt), g1 = P(e2[0], e2[1], zt), sh = (Math.sin(t * 0.35) + 1) / 2, PIC = [c.mag, c.violet, c.cyan, c.orange];
+   h += `<defs><linearGradient id="${pk}" gradientUnits="userSpaceOnUse" x1="${g0[0].toFixed(1)}" y1="${g0[1].toFixed(1)}" x2="${g1[0].toFixed(1)}" y2="${g1[1].toFixed(1)}">${PIC.map((q, i) => `<stop offset="${clamp(i / 3 + (sh - 0.5) * 0.2, 0, 1).toFixed(3)}" stop-color="${q}"/>`).join("")}</linearGradient></defs>`;
+   const fw = [P(e1[0], e1[1], 0), P(e2[0], e2[1], 0)], ppg = [pp[0], pp[1]], mid = [(e1[0] + e2[0]) / 2, (e1[1] + e2[1]) / 2], dv = [ppg[0] - mid[0], ppg[1] - mid[1]], dl = Math.hypot(dv[0], dv[1]) || 1; void fw;
+   h += softSVG(mid[0] + dv[0] / dl * 1.1, mid[1] + dv[1] / dl * 1.1, Math.hypot(e2[0] - e1[0], e2[1] - e1[1]) / 2 + 0.6, 1.2, Math.atan2(e2[1] - e1[1], e2[0] - e1[0]) * 180 / Math.PI, c.violet, [[0, (c.mode === "dark" ? .45 : .38)], [.5, .18], [1, 0]], pk + "f", roomAtF(F, mid[0] + dv[0] / dl * 0.5, mid[1] + dv[1] / dl * 0.5));
+   h += `<polygon points="${pts([o, ...cn])}" fill="url(#${pk})" fill-opacity="${(fl * 1.5).toFixed(2)}" stroke="none"/>`;
+   cn.forEach(q => { h += line(o, q, `stroke="#ffffff" stroke-width="1" stroke-opacity=".55"`); });
+   h += `<polygon points="${pts([P(e1[0], e1[1], zb), P(e2[0], e2[1], zb), P(e2[0], e2[1], zt), P(e1[0], e1[1], zt)])}" fill="url(#${pk})" fill-opacity=".9" stroke="#ffffff" stroke-width="1.5"/>`;
    h += `<rect x="${(o[0] - 7 * ICS).toFixed(1)}" y="${(o[1] - 4 * ICS).toFixed(1)}" width="${(14 * ICS).toFixed(1)}" height="${(8 * ICS).toFixed(1)}" rx="${(2 * ICS).toFixed(1)}" fill="#1b2030" stroke="${c.cyan}" stroke-width="1.2"/><circle cx="${o[0].toFixed(1)}" cy="${o[1].toFixed(1)}" r="${(2.4 * ICS).toFixed(1)}" fill="#ffffff"/>`;
    if (u.link) hit(o, 14, "ent", { eid: u.link, rid: roomAtF(F, pp[0], pp[1]) });
    return;
@@ -2145,7 +2188,7 @@ function renderDyn(style, c, L, id, V) {
  if (VD.ring) F.marks.forEach(m => { if (!m.front) return; const sw = Math.sin(t * 9) * 18, p = at(m.x - m.n[0] * 0.8, m.y - m.n[1] * 0.8, up(1)); h += `<g transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) rotate(${sw.toFixed(1)})">${disc(0, 0, 13, c.people, "bell")}</g>`; lab(p, 13, tx("ring"), c.people, { left: right(p) }); });
  /* 0.28: LED strips; 0.37 (maintainer): a strip at the floor or on the wall goes behind the furniture – the furniture
     outlines (block from the floor to its top) cut it out */
- const FHD = { sideboard: 0.8, shelf: 1.9, cupboard: F.wh / 0.42, kitchen: 0.92, island: 0.92, table: 0.75, sofa: 0.8, sofa_corner: 0.8, bed: 0.5, wardrobe: 2, desk: 0.75, bath: 0.55, shower: 0.25, wc: 0.4, sink: 0.85, tv: 0.5, nightstand: 0.5 };
+ const FHD = { sideboard: 0.8, shelf: 1.9, cupboard: F.wh / 0.42, kitchen: 0.92, island: 0.92, table: 0.75, sofa: 0.8, sofa_corner: 0.8, bed: 0.5, wardrobe: 2, desk: 0.75, bath: 0.55, shower: 0.25, wc: 0.4, sink: 0.85, tv: 0.5, nightstand: 0.5, fireplace: 1.05, aquarium: 1.3 };
  const hull2 = pts0 => { const a = pts0.slice().sort((p1, p2) => p1[0] - p2[0] || p1[1] - p2[1]), cr = (o, p1, p2) => (p1[0] - o[0]) * (p2[1] - o[1]) - (p1[1] - o[1]) * (p2[0] - o[0]), lo = [], up2 = []; a.forEach(p1 => { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p1) <= 0) lo.pop(); lo.push(p1); }); a.slice().reverse().forEach(p1 => { while (up2.length >= 2 && cr(up2[up2.length - 2], up2[up2.length - 1], p1) <= 0) up2.pop(); up2.push(p1); }); return lo.slice(0, -1).concat(up2.slice(0, -1)); };
  const lowStrips = L.lights && F.strips.some(tq => tq.level === "floor" || tq.level === "wall");
  if (lowStrips) {

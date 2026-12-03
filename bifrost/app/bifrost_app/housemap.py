@@ -53,13 +53,27 @@ FURN_KINDS = (
     "sideboard", "shelf", "cupboard",  # 0.35: low and tall cupboards
     "sofa_corner", "pergola",  # 0.36: corner sofa (L), pergola with louvred roof and side blinds
     "screen",  # 0.36.4: a projection screen with its projector at the ceiling
+    "monitor", "wall_display", "fireplace", "aquarium",  # 0.53: things that glow
 )  # fmt: skip
 PERGOLA_SIDES = ("top", "right", "bottom", "left")
 _FURN_VAL = re.compile(r"^(?:sensor|binary_sensor|cover|number|input_number|switch|climate|water_heater)\.[a-z0-9_]{1,120}$")
 # 0.29: furniture with a device; 0.31: pool and jacuzzi with their pump, a parking space with the car
 _PUMP = ("switch", "binary_sensor", "input_boolean", "fan", "select", "sensor")  # 0.36.4: also Vistapool (select, status or power sensor)  # 0.36.4: filter / pump of pool or jacuzzi
 _SCREEN = ("media_player", "switch", "binary_sensor", "input_boolean")  # 0.36.4: what switches the projector on
-FURN_LINK = {"mirror": ("light",), "tv": ("media_player",), "nightstand": ("light",), "pool": _PUMP, "jacuzzi": _PUMP, "car": ("device_tracker", "binary_sensor"), "screen": _SCREEN}
+_GLOW = ("media_player", "switch", "binary_sensor", "input_boolean", "sensor", "light", "climate")  # 0.53: what shows that a screen, a fire or a tank is on
+FURN_LINK = {
+    "mirror": ("light",),
+    "tv": ("media_player",),
+    "nightstand": ("light",),
+    "pool": _PUMP,
+    "jacuzzi": _PUMP,
+    "car": ("device_tracker", "binary_sensor"),
+    "screen": _SCREEN,
+    "monitor": _GLOW,
+    "wall_display": _GLOW,
+    "fireplace": _GLOW,
+    "aquarium": _GLOW,
+}
 MAX_STRIPS = 60
 MAX_STRIP_PTS = 20
 MAX_FURN = 120
