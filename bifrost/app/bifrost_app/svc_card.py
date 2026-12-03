@@ -70,6 +70,8 @@ class CardMixin:
                 if mono - last_walls >= 60:
                     last_walls = mono
                     self.sync_open_walls()
+                    if hasattr(self, "retry_language"):
+                        self.retry_language()  # 0.51: HA did not answer at the first start – ask again
                 link = getattr(self, "link", None) or {}
                 ok = link.get("state") == "connected" and _bridge._ver(link.get("version")) >= _bridge._ver(cardfeed.MIN_BRIDGE)
                 if ok and link.get("gen") != gen_seen:
@@ -79,7 +81,7 @@ class CardMixin:
                 if ok:
                     now = datetime.now(UTC)
                     m = self.card_map(now)
-                    key = json.dumps([m["floors"], m.get("colors"), m.get("weather")], sort_keys=True) + str(m["protection"])  # 0.36.1: new colours are a change
+                    key = json.dumps([m["floors"], m.get("colors"), m.get("weather"), m.get("lang")], sort_keys=True) + str(m["protection"])  # 0.36.1: colours; 0.51: language
                     payload = {}
                     if key != last_map or mono - last_map_t >= cardfeed.MAP_EVERY_S:
                         payload["map"] = m

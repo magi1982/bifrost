@@ -99,7 +99,7 @@ def test_floor_width_and_length_measure_and_the_floor_above():
 def test_zoom_in_ten_percent_steps_and_colours_are_sent_at_once():
     assert "setZoom(Math.round(((E.zoom||1)+0.1)*10)/10)" in HTML and "this._zoomAt(step(0.1)" in CARD
     svc = (ROOT / "bifrost" / "app" / "bifrost_app" / "svc_card.py").read_text(encoding="utf-8")
-    assert 'json.dumps([m["floors"], m.get("colors"), m.get("weather")]' in svc
+    assert 'json.dumps([m["floors"], m.get("colors"), m.get("weather"), m.get("lang")]' in svc  # 0.51: + lang
     assert "data-mchex" in HTML and 'mc_free:"' in HTML
 
 

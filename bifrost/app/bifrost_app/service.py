@@ -934,10 +934,23 @@ class BifrostService(HouseMixin, BleFreshMixin, PublishMixin, BleMixin, CardMixi
             cfg = self.client.get_config()
             lang = i18n.normalize(cfg.get("language") if isinstance(cfg, dict) else None)
         except Exception as err:  # noqa: BLE001
-            LOG.info("Home Assistant language not available (%s) – using English", err)
-            lang = "en"
+            # 0.51: not stored – retry_language() asks Home Assistant again later, so a slow start never fixes English
+            LOG.info("Home Assistant language not available (%s) – English until Home Assistant answers", err)
+            return "en"
         self.store.set_value("language", lang)
         return lang
+
+    def retry_language(self) -> None:
+        """0.51: when the first start had no answer from Home Assistant, take its language once it answers."""
+        if self.store.get_value("language") in i18n.LANGUAGES:
+            return
+        try:
+            cfg = self.client.get_config()
+        except Exception:  # noqa: BLE001 – try again next time
+            return
+        lang = i18n.normalize(cfg.get("language") if isinstance(cfg, dict) else None)
+        self.store.set_value("language", lang)
+        self.language = lang
 
     def set_language(self, lang: str) -> dict:
         if lang not in i18n.LANGUAGES:
