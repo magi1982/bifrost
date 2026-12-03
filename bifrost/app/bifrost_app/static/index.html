@@ -925,6 +925,8 @@ body.hwide .ptitle{max-width:1600px}
   .pe-ws{padding:8px;min-height:44px}.pe-ws:not(.on) .pe-wtx{display:none}.pe-ws.on{grid-column:auto}
   .pe-top .pe-zoom{margin:0}.pe-tbar .pe-tool{flex:1 1 60px;min-width:52px}}
 @media (max-width:420px){.pe-top .pe-floor{flex:1 1 100%;max-width:none}.pe-shead .pe-view span{display:none}}
+/* 0.51 (Part H): Why here? */
+.wybar{display:block;height:6px;border-radius:3px;background:var(--chip);margin-top:4px;overflow:hidden;max-width:320px}.wybar i{display:block;height:100%;border-radius:3px}.wyhere{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 4px}.wyhere b{font-size:var(--fs-l);min-width:0;overflow-wrap:anywhere}.wydet{overflow-wrap:anywhere}.wyrow .ltx{min-width:0;flex:1}
 </style>
 </head>
 <body>
@@ -2898,6 +2900,60 @@ function showDetail(eid){var ov=document.createElement("div");ov.className="dtov
       (attrs?'<div class="sec">'+t("dt_attrs")+'</div><div class="tw"><table class="dtt">'+attrs+'</table></div>':"");
     trDom(box);box.querySelector("#dtClose").onclick=close;box.querySelector("#dtClose").focus();}).catch(function(err){ov.querySelector(".dtbox").innerHTML='<div class="meta">✗ '+esc(trText(err.message))+'</div><button type="button" class="ch" id="dtClose">'+t("dt_close")+'</button>';ov.querySelector("#dtClose").onclick=close;});}
 document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-detail]");if(b){ev.preventDefault();showDetail(b.dataset.detail);}});
+/* ---------- 0.51 (Part H): "Why here?" for a located person – display only ---------- */
+Object.assign(TX.de,{wh51_btn:"Warum hier?",wh51_title:"Warum hier?",wh51_hint:"So hat Bifrost den Ort von {n} bestimmt. Diese Anzeige ändert nichts an der Ortung.",
+  wh51_here:"Hier",wh51_cands:"Andere Orte",wh51_gw:"Empfang je Gateway",wh51_meas:"Gemessen",wh51_exp:"Erwartet an diesem Ort",
+  wh51_axis:"Balken: Empfang, länger = stärker",wh51_read:"Gleich lange Balken passen zum Ort. Ein viel kürzerer gemessener Balken heisst: eine Wand dämpft, oder der Ort stimmt nicht.",
+  wh51_missed:"Still, obwohl sie hier hören sollten",wh51_noname:"Gateway ohne Namen",wh51_anchor:"Geholfen hat: {a}",wh51_noanchor:"Kein Bewegungsmelder hat geholfen.",
+  wh51_age:"Daten von vor {t}",wh51_helps:"Was hilft",wh51_details:"Details",wh51_none:"Bifrost ortet {n} gerade nicht mit Bluetooth.",
+  wh51_h_gateway:"Platziere ein Gateway in {f}. Ohne Gateway trennt Bifrost dieses Stockwerk schlecht.",
+  wh51_h_calib:"{f} und {f2} sind fast gleich. Nimm 3–4 Messpunkte in {r} und in {r2} auf.",
+  wh51_h_calib_room:"{r} und {r2} sind fast gleich. Nimm 3–4 Messpunkte in beiden Räumen auf.",
+  wh51_h_anchor:"Geh an einem Bewegungsmelder vorbei. Dann hat Bifrost einen sicheren Punkt.",
+  wh51_h_ok:"Nichts nötig. Die Messung passt gut zu diesem Ort.",
+  wh51_d_tx:"Gelernte Sendekorrektur: {d} dB",wh51_d_vote:"Stimmen der 3 stärksten Gateways",wh51_d_floors:"Anteil je Stockwerk",wh51_d_err:"Genauigkeit: ± {e} m",wh51_d_gw:"{n}: gemessen {m} dBm, erwartet {e} dBm ({d} dB)"});
+Object.assign(TX.en,{wh51_btn:"Why here?",wh51_title:"Why here?",wh51_hint:"This is how Bifrost found the place of {n}. This view changes nothing in locating.",
+  wh51_here:"Here",wh51_cands:"Other places",wh51_gw:"Reception per gateway",wh51_meas:"Measured",wh51_exp:"Expected at this place",
+  wh51_axis:"Bar: reception, longer = stronger",wh51_read:"Bars of the same length fit the place. A much shorter measured bar means: a wall dampens, or the place is wrong.",
+  wh51_missed:"Silent, but they should hear here",wh51_noname:"Gateway without a name",wh51_anchor:"Help from: {a}",wh51_noanchor:"No motion sensor helped.",
+  wh51_age:"Data from {t} ago",wh51_helps:"What helps",wh51_details:"Details",wh51_none:"Bifrost does not locate {n} with Bluetooth now.",
+  wh51_h_gateway:"Place a gateway on {f}. Without a gateway Bifrost cannot tell this floor apart well.",
+  wh51_h_calib:"{f} and {f2} are almost equal. Record 3–4 measuring points in {r} and in {r2}.",
+  wh51_h_calib_room:"{r} and {r2} are almost equal. Record 3–4 measuring points in both rooms.",
+  wh51_h_anchor:"Walk past a motion sensor. Then Bifrost has a sure point.",
+  wh51_h_ok:"Nothing to do. The measurement fits this place well.",
+  wh51_d_tx:"Learned transmit correction: {d} dB",wh51_d_vote:"Votes of the 3 strongest gateways",wh51_d_floors:"Share per floor",wh51_d_err:"Accuracy: ± {e} m",wh51_d_gw:"{n}: measured {m} dBm, expected {e} dBm ({d} dB)"});
+function whyAge(s){if(s==null)return "–";return s<90?s+" s":Math.round(s/60)+" min";}
+function whyBar(pct,col,lab){return '<span class="wybar" title="'+esc(lab)+'"><i style="width:'+Math.max(2,pct)+'%;background:'+col+'"></i></span>';}
+function whyHtml(name,w){
+  var where=(w.room?locZone(w.room):"")+(w.floor?(w.room?" · ":"")+w.floor:"");
+  var h=u48Head("pin",t("wh51_title")+" · "+name,fmtK("wh51_hint",{n:name}),'<button type="button" class="ch" id="whyClose">'+t("dt_close")+'</button>',"var(--people)");
+  h+='<div class="wyhere"><span class="meta">'+esc(t("wh51_here"))+'</span><b>'+esc(where||"–")+'</b>'+((w.cands||[])[0]?pill(w.cands[0].p+" %","var(--people)"):"")+'</div>';
+  var other=(w.cands||[]).slice(1);
+  if(other.length)h+=u48Sect(t("wh51_cands"))+'<div class="lgroup">'+other.map(function(c){return u48Row(null,null,locZone(c.room)+" · "+c.floor,whyBar(c.p,"var(--calm)",c.p+" %"),pill(c.p+" %","var(--sec)"),"wyrow");}).join("")+'</div>';
+  if((w.heard||[]).length){h+=u48Sect(t("wh51_gw"))+'<div class="legend"><span style="--c:var(--radio)">'+esc(t("wh51_meas"))+'</span><span style="--c:var(--calm)">'+esc(t("wh51_exp"))+'</span></div><div class="lgroup">'+
+    w.heard.map(function(g){var nm=g.name||t("wh51_noname");return u48Row(ic("wifi"),"var(--radio)",nm,whyBar(g.bar,"var(--radio)",t("wh51_meas"))+whyBar(g.bar_exp,"var(--calm)",t("wh51_exp")),"","wyrow");}).join("")+'</div>'+
+    '<div class="meta" style="margin-top:4px">'+esc(t("wh51_axis"))+'</div>'+u48How(t("wh51_read"));}
+  if((w.missed||[]).length)h+=u48Sect(t("wh51_missed"))+'<div class="chips">'+w.missed.map(function(m){return pill(m.name||t("wh51_noname"),"var(--calm)");}).join("")+'</div>';
+  h+='<div class="meta" style="margin-top:8px">'+esc(w.anchor?fmtK("wh51_anchor",{a:w.anchor}):t("wh51_noanchor"))+' · '+esc(fmtK("wh51_age",{t:whyAge(w.age)}))+'</div>';
+  var hp=w.helps||{code:"ok"};
+  h+='<div class="howread">'+ic("info")+'<div><b>'+esc(t("wh51_helps"))+':</b> '+esc(fmtK("wh51_h_"+hp.code,{f:hp.floor||"",f2:hp.floor2||"",r:locZone(hp.room||""),r2:locZone(hp.room2||"")}))+'</div></div>';
+  var D=[];(w.heard||[]).forEach(function(g){D.push(esc(fmtK("wh51_d_gw",{n:(g.name?g.name+" · ":"")+(g.id||""),m:g.rssi,e:g.exp,d:(g.diff>0?"+":"")+g.diff})));});
+  (w.missed||[]).forEach(function(m){D.push(esc((m.name?m.name+" · ":"")+(m.id||"")));});
+  D.push(esc(fmtK("wh51_d_tx",{d:(w.txoff>0?"+":"")+fmtNum(w.txoff||0)})));
+  if(w.err!=null)D.push(esc(fmtK("wh51_d_err",{e:fmtNum(w.err)})));
+  if((w.floors||[]).length)D.push(esc(t("wh51_d_floors"))+': '+w.floors.map(function(f){return esc(f.floor)+' '+f.p+' %';}).join(" · "));
+  if((w.vote||[]).length)D.push(esc(t("wh51_d_vote"))+': '+w.vote.map(function(f){return esc(f.floor)+' '+f.p+' %';}).join(" · "));
+  h+='<details class="phow"><summary>'+esc(t("wh51_details"))+'</summary><div class="meta wydet">'+D.join("<br>")+'</div></details>';
+  return h;}
+function showWhy(name){var ov=document.createElement("div");ov.className="dtov";ov.innerHTML='<div class="dtbox card" role="dialog" aria-modal="true" aria-label="'+esc(t("wh51_title"))+'"><div class="empty2">…</div></div>';document.body.appendChild(ov);
+  function close(){ov.remove();document.removeEventListener("keydown",k);}function k(e){if(e.key==="Escape")close();}
+  document.addEventListener("keydown",k);ov.addEventListener("click",function(e){if(e.target===ov)close();});
+  var box=ov.querySelector(".dtbox");
+  api("api/why?person="+encodeURIComponent(name)).then(function(w){box.innerHTML=whyHtml(name,w);}).catch(function(){box.innerHTML=u48Head("pin",t("wh51_title")+" · "+name,fmtK("wh51_none",{n:name}),'<button type="button" class="ch" id="whyClose">'+t("dt_close")+'</button>',"var(--people)");})
+    .then(function(){var c=box.querySelector("#whyClose");if(c){c.onclick=close;c.focus();}});}
+function whyBtn(name){return btn(t("wh51_btn"),'data-why="'+esc(name)+'"','sm','pin');}
+document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-why]");if(b){ev.preventDefault();ev.stopPropagation();showWhy(b.dataset.why);}});
 
 
 /* ---------- what Bifrost processes (Status) and the info window ---------- */
@@ -3120,6 +3176,7 @@ function llDetail(o){var r=o.r,L=[];
   if(o.s){L.push('<code>'+esc(o.s.entity||"")+'</code>'+(o.s.area?' · '+esc(fmtK("ll_ha",{r:o.s.area})):""));return L;}
   if(o.v)return [esc(t("ll_room_src"))];
   if(r.irk&&r.person)L.push(esc(fmtK("ll_person_dev",{d:r.full||r.label})));
+  if(r.person&&r.whyhere)L.push(whyBtn(r.person)); /* 0.51 */
   if(r.room&&r.room_why)L.push(esc(fmtK("ble_why_"+r.room_why.why,{r:r.room,t:new Date(r.room_why.since).toLocaleTimeString(LANG==="de"?"de-CH":"en-GB",{hour:"2-digit",minute:"2-digit"}),n:r.room_why.fixes,d:fmtNum(r.room_why.depth)})));
   if(r.pos)L.push(esc(fmtK("ll_acc",{e:fmtNum(r.pos.err),m:t("ll_m_"+(r.pos.method||"centre"))})));
   if(r.near_unplaced)L.push('<span style="color:var(--n-orange)">'+esc(fmtK("ll_near_unplaced",{g:r.near_unplaced}))+'</span>'); /* 0.37 */
@@ -4853,7 +4910,7 @@ bleCard=function(part){part=part||"near";if(part!=="near")return part==="fine"?l
       var end=(r.person?pill(r.person,"var(--people)"):"")+nb48Sig(r.rssi)+'<button type="button" class="exb" data-blegrp="'+esc(r.address)+'" aria-expanded="'+open+'" aria-label="'+esc(t("gw48_details")+": "+r.label)+'">'+ic("chev")+'</button>';
       var x=u48Row(icon,"transparent",r.label,meta,end,"nb");
       if(open)x+='<div class="lmore">'+(r.room&&r.room_why?'<div class="meta">'+esc(fmtK("ble_why_"+r.room_why.why,{r:r.room,t:new Date(r.room_why.since).toLocaleTimeString(LANG==="de"?"de-CH":"en-GB",{hour:"2-digit",minute:"2-digit"}),n:r.room_why.fixes,d:fmtNum(r.room_why.depth)}))+'</div>':"")+
-        '<div class="meta"><code>…'+esc(r.short)+'</code>'+(r.rssi!=null?' · '+r.rssi+' dBm':"")+(r.beacon?' · '+esc(t("ble_beacon")):"")+'</div>'+
+        (r.person&&r.whyhere?'<div class="bs" style="margin:4px 0">'+whyBtn(r.person)+'</div>':"")+'<div class="meta"><code>…'+esc(r.short)+'</code>'+(r.rssi!=null?' · '+r.rssi+' dBm':"")+(r.beacon?' · '+esc(t("ble_beacon")):"")+'</div>'+
         (seen.length?'<div class="meta"><b>'+esc(t("nb48_heard_by"))+':</b> '+seen.map(function(s2){return esc(s2.name)+" "+s2.rssi+" dBm";}).join(" · ")+'</div>':"")+
         (r.fixed?'<div class="bs" style="margin-top:6px">'+btn(t(r.hidden?"ble_show":"ble_hide"),'data-blehide="'+esc(r.address)+'" data-h="'+(r.hidden?0:1)+'"','sm')+'</div>':"")+'</div>';
       return x;}).join("")+'</div>';});
@@ -4905,7 +4962,7 @@ viewPeople=function(){var d=V4.people;if(!d)return '<div class="empty2">…</div
       var arr=tm&&tm.arrive?Object.keys(tm.arrive).map(function(k){return t("wd"+k)+" "+tm.arrive[k].typical;}).join(" · "):"";
       x+='<div class="lmore">'+(pEst(now)&&now.estimate_reason?'<div class="meta"><span class="estm">'+esc(t("est_mark"))+'</span> '+esc(t("est_why_"+now.estimate_reason))+' '+esc(t("est_hint"))+'</div>':"")+'<div class="meta"><b style="color:'+vc+'">'+esc(t("vis_"+vl))+'</b> – '+esc(t(vl==="invisible"&&p.no_phone?"no_phone_vis":"vis_hint_"+vl))+'</div>'+
         '<div class="chips">'+(p.may_be_alone?"":pill("✕ "+t("may_alone")))+(p.unlocks?pill(p.unlocks+"× "+t("unlocked"),"var(--in)"):"")+srcs+'</div>'+(p.back?'<div class="meta">'+esc(fmtK("pp50_back",{d:t("dt_"+p.back.day),a:p.back.at,s:p.back.spread}))+'</div>':"")+(arr?'<div class="meta">'+esc(t("pp48_arrive"))+': '+esc(arr)+'</div>':"")+
-        '<div class="bs" style="margin-top:8px">'+btn(t(V4.pdev===p.id?"pdev_close":"pdev_open"),'data-pdev="'+esc(p.id)+'" aria-expanded="'+(V4.pdev===p.id)+'"','sm'+(V4.pdev===p.id?"":" p"),'people')+btn(t("edit"),'data-pedit="'+esc(p.id)+'"','sm','edit')+btn(t("del"),'data-pdel="'+esc(p.id)+'"','sm no','trash')+'</div>'+(V4.pdev===p.id?personDevPanel(p):"")+'</div>';}
+        '<div class="bs" style="margin-top:8px">'+btn(t(V4.pdev===p.id?"pdev_close":"pdev_open"),'data-pdev="'+esc(p.id)+'" aria-expanded="'+(V4.pdev===p.id)+'"','sm'+(V4.pdev===p.id?"":" p"),'people')+((d.located||[]).indexOf(p.name)>=0?whyBtn(p.name):"")+btn(t("edit"),'data-pedit="'+esc(p.id)+'"','sm','edit')+btn(t("del"),'data-pdel="'+esc(p.id)+'"','sm no','trash')+'</div>'+(V4.pdev===p.id?personDevPanel(p):"")+'</div>';}
     return x;}).join("")+'</div>';
   h+='</div>';
   if((d.household_calendars||[]).length||(d.shared_access||[]).length)h+='<div class="card">'+u48Head("people",t("pp48_family"),t("pp48_family_hint"),"","var(--people)")+'<div class="chips" style="margin-top:8px">'+d.household_calendars.map(function(x){return pill("📅 "+x,"var(--opt)");}).join("")+d.shared_access.map(function(x){return pill(t("access_short")+" · "+x,"var(--in)");}).join("")+'</div></div>';

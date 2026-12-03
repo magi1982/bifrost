@@ -14,6 +14,7 @@ from . import gridloc as gl
 from . import gwhealth as gwh
 from . import nightanchor as na
 from . import reference as ref
+from . import whyhere
 from .bleicons import group_of
 from .housemap import open_pairs, room_at
 
@@ -483,6 +484,7 @@ class BleHub:
         samples_all = self.samples + rc["living"]
         irk = self.irk_addresses(states)
         lbl = self.labels(candidates)
+        gw_floors = {p.get("floor") for p in scanners.values()}
         rows = []
         done: set[str] = set()
         todo = []
@@ -513,6 +515,7 @@ class BleHub:
             gres = self.loc.step(items, self.anchors(maps, states, now, skip, weak), now)
             for res in gres.values():  # names instead of addresses for "why here?"
                 w = res.get("why") or {}
+                w["missed_ids"] = list(w.get("missed", []))  # 0.51: addresses only for "Details"
                 for h in w.get("heard", []):
                     h["name"] = lbl.get(h["id"], {}).get("name", h["id"])
                 w["missed"] = [lbl.get(s, {}).get("name", s) for s in w.get("missed", [])]
@@ -594,6 +597,8 @@ class BleHub:
                     **extra,
                 }
             )
+            if person:  # 0.51 (Part H): "Why here?" for each located person – display only
+                rows[-1]["whyhere"] = whyhere.explain(rows[-1], list(maps), gw_floors)
         rows.sort(key=lambda r: (not r["irk"], r["hidden"], -(r["rssi"] or -100)))
         return rows
 

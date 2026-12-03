@@ -283,6 +283,14 @@ def make_handler(service, dev: bool = False):  # noqa: ANN001
                     return self._send(HTTPStatus.OK, service.entity_detail(eid))
                 except KeyError:
                     return self._send(HTTPStatus.NOT_FOUND, {"error": "unknown entity"})
+            if route == "/api/why" and hasattr(service, "why_view"):  # 0.51: "Why here?" – read only
+                query = parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+                try:
+                    return self._send(HTTPStatus.OK, service.why_view((query.get("person") or [""])[0]))
+                except ValueError as err:
+                    return self._send(HTTPStatus.BAD_REQUEST, {"error": str(err)})
+                except KeyError:
+                    return self._send(HTTPStatus.NOT_FOUND, {"error": "not located"})
             if route in ("/api/map/versions", "/api/map/version", "/api/map/place_counts", "/api/house/export"):
                 query = parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
                 floor = (query.get("floor") or [""])[0][:80]
