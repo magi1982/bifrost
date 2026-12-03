@@ -23,7 +23,7 @@ MAX_STRIPS = 60  # 0.28
 MAX_STRIP_PTS = 20
 MAX_FURN = 120
 MAX_HIDE = 200
-LAMPS = ("ceiling", "pendant", "floor", "spot", "bedside")
+LAMPS = ("ceiling", "pendant", "floor", "spot", "bedside", "globe")
 LEVELS = ("ceiling", "wall", "floor")
 FURN = (
     "kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car",

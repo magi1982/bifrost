@@ -2538,7 +2538,7 @@ function thingOf(d,id){var x=((d.placeable||{}).things||[]).filter(function(t0){
   var g={media_player:"media",climate:"climate",water_heater:"climate",humidifier:"climate",fan:"climate",cover:"cover"}[dom]||"switch";return {id:id,group:g,kind:g==="media"?"speaker":g};}
 function thingOn(d,id){var st=String(((d.devinfo||{})[id]||{}).state||"");return /^(playing|on|heat|cool|heat_cool|auto|open|opening)$/.test(st);}
 var PE_FURN={screen:[2.4,0.2],sofa_corner:[2.8,2.2],pergola:[4,3],sideboard:[1.8,0.45],shelf:[1,0.35],cupboard:[2.4,0.6],pool:[8,4],jacuzzi:[2.2,2.2],car:[2.5,5],mirror:[0.8,0.15],tv:[1.8,0.45],nightstand:[0.5,0.4],kitchen:[2.4,0.6],island:[1.8,0.9],table:[1.8,0.9],sofa:[2.2,0.9],bed:[1.6,2],wardrobe:[2,0.6],desk:[1.4,0.7],bath:[1.7,0.75],shower:[0.9,0.9],wc:[0.4,0.6],sink:[0.6,0.45]};
-var PE_LAMPS=["ceiling","pendant","floor","spot","bedside"],PE_LEVELS=["ceiling","wall","floor"];
+var PE_LAMPS=["ceiling","pendant","floor","globe","spot","bedside"],PE_LEVELS=["ceiling","wall","floor"];
 function peLight(d,id){var i=(d.devinfo||{})[id]||{};return {on:!!i.on,bri:i.bri==null?(i.on?100:0):i.bri,rgb:i.rgb||null,group:!!i.group};}
 function peLightCol(L){return L.rgb||"var(--mc-glow,#ffbf66)";}
 /* everything that is on a map of any floor – it does not show in "Not placed yet" */
@@ -2658,7 +2658,7 @@ function peNogw(d,F){var n=0;(F.all||[]).forEach(function(f){hmLayF(d,f.name).ma
 function peMotionMissing(d,F){var on={};(F.all||[]).forEach(function(f){hmLayF(d,f.name).map.devices.forEach(function(v){on[v.id]=1;});});
   return Object.keys(d.devinfo||{}).filter(function(id){return d.devinfo[id].kind==="motion"&&!on[id];}).length;}
 /* 0.35: every lamp has its own glow – size (radius in m) and strength (%), defaults by lamp type */
-var GLOW_R={ceiling:3,pendant:2,floor:2.5,spot:1.2,bedside:1,strip:1.5};
+var GLOW_R={ceiling:3,pendant:2,floor:3,globe:3.2,spot:1.2,bedside:1,strip:1.5};
 function peGlowRow(v,kind){var f1=function(x){return String(x).replace(".",LANG==="de"?",":".");},r=v.glow_r!=null?v.glow_r:GLOW_R[kind]||2.5,p=v.glow_p!=null?v.glow_p:100;
   return '<div class="pe-sec">'+t("pe_glow")+'</div><div class="frow"><label class="hmsize">'+t("pe_glow_r")+' <input class="inp" id="peGlowR" type="number" min="0.5" max="8" step="0.1" value="'+r+'"> m</label><label class="hmsize">'+t("pe_glow_p")+' <input class="inp" id="peGlowP" type="number" min="10" max="200" step="5" value="'+p+'"> %</label>'+
     (v.glow_r!=null||v.glow_p!=null?btn(t("pe_glow_reset"),'id="peGlowReset"','sm ghost'):"")+'</div><div class="meta">'+fmtK("pe_glow_hint",{r:f1(GLOW_R[kind]||2.5)})+'</div>';}
@@ -4273,7 +4273,7 @@ Object.assign(TX.de,{pe_t_walls:"Wand öffnen",pe_t_furn:"Möbel",pe_side:"Konte
  pe_furn_hint:"Ziehe ein Möbel in einen Raum. Mit dem Griff unten rechts änderst du die Grösse.",pe_hid_hint:"Ausgeblendete Lichter erscheinen auf keiner Karte und zählen nie als „Licht an“.",pe_unhide:"Zeigen",pe_hide:"Ausblenden",pe_hidden_ok:"Licht ausgeblendet",
  pe_chip_how:"Auf die Karte ziehen – oder antippen und dann auf die Karte tippen",pe_arm_hint:"Tippe jetzt auf die Karte.",pe_armed:"Tippe auf die Karte, um „{n}“ zu platzieren.",
  pe_g_light:"Lichter",pe_g_motion:"Bewegung",pe_g_opening:"Türen und Fenster",pe_g_access:"Zutritt",pe_g_media:"Medien",pe_g_climate:"Klima",pe_g_gateway:"Gateways (Bluetooth)",pe_g_ble:"Bluetooth-Geräte",pe_g_manual:"Taster",pe_g_device:"Geräte",pe_g_group:"Lichtgruppen – zählen nie als Lampe",
- pe_lamp_kind:"Art der Lampe",lamp_ceiling:"Deckenlampe",lamp_pendant:"Pendel",lamp_floor:"Stehlampe",lamp_spot:"Spot",pe_to_strip:"Als LED-Streifen",pe_to_lamp:"Als Lampe",pe_strip:"LED-Streifen",pe_strip_hint:"Ziehe die Punkte an ihren Platz.",pe_strip_max:"Höchstens 60 LED-Streifen pro Stockwerk.",
+ pe_lamp_kind:"Art der Lampe",lamp_ceiling:"Deckenlampe",lamp_pendant:"Pendel",lamp_floor:"Stehlampe",lamp_globe:"Kugel-Stehlampe",lamp_spot:"Spot",pe_to_strip:"Als LED-Streifen",pe_to_lamp:"Als Lampe",pe_strip:"LED-Streifen",pe_strip_hint:"Ziehe die Punkte an ihren Platz.",pe_strip_max:"Höchstens 60 LED-Streifen pro Stockwerk.",
  pe_level:"Höhe",lev_ceiling:"Decke",lev_wall:"Wand",lev_floor:"Boden",pe_pt_add:"Punkt hinzufügen",pe_sp_room:"Rund um den Raum",pe_sp_noroom:"Der erste Punkt liegt in keinem Raum.",pe_pt_del:"Letzten Punkt entfernen",pe_pt_max:"Höchstens 20 Punkte.",pe_strip_how:"{n} Punkte. Ziehe einen Punkt oder die ganze Linie. Ein Streifen kann um Ecken gehen.",
  pe_light_on:"An · {b} %",pe_light_off:"Aus",pe_rotate:"Drehen 90°",pe_furn_size:"{w} × {h} m",pe_furn_how:"Ziehe das Möbel; der Griff unten rechts ändert die Grösse.",pe_furn_bad:"Grösse: 0,2 bis 20 m.",pe_furn_max:"Höchstens 120 Möbel pro Stockwerk.",
  fu_kitchen:"Küchenzeile",fu_island:"Kochinsel",fu_table:"Esstisch",fu_sofa:"Sofa",fu_bed:"Bett",fu_wardrobe:"Schrank",fu_desk:"Pult",fu_bath:"Badewanne",fu_shower:"Dusche",fu_wc:"WC",fu_sink:"Waschtisch",
@@ -4284,7 +4284,7 @@ Object.assign(TX.en,{pe_t_walls:"Open wall",pe_t_furn:"Furniture",pe_side:"Conte
  pe_furn_hint:"Drag a piece of furniture into a room. The handle at the bottom right changes its size.",pe_hid_hint:"Hidden lights show on no map and never count as “light on”.",pe_unhide:"Show",pe_hide:"Hide",pe_hidden_ok:"Light hidden",
  pe_chip_how:"Drag onto the map – or tap it, then tap the map",pe_arm_hint:"Now tap the map.",pe_armed:"Tap the map to place “{n}”.",
  pe_g_light:"Lights",pe_g_motion:"Motion",pe_g_opening:"Doors and windows",pe_g_access:"Access",pe_g_media:"Media",pe_g_climate:"Climate",pe_g_gateway:"Gateways (Bluetooth)",pe_g_ble:"Bluetooth devices",pe_g_manual:"Buttons",pe_g_device:"Devices",pe_g_group:"Light groups – never count as a lamp",
- pe_lamp_kind:"Kind of lamp",lamp_ceiling:"Ceiling lamp",lamp_pendant:"Pendant",lamp_floor:"Floor lamp",lamp_spot:"Spot",pe_to_strip:"As an LED strip",pe_to_lamp:"As a lamp",pe_strip:"LED strip",pe_strip_hint:"Drag the points to their place.",pe_strip_max:"At most 60 LED strips per floor.",
+ pe_lamp_kind:"Kind of lamp",lamp_ceiling:"Ceiling lamp",lamp_pendant:"Pendant",lamp_floor:"Floor lamp",lamp_globe:"Globe floor lamp",lamp_spot:"Spot",pe_to_strip:"As an LED strip",pe_to_lamp:"As a lamp",pe_strip:"LED strip",pe_strip_hint:"Drag the points to their place.",pe_strip_max:"At most 60 LED strips per floor.",
  pe_level:"Height",lev_ceiling:"Ceiling",lev_wall:"Wall",lev_floor:"Floor",pe_pt_add:"Add a point",pe_sp_room:"Round the room",pe_sp_noroom:"The first point is in no room.",pe_pt_del:"Remove the last point",pe_pt_max:"At most 20 points.",pe_strip_how:"{n} points. Drag a point or the whole line. A strip can go round corners.",
  pe_light_on:"On · {b} %",pe_light_off:"Off",pe_rotate:"Rotate 90°",pe_furn_size:"{w} × {h} m",pe_furn_how:"Drag the furniture; the handle at the bottom right changes its size.",pe_furn_bad:"Size: 0.2 to 20 m.",pe_furn_max:"At most 120 pieces of furniture per floor.",
  fu_kitchen:"Kitchen row",fu_island:"Kitchen island",fu_table:"Dining table",fu_sofa:"Sofa",fu_bed:"Bed",fu_wardrobe:"Wardrobe",fu_desk:"Desk",fu_bath:"Bathtub",fu_shower:"Shower",fu_wc:"WC",fu_sink:"Wash basin",

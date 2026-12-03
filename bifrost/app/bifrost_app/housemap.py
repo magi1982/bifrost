@@ -46,7 +46,7 @@ HEIGHT = (1.8, 8.0)  # 0.32: clear height of a floor in metres
 MOUNTS = ("ceiling", "wall")  # 0.32: how a motion sensor is mounted
 RANGE = (1.0, 20.0)
 # 0.28: lamps, LED strips, furniture and lights that are not shown on the map
-LAMP_KINDS = ("ceiling", "pendant", "floor", "spot", "bedside")  # 0.29: bedside lamp
+LAMP_KINDS = ("ceiling", "pendant", "floor", "spot", "bedside", "globe")  # 0.29: bedside lamp; 0.52: globe floor lamp
 STRIP_LEVELS = ("ceiling", "wall", "floor")
 FURN_KINDS = (
     "kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car",

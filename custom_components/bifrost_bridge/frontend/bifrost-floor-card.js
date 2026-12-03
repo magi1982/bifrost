@@ -8,7 +8,7 @@
 
 const CARD_TAG = "bifrost-floor-card";
 const IDLE_MS = 5000, PROBE_DT = 0.53; /* 0.50: calm map – no frames; check every 5 s */
-const CARD_VERSION = "0.51.0";
+const CARD_VERSION = "0.52.0";
 const STALE_MS = 2 * 60 * 1000;      /* live dots older than this are faded */
 
 /* ================= texts (every UI string lives here) ================= */
@@ -81,7 +81,7 @@ const TX = {
   l_areaLines: "Bereichsgrenzen", d_areaLines: "Feine Punktlinie, wo eine Wand offen ist",
   l_sameScale: "Gleicher Massstab", d_sameScale: "Ein Meter ist auf jedem Stockwerk gleich lang",
   l_grid: "Raster", d_grid: "Linien alle 1 m und 0,5 m",
-  lamp_ceiling: "Deckenleuchte", lamp_pendant: "Pendelleuchte", lamp_floor: "Stehleuchte", lamp_spot: "Spot", lamp_bedside: "Nachttischlampe", lampKind: "Leuchte: {v}", bleN: "Bluetooth {n}",
+  lamp_ceiling: "Deckenleuchte", lamp_pendant: "Pendelleuchte", lamp_floor: "Stehleuchte", lamp_spot: "Spot", lamp_bedside: "Nachttischlampe", lamp_globe: "Kugel-Stehleuchte", lampKind: "Leuchte: {v}", bleN: "Bluetooth {n}",
   p_home: "Wohnlich", p_safe: "Sicherheit", p_all: "Alles", p_tech: "Technik"
  },
  en: {
@@ -152,7 +152,7 @@ const TX = {
   l_areaLines: "Area borders", d_areaLines: "Fine dotted line where a wall is open",
   l_sameScale: "Same scale", d_sameScale: "A metre is as long on every floor",
   l_grid: "Grid", d_grid: "Lines every 1 m and 0.5 m",
-  lamp_ceiling: "Ceiling lamp", lamp_pendant: "Pendant", lamp_floor: "Floor lamp", lamp_spot: "Spot", lamp_bedside: "Bedside lamp", lampKind: "Lamp: {v}", bleN: "Bluetooth {n}",
+  lamp_ceiling: "Ceiling lamp", lamp_pendant: "Pendant", lamp_floor: "Floor lamp", lamp_spot: "Spot", lamp_bedside: "Bedside lamp", lamp_globe: "Globe floor lamp", lampKind: "Lamp: {v}", bleN: "Bluetooth {n}",
   p_home: "Homely", p_safe: "Security", p_all: "Everything", p_tech: "Technology"
  }
 };
@@ -420,10 +420,10 @@ function cleanFloor(f) {
   entity_id: validEid(m.entity_id), contact: str(m.contact, 20),
   cover: (c => c && c.startsWith("cover.") ? c : null)(validEid(m.cover))
  }));
- const devices = (Array.isArray(f.devices) ? f.devices : []).slice(0, 240).filter(d => d && typeof d === "object" && ["scanner", "sensor", "ble", "thing"].includes(d.kind)).map(d => ({ id: str(d.id, 255), kind: d.kind, x: CO(d.x), y: CO(d.y), lamp: ["ceiling", "pendant", "floor", "spot", "bedside"].includes(d.lamp) ? d.lamp : null, gr: num(d.glow_r, 0.5, 8, 0) || null, gp: num(d.glow_p, 10, 200, 100) / 100 }));
+ const devices = (Array.isArray(f.devices) ? f.devices : []).slice(0, 240).filter(d => d && typeof d === "object" && ["scanner", "sensor", "ble", "thing"].includes(d.kind)).map(d => ({ id: str(d.id, 255), kind: d.kind, x: CO(d.x), y: CO(d.y), lamp: ["ceiling", "pendant", "floor", "spot", "bedside", "globe"].includes(d.lamp) ? d.lamp : null, gr: num(d.glow_r, 0.5, 8, 0) || null, gp: num(d.glow_p, 10, 200, 100) / 100 }));
  /* 0.28: LED strips (a light as a line at the ceiling, on the wall or on the floor), furniture, lights not on the map */
  const strips = (Array.isArray(f.strips) ? f.strips : []).slice(0, 60).filter(t => t && typeof t === "object" && validEid(t.id) && String(t.id).startsWith("light.") && Array.isArray(t.pts)).map(t => ({
-  id: validEid(t.id), level: ["ceiling", "wall", "floor"].includes(t.level) ? t.level : "ceiling", spots: t.style === "spots", lamp: ["ceiling", "pendant", "floor", "spot", "bedside"].includes(t.lamp) ? t.lamp : "spot", gr: num(t.glow_r, 0.5, 8, 0) || null, gp: num(t.glow_p, 10, 200, 100) / 100,
+  id: validEid(t.id), level: ["ceiling", "wall", "floor"].includes(t.level) ? t.level : "ceiling", spots: t.style === "spots", lamp: ["ceiling", "pendant", "floor", "spot", "bedside", "globe"].includes(t.lamp) ? t.lamp : "spot", gr: num(t.glow_r, 0.5, 8, 0) || null, gp: num(t.glow_p, 10, 200, 100) / 100,
   pts: t.pts.slice(0, 20).filter(q => Array.isArray(q) && q.length >= 2).map(q => [CO(q[0]), CO(q[1])])
  })).filter(t => t.pts.length >= 2);
  const FK = ["kitchen", "island", "table", "sofa", "bed", "wardrobe", "desk", "bath", "shower", "wc", "sink", "mirror", "tv", "nightstand", "pool", "jacuzzi", "car", "sideboard", "shelf", "cupboard", "sofa_corner", "pergola", "screen"];
@@ -1795,7 +1795,7 @@ function renderDyn(style, c, L, id, V) {
  const F = X.F, st = STYLES[style], pr = proj(style, L), P = pr.P, s = pr.s, t = V.t, vb = pr.vb, now = V.now; let h = "";
  const vis = F.rooms.filter(r => !r.out || L.outdoor), visSet = new Set(vis.map(r => r.id)), shown = rid => visSet.has(rid), at = (x, y, z) => P(x, y, z || 0), sq = pr.iso ? 0.58 : 1, up = z => pr.iso ? z : 0;
  const off = c.mode === "dark" ? "#2a2f45" : "#c9cedb", bg = c.mode === "dark" ? "#0b0d17" : "#ffffff", vv = (id === "m" && X.vis) || vb, right = p => p[0] > vv[0] + vv[2] / 2;
- X.occ = id === "m" && X.seed ? X.seed.slice() : []; X.wgN = 0; X.nite = null; X.labs = []; X.wallGlow = []; X.noName = []; X.mgDef = 0; X.floorL = ""; X.nmBlock = null; let topL = "", pinL = "", markF = -1;
+ X.occ = id === "m" && X.seed ? X.seed.slice() : []; X.wgN = 0; X.nite = null; X.labs = []; X.wallGlow = []; X.bx = new Set(); X.noName = []; X.mgDef = 0; X.floorL = ""; X.nmBlock = null; let topL = "", pinL = "", markF = -1;
  /* 0.46: pin rule in 3D – foot on the furniture, head at one height, a stand (or a floating head) and a shadow dot.
     The pins are drawn after the walls, so a wall never cuts a head. */
  const pinWalls = pr.iso ? [...F.ext, ...F.roomSegs, ...F.iw] : [], stems = []; let wallsDone = !pr.iso;
@@ -1849,9 +1849,18 @@ function renderDyn(style, c, L, id, V) {
  };
  const poolSVG = (x, y, rad, col, a, gid, clip) => { const gp = at(x, y, 0), rx = rad * s * (pr.iso ? 1.2247 : 1), ry = rx * sq;
   return `<defs><radialGradient id="${gid}"><stop offset="0" stop-color="#ffffff" stop-opacity="${Math.min(.95, a * 1.1).toFixed(2)}"/><stop offset=".22" stop-color="${col}" stop-opacity="${Math.min(.95, a).toFixed(2)}"/><stop offset=".6" stop-color="${col}" stop-opacity="${(a * .35).toFixed(2)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient></defs><g${clip ? ` clip-path="url(#${id}c${clip})"` : ""}><ellipse cx="${gp[0].toFixed(1)}" cy="${gp[1].toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="url(#${gid})"/></g>`; };
+ /* 0.52 (design round 5): draw on the floor in metres – the floor plane is an affine map of (x, y) */
+ const fM = (() => { const o0 = at(0, 0, 0), ox = at(1, 0, 0), oy = at(0, 1, 0); return `matrix(${[ox[0] - o0[0], ox[1] - o0[1], oy[0] - o0[0], oy[1] - o0[1], o0[0], o0[1]].map(v => v.toFixed(4)).join(" ")})`; })();
+ const softSVG = (cx, cy, rx, ry, rot, col, stops, gid, rid) => `<defs><radialGradient id="${gid}">${stops.map(q => `<stop offset="${q[0]}" stop-color="${col}" stop-opacity="${clamp(q[1], 0, .95).toFixed(3)}"/>`).join("")}</radialGradient></defs><g${rid ? ` clip-path="url(#${id}c${rid})"` : ""}><ellipse transform="${fM} rotate(${rot.toFixed(1)} ${cx.toFixed(2)} ${cy.toFixed(2)})" cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" rx="${rx.toFixed(2)}" ry="${ry.toFixed(2)}" fill="url(#${gid})"/></g>`;
+ /* 0.52: the light bell of a lamp stays in its room box (floor, ceiling and the walls up to the ceiling) */
+ const boxClip = rid => { const r = F.byId[rid]; if (!r || !pr.iso) return ["", ""]; const ck = `${id}bx${rid}`; if (X.bx.has(ck)) return [ck, ""]; X.bx.add(ck);
+  const hl = p0 => { const a = p0.slice().sort((p1, p2) => p1[0] - p2[0] || p1[1] - p2[1]), cr = (o, p1, p2) => (p1[0] - o[0]) * (p2[1] - o[1]) - (p1[1] - o[1]) * (p2[0] - o[0]), lo = [], hi = []; a.forEach(p1 => { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p1) <= 0) lo.pop(); lo.push(p1); }); a.slice().reverse().forEach(p1 => { while (hi.length >= 2 && cr(hi[hi.length - 2], hi[hi.length - 1], p1) <= 0) hi.pop(); hi.push(p1); }); return lo.slice(0, -1).concat(hi.slice(0, -1)); };
+  return [ck, `<defs><clipPath id="${ck}">${r.rects.map(q => `<polygon points="${pts(hl(quad(P, q, 0).concat(quad(P, q, F.wh))))}"/>`).join("")}</clipPath></defs>`]; }; /* [id, defs the first time] */
+ /* 0.52 (design SK): a spot throws a wide, soft cone; the floor gets a soft pool and a wide spill – no bright dot */
  const spotSVG = (x, y, col, b, gpw, gr, gid, rid) => {
-  const a = clamp((c.mode === "dark" ? .85 : .78) * (0.45 + 0.55 * b) * gpw, 0, .95), rF = clamp(0.36 * (gr || 1.2) / 1.2 * (0.8 + 0.3 * b), 0.2, 0.9);
-  return (pr.iso ? coneSVG(x, y, F.wh - 0.02, 0.05, rF, col, a * .75, a * .22, gid + "k") : "") + poolSVG(x, y, rF * 1.5, col, a, gid + "p", rid); /* 0.48 r2: clearly visible */
+  const a = clamp((c.mode === "dark" ? .85 : .8) * (0.45 + 0.55 * b) * gpw, 0, .95), k = (gr || 1.2) / 1.2, rF = clamp(0.8 * k * (0.85 + 0.2 * b), 0.3, 1.6), sp = clamp(2.8 * k, 0.8, 4.5), bc = rid && pr.iso ? boxClip(rid) : ["", ""];
+  const cone = pr.iso ? coneSVG(x, y, F.wh - 0.02, 0.06, rF, col, a * .64, a * .1, gid + "k") : "";
+  return softSVG(x, y, sp, sp, 0, col, [[0, a * .36], [.6, a * .12], [1, 0]], gid + "w", rid) + softSVG(x, y, rF * 1.15, rF * 1.15, 0, col, [[0, a * .48], [.5, a * .26], [1, 0]], gid + "p", rid) + (bc[0] ? `${bc[1]}<g clip-path="url(#${bc[0]})">${cone}</g>` : cone);
  };
  const wash = new Map(), markW = h.length;
  if (L.lights) vis.forEach(r => {
@@ -1859,24 +1868,31 @@ function renderDyn(style, c, L, id, V) {
   own.forEach(l => {
    const S = V.D && V.D.lamps ? V.D.lamps[l.eid] : null; if (!S || (X.lightsOn && !S.on)) return;
    /* 0.35: every lamp has its own glow, like in real life – size and strength per lamp (editor), cut at the room walls */
-   const b = S.on ? S.bri : 0, lcol = HEX_RE.test(S.col) && S.col !== "#ffbf66" ? S.col : c.glowc, LZ = { floor: 1.6, bedside: 0.6, pendant: Math.max(1.6, F.wh / 0.42 - 0.75), spot: F.wh / 0.42 - 0.05, ceiling: F.wh / 0.42 - 0.05 }, GR = { ceiling: 3, pendant: 2, floor: 2.5, spot: 1.2, bedside: 1 };
+   const b = S.on ? S.bri : 0, lcol = HEX_RE.test(S.col) && S.col !== "#ffbf66" ? S.col : c.glowc, LZ = { floor: 1.6, globe: 1.6, bedside: 0.6, pendant: Math.max(1.6, F.wh / 0.42 - 0.75), spot: F.wh / 0.42 - 0.05, ceiling: F.wh / 0.42 - 0.05 }, GR = { ceiling: 3, pendant: 2, floor: 3, globe: 3.2, spot: 1.2, bedside: 1 };
    const zz = (LZ[l.lamp] || 2.4) * 0.42, gp = at(l.x, l.y), fx = at(l.x, l.y, up(zz)), R0 = S.on ? 9 : 7, gr = l.gr || GR[l.lamp] || 2.5, gpw = clamp(l.gp || 1, 0.1, 2);
    if (b > 0.02) {
     /* 0.37 (maintainer): light fills the room – a soft tint of the whole room, a wide pool with a bright core under the lamp */
-    const rad = gr * (l.lamp === "spot" ? 0.55 : 1) * (0.8 + 0.45 * b) * s, op = clamp((c.mode === "dark" ? .6 : .55) * (0.45 + 0.55 * b) * gpw, 0, 0.95), gid = id + "lg" + l.eid.replace(/[^a-z0-9_]/g, "");
+    const rad = gr * (l.lamp === "ceiling" ? 1.25 : 1) * (0.8 + 0.45 * b) * s, op = clamp((c.mode === "dark" ? .6 : .55) * (0.45 + 0.55 * b) * gpw, 0, 0.95), gid = id + "lg" + l.eid.replace(/[^a-z0-9_]/g, "");
     h += `<defs><radialGradient id="${gid}"><stop offset="0" stop-color="#ffffff" stop-opacity="${(op * 0.55).toFixed(2)}"/><stop offset=".12" stop-color="${lcol}" stop-opacity="${op.toFixed(2)}"/><stop offset=".45" stop-color="${lcol}" stop-opacity="${(op * 0.5).toFixed(2)}"/><stop offset=".75" stop-color="${lcol}" stop-opacity="${(op * 0.18).toFixed(2)}"/><stop offset="1" stop-color="${lcol}" stop-opacity="0"/></radialGradient></defs>`;
-    const wk = r.id; if (!wash.has(wk) || wash.get(wk).b < b * gpw) wash.set(wk, { r, x: l.x, y: l.y, b: b * gpw, col: lcol }); /* 0.48 r2: one warm wash per room */
-    h += `<g clip-path="url(#${id}c${r.id})"${X.nite ? ` style="mix-blend-mode:screen" opacity="${Math.min(1, 0.75 + 0.5 * X.nite.k).toFixed(2)}"` : ""}><ellipse cx="${gp[0].toFixed(1)}" cy="${gp[1].toFixed(1)}" rx="${rad.toFixed(0)}" ry="${(rad * sq).toFixed(0)}" fill="url(#${gid})"/></g>`;
+    const wk = r.id; if (!wash.has(wk) || wash.get(wk).b < b * gpw) wash.set(wk, { r, x: l.x, y: l.y, b: b * gpw, col: lcol, f: 1 }); /* 0.48 r2: one warm wash per room */
+    if (l.lamp !== "spot") h += `<g clip-path="url(#${id}c${r.id})"${X.nite ? ` style="mix-blend-mode:screen" opacity="${Math.min(1, 0.75 + 0.5 * X.nite.k).toFixed(2)}"` : ""}><ellipse cx="${gp[0].toFixed(1)}" cy="${gp[1].toFixed(1)}" rx="${rad.toFixed(0)}" ry="${(rad * sq).toFixed(0)}" fill="url(#${gid})"/></g>`;
     /* 0.48: a spot throws a narrow cone onto a bright pool; a ceiling lamp or a pendant fills the room with a wide, soft volume */
     if (l.lamp === "spot") h += spotSVG(l.x, l.y, lcol, b, gpw, gr, gid + "s", r.id);
-    else if (pr.iso && (l.lamp === "ceiling" || l.lamp === "pendant")) { const rm = Math.min(r.big[2], r.big[3]) / 2, rF = Math.max(0.6, Math.min(gr * 0.75, rm)); h += coneSVG(l.x, l.y, zz, l.lamp === "pendant" ? 0.12 : 0.25, rF, lcol, op * .45, op * .08, gid + "v"); }
-    if (pr.iso) X.wallGlow.push({ x: l.x, y: l.y, rid: r.id, rad: Math.max(gr, 1.6) * 1.25, col: lcol, a: op });
+    /* 0.52 (design CF): the bell of a ceiling lamp is wide at the floor and stays in the room box */
+    else if (pr.iso && (l.lamp === "ceiling" || l.lamp === "pendant")) { const rm = Math.max(r.big[2], r.big[3]) / 2, rF = Math.max(0.6, Math.min(gr * (l.lamp === "ceiling" ? 0.73 : 0.6), rm)), bc = boxClip(r.id), cn = coneSVG(l.x, l.y, zz, l.lamp === "pendant" ? 0.12 : 0.22, rF, lcol, op * .62, op * .1, gid + "v"); h += bc[0] ? `${bc[1]}<g clip-path="url(#${bc[0]})">${cn}</g>` : cn; }
+    if (pr.iso) X.wallGlow.push({ x: l.x, y: l.y, rid: r.id, rad: Math.max(gr, 1.6) * (l.lamp === "floor" || l.lamp === "globe" ? 1.4 : 1.25), col: lcol, a: op * (l.lamp === "floor" || l.lamp === "globe" ? 1.2 : 1) });
    }
    /* 0.36.1: in 3D the lamp itself is drawn above walls and doors (its glow stays on the floor) */
    let lt = "";
    if (pr.iso && l.lamp === "pendant") lt += line(at(l.x, l.y, F.wh), fx, `stroke="${c.sec}" stroke-opacity=".5" stroke-width="1.2"`);
    /* 0.48: a ceiling lamp is a flat round light at the ceiling; on, its lens shines in the lamp colour */
    if (pr.iso && (l.lamp === "ceiling" || l.lamp === "spot")) { const cr = (l.lamp === "spot" ? 0.09 : 0.28) * s * 1.2247; lt += `<ellipse cx="${fx[0].toFixed(1)}" cy="${fx[1].toFixed(1)}" rx="${cr.toFixed(1)}" ry="${(cr * sq).toFixed(1)}" fill="${S.on ? lcol : off}" fill-opacity="${S.on ? .95 : .6}" stroke="${S.on ? "#ffffff" : c.sec}" stroke-opacity=".7" stroke-width="1"/>`; }
+   if (pr.iso && l.lamp === "globe") { /* 0.52 (design FF): a globe on a pole, bright when on */
+    const base = at(l.x, l.y, 0), gr0 = 0.2 * s * 1.2247, gc = [fx[0], fx[1] - gr0 * 0.6], gk = id + "gb" + l.eid.replace(/[^a-z0-9_]/g, "");
+    lt += line(base, gc, `stroke="${c.sec}" stroke-opacity=".75" stroke-width="2"`) + `<ellipse cx="${base[0].toFixed(1)}" cy="${base[1].toFixed(1)}" rx="${(0.18 * s).toFixed(1)}" ry="${(0.18 * s * sq).toFixed(1)}" fill="${c.sec}" fill-opacity=".45"/>`;
+    if (S.on) lt += `<defs><radialGradient id="${gk}"><stop offset="0" stop-color="${lcol}" stop-opacity="${(.55 * Math.min(1, b + .2)).toFixed(2)}"/><stop offset="1" stop-color="${lcol}" stop-opacity="0"/></radialGradient></defs><circle cx="${gc[0].toFixed(1)}" cy="${gc[1].toFixed(1)}" r="${(gr0 * 2.6).toFixed(1)}" fill="url(#${gk})"/>`;
+    lt += `<circle cx="${gc[0].toFixed(1)}" cy="${gc[1].toFixed(1)}" r="${gr0.toFixed(1)}" fill="${S.on ? "#ffffff" : off}" fill-opacity="${S.on ? .97 : .7}" stroke="${S.on ? lcol : c.sec}" stroke-width="1.5"/>`;
+   }
    if (pr.iso && (l.lamp === "floor" || l.lamp === "bedside")) {
     /* a floor lamp stands: pole and shade at 1.6 m; a bedside lamp is small and low */
     const sh = l.lamp === "floor" ? 0.16 : 0.1, base = at(l.x, l.y, 0), t1 = at(l.x - sh, l.y + sh, zz - 0.05), t2 = at(l.x + sh, l.y - sh, zz - 0.05), t3 = at(l.x + sh * 0.6, l.y - sh * 0.6, zz + 0.08), t4 = at(l.x - sh * 0.6, l.y + sh * 0.6, zz + 0.08);
@@ -1890,11 +1906,17 @@ function renderDyn(style, c, L, id, V) {
    hit(fx, R0 + 4, "ent", { eid: l.eid, rid: r.id, lamp: l.lamp });
   });
  });
+ /* 0.52 (design LI / WD): a lit LED strip gives its room a little of its colour – a ceiling strip more than a low one */
+ if (L.lights) F.strips.forEach(tq => {
+  const S = V.D && V.D.lamps ? V.D.lamps[tq.id] : null, rid = F.lampRoom.get(tq.id), r = rid && F.byId[rid]; if (!r || !shown(rid) || !S || !S.on || tq.spots) return;
+  const f = tq.level === "ceiling" ? .7 : .4, m0 = tq.pts[Math.floor((tq.pts.length - 1) / 2)], m1 = tq.pts[Math.min(tq.pts.length - 1, Math.floor((tq.pts.length - 1) / 2) + 1)], bb = S.bri * clamp(tq.gp || 1, 0.1, 2) * f;
+  if (!wash.has(rid)) wash.set(rid, { r, x: (m0[0] + m1[0]) / 2, y: (m0[1] + m1[1]) / 2, b: bb, col: HEX_RE.test(S.col) ? S.col : "#ffbf66", f });
+ });
  /* 0.48 r2: a lit room is clearly lit – a warm wash over the whole floor, brighter near the lamp, softer at the walls */
  if (wash.size) {
   let wsv = "";
   wash.forEach(W0 => {
-   const r = W0.r, k = clamp(W0.b, 0, 1.4), a = clamp((c.mode === "dark" ? .42 : .34) * (0.4 + 0.6 * k) * (X.nite ? 1 + 0.5 * X.nite.k : 1), 0, 0.7), gp = at(W0.x, W0.y), cs = r.rects.flatMap(q => quad(P, q, 0)), rad = Math.max(...cs.map(q => Math.hypot(q[0] - gp[0], (q[1] - gp[1]) / sq))) * 1.02, gid = `${id}rw${r.id}`;
+   const r = W0.r, k = clamp(W0.b, 0, 1.4), a = clamp((c.mode === "dark" ? .42 : .34) * (0.4 + 0.6 * k) * (W0.f || 1) * (X.nite ? 1 + 0.5 * X.nite.k : 1), 0, 0.7), gp = at(W0.x, W0.y), cs = r.rects.flatMap(q => quad(P, q, 0)), rad = Math.max(...cs.map(q => Math.hypot(q[0] - gp[0], (q[1] - gp[1]) / sq))) * 1.02, gid = `${id}rw${r.id}`;
    wsv += `<defs><radialGradient id="${gid}" gradientUnits="userSpaceOnUse" cx="${gp[0].toFixed(1)}" cy="${gp[1].toFixed(1)}" r="${rad.toFixed(1)}" gradientTransform="translate(${gp[0].toFixed(1)} ${gp[1].toFixed(1)}) scale(1 ${sq}) translate(${(-gp[0]).toFixed(1)} ${(-gp[1]).toFixed(1)})"><stop offset="0" stop-color="${W0.col}" stop-opacity="${a.toFixed(3)}"/><stop offset=".5" stop-color="${W0.col}" stop-opacity="${(a * .62).toFixed(3)}"/><stop offset="1" stop-color="${W0.col}" stop-opacity="${(a * .3).toFixed(3)}"/></radialGradient></defs><g clip-path="url(#${id}c${r.id})"${X.nite ? ' style="mix-blend-mode:screen"' : ""}>${r.rects.map(q => `<polygon points="${pts(quad(P, q, 0))}" fill="url(#${gid})"/>`).join("")}</g>`;
   });
   h = h.slice(0, markW) + wsv + h.slice(markW);
@@ -2145,14 +2167,14 @@ function renderDyn(style, c, L, id, V) {
     const zs = (tq.level === "wall" ? 0.5 : Math.min(1.0, F.wh)), z0 = Math.max(0, zs - (tq.level === "wall" ? 0.28 : 0.5)), z1 = tq.level === "wall" ? zs + 0.28 : zs;
     o += `<defs>${tq.level === "wall" ? `<linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity="0"/><stop offset=".5" stop-color="${col}" stop-opacity="${(a * .7).toFixed(3)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient>` : lgDefs(gid, col, a * .75, 0, true)}</defs>`;
     o += `<polygon points="${pts([at(A[0], A[1], z1), at(B[0], B[1], z1), at(B[0], B[1], z0), at(A[0], A[1], z0)])}" fill="url(#${gid})"/>`;
-    /* and a soft wash on the floor below */
-    const w = 0.9, Fa = at(A[0], A[1], 0.004), Fb = at(B[0], B[1], 0.004), Fc = at(B[0] + n[0] * w, B[1] + n[1] * w, 0.004), Fd = at(A[0] + n[0] * w, A[1] + n[1] * w, 0.004), g0 = at(mx, my, 0.004), g1 = at(mx + n[0] * w, my + n[1] * w, 0.004);
-    o += `<defs><linearGradient id="${gid}f" gradientUnits="userSpaceOnUse" x1="${g0[0].toFixed(1)}" y1="${g0[1].toFixed(1)}" x2="${g1[0].toFixed(1)}" y2="${g1[1].toFixed(1)}"><stop offset="0" stop-color="${col}" stop-opacity="${(a * .28).toFixed(3)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs><g${clip}><polygon points="${pts([Fa, Fb, Fc, Fd])}" fill="url(#${gid}f)"/></g>`;
+    /* and a soft glow on the floor below (0.52: no straight band) */
+    const ang = Math.atan2(B[1] - A[1], B[0] - A[0]) * 180 / Math.PI, sw = clamp(1.3 * gp2, 0.7, 2.2);
+    o += softSVG(mx + n[0] * 0.2, my + n[1] * 0.2, L0 / 2 + sw * 0.6, sw, ang, col, [[0, a * (tq.level === "ceiling" ? .4 : .5)], [.45, a * .18], [1, 0]], gid + "f", rid);
     continue;
    }
-   /* floor (and 2D): a band on the floor in front of the strip */
-   const w = tq.level === "floor" ? 0.9 : 0.9, zf = 0.004, Fa = at(A[0], A[1], zf), Fb = at(B[0], B[1], zf), Fc = at(B[0] + n[0] * w, B[1] + n[1] * w, zf), Fd = at(A[0] + n[0] * w, A[1] + n[1] * w, zf), g0 = at(mx, my, zf), g1 = at(mx + n[0] * w, my + n[1] * w, zf);
-   o += `<defs><linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="${g0[0].toFixed(1)}" y1="${g0[1].toFixed(1)}" x2="${g1[0].toFixed(1)}" y2="${g1[1].toFixed(1)}"><stop offset="0" stop-color="${col}" stop-opacity="${(a * .8).toFixed(3)}"/><stop offset=".35" stop-color="${col}" stop-opacity="${(a * .35).toFixed(3)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs><g${clip}><polygon points="${pts([Fa, Fb, Fc, Fd])}" fill="url(#${gid})"/></g>`;
+   /* 0.52 (design LI): floor (and 2D) – no straight band: a soft glow along the strip that fades into the room */
+   const ang = Math.atan2(B[1] - A[1], B[0] - A[0]) * 180 / Math.PI, sw = clamp(1.6 * gp2, 0.8, 2.6);
+   o += softSVG(mx + n[0] * 0.25, my + n[1] * 0.25, L0 / 2 + sw * 0.75, sw, ang, col, [[0, a * .85], [.4, a * .45], [1, 0]], gid, rid);
    if (pr.iso && tq.level === "floor") {
     /* the foot of the wall behind the strip */
     const zt = 0.22; o += `<defs>${lgDefs(gid + "w", col, 0, a * .85, true)}</defs><polygon points="${pts([at(A[0] - n[0] * 0.06, A[1] - n[1] * 0.06, zt), at(B[0] - n[0] * 0.06, B[1] - n[1] * 0.06, zt), at(B[0] - n[0] * 0.06, B[1] - n[1] * 0.06, 0), at(A[0] - n[0] * 0.06, A[1] - n[1] * 0.06, 0)])}" fill="url(#${gid}w)"/>`;
